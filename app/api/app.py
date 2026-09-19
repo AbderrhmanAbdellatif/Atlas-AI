@@ -1,0 +1,100 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+import time
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+import structlog
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
+
+from app.api.routes import health
+from app.config import Settings, get_settings
+from app.database.session import check_database_connection, dispose_engine
+from app.observability import configure_logging, get_logger
+
+logger = get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Startup/shutdown. Startup logs dependency state but does not hard-fail:
+    the readiness probe is what reports an unavailable database."""
+    settings: Settings = app.state.settings
+    logger.info(
+        "application_starting",
+        app=settings.app_name,
+        version=settings.app_version,
+        environment=settings.environment,
+        dry_run_only=settings.dry_run_only,
+    )
+
+    db_ok, db_error = check_database_connection(settings)
+    if db_ok:
+        logger.info("database_reachable")
+    else:
+        logger.warning("database_unreachable_at_startup", error=db_error)
+
+    try:
+        yield
+    finally:
+        dispose_engine()
+        logger.info("application_stopped")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(settings)
+
+    app = FastAPI(
+        title=settings.app_name,
+        version=settings.app_version,
+        description=(
+            "Autonomous cryptocurrency market research and paper-trading system. "
+            "Research and simulation only - this service places no real orders."
+        ),
+        lifespan=lifespan,
+        docs_url="/docs" if settings.environment != "production" else None,
+        redoc_url=None,
+    )
+    app.state.settings = settings
+
+    @app.middleware("http")
+    async def request_context(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """Bind a request id to the log context and record latency."""
+        request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
+        structlog.contextvars.clear_contextvars()
+        structlog.contextvars.bind_contextvars(
+            request_id=request_id, method=request.method, path=request.url.path
+        )
+        started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            logger.exception("request_failed", duration_ms=_ms_since(started))
+            raise
+        response.headers["x-request-id"] = request_id
+        logger.info(
+            "request_completed",
+            status_code=response.status_code,
+            duration_ms=_ms_since(started),
+        )
+        return response
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        """Never leak internals (paths, SQL, credentials) to a client."""
+        logger.error("unhandled_exception", error_type=type(exc).__name__)
+        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+
+    app.include_router(health.router)
+    return app
+
+
+def _ms_since(started: float) -> float:
+    return round((time.perf_counter() - started) * 1000, 2)

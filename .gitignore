@@ -1,7 +1,23 @@
+# secrets
 .env
+
+# python
 __pycache__/
 *.py[cod]
 .venv/
 venv/
+*.egg-info/
+build/
+dist/
+
+# tooling caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# runtime artefacts
 data/
 *.log
+*.sqlite3
+.migration_check.sqlite3
