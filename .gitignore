@@ -21,3 +21,6 @@ data/
 *.log
 *.sqlite3
 .migration_check.sqlite3
+
+# generated test/lint evidence (hook output)
+reports/
