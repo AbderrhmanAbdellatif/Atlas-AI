@@ -85,10 +85,14 @@ python -m venv .venv
 .venv/Scripts/python.exe -m alembic downgrade base
 ```
 
-Integrity check for C2 — the independent test file must not have been edited:
+Integrity check for C2 — the independent test file must not have been edited.
+It was untracked in round 1 (reports/ was gitignored) and is added verbatim by
+this round's commit, so compare the content hash rather than the Git history:
 
 ```bash
-git log --oneline -- reports/qa_tests/test_independent.py   # no commit by this round
+sha256sum reports/qa_tests/test_independent.py
+# expected: 93934131a3b8f534a869adf6b46ea980a351561a626e67dc22856944d1710122
+# 150 lines, 15 test functions
 ```
 
 ### PostgreSQL / Docker verification (see §5 — NOT executed here)
