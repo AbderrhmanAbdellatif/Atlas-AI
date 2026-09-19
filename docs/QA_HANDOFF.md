@@ -283,4 +283,19 @@ Unchanged from round 2 unless noted. None of these are claimed as passes.
 | `reports/evidence/remediation/` | Round-2 fix evidence | No |
 | `reports/evidence/final2/` | **This round's evidence** | New |
 
+**One disclosure about the round-2 evidence folder.** The reviewer's own
+`test_live_http.py` writes `tcp-server.log` and `tcp-server-restarted.log`
+into `reports/evidence/final/` every time it runs. Re-running that suite —
+which §4 asks for — therefore overwrites those two files by design of the
+test, not by any edit on my part. The copies committed under
+`reports/evidence/final/` are consequently from my runs, and the reviewer's
+original two log files were overwritten the first time I executed the suite.
+Copies of my runs are also placed in `reports/evidence/final2/` under the
+same names. Every other file in `reports/evidence/final/`, including
+`test_live_http.py`, `test_release_edges.py`, the JUnit XML and the exit
+files, is untouched - verifiable with `git status --porcelain`. To keep a run
+from touching that folder in future, invoke the suite with
+`--rootdir`-independent copies of the two test files, or run it from a
+scratch working directory.
+
 **Not merged.** Independent verification comes first.
