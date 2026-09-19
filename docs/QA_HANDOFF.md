@@ -194,7 +194,9 @@ All under `reports/`, now tracked in Git:
 | Line coverage of `app/` | 92.95% | **94%** | `reports/evidence/remediation/coverage.json` |
 | Docker / PostgreSQL execution | BLOCKED | **still BLOCKED** | `reports/evidence/remediation/environment.json` |
 
-Commit SHA for review: recorded in the commit created alongside this file;
-see `git log -1 --format=%H` on branch `fix/phase1-qa-remediation`.
+**Commit SHA for review:** `7fe55548af58cd311c234e7829d9fb5a99d4616c`
+(branch `fix/phase1-qa-remediation`, parent `bce7e5bdb644eaed7423b39d0e6d6dfdc3acad7b`).
+The SHA is recorded here after the fact, so this line differs from the
+committed tree by design; verify with `git log -1 --format=%H`.
 
 **This branch is not merged.** Independent verification comes first.
