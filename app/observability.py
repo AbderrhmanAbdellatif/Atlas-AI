@@ -22,7 +22,13 @@ from typing import Any, TextIO, cast
 import structlog
 
 from app.config import Settings
-from app.redaction import REDACTED, is_sensitive_key, redact_value, scrub_text
+from app.redaction import (
+    REDACTED,
+    is_sensitive_key,
+    redact_value,
+    sanitize_text,
+    to_safe_json_value,
+)
 
 _configured = False
 
@@ -53,11 +59,31 @@ def redact_event(
 def _scrub_event_message(
     _logger: Any, _method: str, event_dict: structlog.types.EventDict
 ) -> structlog.types.EventDict:
-    """Scrub the message itself, which callers build by interpolation."""
+    """Scrub the message itself, which callers build by interpolation.
+
+    The event is normalised first: a caller may pass a dict or bytes as the
+    message, and those must go through the same sanitizer as a string.
+    """
     event = event_dict.get("event")
     if isinstance(event, str):
-        event_dict["event"] = scrub_text(event)
+        event_dict["event"] = sanitize_text(event)
+    elif event is not None:
+        event_dict["event"] = sanitize_text(str(to_safe_json_value(event)))
     return event_dict
+
+
+def normalize_for_serialization(
+    _logger: Any, _method: str, event_dict: structlog.types.EventDict
+) -> structlog.types.EventDict:
+    """Last stage before rendering: guarantee JSON-safe types.
+
+    Without this, the renderer falls back on ``repr`` for any value it does
+    not understand - which happens *after* every sanitization stage and so
+    can reintroduce text that was never checked. That was RF-02: nested
+    ``bytes`` survived redaction untouched and the JSON renderer turned them
+    into ``b'{"password": "..."}'`` in the final line.
+    """
+    return {str(key): to_safe_json_value(value) for key, value in event_dict.items()}
 
 
 def configure_logging(
@@ -85,8 +111,11 @@ def configure_logging(
         structlog.processors.UnicodeDecoder(),
     ]
 
+    # `default` is a belt-and-braces guard: normalize_for_serialization
+    # should already have removed every non-JSON type, so this must never
+    # fire. If it ever does, it emits a type name, never a repr.
     renderer: structlog.types.Processor = (
-        structlog.processors.JSONRenderer()
+        structlog.processors.JSONRenderer(default=lambda obj: f"<{type(obj).__name__}>")
         if settings.log_format == "json"
         else structlog.dev.ConsoleRenderer(colors=False)
     )
@@ -97,6 +126,9 @@ def configure_logging(
         structlog.processors.format_exc_info,
         _scrub_event_message,
         redact_event,
+        # Runs last, so nothing between it and the renderer can reintroduce
+        # an unrenderable type (RF-02).
+        normalize_for_serialization,
     ]
 
     structlog.configure(

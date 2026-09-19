@@ -273,7 +273,23 @@ SUPPRESSED = "<suppressed: unsafe text>"
 _CREDENTIAL_MARKER = re.compile(rf"(?i)[\"']?\b{_SECRET_WORD}\b[\"']?\s*[:=]")
 
 _URL_SCHEME = re.compile(r"[a-zA-Z][a-zA-Z0-9+.\-]*://")
-_HOST_AFTER_AT = re.compile(r"[A-Za-z0-9._\-\[\]]+(:\d+)?([/?#]|$|[\s,;\"')\]}])")
+
+# A host is either a bracketed IPv6 literal - `[::1]`, whose colons are part
+# of the address - or a registered name / IPv4 address. Omitting the IPv6
+# form was RF-01: `@[::1]:5432` matched nothing, so no `@` was accepted as
+# the userinfo boundary and the password was left in place.
+_HOST_AFTER_AT = re.compile(
+    r"(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._\-]+)(:\d+)?([/?#]|$|[\s,;\"')\]}])"
+)
+
+# Detection is deliberately *not* built from the same grammar as
+# replacement. The release review's finding was that a shared regex means a
+# shared blind spot: whatever the replacer cannot parse, the gate also waves
+# through. This one validates nothing about the host - it only asks whether
+# something that looks like userinfo with a password sits between a scheme
+# and an `@`. It over-triggers by design; over-triggering costs a suppressed
+# field, under-triggering costs a secret.
+_SUSPECT_AUTHORITY = re.compile(r"://([^\n]*?)@")
 
 
 def _redact_embedded_urls(text: str) -> str:
@@ -379,15 +395,19 @@ def contains_credential_marker(text: str) -> bool:
             continue
         return True
 
-    for scheme_match in _URL_SCHEME.finditer(text):
-        rest = text[scheme_match.end() :]
-        for at_match in re.finditer("@", rest):
-            if not _HOST_AFTER_AT.match(rest[at_match.end() :]):
-                continue
-            userinfo = rest[: at_match.start()]
-            _, separator, password = userinfo.partition(":")
-            if separator and password != REDACTED:
-                return True
+    # Independent of _HOST_AFTER_AT on purpose: this arm accepts *any* text
+    # between a scheme and an `@` as candidate userinfo, so a host form the
+    # replacer fails to parse still trips the gate.
+    for candidate in _SUSPECT_AUTHORITY.finditer(text):
+        userinfo = candidate.group(1)
+        # Take the last `:` so a port or a colon inside the password does not
+        # end the password early; the check is "is anything left that is not
+        # the marker", not "where exactly does the password end".
+        if ":" not in userinfo:
+            continue
+        password = userinfo.rpartition(":")[2]
+        if password not in (REDACTED, ""):
+            return True
     return False
 
 
@@ -434,21 +454,80 @@ def scrub_text(text: str) -> str:
     return sanitize_text(text)
 
 
+# Types a JSON serializer can render without falling back on repr(). Any
+# other type is replaced by a safe descriptor, because a fallback conversion
+# happens *after* sanitization and would reintroduce unvalidated text.
+JSON_SAFE_SCALARS = (str, int, float, bool, type(None))
+
+def _normalize_bytes(value: bytes | bytearray | memoryview) -> str:
+    """Summarise a binary payload; never render its content.
+
+    Bytes reach the logger as HTTP bodies, driver buffers and serialized
+    upstream responses - opaque data the logging pipeline has no business
+    decoding. Two reasons not to decode, even after sanitizing:
+
+    * A bare credential carries no key name, no URL and no structure, so the
+      sanitizer cannot recognise it. Decoding would place it in the log line
+      and no later stage could catch it. This is the documented limit of
+      free-text detection, and the way to respect it is to not create the
+      free text.
+    * The serializer used to convert these with ``repr`` *after* the last
+      sanitization stage, which is what RF-02 exploited. Reducing the value
+      to a fixed description removes the conversion entirely.
+
+    A caller who genuinely needs the content decodes it and passes a string,
+    making that an explicit decision at the call site rather than a silent
+    behaviour of the pipeline.
+    """
+    return f"<bytes len={len(bytes(value))}>"
+
+
+def to_safe_json_value(value: Any, *, _depth: int = 0) -> Any:
+    """Convert any value into something a JSON serializer renders verbatim.
+
+    This is the guarantee that the renderer never has to invent text. It is
+    applied inside :func:`redact_value` and again as the last processor
+    before rendering.
+    """
+    if _depth > 12:
+        return REDACTED
+    if isinstance(value, JSON_SAFE_SCALARS):
+        return value
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return _normalize_bytes(value)
+    if isinstance(value, Mapping):
+        return {
+            str(key): to_safe_json_value(item, _depth=_depth + 1) for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [to_safe_json_value(item, _depth=_depth + 1) for item in value]
+    # Anything else - a Settings object, an exception, a driver handle -
+    # is described by type only. Its repr may contain anything.
+    return f"<{type(value).__name__}>"
+
+
 def redact_value(value: Any, *, _depth: int = 0) -> Any:
-    """Recursively redact a value: mappings, sequences and strings alike."""
+    """Recursively redact a value: mappings, sequences, strings and bytes.
+
+    Every branch returns a JSON-safe type, so no serializer fallback can add
+    text after this point.
+    """
     if _depth > 12:  # defensive: never recurse without bound on hostile input
         return REDACTED
 
     if isinstance(value, Mapping):
         return {
-            key: REDACTED if is_sensitive_key(key) else redact_value(item, _depth=_depth + 1)
+            str(key): REDACTED if is_sensitive_key(key) else redact_value(item, _depth=_depth + 1)
             for key, item in value.items()
         }
-    if isinstance(value, (list, tuple, set)) or (
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return _normalize_bytes(value)
+    if isinstance(value, (list, tuple, set, frozenset)) or (
         isinstance(value, Sequence) and not isinstance(value, (str, bytes))
     ):
-        redacted = [redact_value(item, _depth=_depth + 1) for item in value]
-        return type(value)(redacted) if isinstance(value, (list, tuple)) else redacted
+        return [redact_value(item, _depth=_depth + 1) for item in value]
     if isinstance(value, str):
         return scrub_text(redact_url(value) if "://" in value else value)
-    return value
+    if isinstance(value, JSON_SAFE_SCALARS):
+        return value
+    return to_safe_json_value(value, _depth=_depth)

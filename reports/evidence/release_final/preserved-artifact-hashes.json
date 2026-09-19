@@ -1,0 +1,12 @@
+{
+  "reports/QA_REPORT.md": "8dec92a701b2ffe2210186c6846ec7e6fa041cff2acd4fe308bb7dbc375c23e5",
+  "reports/QA_REPORT_FINAL.md": "df0f94d574674da15018cb343316129ee32394756df55c7021caff6c778fde5b",
+  "reports/QA_REPORT_RELEASE.md": "ecf34d7f4c31d42c64b43a55f2b5bd1e78d96db9ae891396bd292a72263471c4",
+  "reports/QA_REPORT_RELEASE.json": "7edfd85cfa5bb6306c9b95a8756ed1921303e62b42a87bdb5ce01c0d8e13766b",
+  "reports/qa_tests/test_independent.py": "93934131a3b8f534a869adf6b46ea980a351561a626e67dc22856944d1710122",
+  "reports/evidence/release/test_additional_edges.py": "ed752ad2d21227e85b6f5b6301495565bb6283e9d339783d686ab34df285b855",
+  "reports/evidence/release/test_release_edges.py": "b8a3df9e22ad076f989f2a72bce934ceec0f4764d8c728e2af0e4d2faaebd839",
+  "reports/evidence/release/test_live_http.py": "9c1b94c5d109763010c131c8213682960d0f3181d3b8e2eae2ea71695e35199d",
+  "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\release\\tcp-server.log": "96b0aa2e67a5c6a32fdb80aaabf63a64fbd1bba5df6637c6c04b203587e45b90",
+  "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\release\\tcp-server-restarted.log": "ad7d9eac4b3386498e7cd74f8148e0824a44e8846bc4e487040e8c9f2afd53d4"
+}

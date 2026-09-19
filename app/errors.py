@@ -56,3 +56,72 @@ def error_context(exc: BaseException, code: ErrorCode) -> dict[str, Any]:
         "error_type": type(exc).__name__,
         "error_module": type(exc).__module__,
     }
+
+
+# --- the allow-list -------------------------------------------------------
+#
+# Fields this project logs about a failure. Anything not on this list is a
+# deliberate decision at a call site, not a default.
+#
+#   error_code    a fixed ErrorCode enum value
+#   error_type    the exception class name
+#   error_module  the module that defines it
+#   request_id    the id echoed to the client, for correlation
+#   duration_ms   elapsed time
+#   status_code   the HTTP status
+#   dialect/host/port/database   from safe_url_summary, built from parsed
+#                                components so no credential is ever read
+#
+# Explicitly NOT logged, anywhere in this project:
+#
+#   * raw database URLs (use safe_url_summary)
+#   * configuration objects (use Settings.safe_dump)
+#   * authentication headers, tokens, keys
+#   * HTTP request or response bodies
+#   * arbitrary exception messages, i.e. str(exc)
+#
+# The one message-bearing channel that remains is the traceback attached by
+# ``logger.exception``. That is third-party text, so it passes through
+# app.redaction.sanitize_text, which parses what it can and suppresses the
+# whole field when it cannot.
+#
+# LIMITATION, stated plainly: free-text credential detection is heuristic
+# and cannot be complete. It recognises credentials by key name, by URL
+# structure, or by a serialized document it can parse. A bare secret with
+# none of those - a token logged on its own, an opaque binary payload -
+# is indistinguishable from ordinary data and will pass through. That is
+# why this module exists: the defence is not to detect credentials in
+# messages, it is to not put them there. Binary payloads are reduced to
+# ``<bytes len=N>`` for the same reason.
+
+SAFE_DIAGNOSTIC_FIELDS: frozenset[str] = frozenset(
+    {
+        # failure diagnostics
+        "error_code",
+        "error_type",
+        "error_module",
+        # request correlation and timing
+        "request_id",
+        "duration_ms",
+        "status_code",
+        # from safe_url_summary - parsed components, never the credential
+        "dialect",
+        "host",
+        "port",
+        "database",
+        "engines",
+        # startup identity: fixed configuration values, no user data
+        "app",
+        "version",
+        "environment",
+        "dry_run_only",
+        # audit trail
+        "component",
+        "event_type",
+    }
+)
+
+
+def is_safe_diagnostic_field(name: str) -> bool:
+    """True when a field name is on the documented allow-list."""
+    return name in SAFE_DIAGNOSTIC_FIELDS

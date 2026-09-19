@@ -1,0 +1,14 @@
+{
+  "platform": "Windows-10-10.0.26200-SP0",
+  "python": "3.11.9",
+  "docker": "NOT FOUND in PATH",
+  "docker-compose": "NOT FOUND in PATH",
+  "podman": "NOT FOUND in PATH",
+  "psql": "NOT FOUND in PATH",
+  "pg_ctl": "NOT FOUND in PATH",
+  "gh": "NOT FOUND in PATH",
+  "act": "NOT FOUND in PATH",
+  "wsl_distributions": "none installed",
+  "github_actions_runs": "none - workflow never executed",
+  "verdict": "BLOCKED: no container runtime, no PostgreSQL server, no CI run"
+}
