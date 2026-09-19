@@ -7,6 +7,9 @@ points straight at the original report entry.
 from __future__ import annotations
 
 import io
+import shlex
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -242,4 +245,120 @@ def test_dockerignore_does_not_exclude_the_lock_file() -> None:
 def test_dispose_engine_is_idempotent() -> None:
     session_module.dispose_engine()
     session_module.dispose_engine()
-    assert session_module._engine is None
+    assert session_module.active_engine_count() == 0
+
+
+# --- F-03: one process, several apps, no shared engine --------------------
+
+
+def test_each_app_checks_its_own_database(tmp_path: Path) -> None:
+    """The defect: the first app to start decided which database every later
+    app talked to, so a misconfigured app reported the other one's health."""
+    good = create_app(
+        Settings(
+            _env_file=None, app_name="Good", database_url=f"sqlite:///{tmp_path / 'good.sqlite3'}"
+        )
+    )
+    bad = create_app(
+        Settings(
+            _env_file=None,
+            app_name="Bad",
+            database_url=f"sqlite:///{tmp_path / 'missing' / 'absent.sqlite3'}",
+        )
+    )
+    with TestClient(good) as healthy:
+        assert healthy.get("/health/ready").status_code == 200
+        with TestClient(bad, raise_server_exceptions=False) as unhealthy:
+            assert unhealthy.get("/health/ready").status_code == 503
+
+
+def test_engines_are_keyed_by_configuration(tmp_path: Path) -> None:
+    first = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'one.sqlite3'}")
+    second = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'two.sqlite3'}")
+
+    session_module.dispose_engine()
+    engine_one = session_module.get_engine(first)
+    engine_two = session_module.get_engine(second)
+
+    assert engine_one is not engine_two
+    assert session_module.get_engine(first) is engine_one, "same settings must reuse the pool"
+    assert session_module.active_engine_count() == 2
+    session_module.dispose_engine()
+
+
+def test_writes_land_in_the_configured_database(tmp_path: Path) -> None:
+    """Not just readiness: a write must reach this app's database only."""
+    first = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'first.sqlite3'}")
+    second = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'second.sqlite3'}")
+    session_module.dispose_engine()
+    Base.metadata.create_all(session_module.get_engine(first))
+    Base.metadata.create_all(session_module.get_engine(second))
+
+    with session_module.session_scope(first) as session:
+        session.add(SystemEvent(component="qa", event_type="isolation", message="only in first"))
+
+    with session_module.session_scope(first) as session:
+        assert session.execute(select(SystemEvent)).scalar_one().message == "only in first"
+    with session_module.session_scope(second) as session:
+        assert session.execute(select(SystemEvent)).all() == []
+    session_module.dispose_engine()
+
+
+def test_disposing_one_app_leaves_the_other_usable(tmp_path: Path) -> None:
+    """Shutting one app down must not close the pool another app is serving
+    from - that is the flip side of sharing a module-level engine."""
+    first = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'a.sqlite3'}")
+    second = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'b.sqlite3'}")
+    session_module.dispose_engine()
+    session_module.get_engine(first)
+    session_module.get_engine(second)
+
+    session_module.dispose_engine(first)
+
+    assert session_module.active_engine_count() == 1
+    assert session_module.check_database_connection(second) == (True, None)
+    session_module.dispose_engine()
+
+
+# --- F-04: the image's install command must actually be valid -------------
+
+
+def test_dockerfile_lock_install_command_is_accepted_by_pip() -> None:
+    """A static grep for the filename proved nothing: the previous command
+    contained `--require-hashes=false` and pip exited 2 before installing."""
+    install_line = next(
+        line
+        for line in (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8").splitlines()
+        if line.startswith("RUN pip install") and "-r requirements.lock.txt" in line
+    )
+    arguments = shlex.split(install_line.removeprefix("RUN pip "))
+    result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [sys.executable, "-m", "pip", *arguments, "--dry-run", "--no-index"],
+        text=True,
+        capture_output=True,
+        timeout=120,
+    )
+    assert "does not take a value" not in result.stderr, result.stderr
+    assert "no such option" not in result.stderr, result.stderr
+    assert "unrecognized arguments" not in result.stderr, result.stderr
+
+
+def test_every_dockerfile_pip_command_is_syntactically_valid() -> None:
+    """Covers the project-install line too, not only the lock line."""
+    dockerfile = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
+    pip_lines = [
+        line.rstrip(" \\")
+        for line in dockerfile.splitlines()
+        if line.startswith("RUN pip ") or line.strip().startswith("&& pip ")
+    ]
+    assert pip_lines, "the image must install something"
+    for line in pip_lines:
+        arguments = shlex.split(line.removeprefix("RUN pip ").removeprefix("&& pip ").strip())
+        result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+            [sys.executable, "-m", "pip", *arguments, "--help"],
+            text=True,
+            capture_output=True,
+            timeout=60,
+        )
+        assert "no such option" not in result.stderr, f"{line}: {result.stderr}"
+        assert "does not take a value" not in result.stderr, f"{line}: {result.stderr}"

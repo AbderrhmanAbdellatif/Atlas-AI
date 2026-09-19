@@ -13,6 +13,7 @@ import logging
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.engine import make_url
 
 from app.api.app import create_app
 from app.config import Settings
@@ -166,3 +167,129 @@ def test_redact_value_is_depth_bounded() -> None:
 
 def test_scrub_text_preserves_ordinary_text() -> None:
     assert scrub_text("fetched 100 candles for BTC/USDT") == "fetched 100 candles for BTC/USDT"
+
+
+# --- F-01: SQLAlchemy is the authority on what the password is -----------
+
+
+@pytest.mark.parametrize(
+    "separator",
+    ["#", "/", "?", ":", "&", "=", "%", " ", "[", "]", "'", '"', "\\"],
+)
+def test_passwords_sqlalchemy_accepts_are_redacted(separator: str) -> None:
+    """A generic URL splitter disagrees with SQLAlchemy on these characters,
+    and the disagreement used to leak the password (F-01)."""
+    password = f"prefix{separator}{SECRET}"
+    url = f"postgresql+psycopg://atlas:{password}@localhost/atlas"
+    # Guard: only meaningful while SQLAlchemy really does accept this form.
+    assert make_url(url).password == password
+
+    settings = Settings(_env_file=None, database_url=url)
+    client = TestClient(create_app(settings))
+    rendered = client.get("/info").text + repr(settings) + str(settings.safe_dump())
+    assert SECRET not in rendered
+
+
+@pytest.mark.parametrize("encoded", ["%40", "%23", "%2F", "%25"])
+def test_percent_encoded_passwords_are_redacted(encoded: str) -> None:
+    """SQLAlchemy decodes these before the driver sees them; whatever it
+    decodes to must still never be printed."""
+    url = f"postgresql+psycopg://atlas:prefix{encoded}{SECRET}@localhost/atlas"
+    redacted = redact_url(url)
+    assert SECRET not in redacted
+
+
+def test_ambiguous_authority_is_redacted_wholesale() -> None:
+    """Two '@' before the path: parsers disagree on where the password ends,
+    so the whole authority goes rather than guessing."""
+    url = f"postgresql+psycopg://atlas:prefix@{SECRET}@localhost/atlas"
+    redacted = redact_url(url)
+    assert SECRET not in redacted
+    assert redacted == "postgresql+psycopg://***"
+
+
+def test_username_and_host_survive_redaction() -> None:
+    """Fail-closed must not mean fail-useless for ordinary URLs."""
+    redacted = redact_url("postgresql+psycopg://atlas:pw@db.internal:5432/atlas")
+    assert redacted == "postgresql+psycopg://atlas:***@db.internal:5432/atlas"
+
+
+def test_short_password_does_not_collapse_the_whole_url() -> None:
+    """A one-character password must not match a letter of the driver name
+    and trigger the conservative fallback."""
+    assert redact_url("postgresql://u:p@host/db") == "postgresql://u:***@host/db"
+
+
+# --- F-02: credential formats that appear in real log lines --------------
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        f"password='{SECRET}'",
+        f'password="{SECRET}"',
+        f'password="two words {SECRET}"',
+        f"password='two words {SECRET}'",
+        f"Authorization: Bearer {SECRET}",
+        f"authorization={SECRET}",
+        f"Proxy-Authorization: Basic {SECRET}",
+        f"bearer {SECRET}",
+        f"api_key = {SECRET}",
+        f'{{"secret": "{SECRET}"}}',
+        f"token:{SECRET}",
+        f"access_key={SECRET}",
+    ],
+)
+def test_credential_formats_are_scrubbed_from_text(message: str) -> None:
+    assert SECRET not in scrub_text(message)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        f"password='{SECRET}'",
+        f"Authorization: Bearer {SECRET}",
+        f'password="two words {SECRET}"',
+    ],
+)
+def test_credential_formats_are_scrubbed_from_logs(
+    message: str, log_stream: io.StringIO
+) -> None:
+    get_logger("qa.final").warning(message)
+    assert SECRET not in log_stream.getvalue()
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        f"password='{SECRET}'",
+        f"Authorization: Bearer {SECRET}",
+        f'password="two words {SECRET}"',
+    ],
+)
+def test_credential_formats_are_scrubbed_from_exceptions(
+    message: str, log_stream: io.StringIO
+) -> None:
+    try:
+        raise RuntimeError(message)
+    except RuntimeError:
+        get_logger("qa.final").exception("operation_failed")
+    assert SECRET not in log_stream.getvalue()
+
+
+@pytest.mark.parametrize(
+    "message",
+    [f"password='{SECRET}'", f"Authorization: Bearer {SECRET}"],
+)
+def test_credential_formats_are_scrubbed_from_stdlib_logging(
+    message: str, log_stream: io.StringIO
+) -> None:
+    logging.getLogger("qa.thirdparty").warning(message)
+    assert SECRET not in log_stream.getvalue()
+
+
+def test_scrubbing_keeps_the_surrounding_message_readable() -> None:
+    scrubbed = scrub_text(f"connecting to broker with password='{SECRET}' after 3 retries")
+    assert "connecting to broker" in scrubbed
+    assert "after 3 retries" in scrubbed
+    assert SECRET not in scrubbed

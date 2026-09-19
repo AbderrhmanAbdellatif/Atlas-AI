@@ -1,9 +1,8 @@
-# QA Handoff — Atlas AI Phase 1 (remediation round 2)
+# QA Handoff — Atlas AI Phase 1 (remediation round 3)
 
 This document is the contract for the independent review. It states what is
-being handed over, what it claims to do, how to verify each claim, and — just
-as explicitly — what it does **not** claim. Its absence was itself a QA
-finding in round 1.
+being handed over, what it claims, how to verify each claim, and — just as
+explicitly — what it does **not** claim.
 
 ---
 
@@ -12,195 +11,276 @@ finding in round 1.
 | Field | Value |
 |---|---|
 | Milestone | Phase 1 — Foundation (v0.1.0) |
-| Previous review | commit `bce7e5bdb644eaed7423b39d0e6d6dfdc3acad7b` — **FAIL**, 39 passed / 11 failed, 10 defects |
-| This submission | branch `fix/phase1-qa-remediation`, commit SHA recorded in §8 |
-| Purpose | Remediate all 10 documented defects; **not** to start Phase 2 |
-| Out of scope | Phases 2–6, live trading (permanently out of scope), CI setup |
+| Round 1 review | `bce7e5b` — **FAIL**, 39 passed / 11 failed, 10 defects (QA-001…QA-010) |
+| Round 2 review | `da4533d` — **FAIL**, 127 passed / 7 failed, 4 defects (F-01…F-04) |
+| This submission | branch `fix/phase1-qa-remediation`, SHA in §8 |
+| Purpose | Resolve F-01…F-04 and produce a reproducible release candidate |
+| Out of scope | Phases 2–6, live trading (permanently), CI setup |
 
-Phase 1 delivers: environment-based configuration, a PostgreSQL research
-database with Alembic migrations, structured logging, health/readiness
-endpoints, a Docker image and Compose definition, and a test suite. It
-delivers no market data collection, no LLM, no simulation and no Telegram —
-those are Phases 2–6 and must not be treated as failed Phase 1 criteria.
+Phase 1 delivers configuration, the research database with migrations,
+structured logging, health/readiness endpoints, a Docker image and Compose
+definition, and a test suite. It delivers no market-data collection, no LLM,
+no simulation and no Telegram — those are Phases 2–6 and are not failed
+Phase 1 criteria.
 
-## 2. Acceptance criteria
+## 2. The four defects and how they were fixed
 
-The review should treat these as the pass conditions. Each is stated so it
-can be falsified.
+### F-01 — DSN redaction disagreed with SQLAlchemy's parser (High)
 
-### A. Defect remediation
+`urlsplit` treats `#` as a fragment and `/` as a path separator, so for
+`postgresql+psycopg://atlas:prefix#SECRET@localhost/atlas` it never saw the
+`@` and returned the URL untouched — while SQLAlchemy read the whole
+`prefix#SECRET` as the password and sent it to the driver.
+
+**Fix:** `app/redaction.py` now parses database URLs with
+`sqlalchemy.engine.make_url`, the same parser the driver uses, so whatever
+SQLAlchemy calls the password is what gets redacted. Three supporting rules:
+
+- **Ambiguous authority** (more than one `@` before the path) is redacted
+  wholesale to `scheme://***` instead of guessed at.
+- **Fail-closed check:** if the original password survives rendering in any
+  form, the result collapses to `scheme://***`.
+- **Never raises.** `redact_url` runs inside the `/info` handler and the
+  logging pipeline; while fixing this, a URL containing `[` was found to
+  raise `ValueError: Invalid IPv6 URL` inside the redactor and turn `/info`
+  into a 500. The query is now read from SQLAlchemy's parsed mapping, and
+  the whole function is wrapped so any unforeseen input degrades to
+  `scheme://***` rather than failing the request.
+
+Verified for `# / ? : & = % space [ ] ' " \` and for `%40 %23 %2F %25`.
+
+### F-02 — credential formats that the scrubber missed (High)
+
+Three real-world formats leaked: `password='value'` (single quotes),
+`Authorization: Bearer <token>` (redacted the scheme, kept the token), and
+`password="two words value"` (stopped at the first space).
+
+**Fix:** three ordered patterns in `scrub_text` —
+
+1. `_AUTH_FIELD`: an `Authorization`/`Proxy-Authorization` field's **entire**
+   value is the credential, consumed to the end of the line.
+2. `_AUTH_SCHEME`: `Bearer|Basic|Digest|ApiKey <token>` anywhere, even with
+   no field name in front.
+3. `_INLINE_SECRET`: quoted alternatives (`"…"`, `'…'`) are tried **before**
+   the bare one, so a quoted value is consumed whole, spaces included.
+
+Applied to log messages, exception text, tracebacks and stdlib records.
+
+### F-03 — cross-application database contamination (Medium)
+
+`get_engine` cached one module-level engine. The first application to start
+decided which database every later application in the process talked to: an
+app configured with an unopenable database returned `readiness=200` because
+it was checking the *other* app's database.
+
+**Fix:** `app/database/session.py` keys engines and session factories by the
+engine-affecting settings (`EngineKey`), not by process. Same settings still
+share one engine and one pool; different settings never do. `dispose_engine`
+takes optional settings so one application shutting down does not close a
+pool another application is still serving from, and the app lifespan passes
+its own settings. `get_db` moved to `app/api/dependencies.py` where it can
+resolve the request's application settings.
+
+### F-04 — the image's install command was invalid (High)
+
+`--require-hashes=false` is not valid syntax: `--require-hashes` is a flag.
+pip exited 2 before installing anything, so the image could never have
+built — and the round-2 test only grepped for the filename, which passed.
+
+**Fix:** the line is now `RUN pip install --no-cache-dir -r
+requirements.lock.txt`. The regression test **executes** pip with the
+Dockerfile's own arguments (`--dry-run --no-index`) instead of grepping, and
+a second test does the same for every pip line in the file.
+
+## 3. Acceptance criteria
+
+### A. Round-3 defects
 
 | # | Criterion | Verify with |
 |---|---|---|
-| A1 | No credential appears in `/info`, `safe_dump()`, `repr(Settings)` or `str(Settings)` — whether it sits in DSN userinfo **or** in a query parameter | `tests/unit/test_redaction.py`, QA `test_query_password_redacted_from_info` |
-| A2 | `/health/ready` returns 503 with a generic detail; no driver exception text, host, port or credential reaches the client | `tests/unit/test_qa_regressions.py::test_readiness_does_not_expose_dsn_details_to_the_client` |
-| A3 | Routes serve the `Settings` instance `create_app()` was given, with no monkeypatch or dependency override in the test | `test_routes_use_the_settings_passed_to_the_factory`, `test_two_apps_with_different_settings_do_not_interfere` |
-| A4 | No secret reaches a log line: nested in a dict, inside a list, inside an exception message, inside a traceback, or interpolated into the event string | `tests/unit/test_redaction.py` (QA-004 block) |
-| A5 | stdlib log records (uvicorn, SQLAlchemy, any library) render as the same JSON events, with the same redaction | `test_stdlib_records_are_rendered_as_json`, `test_stdlib_extra_fields_are_redacted` |
-| A6 | `alembic upgrade head --sql` succeeds with a URL-encoded password (`%40`, `%25`, `%23`), and a migration failure never echoes the DSN | `test_offline_migration_survives_percent_encoded_passwords`, `test_migration_failure_does_not_echo_the_dsn` |
-| A7 | `api_port` is rejected outside 1–65535; pool size, pool timeout, connect timeout and LLM timeout are bounded | `test_api_port_outside_the_valid_range_is_rejected`, `test_other_numeric_settings_are_bounded` |
-| A8 | An out-of-range `severity` is rejected by the application **and** by a database CHECK constraint that a non-ORM writer cannot bypass | `test_invalid_severity_is_rejected_by_the_application`, `test_database_rejects_invalid_severity_even_without_the_orm`, and on PostgreSQL `test_severity_check_constraint_is_enforced_by_the_server` |
-| A9 | A 500 response carries `x-request-id` (echoed when supplied) and the id in the body, with no internal detail | `test_error_responses_carry_a_request_id` |
-| A10 | The image installs from `requirements.lock.txt` and does not re-resolve the dependency tree | `test_dockerfile_installs_from_the_lock_file`, `test_lock_file_covers_the_declared_runtime_dependencies` |
+| F1 | Every password SQLAlchemy accepts is redacted from `/info`, `repr`, `safe_dump` | `tests/unit/test_redaction.py::test_passwords_sqlalchemy_accepts_are_redacted` (13 cases), `test_percent_encoded_passwords_are_redacted`, `test_ambiguous_authority_is_redacted_wholesale` |
+| F1b | Redaction never raises and never collapses a valid URL needlessly | `test_username_and_host_survive_redaction`, `test_short_password_does_not_collapse_the_whole_url` |
+| F2 | Quoted, whitespace-bearing and Bearer credentials are scrubbed from text, logs, exceptions and stdlib | `test_credential_formats_are_scrubbed_from_{text,logs,exceptions,stdlib_logging}` |
+| F3 | Each app checks and writes to its own database; disposing one does not break another | `test_each_app_checks_its_own_database`, `test_engines_are_keyed_by_configuration`, `test_writes_land_in_the_configured_database`, `test_disposing_one_app_leaves_the_other_usable` |
+| F4 | Every pip command in the Dockerfile is accepted by pip when executed | `test_dockerfile_lock_install_command_is_accepted_by_pip`, `test_every_dockerfile_pip_command_is_syntactically_valid` |
 
-### B. Safety invariants (unchanged from Phase 1, must not regress)
+### B. Earlier criteria (must not regress)
 
-| # | Criterion | Verify with |
-|---|---|---|
-| B1 | `DRY_RUN_ONLY=false` is rejected at startup — simulation-only cannot be switched off | QA `test_environment_cannot_disable_simulation` |
-| B2 | No exchange-account credential field exists in the configuration schema | grep `.env.example`, `app/config/settings.py`; `test_env_example_contains_no_real_secret` |
-| B3 | The API exposes exactly `/health`, `/health/ready`, `/info` — no order or trading route | QA `test_no_order_routes` |
-| B4 | Every published container port binds to `127.0.0.1`; the app runs as non-root | `tests/unit/test_deployment_config.py` |
-| B5 | `API_HOST` defaults to loopback (new in this round; the round-1 default was `0.0.0.0`) | `test_api_host_defaults_to_loopback` |
+A1–A10 and B1–B5 from the round-2 handoff are unchanged and still asserted;
+see §6 for the result table. C1–C4 (original tests, unmodified QA tests,
+ruff, migrations) likewise.
 
-### C. Regression baseline
+## 4. How Codex reproduces this
 
-| # | Criterion |
-|---|---|
-| C1 | All 35 original Phase 1 tests still pass, none weakened or deleted |
-| C2 | All 15 independent QA tests in `reports/qa_tests/test_independent.py` pass, **unmodified** — the file is byte-identical to the reviewer's |
-| C3 | `ruff check .` is clean on project source |
-| C4 | Migrations apply, `alembic check` reports no drift, and downgrade is reversible |
+Working directory: repository root. Environment: the existing `.venv`
+(Python 3.11.9); no installs or upgrades are required.
 
-## 3. How to run everything
+```powershell
+# 1. project suite (169 tests; 15 PostgreSQL tests skip without a server)
+& ".venv/Scripts/python.exe" -m pytest --cov=app --cov-report=term-missing
 
-Prerequisites: Python 3.11 or 3.12, and the repo's virtualenv.
+# 2. round-1 independent tests, unmodified
+& ".venv/Scripts/python.exe" -m pytest reports/qa_tests/test_independent.py
 
-```bash
-python -m venv .venv
-.venv/Scripts/python.exe -m pip install -e ".[dev]"
+# 3. round-2 edge tests, unmodified
+& ".venv/Scripts/python.exe" -m pytest reports/evidence/final/test_release_edges.py
 
-# C1 + A1..A10 regression tests (SQLite-backed; no server required)
-.venv/Scripts/python.exe -m pytest
+# 4. round-2 live HTTP/TCP tests, unmodified
+& ".venv/Scripts/python.exe" -m pytest reports/evidence/final/test_live_http.py
 
-# C2 — the reviewer's own tests, unmodified
-.venv/Scripts/python.exe -m pytest reports/qa_tests/test_independent.py
+# 5. integration (skips unless a disposable PostgreSQL is provided)
+& ".venv/Scripts/python.exe" -m pytest -m integration -rs
 
-# C3
-.venv/Scripts/python.exe -m ruff check .
+# 6. lint and dependency consistency
+& ".venv/Scripts/python.exe" -m ruff check .
+& ".venv/Scripts/python.exe" -m pip check
 
-# C4
-.venv/Scripts/python.exe -m alembic upgrade head    # needs DATABASE_URL
-.venv/Scripts/python.exe -m alembic check
-.venv/Scripts/python.exe -m alembic downgrade base
+# 7. F-04 directly: pip must accept the Dockerfile's own arguments
+& ".venv/Scripts/python.exe" -m pip install --no-cache-dir -r requirements.lock.txt --dry-run --no-index
 ```
 
-Integrity check for C2 — the independent test file must not have been edited.
-It was untracked in round 1 (reports/ was gitignored) and is added verbatim by
-this round's commit, so compare the content hash rather than the Git history:
+Integrity of the reviewer's own files — none were edited:
 
-```bash
-sha256sum reports/qa_tests/test_independent.py
-# expected: 93934131a3b8f534a869adf6b46ea980a351561a626e67dc22856944d1710122
-# 150 lines, 15 test functions
+```powershell
+Get-FileHash reports/qa_tests/test_independent.py -Algorithm SHA256
+# 93934131A3B8F534A869ADF6B46EA980A351561A626E67DC22856944D1710122
+git status --porcelain reports/qa_tests reports/evidence/final reports/QA_REPORT_FINAL.md
+# (no output = unchanged)
 ```
 
-### PostgreSQL / Docker verification (see §5 — NOT executed here)
+When PostgreSQL 16 is available (never a production database):
 
-```bash
+```powershell
 docker compose up -d postgres
 docker compose exec postgres createdb -U atlas atlas_test
-
-ATLAS_TEST_DATABASE_URL=postgresql+psycopg://atlas:<password>@127.0.0.1:5432/atlas_test \
-  .venv/Scripts/python.exe -m pytest -m integration
+$env:ATLAS_TEST_DATABASE_URL = "postgresql+psycopg://atlas:<pw>@127.0.0.1:5432/atlas_test"
+& ".venv/Scripts/python.exe" -m pytest -m integration
 
 docker compose up -d --build
 docker compose exec api alembic upgrade head
-curl -sf http://127.0.0.1:8000/health
-curl -s  http://127.0.0.1:8000/health/ready
-docker compose restart api && curl -sf http://127.0.0.1:8000/health   # recovery
+docker compose exec api pip check
+curl http://127.0.0.1:8000/health ; curl http://127.0.0.1:8000/health/ready
+docker compose restart api ; curl http://127.0.0.1:8000/health
 ```
 
-## 4. What changed since `bce7e5b`
+## 5. Files changed since `da4533d`
 
-| Area | Change |
+| File | Change |
 |---|---|
-| `app/redaction.py` (new) | Single redaction implementation: key-based (any depth), URL-based (userinfo + query params), pattern-based (free text and tracebacks) |
-| `app/observability.py` | Rebuilt on `ProcessorFormatter` so stdlib records share the pipeline; redaction now runs **after** exception rendering |
-| `app/config/settings.py` | Uses the shared redaction; bounded numeric fields; `api_host` defaults to loopback; new `database_connect_timeout_seconds` |
-| `app/api/dependencies.py` (new) | `settings_from_request` — one settings source, taken from `app.state` |
-| `app/api/routes/health.py` | Settings injected per app; readiness detail is generic |
-| `app/api/app.py` | 500 responses built in middleware and in the handler, both carrying the request id |
-| `app/database/models.py` | `severity` validator + CHECK constraint |
-| `app/database/migrations/versions/2a4f1c9b7d10_*.py` (new) | Adds the CHECK constraint, normalising existing rows first |
-| `app/database/migrations/env.py` | DSN bypasses ConfigParser interpolation; bounded connect timeout; failures do not echo the URL |
-| `app/database/session.py` | A `connect_timeout` in the DSN is no longer overridden |
-| `Dockerfile` | Installs from the lock file, then the project with `--no-deps`, then `pip check` |
-| `tests/` | +72 tests: `test_redaction.py`, `test_qa_regressions.py`, `test_deployment_config.py`, `tests/integration/test_postgres.py` |
-| `.gitignore` | QA report, independent tests and evidence are now tracked |
+| `app/redaction.py` | SQLAlchemy-based DSN parsing, ambiguous-authority rule, fail-closed guard, exception-proof wrapper, three credential-format patterns (F-01, F-02) |
+| `app/database/session.py` | Engines and session factories keyed by settings; per-settings `dispose_engine`; `active_engine_count` (F-03) |
+| `app/api/dependencies.py` | `get_db` moved here so a session follows the request's application |
+| `app/api/app.py` | Lifespan disposes only its own engine |
+| `app/database/__init__.py` | Exports updated |
+| `Dockerfile` | Valid pip invocation (F-04) |
+| `tests/unit/test_redaction.py` | +41 cases for F-01/F-02 |
+| `tests/unit/test_qa_regressions.py` | +6 cases for F-03/F-04 |
+| `tests/unit/test_config.py` | Expected redaction output updated: the username is kept, the password removed |
+| `tests/unit/test_api_health.py` | Uses `active_engine_count()` instead of the removed `_engine` global |
+| `tests/integration/test_postgres.py` | Pool-recovery test now kills the backend from a separate administrative engine and asserts a different backend PID afterwards — addressing the review's §8 note that the old form could pass without proving anything |
+| `docs/QA_HANDOFF.md` | This document |
 
-Two tests in the original suite were **adjusted, not weakened**, because the
-fixed behaviour changed their expectations:
+Three project tests changed expectations. None were weakened:
 
-- `test_unhandled_errors_do_not_leak_internals` — now also asserts the
-  request id is present (it previously asserted the body equalled exactly
-  `{"detail": ...}`, which the QA-009 fix intentionally extends).
-- `conftest.py::client` — monkeypatch and `dependency_overrides` **removed**.
-  That is a strengthening: the fixture no longer hides QA-003.
+- `test_redact_url[postgresql+psycopg://u:p@host:5432/db]` — expected output
+  is now `u:***@host:5432/db` instead of `***:***@host:5432/db`. The
+  username is not a credential; the password assertion is unchanged.
+- `test_engine_is_disposed_on_shutdown`, `test_dispose_engine_is_idempotent`
+  — assert `active_engine_count() == 0` instead of reading a module global
+  that no longer exists. Same property, public API.
 
-## 5. Explicitly not verified
+## 6. Results — actual output
 
-These are limitations, not passes. Treat any claim to the contrary as false.
+Environment: Windows-10-10.0.26200-SP0, Python 3.11.9, existing `.venv`.
+Evidence in `reports/evidence/final2/` (`.log`, `.xml`, `.exit` per suite).
 
-1. **Docker / Docker Compose: never executed.** Not installed on this
-   machine (`docker` absent from PATH, no Docker Desktop, no WSL
-   distribution). The Compose and Dockerfile changes are covered only by the
-   static checks in `tests/unit/test_deployment_config.py`, which cannot
-   prove the image builds or the stack starts.
-2. **PostgreSQL: never connected to.** No server, no `psql`. The 15
-   integration tests in `tests/integration/test_postgres.py` are written and
-   **collect** (round 1 collected zero), but they *skip* without a server.
-   JSONB, `timestamptz`, server-side CHECK enforcement and pool recovery
-   remain unproven on the real engine.
-3. **Python 3.12: not executed.** Local runs use 3.11.9; the image targets
-   3.12.
-4. **No CI.** The commands in §3 are run manually.
-5. **No real uvicorn/TCP test in this round.** The API is exercised through
-   `TestClient`. (A live-server smoke test was run in the original Phase 1
-   and is recorded in `docs/phase-1.md`.)
-6. **`/info` remains unauthenticated.** It is now loopback-bound by default
-   and carries no secrets, but it has no auth. Accepted for Phase 1;
-   must be revisited before any exposed deployment.
-7. **No CVE scan.** `pip check` proves resolvability, not the absence of
-   known vulnerabilities. The lock file pins versions but carries no hashes.
-8. **The audit table is append-only by convention**, not enforced by
-   database permissions.
+| Suite | Result | exit | Evidence |
+|---|---|---:|---|
+| Project test suite | **154 passed, 15 skipped** | 0 | `project.log` / `project.xml` |
+| Round-1 independent QA tests (unmodified) | **15 passed** | 0 | `independent.log` / `.xml` |
+| Round-2 edge tests (unmodified) | **7 passed** (was 0 of 7) | 0 | `edges.log` / `.xml` |
+| Round-2 live HTTP/TCP tests (unmodified) | **5 passed** | 0 | `live-http.log` / `.xml` |
+| PostgreSQL integration | **0 passed, 15 skipped** — BLOCKED, no server | 0 | `postgres.log` / `.xml` |
+| `ruff check .` | All checks passed! | 0 | `ruff.log` |
+| `pip check` | No broken requirements found. | 0 | `pip_check.log` |
+| Dockerfile pip command executed | accepted | 0 | `docker-pip-command.log` / `.exit` |
 
-## 6. Known open items not fixed in this round
+Counts: **181 executed, 181 passed, 0 failed, 15 blocked** (the 15
+PostgreSQL cases). Line coverage of `app/`: 93%.
 
-| Item | Why it is open |
+Round-2 defect status: F-01 fixed, F-02 fixed, F-03 fixed, F-04 fixed for
+pip syntax — the actual image build remains BLOCKED. A1–A10 and B1–B5 pass
+within the executed scope; A6/A8 remain SQLite-only and A10's build gate is
+BLOCKED.
+
+## 7. Infrastructure — BLOCKED, with specifics
+
+Probed and recorded in `reports/evidence/final2/docker-postgres-availability.json`:
+
+| Requirement | Status |
 |---|---|
-| CI pipeline (QA required action 5) | Needs a decision on the runner (GitHub Actions vs local); no CI is better than a CI that has never run |
-| Lock file hashes | `pip freeze` produces no hashes; moving to `pip-compile --generate-hashes` is a tooling change worth doing deliberately, not inside a remediation round |
-| Auth on `/info` | Phase 6 concern (deployment); mitigated by the loopback default |
-| Schema-version check in readiness | Readiness proves connectivity, not that migrations ran; flagged by QA §6 and queued for Phase 2 |
+| `docker`, `docker-compose`, `podman`, `nerdctl` | **not on PATH** |
+| `C:\Program Files\Docker\Docker\...`, `C:\ProgramData\DockerDesktop` | **do not exist** |
+| WSL distributions | **none installed** (WSL2 present, no distro) |
+| `psql`, `pg_ctl`, `initdb` | **not on PATH** |
+| `C:\Program Files\PostgreSQL` | **does not exist** |
+| `ATLAS_TEST_DATABASE_URL` | **not set** |
 
-## 7. Evidence
+**Exactly what is missing:** a container runtime (Docker Desktop, or a WSL2
+distribution with Docker Engine) and a PostgreSQL 16 server. Installing
+either needs administrator rights on this machine; neither was installed as
+part of this round.
 
-All under `reports/`, now tracked in Git:
+**Consequently not executed, and not claimed:** image build, `pip check`
+inside the image, Compose startup, container healthchecks, container
+restart/persistence, and all 15 PostgreSQL tests (JSONB, `timestamptz`,
+server-side CHECK, pool recovery, transaction isolation). No production or
+non-disposable database was touched; the integration fixtures refuse any URL
+that is not PostgreSQL and require an explicitly supplied disposable one.
 
-| Path | Contents |
+## 8. Commit
+
+| Field | Value |
 |---|---|
-| `reports/QA_REPORT.md`, `QA_REPORT.json` | Round-1 review, unmodified |
-| `reports/qa_tests/test_independent.py` | The reviewer's tests, unmodified |
-| `reports/evidence/` | Round-1 evidence, unmodified |
-| `reports/evidence/remediation/` | This round: JUnit XML, logs, coverage, environment, exit codes |
+| Branch | `fix/phase1-qa-remediation` (**not merged**) |
+| Parent | `da4533d2e5930e988074f50b4274df182bf3be4d` |
+| Review SHA | printed by `git log -1 --format=%H` on this branch; also stated in the reply that accompanied this handoff |
 
-## 8. Results of this round
+## 9. Remaining limitations
 
-| Suite | Round 1 | This round | Evidence |
-|---|---|---|---|
-| Original + new project tests | 35 passed | **107 passed, 15 skipped** (integration, no server) | `reports/evidence/remediation/original-pytest.{log,xml}` |
-| Independent QA tests | 4 passed, **11 failed** | **15 passed, 0 failed** | `reports/evidence/remediation/independent-pytest.{log,xml}` |
-| `ruff check .` | passed | passed | `reports/evidence/remediation/ruff.log` |
-| `pip check` | passed | passed | `reports/evidence/remediation/pip-check.log` |
-| Integration collection | **0 collected** | **15 collected**, 15 skipped (no server) | `reports/evidence/remediation/integration-collection.log` |
-| Line coverage of `app/` | 92.95% | **94%** | `reports/evidence/remediation/coverage.json` |
-| Docker / PostgreSQL execution | BLOCKED | **still BLOCKED** | `reports/evidence/remediation/environment.json` |
+Unchanged from round 2 unless noted. None of these are claimed as passes.
 
-**Commit SHA for review:** `7fe55548af58cd311c234e7829d9fb5a99d4616c`
-(branch `fix/phase1-qa-remediation`, parent `bce7e5bdb644eaed7423b39d0e6d6dfdc3acad7b`).
-The SHA is recorded here after the fact, so this line differs from the
-committed tree by design; verify with `git log -1 --format=%H`.
+1. **Docker: never executed.** No runtime available (§7).
+2. **PostgreSQL: never connected to.** 15 tests written and collected, all
+   skipped. JSONB, `timestamptz`, server-side CHECK and pool recovery remain
+   unproven on the real engine.
+3. **Python 3.12 / Linux: not executed.** Local runs are 3.11.9 on Windows;
+   the image targets 3.12-slim.
+4. **Lock file carries no hashes** and the base image is not digest-pinned,
+   so the build is version-reproducible but not bit-reproducible. Moving to
+   `pip-compile --generate-hashes` is queued, not done.
+5. **No CI.** The commands in §4 are run manually.
+6. **`/info` is unauthenticated.** Loopback by default, no secrets in the
+   payload, but no auth. Revisit before any exposed deployment.
+7. **No CVE scan.** `pip check` proves resolvability only.
+8. **Readiness proves connectivity, not schema version.** A database that is
+   reachable but un-migrated still reports ready. Queued for Phase 2.
+9. **The audit table is append-only by convention**, not by grants.
+10. **Redaction is heuristic for free text.** Key-name, URL and pattern rules
+    cover the formats tested here; a credential logged in an unrecognised
+    shape with no key name would still pass. Structured fields, not
+    interpolated strings, remain the right way to log a value.
 
-**This branch is not merged.** Independent verification comes first.
+## 10. Evidence layout
+
+| Path | Contents | Modified by this round? |
+|---|---|---|
+| `reports/QA_REPORT.md` / `.json` | Round-1 review | No |
+| `reports/QA_REPORT_FINAL.md` / `.json` | Round-2 review | No |
+| `reports/qa_tests/test_independent.py` | Round-1 tests (sha256 in §4) | No |
+| `reports/evidence/` | Round-1 evidence | No |
+| `reports/evidence/final/` | Round-2 evidence and tests | No |
+| `reports/evidence/remediation/` | Round-2 fix evidence | No |
+| `reports/evidence/final2/` | **This round's evidence** | New |
+
+**Not merged.** Independent verification comes first.

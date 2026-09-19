@@ -27,7 +27,9 @@ data/
 # Excluded: the frozen source snapshot the reviewer took, which duplicates
 # what Git already stores, and transient hook output.
 reports/submitted/
+reports/final_snapshot/
 reports/evidence/submitted.zip
+reports/evidence/final/source.zip
 reports/**/__pycache__/
 # ... but the QA run logs are evidence, not transient output, so they win
 # over the blanket *.log rule above.

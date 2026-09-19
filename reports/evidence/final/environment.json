@@ -1,0 +1,20 @@
+{
+  "platform": "Windows-10-10.0.26200-SP0",
+  "python": "3.11.9",
+  "packages": {
+    "pip": "26.2.1",
+    "pytest": "8.4.2",
+    "fastapi": "0.115.14",
+    "SQLAlchemy": "2.0.54",
+    "alembic": "1.20.0",
+    "structlog": "25.5.0",
+    "pydantic": "2.13.5",
+    "psycopg": "3.3.6",
+    "ruff": "0.16.8"
+  },
+  "docker": null,
+  "psql": null,
+  "postgres_test_url_present": false,
+  "telegram_enabled": false,
+  "telegram_configured": false
+}

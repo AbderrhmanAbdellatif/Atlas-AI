@@ -90,4 +90,4 @@ def test_openapi_schema_is_served(client: TestClient) -> None:
 def test_engine_is_disposed_on_shutdown(client: TestClient) -> None:
     """Exercised by the fixture teardown; assert the hook exists and is safe."""
     session_module.dispose_engine()
-    assert session_module._engine is None
+    assert session_module.active_engine_count() == 0

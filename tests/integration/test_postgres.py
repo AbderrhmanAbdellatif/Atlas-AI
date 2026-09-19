@@ -23,8 +23,9 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, create_engine, inspect, select, text
-from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.database.base import Base
 from app.database.models import EventSeverity, SystemEvent
@@ -236,18 +237,33 @@ def test_committed_rows_survive_engine_disposal(pg_schema: Engine) -> None:
 
 
 def test_pool_recovers_after_the_server_closes_a_connection(pg_schema: Engine) -> None:
-    """pool_pre_ping must replace a connection the server terminated."""
-    with pg_schema.connect() as connection:
-        backend_pid = connection.execute(text("SELECT pg_backend_pid()")).scalar_one()
+    """pool_pre_ping must replace a connection the server terminated.
 
-    with pg_schema.connect() as connection:
-        connection.execute(
-            text("SELECT pg_terminate_backend(:pid)"), {"pid": backend_pid}
-        )
+    The backend is killed from a *separate* administrative engine while the
+    pooled connection is still checked out. Issuing the kill from the same
+    engine risks the pool handing back the very connection being terminated,
+    which would make this test pass without proving anything - a limitation
+    the QA review flagged in the previous version of this test.
+    """
+    admin = create_engine(_database_url(), poolclass=NullPool)
+    try:
+        with pg_schema.connect() as pooled:
+            backend_pid = pooled.execute(text("SELECT pg_backend_pid()")).scalar_one()
 
-    # A fresh checkout must succeed despite the terminated backend.
+            with admin.connect() as administrative:
+                administrative.execute(
+                    text("SELECT pg_terminate_backend(:pid)"), {"pid": backend_pid}
+                )
+                administrative.commit()
+    except OperationalError:
+        pass  # the checked-out connection dies with the backend; expected
+
+    # A fresh checkout must succeed, on a different backend.
     with pg_schema.connect() as connection:
+        new_pid = connection.execute(text("SELECT pg_backend_pid()")).scalar_one()
         assert connection.execute(text("SELECT 1")).scalar_one() == 1
+        assert new_pid != backend_pid, "the terminated backend must not be reused"
+    admin.dispose()
 
 
 def test_uncommitted_work_is_invisible_to_other_sessions(pg_schema: Engine) -> None:

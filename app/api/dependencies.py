@@ -10,9 +10,13 @@ monkeypatching the module-level accessor.
 
 from __future__ import annotations
 
-from fastapi import Request
+from collections.abc import Iterator
+
+from fastapi import Depends, Request
+from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
+from app.database.session import session_scope
 
 
 def settings_from_request(request: Request) -> Settings:
@@ -21,3 +25,13 @@ def settings_from_request(request: Request) -> Settings:
     if settings is None:  # pragma: no cover - only if create_app is bypassed
         return get_settings()
     return settings
+
+
+def get_db(settings: Settings = Depends(settings_from_request)) -> Iterator[Session]:
+    """Request-scoped session on the database *this* application configures.
+
+    Previously a process-global session factory, which meant a second
+    application in the same process wrote to the first one's database (F-03).
+    """
+    with session_scope(settings) as session:
+        yield session

@@ -1,8 +1,15 @@
 """Engine/session management for the research database.
 
-The engine is created lazily so that importing the app (e.g. in unit tests)
-never opens a socket. ``dispose_engine`` is called on shutdown so the pool is
-released cleanly.
+Engines are created lazily - importing the app (e.g. in unit tests) never
+opens a socket - and are **keyed by the configuration that produced them**.
+
+That keying is the whole point. A single process-wide engine meant the first
+application to start decided which database every later application talked
+to: a second app configured with a different DSN silently inherited the
+first one's connection, and its readiness probe reported the *other*
+database's health (F-03). Connection pooling is still shared where it should
+be - two applications with identical settings reuse one engine and one pool -
+but never where the settings differ.
 """
 
 from __future__ import annotations
@@ -15,11 +22,26 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings, get_settings
 from app.observability import get_logger
+from app.redaction import redact_url
 
 logger = get_logger(__name__)
 
-_engine: Engine | None = None
-_session_factory: sessionmaker[Session] | None = None
+# Keyed by the engine-affecting settings, not just the URL: two apps pointing
+# at the same database with different pool sizes are different engines.
+EngineKey = tuple[str, bool, int, int, int]
+
+_engines: dict[EngineKey, Engine] = {}
+_session_factories: dict[EngineKey, sessionmaker[Session]] = {}
+
+
+def _engine_key(settings: Settings) -> EngineKey:
+    return (
+        settings.database_url,
+        settings.database_echo,
+        settings.database_pool_size,
+        settings.database_pool_timeout_seconds,
+        settings.database_connect_timeout_seconds,
+    )
 
 
 def _engine_kwargs(settings: Settings) -> dict[str, object]:
@@ -41,22 +63,32 @@ def _engine_kwargs(settings: Settings) -> dict[str, object]:
 
 
 def get_engine(settings: Settings | None = None) -> Engine:
-    """Return the process-wide engine, creating it on first use."""
-    global _engine
-    if _engine is None:
-        settings = settings or get_settings()
-        _engine = create_engine(settings.database_url, **_engine_kwargs(settings))
-        logger.info("database_engine_created", dialect=_engine.dialect.name)
-    return _engine
+    """Return the engine for these settings, creating it on first use."""
+    settings = settings or get_settings()
+    key = _engine_key(settings)
+    engine = _engines.get(key)
+    if engine is None:
+        engine = create_engine(settings.database_url, **_engine_kwargs(settings))
+        _engines[key] = engine
+        logger.info(
+            "database_engine_created",
+            dialect=engine.dialect.name,
+            target=redact_url(settings.database_url),
+        )
+    return engine
 
 
 def get_session_factory(settings: Settings | None = None) -> sessionmaker[Session]:
-    global _session_factory
-    if _session_factory is None:
-        _session_factory = sessionmaker(
+    """Return the session factory bound to these settings' engine."""
+    settings = settings or get_settings()
+    key = _engine_key(settings)
+    factory = _session_factories.get(key)
+    if factory is None:
+        factory = sessionmaker(
             bind=get_engine(settings), autoflush=False, expire_on_commit=False
         )
-    return _session_factory
+        _session_factories[key] = factory
+    return factory
 
 
 @contextmanager
@@ -73,14 +105,8 @@ def session_scope(settings: Settings | None = None) -> Iterator[Session]:
         session.close()
 
 
-def get_db() -> Iterator[Session]:
-    """FastAPI dependency yielding a request-scoped session."""
-    with session_scope() as session:
-        yield session
-
-
 def check_database_connection(settings: Settings | None = None) -> tuple[bool, str | None]:
-    """Cheap liveness probe. Returns (ok, error_message)."""
+    """Cheap liveness probe for one configuration. Returns (ok, error)."""
     try:
         with get_engine(settings).connect() as connection:
             connection.execute(text("SELECT 1"))
@@ -90,11 +116,31 @@ def check_database_connection(settings: Settings | None = None) -> tuple[bool, s
         return False, f"{type(exc).__name__}: {exc}"
 
 
-def dispose_engine() -> None:
-    """Release pooled connections (graceful shutdown / test teardown)."""
-    global _engine, _session_factory
-    if _engine is not None:
-        _engine.dispose()
-        logger.info("database_engine_disposed")
-    _engine = None
-    _session_factory = None
+def dispose_engine(settings: Settings | None = None) -> None:
+    """Release pooled connections.
+
+    With ``settings``, only that configuration's engine is disposed - an
+    application shutting down must not close the pool another application in
+    the same process is still using. Without, every engine is disposed
+    (process shutdown, test teardown).
+    """
+    if settings is not None:
+        key = _engine_key(settings)
+        engine = _engines.pop(key, None)
+        _session_factories.pop(key, None)
+        if engine is not None:
+            engine.dispose()
+            logger.info("database_engine_disposed", target=redact_url(settings.database_url))
+        return
+
+    for engine in list(_engines.values()):
+        engine.dispose()
+    if _engines:
+        logger.info("database_engine_disposed", engines=len(_engines))
+    _engines.clear()
+    _session_factories.clear()
+
+
+def active_engine_count() -> int:
+    """Number of live engines. Used by tests to assert isolation."""
+    return len(_engines)

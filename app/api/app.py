@@ -41,7 +41,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        dispose_engine()
+        # Only this application's engine: another app in the same process may
+        # still be serving from its own pool (F-03).
+        dispose_engine(settings)
         logger.info("application_stopped")
 
 

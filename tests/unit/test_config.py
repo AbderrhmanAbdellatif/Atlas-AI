@@ -76,7 +76,9 @@ def test_dry_run_only_cannot_be_disabled() -> None:
 @pytest.mark.parametrize(
     ("url", "expected"),
     [
-        ("postgresql+psycopg://u:p@host:5432/db", "postgresql+psycopg://***:***@host:5432/db"),
+        # The username is not a credential and is kept: it makes a support
+        # ticket actionable. Only the password is removed.
+        ("postgresql+psycopg://u:p@host:5432/db", "postgresql+psycopg://u:***@host:5432/db"),
         ("sqlite+pysqlite:///./local.sqlite3", "sqlite+pysqlite:///./local.sqlite3"),
         ("not-a-url", "not-a-url"),
     ],

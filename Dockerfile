@@ -21,7 +21,11 @@ RUN apt-get update \
 # same image as today (QA-010). Copied first: this layer is cached until the
 # lock file itself changes.
 COPY requirements.lock.txt ./
-RUN pip install --no-cache-dir --require-hashes=false -r requirements.lock.txt
+# --require-hashes is a flag, not a key=value option: the previous form made
+# pip exit 2 before installing anything, so the image never built (F-04).
+# The lock file carries no hashes today, so hash checking stays off and that
+# limitation is recorded in docs/QA_HANDOFF.md rather than papered over.
+RUN pip install --no-cache-dir -r requirements.lock.txt
 
 COPY pyproject.toml ./
 COPY app ./app
