@@ -108,5 +108,3 @@ ruff check .
   `timestamptz`) is covered by design but not yet executed.
 - Python 3.12 is specified as the target; the local environment has 3.11.9.
   The code is compatible with both, the Docker image uses 3.12.
-- `aibot/` and `main.py` are the pre-Atlas CCXT smoke-test scaffold. They are
-  superseded by `app/` and will be folded into `app/collectors/` in Phase 2.

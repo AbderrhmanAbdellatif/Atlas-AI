@@ -112,8 +112,10 @@ Deviations from the brief's suggested layout, and why:
    Compose file binds all ports to `127.0.0.1` only.
 5. **No CI pipeline yet.** The checks exist (`scripts/dev.sh check`) but
    nothing runs them automatically.
-6. **The legacy CCXT scaffold** (`aibot/`, `main.py`) is still present and
-   unused by `app/`. It will be folded into `app/collectors/` in Phase 2.
+6. The pre-Atlas CCXT scaffold (`aibot/`, `main.py`, the old
+   `requirements.txt`) was removed in this phase; it remains in git history
+   (commit `c3993c2`) and its exchange/OHLCV logic is the starting point for
+   `app/collectors/` in Phase 2.
 
 ## 6. Next step
 
