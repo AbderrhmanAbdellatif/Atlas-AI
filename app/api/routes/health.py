@@ -67,10 +67,11 @@ def readiness(
 ) -> ReadinessResponse:
     components: dict[str, ComponentHealth] = {}
 
-    db_ok, db_error = check_database_connection(settings)
+    db_ok, db_error_code = check_database_connection(settings)
     if not db_ok:
-        # Diagnosable internally, opaque externally.
-        logger.warning("readiness_database_unavailable", error=db_error)
+        # Diagnosable internally, opaque externally. The code is a fixed
+        # enum value, so logging it cannot leak configuration.
+        logger.warning("readiness_database_unavailable", error_code=db_error_code)
     components["database"] = ComponentHealth(
         status="ok" if db_ok else "error", detail=None if db_ok else _UNAVAILABLE_DETAIL
     )

@@ -21,8 +21,9 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings, get_settings
+from app.errors import classify_database_error, error_context
 from app.observability import get_logger
-from app.redaction import redact_url
+from app.redaction import safe_url_summary
 
 logger = get_logger(__name__)
 
@@ -70,11 +71,7 @@ def get_engine(settings: Settings | None = None) -> Engine:
     if engine is None:
         engine = create_engine(settings.database_url, **_engine_kwargs(settings))
         _engines[key] = engine
-        logger.info(
-            "database_engine_created",
-            dialect=engine.dialect.name,
-            target=redact_url(settings.database_url),
-        )
+        logger.info("database_engine_created", **safe_url_summary(settings.database_url))
     return engine
 
 
@@ -106,14 +103,22 @@ def session_scope(settings: Settings | None = None) -> Iterator[Session]:
 
 
 def check_database_connection(settings: Settings | None = None) -> tuple[bool, str | None]:
-    """Cheap liveness probe for one configuration. Returns (ok, error)."""
+    """Cheap liveness probe for one configuration.
+
+    Returns ``(ok, error_code)``. The second element is a stable
+    :class:`~app.errors.ErrorCode`, never the driver's exception message: a
+    psycopg or SQLAlchemy message embeds the full DSN, so returning it made
+    this function a credential source that downstream redaction then had to
+    clean up (R-01 root cause).
+    """
     try:
         with get_engine(settings).connect() as connection:
             connection.execute(text("SELECT 1"))
         return True, None
     except Exception as exc:  # noqa: BLE001 - health check must never raise
-        logger.warning("database_health_check_failed", error=type(exc).__name__)
-        return False, f"{type(exc).__name__}: {exc}"
+        code = classify_database_error(exc)
+        logger.warning("database_health_check_failed", **error_context(exc, code))
+        return False, str(code)
 
 
 def dispose_engine(settings: Settings | None = None) -> None:
@@ -130,7 +135,7 @@ def dispose_engine(settings: Settings | None = None) -> None:
         _session_factories.pop(key, None)
         if engine is not None:
             engine.dispose()
-            logger.info("database_engine_disposed", target=redact_url(settings.database_url))
+            logger.info("database_engine_disposed", **safe_url_summary(settings.database_url))
         return
 
     for engine in list(_engines.values()):

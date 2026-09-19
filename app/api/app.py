@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from app.api.routes import health
 from app.config import Settings, get_settings
 from app.database.session import check_database_connection, dispose_engine
+from app.errors import ErrorCode, error_context
 from app.observability import configure_logging, get_logger
 
 logger = get_logger(__name__)
@@ -32,11 +33,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         dry_run_only=settings.dry_run_only,
     )
 
-    db_ok, db_error = check_database_connection(settings)
+    db_ok, db_error_code = check_database_connection(settings)
     if db_ok:
         logger.info("database_reachable")
     else:
-        logger.warning("database_unreachable_at_startup", error=db_error)
+        logger.warning("database_unreachable_at_startup", error_code=db_error_code)
 
     try:
         yield
@@ -100,7 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         """Never leak internals (paths, SQL, credentials) to a client."""
         request_id = getattr(request.state, "request_id", None)
-        logger.error("unhandled_exception", error_type=type(exc).__name__)
+        logger.error("unhandled_exception", **error_context(exc, ErrorCode.INTERNAL_ERROR))
         content: dict[str, str] = {"detail": "Internal server error"}
         headers: dict[str, str] = {}
         if request_id:

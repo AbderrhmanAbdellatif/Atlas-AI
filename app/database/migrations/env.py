@@ -18,7 +18,12 @@ from app.database.base import Base
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # disable_existing_loggers defaults to True, which silences every logger
+    # already created in the process - including the whole application's.
+    # A deploy that runs migrations and then serves in one process would lose
+    # all of its logging, and therefore its audit trail, without any error.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
+
 
 def _database_url() -> str:
     """The URL these migrations run against.

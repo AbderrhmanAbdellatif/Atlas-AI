@@ -28,8 +28,10 @@ data/
 # what Git already stores, and transient hook output.
 reports/submitted/
 reports/final_snapshot/
+reports/release_snapshot/
 reports/evidence/submitted.zip
 reports/evidence/final/source.zip
+reports/evidence/release/source.zip
 reports/**/__pycache__/
 # ... but the QA run logs are evidence, not transient output, so they win
 # over the blanket *.log rule above.

@@ -9,6 +9,7 @@ installs pinned dependencies.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -83,3 +84,86 @@ def test_env_example_contains_no_real_secret() -> None:
         if line.startswith(("LLM_API_KEY", "TELEGRAM_BOT_TOKEN")):
             assert line.split("=", 1)[1].strip() == "", f"{line} looks like a real value"
     assert "EXCHANGE_API_KEY" not in content, "no trading credential belongs in this project"
+
+
+# --- CI workflow ----------------------------------------------------------
+#
+# The workflow exists to run the gates that are blocked locally. It has never
+# been executed, so these checks only assert that it is well-formed and that
+# it cannot silently pass on a skip. They are not evidence that CI works.
+
+WORKFLOW = PROJECT_ROOT / ".github" / "workflows" / "ci.yml"
+
+
+@pytest.fixture(scope="module")
+def workflow() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def test_workflow_is_valid_yaml_with_the_required_jobs(workflow: dict) -> None:
+    assert {"tests", "postgres", "docker"} <= set(workflow["jobs"])
+
+
+def test_workflow_runs_the_untouched_independent_qa_suites(workflow: dict) -> None:
+    commands = " ".join(
+        str(step.get("run", "")) for step in workflow["jobs"]["tests"]["steps"]
+    )
+    for suite in [
+        "reports/qa_tests/test_independent.py",
+        "reports/evidence/final/test_release_edges.py",
+        "reports/evidence/release/test_additional_edges.py",
+        "reports/evidence/release/test_live_http.py",
+    ]:
+        assert suite in commands, f"CI does not re-run {suite}"
+
+
+def test_postgres_job_uses_a_disposable_service_container(workflow: dict) -> None:
+    job = workflow["jobs"]["postgres"]
+    assert job["services"]["postgres"]["image"].startswith("postgres:16")
+    urls = " ".join(
+        str(step.get("env", {}).get("ATLAS_TEST_DATABASE_URL", ""))
+        for step in job["steps"]
+    )
+    assert "127.0.0.1:5432" in urls, "must target the job's own service, never a remote host"
+
+
+def test_postgres_job_refuses_to_pass_on_skips(workflow: dict) -> None:
+    """A skipped integration suite must fail the job, not pass it."""
+    steps = " ".join(str(step.get("run", "")) for step in workflow["jobs"]["postgres"]["steps"])
+    assert "integration tests did not execute" in steps
+
+
+def test_docker_job_verifies_build_health_restart_and_persistence(workflow: dict) -> None:
+    steps = workflow["jobs"]["docker"]["steps"]
+    names = " ".join(str(step.get("name", "")).lower() for step in steps)
+    commands = " ".join(str(step.get("run", "")) for step in steps)
+    for expected in ["build", "health", "restart", "persist"]:
+        assert expected in names, f"the docker job does not cover: {expected}"
+    assert "docker build" in commands
+    assert "docker compose up -d" in commands
+    assert "pip check" in commands
+    assert "docker compose down -v" in commands, "the job must clean up after itself"
+
+
+def test_docker_job_asserts_no_credential_leaks_into_container_output(workflow: dict) -> None:
+    commands = " ".join(str(step.get("run", "")) for step in workflow["jobs"]["docker"]["steps"])
+    assert "grep -q \"ci_only_not_a_real_secret\" stack.log" in commands
+    assert "info.json" in commands
+
+
+def test_workflow_never_references_a_production_database() -> None:
+    """Every database URL in CI must point at a host the job itself starts.
+
+    Checks the URLs, not prose: the word "production" legitimately appears in
+    a comment stating that no production database is reachable.
+    """
+    raw = WORKFLOW.read_text(encoding="utf-8")
+    urls = re.findall(r"postgresql(?:\+\w+)?://[^\s\"']+", raw)
+    assert urls, "the workflow should exercise a database"
+    for url in urls:
+        host = url.split("@", 1)[1].split("/", 1)[0]
+        assert host.startswith(("127.0.0.1", "localhost", "postgres:")), (
+            f"CI database URL points outside the job's own services: {host}"
+        )
+    for forbidden in ["rds.amazonaws", "supabase", "neon.tech", "azure.com", "render.com"]:
+        assert forbidden not in raw.lower(), forbidden

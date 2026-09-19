@@ -24,6 +24,8 @@ with confidence, it is redacted more aggressively rather than passed through.
 
 from __future__ import annotations
 
+import ast
+import json
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -72,9 +74,14 @@ _AUTH_SCHEME = re.compile(r"(?i)\b(bearer|basic|digest|apikey)(\s+)([^\s,;\"'}\]
 # The quoted alternatives come first so a quoted value is consumed whole,
 # spaces included - matching the bare alternative first would stop at the
 # first space and leave the rest of the secret in the clear.
+# Quoted alternatives understand backslash escapes: `"prefix\"SECRET"` is
+# one value, not a value ending at the escaped quote. Getting this wrong is
+# what leaked a secret through json.dumps output (R-01).
+_QUOTED_VALUE = r"\"((?:[^\"\\]|\\.)*)\"|'((?:[^'\\]|\\.)*)'"
+
 _INLINE_SECRET = re.compile(
-    rf"(?i)(\"?{_SECRET_WORD}\"?)(\s*[:=]\s*)"
-    r"(?:\"([^\"]*)\"|'([^']*)'|([^\s,;&\"'}\)\]]+))"
+    rf"(?i)([\"']?{_SECRET_WORD}[\"']?)(\s*[:=]\s*)"
+    rf"(?:{_QUOTED_VALUE}|([^\s,;&\"'}}\)\]]+))"
 )
 
 # userinfo inside any URL that appears in free text.
@@ -182,6 +189,29 @@ def _redact_database_url(url: str) -> str | None:
     return result
 
 
+def safe_url_summary(url: str) -> dict[str, object]:
+    """Allow-listed, non-sensitive facts about a connection URL.
+
+    Preferred over ``redact_url`` for log fields: the result is *built from*
+    the harmless components rather than derived by removing the harmful ones,
+    so a parser change cannot turn it into a leak. Nothing here can contain
+    a password, because the password is never read.
+    """
+    summary: dict[str, object] = {"dialect": None, "host": None, "port": None, "database": None}
+    try:
+        parsed = make_url(url)
+    except Exception:  # noqa: BLE001 - diagnostics must never raise
+        if isinstance(url, str) and "://" in url:
+            summary["dialect"] = url.split("://", 1)[0]
+        return summary
+
+    summary["dialect"] = parsed.drivername
+    summary["host"] = parsed.host
+    summary["port"] = parsed.port
+    summary["database"] = parsed.database
+    return summary
+
+
 def redact_url(url: str) -> str:
     """Redact userinfo and credential query parameters in a URL.
 
@@ -234,19 +264,174 @@ def _inline_replacement(match: re.Match[str]) -> str:
     return f"{key}{separator}{REDACTED}"
 
 
-def scrub_text(text: str) -> str:
-    """Remove credential-looking substrings from free-form text.
+SUPPRESSED = "<suppressed: unsafe text>"
 
-    Applied to exception messages, tracebacks and log messages, where a
-    secret can appear with no key name attached to it.
+# A credential key name followed by a separator, used only to *detect*
+# whether a string still carries something credential-shaped. Detection is
+# deliberately broader than replacement: a false positive costs a suppressed
+# log field, a false negative costs a leaked secret.
+_CREDENTIAL_MARKER = re.compile(rf"(?i)[\"']?\b{_SECRET_WORD}\b[\"']?\s*[:=]")
+
+_URL_SCHEME = re.compile(r"[a-zA-Z][a-zA-Z0-9+.\-]*://")
+_HOST_AFTER_AT = re.compile(r"[A-Za-z0-9._\-\[\]]+(:\d+)?([/?#]|$|[\s,;\"')\]}])")
+
+
+def _redact_embedded_urls(text: str) -> str:
+    """Redact userinfo in URLs embedded in a sentence.
+
+    This is a small parser, not a pattern: for each ``scheme://`` it takes
+    the **last** ``@`` that is followed by something host-shaped, and treats
+    everything between as userinfo. That is what makes a password containing
+    a space, a ``#`` or a ``/`` fall inside the redacted span - the cases the
+    previous regex ended early on.
+    """
+    result: list[str] = []
+    cursor = 0
+    for scheme_match in _URL_SCHEME.finditer(text):
+        if scheme_match.start() < cursor:
+            continue
+        authority_start = scheme_match.end()
+        rest = text[authority_start:]
+
+        last_at: int | None = None
+        for at_match in re.finditer("@", rest):
+            if _HOST_AFTER_AT.match(rest[at_match.end() :]):
+                last_at = at_match.start()
+        if last_at is None:
+            continue
+
+        userinfo = rest[:last_at]
+        if not userinfo or userinfo == REDACTED:
+            continue
+        user, separator, password = userinfo.partition(":")
+        replacement = f"{user}:{REDACTED}" if separator else REDACTED
+
+        result.append(text[cursor:authority_start])
+        result.append(replacement)
+        cursor = authority_start + last_at
+
+    result.append(text[cursor:])
+    return "".join(result)
+
+
+def _redact_serialized_structure(text: str) -> str | None:
+    """Re-serialise a JSON document or Python literal with values redacted.
+
+    ``json.dumps({"password": 'a"b'})`` and ``repr({'password': 'x'})`` are
+    *parseable*, so they are parsed and redacted structurally instead of
+    being pattern-matched. That removes the entire class of quoting and
+    escaping bugs: the parser, not a regex, decides where a value ends.
+    Returns None when the text is not such a document.
+    """
+    stripped = text.strip()
+    if not stripped or stripped[0] not in "{[":
+        return None
+
+    try:
+        parsed = json.loads(stripped)
+    except (ValueError, TypeError):
+        try:
+            parsed = ast.literal_eval(stripped)
+        except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+            return None
+        try:
+            return repr(redact_value(parsed))
+        except Exception:  # noqa: BLE001 - fail closed
+            return SUPPRESSED
+
+    try:
+        return json.dumps(redact_value(parsed))
+    except (TypeError, ValueError):
+        return SUPPRESSED
+
+
+def _is_fully_redacted_value(tail: str) -> bool:
+    """True when the text after a credential key is exactly the marker.
+
+    The check requires a proper terminator after the marker. A partially
+    replaced value such as ``"***"SECRET"`` starts with the marker but is not
+    the whole value, and must not be treated as safe.
+    """
+    for form in (f'"{REDACTED}"', f"'{REDACTED}'", REDACTED):
+        if not tail.startswith(form):
+            continue
+        remainder = tail[len(form) :]
+        if not remainder or remainder[0] in ",;}])\n\r\t &":
+            return True
+    return False
+
+
+def contains_credential_marker(text: str) -> bool:
+    """True when the text still looks like it carries a live credential.
+
+    Used as the final gate, after every redaction layer has run. It checks
+    for two shapes: a credential key whose value is not the redaction
+    marker, and URL userinfo with a password that is not the marker.
+    """
+    if not isinstance(text, str) or not text:
+        return False
+
+    for marker in _CREDENTIAL_MARKER.finditer(text):
+        tail = text[marker.end() :].lstrip()
+        if not tail:
+            continue
+        if _is_fully_redacted_value(tail):
+            continue
+        return True
+
+    for scheme_match in _URL_SCHEME.finditer(text):
+        rest = text[scheme_match.end() :]
+        for at_match in re.finditer("@", rest):
+            if not _HOST_AFTER_AT.match(rest[at_match.end() :]):
+                continue
+            userinfo = rest[: at_match.start()]
+            _, separator, password = userinfo.partition(":")
+            if separator and password != REDACTED:
+                return True
+    return False
+
+
+def sanitize_text(text: str, *, suppress_if_unsafe: bool = True) -> str:
+    """Make free-form text safe to emit, in four layers.
+
+    1. **Structural** - a JSON document or Python literal is parsed and
+       re-serialised with its values redacted. The parser decides where a
+       value ends, so quoting and escaping cannot be got wrong.
+    2. **URL parsing** - userinfo in embedded URLs is located by scanning for
+       the last host-anchored ``@``, which tolerates any password character.
+    3. **Patterns** - a defensive layer for third-party text that fits
+       neither of the above.
+    4. **Gate** - if anything credential-shaped survives, the whole string is
+       replaced by ``SUPPRESSED``. A suppressed log field costs diagnostics;
+       a surviving fragment costs a secret. This is the deliberate trade-off
+       the release review asked for.
+
+    Layers 1-3 are best-effort; layer 4 is the boundary. Even so, this is
+    not a guarantee for *arbitrary* text: a bare secret carrying no key
+    name, no URL and no recognisable structure is indistinguishable from
+    ordinary data and will pass. Credentials must not be interpolated into
+    messages in the first place - see app/observability.py.
     """
     if not isinstance(text, str) or not text:
         return text
-    scrubbed = _URL_USERINFO.sub(rf"\1{REDACTED}:{REDACTED}@", text)
-    scrubbed = _AUTH_FIELD.sub(rf"\1\2{REDACTED}", scrubbed)
-    scrubbed = _AUTH_SCHEME.sub(rf"\1\2{REDACTED}", scrubbed)
-    scrubbed = _INLINE_SECRET.sub(_inline_replacement, scrubbed)
-    return scrubbed
+
+    structural = _redact_serialized_structure(text)
+    if structural is not None:
+        text = structural
+
+    text = _redact_embedded_urls(text)
+    text = _AUTH_FIELD.sub(rf"\1\2{REDACTED}", text)
+    text = _AUTH_SCHEME.sub(rf"\1\2{REDACTED}", text)
+    text = _INLINE_SECRET.sub(_inline_replacement, text)
+
+    if suppress_if_unsafe and contains_credential_marker(text):
+        return SUPPRESSED
+    return text
+
+
+def scrub_text(text: str) -> str:
+    """Backwards-compatible alias for :func:`sanitize_text`."""
+    return sanitize_text(text)
 
 
 def redact_value(value: Any, *, _depth: int = 0) -> Any:
