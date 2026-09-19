@@ -10,8 +10,10 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.redaction import REDACTED, is_sensitive_key, redact_url
 
 Environment = Literal["development", "test", "production"]
 LogFormat = Literal["json", "console"]
@@ -39,22 +41,29 @@ class Settings(BaseSettings):
     log_format: LogFormat = "json"
 
     # --- api -------------------------------------------------------------
-    api_host: str = "0.0.0.0"  # noqa: S104 - bound inside the container network
-    api_port: int = 8000
+    # Loopback by default: a development run must not expose an unauthenticated
+    # /info on every interface. The container sets API_HOST=0.0.0.0 explicitly,
+    # where the published port is itself bound to 127.0.0.1 by compose.
+    api_host: str = "127.0.0.1"
+    api_port: int = Field(default=8000, ge=1, le=65535)
 
     # --- database --------------------------------------------------------
     # Research database only. The Freqtrade simulator keeps its own separate
     # database (see docs/architecture.md) and is never mixed into this one.
     database_url: str = "postgresql+psycopg://atlas:atlas@localhost:5432/atlas"
     database_echo: bool = False
-    database_pool_size: int = 5
-    database_pool_timeout_seconds: int = 30
+    database_pool_size: int = Field(default=5, ge=1, le=100)
+    database_pool_timeout_seconds: int = Field(default=30, ge=1, le=600)
+    # How long a single connection attempt may take before it is reported as
+    # a failure. Bounded so a dead database degrades readiness quickly instead
+    # of holding the probe open.
+    database_connect_timeout_seconds: int = Field(default=10, ge=1, le=120)
 
     # --- llm provider (adapter is added in Phase 4) ----------------------
     llm_provider: str = "disabled"
     llm_model: str = ""
     llm_api_key: SecretStr | None = None
-    llm_request_timeout_seconds: int = 60
+    llm_request_timeout_seconds: int = Field(default=60, ge=1, le=3600)
 
     # --- telegram (implemented in Phase 6; disabled mode must stay usable)
     telegram_enabled: bool = False
@@ -75,13 +84,6 @@ class Settings(BaseSettings):
             raise ValueError(f"log_level must be one of {sorted(allowed)}, got {value!r}")
         return normalized
 
-    @field_validator("api_port", "database_pool_size", "database_pool_timeout_seconds")
-    @classmethod
-    def _validate_positive(cls, value: int) -> int:
-        if value <= 0:
-            raise ValueError("must be a positive integer")
-        return value
-
     def __repr_args__(self) -> list[tuple[str, object]]:  # type: ignore[override]
         """Redact credential-bearing URLs in repr()/str().
 
@@ -90,7 +92,7 @@ class Settings(BaseSettings):
         and debug logs, so it must be redacted at the source.
         """
         return [
-            (key, _redact_url(value) if key == "database_url" and isinstance(value, str) else value)
+            (key, redact_url(value) if isinstance(value, str) and "://" in value else value)
             for key, value in super().__repr_args__()
         ]
 
@@ -104,25 +106,26 @@ class Settings(BaseSettings):
         return self.llm_provider != "disabled" and self.llm_api_key is not None
 
     def safe_dump(self) -> dict[str, object]:
-        """Config snapshot with every secret removed - safe for logs and reports."""
+        """Config snapshot with every secret removed - safe for logs and reports.
+
+        Redaction is driven by three independent rules so that adding a new
+        setting cannot silently introduce a leak: the declared type
+        (``SecretStr``), the field name, and the value shape (a URL that can
+        carry credentials in userinfo *or* in a query parameter).
+        """
         data = self.model_dump()
         for key, value in list(data.items()):
-            if isinstance(self.__dict__.get(key), SecretStr) or isinstance(value, SecretStr):
-                data[key] = "***"
-        # URLs can embed credentials - never emit them verbatim.
-        data["database_url"] = _redact_url(self.database_url)
+            declared_secret = isinstance(self.__dict__.get(key), SecretStr) or isinstance(
+                value, SecretStr
+            )
+            if declared_secret or (is_sensitive_key(key) and key != "database_url"):
+                data[key] = REDACTED
+            elif isinstance(value, str) and "://" in value:
+                data[key] = redact_url(value)
+        # Kept readable (scheme/host/database are useful in a support ticket)
+        # but stripped of userinfo and credential query parameters.
+        data["database_url"] = redact_url(self.database_url)
         return data
-
-
-def _redact_url(url: str) -> str:
-    """Strip the userinfo section from a connection URL."""
-    if "://" not in url:
-        return url
-    scheme, rest = url.split("://", 1)
-    if "@" not in rest:
-        return url
-    _, host_part = rest.rsplit("@", 1)
-    return f"{scheme}://***:***@{host_part}"
 
 
 @lru_cache(maxsize=1)

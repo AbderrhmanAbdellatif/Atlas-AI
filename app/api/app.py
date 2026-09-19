@@ -72,12 +72,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         structlog.contextvars.bind_contextvars(
             request_id=request_id, method=request.method, path=request.url.path
         )
+        request.state.request_id = request_id
         started = time.perf_counter()
         try:
             response = await call_next(request)
         except Exception:
             logger.exception("request_failed", duration_ms=_ms_since(started))
-            raise
+            # Build the 500 here rather than re-raising, so that an error
+            # response carries the same x-request-id as a success does and
+            # the client has something to quote in a bug report (QA-009).
+            return JSONResponse(
+                status_code=500,
+                content={"detail": "Internal server error", "request_id": request_id},
+                headers={"x-request-id": request_id},
+            )
         response.headers["x-request-id"] = request_id
         logger.info(
             "request_completed",
@@ -89,8 +97,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         """Never leak internals (paths, SQL, credentials) to a client."""
+        request_id = getattr(request.state, "request_id", None)
         logger.error("unhandled_exception", error_type=type(exc).__name__)
-        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+        content: dict[str, str] = {"detail": "Internal server error"}
+        headers: dict[str, str] = {}
+        if request_id:
+            content["request_id"] = request_id
+            headers["x-request-id"] = request_id
+        return JSONResponse(status_code=500, content=content, headers=headers)
 
     app.include_router(health.router)
     return app

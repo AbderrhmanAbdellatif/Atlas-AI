@@ -12,9 +12,9 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import Index, String, Text
+from sqlalchemy import CheckConstraint, Index, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, validates
 from sqlalchemy.types import JSON
 
 from app.database.base import Base, TimestampMixin, UtcDateTime, utcnow
@@ -27,6 +27,10 @@ class EventSeverity(StrEnum):
     INFO = "info"
     WARNING = "warning"
     ERROR = "error"
+
+    @classmethod
+    def values(cls) -> tuple[str, ...]:
+        return tuple(member.value for member in cls)
 
 
 class SystemEvent(TimestampMixin, Base):
@@ -52,9 +56,30 @@ class SystemEvent(TimestampMixin, Base):
     # Free-form context. Must never contain secrets - see app.observability.
     details: Mapped[dict[str, Any] | None] = mapped_column(JSONVariant, nullable=True)
 
+    # Two layers, on purpose. The annotation is only a type hint: SQLAlchemy
+    # stores whatever string it is given, so an out-of-range severity used to
+    # land in the audit trail silently (QA-008). The validator rejects it in
+    # the application, and the CHECK constraint rejects it at the database -
+    # including for writers that never go through this class.
     __table_args__ = (
         Index("ix_system_events_component_occurred_at", "component", "occurred_at"),
+        CheckConstraint(
+            "severity IN ('info', 'warning', 'error')",
+            name="severity_allowed_values",
+        ),
     )
+
+    @validates("severity")
+    def _validate_severity(self, _key: str, value: object) -> str:
+        """Reject any severity outside EventSeverity, before it is flushed."""
+        if isinstance(value, EventSeverity):
+            return value.value
+        try:
+            return EventSeverity(value).value
+        except ValueError:
+            raise ValueError(
+                f"invalid severity {value!r}; allowed values are {EventSeverity.values()}"
+            ) from None
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return (

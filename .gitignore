@@ -22,5 +22,14 @@ data/
 *.sqlite3
 .migration_check.sqlite3
 
-# generated test/lint evidence (hook output)
-reports/
+# QA artefacts: the report, the independent tests and their evidence are
+# tracked (an audit trail is worthless if it only exists on one machine).
+# Excluded: the frozen source snapshot the reviewer took, which duplicates
+# what Git already stores, and transient hook output.
+reports/submitted/
+reports/evidence/submitted.zip
+reports/**/__pycache__/
+# ... but the QA run logs are evidence, not transient output, so they win
+# over the blanket *.log rule above.
+!reports/evidence/**/*.log
+!reports/evidence/**/*.txt

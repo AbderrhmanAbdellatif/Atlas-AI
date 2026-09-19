@@ -25,6 +25,7 @@ dev = [
     "pytest-cov>=6.0,<8.0",
     "httpx>=0.28,<0.29",
     "ruff>=0.8,<1.0",
+    "pyyaml>=6.0,<7.0",
 ]
 
 [build-system]
@@ -44,6 +45,10 @@ markers = [
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+# reports/ holds the independent QA reviewer's own artefacts. They are
+# evidence and are kept byte-for-byte as delivered, so they are not ours to
+# reformat.
+extend-exclude = ["reports"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

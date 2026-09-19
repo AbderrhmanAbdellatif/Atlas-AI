@@ -78,14 +78,12 @@ def client(
     settings, and a monkeypatch for the routes that call get_settings()
     directly at request time.
     """
-    from app.config import get_settings as real_get_settings
-
-    monkeypatch.setattr("app.api.routes.health.get_settings", lambda: test_settings)
+    # No monkeypatching and no dependency overrides: the application must
+    # actually serve the settings it was constructed with (QA-003). If that
+    # regresses, these tests fail instead of hiding it.
     application = create_app(test_settings)
-    application.dependency_overrides[real_get_settings] = lambda: test_settings
     with TestClient(application) as test_client:
         yield test_client
-    application.dependency_overrides.clear()
 
 
 @pytest.fixture(autouse=True)

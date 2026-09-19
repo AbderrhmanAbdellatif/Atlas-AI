@@ -5,6 +5,9 @@ Split deliberately:
   /health/ready - can it actually serve? (checks dependencies)
 Container orchestrators must not restart a healthy app because Postgres is
 briefly unavailable, so liveness stays dependency-free.
+
+Every route takes its settings from the application instance (see
+app/api/dependencies.py), never from the process-global accessor.
 """
 
 from __future__ import annotations
@@ -14,10 +17,20 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field
 
-from app.config import Settings, get_settings
+from app.api.dependencies import settings_from_request
+from app.config import Settings
 from app.database.session import check_database_connection
+from app.observability import get_logger
+
+logger = get_logger(__name__)
 
 router = APIRouter(tags=["health"])
+
+# What a client is told when a dependency is unavailable. The real reason is
+# logged server-side with a request id; exposing the driver's exception text
+# to an unauthenticated caller leaks host names, ports and configuration
+# (QA-002).
+_UNAVAILABLE_DETAIL = "dependency unavailable"
 
 
 class ComponentHealth(BaseModel):
@@ -40,7 +53,7 @@ class ReadinessResponse(BaseModel):
 
 @router.get("/health", response_model=LivenessResponse, summary="Liveness probe")
 @router.get("/health/live", response_model=LivenessResponse, include_in_schema=False)
-def liveness(settings: Settings = Depends(get_settings)) -> LivenessResponse:
+def liveness(settings: Settings = Depends(settings_from_request)) -> LivenessResponse:
     return LivenessResponse(
         app=settings.app_name,
         version=settings.app_version,
@@ -49,13 +62,17 @@ def liveness(settings: Settings = Depends(get_settings)) -> LivenessResponse:
 
 
 @router.get("/health/ready", response_model=ReadinessResponse, summary="Readiness probe")
-def readiness(response: Response) -> ReadinessResponse:
-    settings = get_settings()
+def readiness(
+    response: Response, settings: Settings = Depends(settings_from_request)
+) -> ReadinessResponse:
     components: dict[str, ComponentHealth] = {}
 
     db_ok, db_error = check_database_connection(settings)
+    if not db_ok:
+        # Diagnosable internally, opaque externally.
+        logger.warning("readiness_database_unavailable", error=db_error)
     components["database"] = ComponentHealth(
-        status="ok" if db_ok else "error", detail=None if db_ok else db_error
+        status="ok" if db_ok else "error", detail=None if db_ok else _UNAVAILABLE_DETAIL
     )
 
     # Reported, but not required for readiness: the app must stay usable with
@@ -82,9 +99,8 @@ class InfoResponse(BaseModel):
 
 
 @router.get("/info", response_model=InfoResponse, tags=["meta"])
-def info() -> InfoResponse:
+def info(settings: Settings = Depends(settings_from_request)) -> InfoResponse:
     """Non-sensitive runtime configuration snapshot (secrets redacted)."""
-    settings = get_settings()
     return InfoResponse(
         app=settings.app_name,
         version=settings.app_version,

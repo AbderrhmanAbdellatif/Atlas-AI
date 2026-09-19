@@ -16,9 +16,19 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
+# Dependencies are installed from the lock file, not resolved from the
+# version ranges in pyproject.toml, so a rebuild months from now produces the
+# same image as today (QA-010). Copied first: this layer is cached until the
+# lock file itself changes.
+COPY requirements.lock.txt ./
+RUN pip install --no-cache-dir --require-hashes=false -r requirements.lock.txt
+
 COPY pyproject.toml ./
 COPY app ./app
-RUN pip install --no-cache-dir .
+# --no-deps: every dependency is already pinned above; pip must not silently
+# re-resolve one of them to a different version here.
+RUN pip install --no-cache-dir --no-deps . \
+    && pip check
 
 # Non-root runtime user.
 RUN useradd --create-home --uid 10001 atlas

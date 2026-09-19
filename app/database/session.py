@@ -32,7 +32,11 @@ def _engine_kwargs(settings: Settings) -> dict[str, object]:
     if not settings.database_url.startswith("sqlite"):
         kwargs["pool_size"] = settings.database_pool_size
         kwargs["pool_timeout"] = settings.database_pool_timeout_seconds
-        kwargs["connect_args"] = {"connect_timeout": 10}
+        # A connect timeout spelled out in the DSN is the operator's explicit
+        # choice and must win; connect_args would otherwise silently override
+        # it, since SQLAlchemy applies them after the URL query.
+        if "connect_timeout" not in settings.database_url:
+            kwargs["connect_args"] = {"connect_timeout": settings.database_connect_timeout_seconds}
     return kwargs
 
 

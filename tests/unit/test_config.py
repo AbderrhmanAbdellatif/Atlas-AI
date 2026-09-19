@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import Settings
-from app.config.settings import _redact_url
+from app.redaction import redact_url
 
 
 def _settings(**overrides: object) -> Settings:
@@ -82,4 +82,4 @@ def test_dry_run_only_cannot_be_disabled() -> None:
     ],
 )
 def test_redact_url(url: str, expected: str) -> None:
-    assert _redact_url(url) == expected
+    assert redact_url(url) == expected
