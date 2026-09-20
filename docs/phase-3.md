@@ -5,6 +5,10 @@ route a real order, and nothing in it needs an exchange account.
 
 Baseline: Phase 2 accepted at commit
 `3941250cf2ec178d3a2c8798797ee4a48256ce87` (711 PASS / 0 FAIL / 0 BLOCKED).
+Phase 3 was first submitted at `56ed4a5`, reviewed **FAIL** with four
+reproducible defects (P3-01..P3-04), and remediated; §11 records what each
+defect was and what changed. The sections below describe the **current**
+design, with the fixes folded in.
 Phase 1 and Phase 2 behaviour is unchanged by this phase; the only edits to
 existing files are additive (new settings fields, new models, new migration).
 
@@ -116,6 +120,20 @@ Stated precisely, because everything else depends on it:
   never stored (Phase 2 invariant) and `load_dataset` re-checks it:
   any bar whose `close_time` is later than the evaluation instant is
   rejected, not truncated.
+* A bar's **duration must match its timeframe**. Every supported timeframe is
+  a fixed span (calendar months and years are excluded precisely because they
+  are not), so `close_time - open_time` has exactly one correct value, and a
+  stored row that disagrees is refused as `inconsistent_candle_duration`.
+  Without this a "1h" candle closing two hours later still satisfied
+  `close_time > open_time` and produced a fill an hour before it had closed
+  (P3-03).
+* **A fill is refused if the execution bar opens before the signal bar
+  closed** - checked at execution time, for both ENTER and EXIT, as
+  `REJECTED_SIGNAL_NOT_CLOSED`, and again by the database:
+  `simulated_orders` stores `signal_bar_close_time` with a
+  `execution_bar_open_time >= signal_bar_close_time` constraint. Comparing
+  the two *open* times cannot establish this, which is why there are now
+  three layers rather than one.
 * At bar *i* the strategy sees bars `0..i` **inclusive** — bar *i* is closed,
   so its OHLC is final and usable. It cannot see bar *i+1* in any way; the
   boundary is structural (see §5).
@@ -130,6 +148,11 @@ Stated precisely, because everything else depends on it:
   strategy declaring `warmup_bars = N` is held to HOLD until more than `N`
   bars are visible, so a strategy that ignores its own declaration still
   cannot trade on a half-formed indicator.
+* **Every dataset that reaches the engine is checked for length**, including
+  one handed in directly - which is how a walk-forward window arrives. The
+  parent series passing says nothing about a six-bar window given to a
+  strategy needing eight bars of warm-up; such a window is INVALID
+  (`insufficient_warmup`) and is not simulated (P3-02).
 * Slippage is applied adversely to the execution price: buys fill at
   `open × (1 + slippage)`, sells at `open × (1 − slippage)`.
 * Fees are charged on the filled notional in quote currency, deducted from
@@ -139,6 +162,26 @@ Stated precisely, because everything else depends on it:
   `open_at_end`; its unrealised result is excluded from win/loss counts.
   Forcing an exit fill would be a fabricated trade at a price no order
   could have reached.
+
+### Decimal determinism
+
+One context, declared in `app/backtest/config.py` as
+`DETERMINISTIC_CONTEXT` and entered through `deterministic()`, wraps **all**
+Phase 3 arithmetic: strategy indicators, sizing, fills, portfolio
+accounting, metrics, and the annualisation factor.
+
+`localcontext()` with no argument copies the *caller's* context and
+overrides only what you set, so raising `prec` still inherits the caller's
+rounding and limits. That made identical inputs produce different results:
+an SMA under a caller's `prec=28` erased a difference in the 18th decimal
+that `prec=60` kept - ENTER under one ambient context, HOLD under the other -
+and the annualisation factor, computed outside any managed context, moved
+volatility and Sharpe (P3-01). Nothing in the money or metric path may read
+`decimal.getcontext()`.
+
+The documented final rounding is unchanged, because every quantisation
+names its own rounding explicitly: ROUND_HALF_UP for quote amounts and
+metrics, ROUND_DOWN (floor) for quantities.
 
 ---
 
@@ -154,10 +197,20 @@ silently repaired. Nothing is ever fabricated: a gap stays a gap.
 | A bar whose `close_time` is after the evaluation instant | always reject — an unclosed candle cannot be simulated |
 | Duplicate `open_time` | always reject (storage cannot produce one; asserted anyway) |
 | Non-monotonic order after canonical sorting | always reject |
-| A `rejected`-severity `DataQualityIssue` overlapping the range | always reject |
-| A `warning`-severity issue overlapping the range | recorded on the experiment, does not invalidate |
-| Fewer bars than `warmup_bars + min_bars` | always reject (insufficient warm-up) |
+| A `rejected`-severity `DataQualityIssue` inside the **requested** range | always reject |
+| A `warning`-severity issue inside the requested range | recorded on the experiment, does not invalidate |
+| Fewer bars than `warmup_bars + min_bars`, in the loaded series **or in any slice handed to the engine** | always reject (`insufficient_warmup`) |
 | Newest bar older than `freshness_tolerance_intervals` when the range is open-ended | reject as stale |
+
+**Which range.** Quality issues are queried over the **requested** range,
+closed on both ends - `[start, end]` matched against the issue's
+`open_time` - and over the actual span only where the caller left a bound
+open. The two must not be conflated: when Phase 2 rejects a conflicting
+candle at the first or last requested interval, that interval has no stored
+row, so a range derived from surviving rows begins after (or ends before)
+the very interval the defect was recorded against, and the evidence
+disappears (P3-04). Gap detection and staleness continue to use the
+*actual* span, so asking for more history than exists is still not an error.
 
 ---
 
@@ -215,10 +268,14 @@ Three tables, added by one Alembic revision:
   and actual period, `dataset_fingerprint` + `dataset_rows`, capital, fees,
   slippage, `status`, `invalid_reason`, split role/index, metrics, and
   `executed_at`.
-* **`simulated_orders`** — every order intent with the bar that produced it,
-  the bar it executed on, prices, quantity, fee, slippage and a status
-  (`FILLED`, `EXPIRED_NO_NEXT_BAR`, `SKIPPED_MIN_NOTIONAL`,
-  `SKIPPED_INSUFFICIENT_CASH`, `SKIPPED_NO_POSITION`, `SKIPPED_ALREADY_OPEN`).
+* **`simulated_orders`** — every order intent with the bar that produced it
+  (open **and** close time), the bar it executed on, prices, quantity, fee,
+  slippage and a status (`FILLED`, `EXPIRED_NO_NEXT_BAR`,
+  `SKIPPED_MIN_NOTIONAL`, `SKIPPED_INSUFFICIENT_CASH`,
+  `SKIPPED_NO_POSITION`, `SKIPPED_ALREADY_OPEN`,
+  `REJECTED_SIGNAL_NOT_CLOSED`). Two CHECK constraints:
+  `execution_bar_open_time > signal_bar_open_time` and the one that actually
+  states the rule, `execution_bar_open_time >= signal_bar_close_time`.
 * **`simulated_trades`** — matched entry/exit pairs with quantity, fees, net
   PnL and return, plus `open_at_end` for a position never exited.
 
@@ -301,3 +358,41 @@ search.
 10. **`code_version` is only as good as what it is given** — it records
     `ATLAS_CODE_VERSION` or the resolved git SHA when available, and `null`
     otherwise, rather than guessing.
+11. **The duration check assumes fixed-length timeframes.** That is exactly
+    the set this project supports; a calendar-month timeframe would need
+    different arithmetic and is deliberately unsupported.
+12. **Quality issues with no `open_time`** (series-level records) are not
+    matched by the range query - it compares `open_time` - so a series-wide
+    REJECTED issue does not by itself invalidate a range. Recorded here
+    because it is a boundary of the P3-04 fix, not a claim that it is right
+    for every future issue kind.
+
+---
+
+## 11. Review history
+
+| Round | Commit | Outcome |
+|---|---|---|
+| Phase 3 submission | `56ed4a5` | **FAIL** — four reproducible defects |
+| Phase 3 remediation | this commit | P3-01..P3-04 fixed, 73 independent QA cases pass |
+
+* **P3-01 (High)** — strategy decisions and metrics changed with the
+  caller's ambient `Decimal` context. Fixed by one complete declared context
+  used everywhere (see §3, *Decimal determinism*).
+* **P3-02 (Medium)** — walk-forward windows bypassed warm-up validation
+  because the parent dataset had already been validated. Fixed by checking
+  every dataset that reaches the engine.
+* **P3-03 (High)** — a stored candle claiming a longer span than its
+  timeframe let ENTER and EXIT fill before the signal candle had closed.
+  Fixed in three layers: dataset duration validation, a runtime execution
+  guard, and a stored `signal_bar_close_time` with its own constraint.
+* **P3-04 (High)** — a REJECTED quality issue at the first or last
+  *requested* interval fell outside a range derived from the surviving
+  rows. Fixed by querying the requested range, closed on both ends.
+
+One non-defect cleanup found while reproducing: an **empty** `freqtrade/`
+scaffold directory left over from the Phase 0 layout made
+`importlib.util.find_spec("freqtrade")` return a namespace-package spec, so
+"Freqtrade is not installed" could not be verified from inside the
+repository. The empty directory was removed; nothing was installed or
+uninstalled.

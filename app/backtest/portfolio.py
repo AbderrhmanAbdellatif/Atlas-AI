@@ -13,10 +13,10 @@ execution layer may call its methods; a strategy is handed an immutable
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal, localcontext
+from decimal import Decimal
 
 from app.backtest.bars import PositionView
-from app.backtest.config import ARITHMETIC_PRECISION, quantize_quote
+from app.backtest.config import deterministic, quantize_quote
 
 
 class InsufficientCashError(ValueError):
@@ -51,8 +51,7 @@ class Portfolio:
         Marking, not realising: the position is still open, and pretending
         it was sold at this price would be a fabricated fill.
         """
-        with localcontext() as context:
-            context.prec = ARITHMETIC_PRECISION
+        with deterministic():
             return quantize_quote(self.cash + self.quantity * mark_price)
 
     def view(self, bar_index: int) -> PositionView:
@@ -71,8 +70,7 @@ class Portfolio:
         """Take on (more of) the long position. Returns the total cash spent."""
         if quantity <= 0:
             raise ValueError("buy quantity must be positive")
-        with localcontext() as context:
-            context.prec = ARITHMETIC_PRECISION
+        with deterministic():
             notional = quantize_quote(quantity * price)
             spend = quantize_quote(notional + fee)
             if spend > self.cash:
@@ -101,8 +99,7 @@ class Portfolio:
                 f"cannot sell {quantity}; only {self.quantity} is held and "
                 "short selling is not simulated"
             )
-        with localcontext() as context:
-            context.prec = ARITHMETIC_PRECISION
+        with deterministic():
             notional = quantize_quote(quantity * price)
             proceeds = quantize_quote(notional - fee)
             self.quantity = self.quantity - quantity

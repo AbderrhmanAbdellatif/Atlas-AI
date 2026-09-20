@@ -1,0 +1,56 @@
+..FF...                                                                  [100%]
+================================== FAILURES ===================================
+_________ test_exit_cannot_execute_before_signal_candle_close[sqlite] _________
+
+db = Engine(sqlite://)
+
+    def test_exit_cannot_execute_before_signal_candle_close(db):
+        seed(db,[bar(i) for i in range(5)])
+        with db.begin() as connection:
+            connection.execute(OhlcvCandle.__table__.update().where(OhlcvCandle.open_time==START+timedelta(hours=2)).values(close_time=START+timedelta(hours=4)))
+        with Session(db) as session:
+            result=experiment(session)
+>           assert result.status.value=='invalid',f'{result.status}: EXIT bar closes at 04:00 but execution={result.result.orders[-1] if result.result else None}'
+E           AssertionError: completed: EXIT bar closes at 04:00 but execution=OrderRecord(sequence=2, side=<OrderSide.SELL: 'sell'>, status=<OrderStatus.FILLED: 'filled'>, signal_bar_index=2, signal_bar_open_time=datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc), execution_bar_index=3, execution_bar_open_time=datetime.datetime(2026, 1, 1, 3, 0, tzinfo=datetime.timezone.utc), reference_price=Decimal('10.000000000000000000'), fill_price=Decimal('10.000000000000000000'), quantity=Decimal('100'), notional=Decimal('1000.000000000000000000'), fee=Decimal('0E-18'), detail=None)
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+..\evidence\phase3_independent\test_phase3_followup.py:36: AssertionError
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 14:29:57 [info     ] experiment_completed           bars=5 component=backtest event_type=experiment_completed experiment_id=192c55b6-7e08-41a7-beed-fa42d9b4f9c4 strategy=qa-scripted symbol=BTC/USDT timeframe=1h trades=1
+2026-09-20 14:29:57 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=192c55b6-7e08-41a7-beed-fa42d9b4f9c4 orders=2 status=completed strategy=qa-scripted trades=1
+________ test_exit_cannot_execute_before_signal_candle_close[postgres] ________
+
+db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:51859/atlas_phase2_test)
+
+    def test_exit_cannot_execute_before_signal_candle_close(db):
+        seed(db,[bar(i) for i in range(5)])
+        with db.begin() as connection:
+            connection.execute(OhlcvCandle.__table__.update().where(OhlcvCandle.open_time==START+timedelta(hours=2)).values(close_time=START+timedelta(hours=4)))
+        with Session(db) as session:
+            result=experiment(session)
+>           assert result.status.value=='invalid',f'{result.status}: EXIT bar closes at 04:00 but execution={result.result.orders[-1] if result.result else None}'
+E           AssertionError: completed: EXIT bar closes at 04:00 but execution=OrderRecord(sequence=2, side=<OrderSide.SELL: 'sell'>, status=<OrderStatus.FILLED: 'filled'>, signal_bar_index=2, signal_bar_open_time=datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc), execution_bar_index=3, execution_bar_open_time=datetime.datetime(2026, 1, 1, 3, 0, tzinfo=datetime.timezone.utc), reference_price=Decimal('10.000000000000000000'), fill_price=Decimal('10.000000000000000000'), quantity=Decimal('100'), notional=Decimal('1000.000000000000000000'), fee=Decimal('0E-18'), detail=None)
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+..\evidence\phase3_independent\test_phase3_followup.py:36: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 14:29:58 [info     ] experiment_completed           bars=5 component=backtest event_type=experiment_completed experiment_id=d1de2577-1246-4520-bfa7-4b1c30b9d153 strategy=qa-scripted symbol=BTC/USDT timeframe=1h trades=1
+2026-09-20 14:29:58 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=d1de2577-1246-4520-bfa7-4b1c30b9d153 orders=2 status=completed strategy=qa-scripted trades=1
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase3_independent\phase3-followup.xml -
+=========================== short test summary info ===========================
+FAILED ::test_exit_cannot_execute_before_signal_candle_close[sqlite] - Assert...
+FAILED ::test_exit_cannot_execute_before_signal_candle_close[postgres] - Asse...
+2 failed, 5 passed in 3.69s

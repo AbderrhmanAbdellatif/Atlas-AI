@@ -170,6 +170,7 @@ def persist_experiment(
                     side=order.side.value,
                     status=order.status.value,
                     signal_bar_open_time=order.signal_bar_open_time,
+                    signal_bar_close_time=order.signal_bar_close_time,
                     execution_bar_open_time=order.execution_bar_open_time,
                     reference_price=order.reference_price,
                     fill_price=order.fill_price,

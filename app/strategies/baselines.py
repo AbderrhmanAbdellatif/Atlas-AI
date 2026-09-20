@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from decimal import Decimal
 
 from app.backtest.bars import BarHistory, PositionView
+from app.backtest.config import deterministic
 from app.strategies.base import Signal
 
 
@@ -97,17 +98,33 @@ class MovingAverageCrossover:
 
     @staticmethod
     def _mean(values: tuple[Decimal, ...]) -> Decimal:
-        return sum(values, start=Decimal(0)) / Decimal(len(values))
+        """Exact mean, in the deterministic context - never the ambient one.
+
+        ``sum()`` and ``/`` both round to the *current* context's precision.
+        Under a caller's ``prec=28`` that erased a difference in the 18th
+        decimal that ``prec=60`` kept, so the same dataset and strategy
+        produced ENTER under one ambient context and HOLD under another
+        (P3-01). A strategy's decision must be a function of its inputs, not
+        of a Python setting nobody recorded.
+        """
+        with deterministic():
+            return sum(values, start=Decimal(0)) / Decimal(len(values))
 
     def decide(self, history: BarHistory, position: PositionView) -> Signal:
         if len(history) < self.slow:
             return Signal.HOLD
         closes = history.closes()
-        fast_mean = self._mean(closes[-self.fast :])
-        slow_mean = self._mean(closes[-self.slow :])
-        if fast_mean > slow_mean:
+        # The comparison runs in the same context as the means: comparing two
+        # exact Decimals does not round, but keeping the whole decision in
+        # one declared context is what makes that easy to verify.
+        with deterministic():
+            fast_mean = self._mean(closes[-self.fast :])
+            slow_mean = self._mean(closes[-self.slow :])
+            leads = fast_mean > slow_mean
+            lags = fast_mean < slow_mean
+        if leads:
             return Signal.HOLD if position.is_open else Signal.ENTER
-        if fast_mean < slow_mean:
+        if lags:
             return Signal.EXIT if position.is_open else Signal.HOLD
         # Exactly equal means: no evidence either way, so no action. Picking
         # a side here would make the result depend on a tie that arithmetic,

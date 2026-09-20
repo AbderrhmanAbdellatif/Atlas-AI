@@ -26,11 +26,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from decimal import Decimal, localcontext
+from decimal import Decimal
 from typing import Protocol
 
 from app.backtest.bars import Bar, BarHistory
-from app.backtest.config import ARITHMETIC_PRECISION, BacktestConfig, quantize_quote
+from app.backtest.config import BacktestConfig, deterministic, quantize_quote
 from app.backtest.dataset import Dataset
 from app.backtest.execution import (
     OrderIntent,
@@ -178,8 +178,7 @@ def run_backtest(
     warmup = int(getattr(strategy, "warmup_bars", 0) or 0)
 
     def close_trade(entry: OrderRecord, exit_order: OrderRecord) -> TradeRecord:
-        with localcontext() as context:
-            context.prec = ARITHMETIC_PRECISION
+        with deterministic():
             cost = quantize_quote(entry.notional + entry.fee)
             proceeds = quantize_quote(exit_order.notional - exit_order.fee)
             pnl = quantize_quote(proceeds - cost)
@@ -263,6 +262,7 @@ def run_backtest(
                 signal=signal,
                 signal_bar_index=index,
                 signal_bar_open_time=bar.open_time,
+                signal_bar_close_time=bar.close_time,
             )
 
     # An order produced by the last bar has no open to fill at. Recorded as
@@ -285,8 +285,7 @@ def run_backtest(
 
     if open_entry is not None and portfolio.is_open:
         # Marked, not sold. See TradeRecord.open_at_end.
-        with localcontext() as context:
-            context.prec = ARITHMETIC_PRECISION
+        with deterministic():
             cost = quantize_quote(open_entry.notional + open_entry.fee)
             marked = quantize_quote(portfolio.quantity * final_bar.close)
             pnl = quantize_quote(marked - cost)

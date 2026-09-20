@@ -17,11 +17,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal, localcontext
+from decimal import Decimal
 from enum import StrEnum
 
 from app.backtest.bars import Bar
-from app.backtest.config import ARITHMETIC_PRECISION, BacktestConfig, SizingMode, quantize_quote
+from app.backtest.config import (
+    BacktestConfig,
+    SizingMode,
+    deterministic,
+    quantize_quote,
+)
 from app.backtest.portfolio import Portfolio
 from app.strategies.base import Signal
 
@@ -47,6 +52,10 @@ class OrderStatus(StrEnum):
     SKIPPED_ALREADY_OPEN = "skipped_already_open"
     #: EXIT while flat - nothing to sell, and shorting is not simulated.
     SKIPPED_NO_POSITION = "skipped_no_position"
+    #: The execution bar opens before the signal bar had closed. Impossible
+    #: on consistent data, and refused rather than filled when a stored
+    #: candle claims a duration its timeframe does not have (P3-03).
+    REJECTED_SIGNAL_NOT_CLOSED = "rejected_signal_not_closed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +71,10 @@ class OrderIntent:
     signal: Signal
     signal_bar_index: int
     signal_bar_open_time: datetime
+    #: When the signal bar actually closed. Carried so the fill can be
+    #: refused if the execution bar opens before it - the open times alone
+    #: cannot establish that (P3-03).
+    signal_bar_close_time: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +86,7 @@ class OrderRecord:
     status: OrderStatus
     signal_bar_index: int
     signal_bar_open_time: datetime
+    signal_bar_close_time: datetime
     execution_bar_index: int | None
     execution_bar_open_time: datetime | None
     reference_price: Decimal | None
@@ -93,16 +107,14 @@ def fill_price(reference: Decimal, side: OrderSide, config: BacktestConfig) -> D
     Adverse in both directions on purpose: a model that let slippage help
     the trade would flatter every result it produced.
     """
-    with localcontext() as context:
-        context.prec = ARITHMETIC_PRECISION
+    with deterministic():
         rate = config.slippage_rate
         factor = (Decimal(1) + rate) if side is OrderSide.BUY else (Decimal(1) - rate)
         return quantize_quote(reference * factor)
 
 
 def _target_quote(portfolio: Portfolio, price: Decimal, config: BacktestConfig) -> Decimal:
-    with localcontext() as context:
-        context.prec = ARITHMETIC_PRECISION
+    with deterministic():
         if config.sizing is SizingMode.FIXED_QUOTE:
             assert config.fixed_quote_amount is not None  # enforced by BacktestConfig
             target = config.fixed_quote_amount
@@ -145,6 +157,7 @@ def execute(
             status=status,
             signal_bar_index=intent.signal_bar_index,
             signal_bar_open_time=intent.signal_bar_open_time,
+            signal_bar_close_time=intent.signal_bar_close_time,
             execution_bar_index=execution_bar_index,
             execution_bar_open_time=execution_bar.open_time if execution_bar else None,
             reference_price=reference,
@@ -164,14 +177,31 @@ def execute(
             ),
         )
 
+    # The runtime half of the P3-03 guard, checked before anything else and
+    # for both sides. Dataset validation already refuses a candle whose
+    # duration does not match its timeframe, but a guard at the point of
+    # execution is what actually enforces the rule the whole phase rests on:
+    # a decision may never be filled at a price that existed before the bar
+    # it was taken from had closed. Two independent checks, because one of
+    # them is the only thing between a data defect and a fabricated result.
+    if execution_bar.open_time < intent.signal_bar_close_time:
+        return record(
+            OrderStatus.REJECTED_SIGNAL_NOT_CLOSED,
+            reference=execution_bar.open,
+            detail=(
+                f"execution bar opens at {execution_bar.open_time.isoformat()}, "
+                f"before the signal bar closed at "
+                f"{intent.signal_bar_close_time.isoformat()}"
+            ),
+        )
+
     reference = execution_bar.open
     price = fill_price(reference, intent.side, config)
 
     if intent.side is OrderSide.BUY:
         if portfolio.is_open:
             return record(OrderStatus.SKIPPED_ALREADY_OPEN, reference=reference, price=price)
-        with localcontext() as context:
-            context.prec = ARITHMETIC_PRECISION
+        with deterministic():
             target = _target_quote(portfolio, price, config)
             # Sized against price * (1 + fee) so the fee is affordable by
             # construction: sizing on the bare notional and charging the fee
@@ -198,7 +228,14 @@ def execute(
                 notional=notional,
                 detail=f"notional {notional} is below the minimum {config.min_order_quote}",
             )
-        if quantize_quote(notional + fee) > portfolio.cash:
+        # Inside the context too: ``notional + fee`` is an addition, and an
+        # addition rounds to the *current* precision before quantize_quote
+        # ever sees it. Under a caller's prec=6 that turned an affordable
+        # order into SKIPPED_INSUFFICIENT_CASH (found by the P3-01
+        # regression tests, after the first round of fixes).
+        with deterministic():
+            cost = quantize_quote(notional + fee)
+        if cost > portfolio.cash:
             return record(
                 OrderStatus.SKIPPED_INSUFFICIENT_CASH,
                 reference=reference,
@@ -206,7 +243,7 @@ def execute(
                 quantity=quantity,
                 notional=notional,
                 fee=fee,
-                detail=f"cost {quantize_quote(notional + fee)} exceeds cash {portfolio.cash}",
+                detail=f"cost {cost} exceeds cash {portfolio.cash}",
             )
 
         portfolio.buy(quantity=quantity, price=price, fee=fee, bar_index=execution_bar_index)
@@ -224,8 +261,7 @@ def execute(
         return record(OrderStatus.SKIPPED_NO_POSITION, reference=reference, price=price)
 
     quantity = portfolio.quantity
-    with localcontext() as context:
-        context.prec = ARITHMETIC_PRECISION
+    with deterministic():
         notional = quantize_quote(quantity * price)
         fee = quantize_quote(notional * config.fee_rate)
     # A minimum-notional check on the exit is deliberately *not* applied: a

@@ -28,6 +28,7 @@ from app.backtest.dataset import (
     Dataset,
     InvalidDatasetError,
     load_dataset,
+    require_simulation_window,
 )
 from app.backtest.engine import ATLAS_NATIVE_ENGINE, BacktestResult, run_backtest
 from app.backtest.splits import SplitBounds, materialise, walk_forward_windows
@@ -120,8 +121,10 @@ def run_experiment(
     """Run one backtest end to end and record it.
 
     ``dataset`` may be supplied directly - that is how a walk-forward window
-    is evaluated - in which case no loading or quality check happens here,
-    because the parent dataset has already passed it.
+    is evaluated. Loading and the stored-data quality checks are then skipped
+    (the parent series already went through them), but the **window** checks
+    are not: every dataset that reaches the engine must independently satisfy
+    the strategy's warm-up plus the minimum usable bars.
     """
     settings = settings or get_settings()
     config = config or config_from_settings(settings)
@@ -175,6 +178,7 @@ def run_experiment(
             stored_id=stored_id,
         )
 
+    warmup = int(getattr(strategy, "warmup_bars", 0) or 0)
     if dataset is None:
         try:
             dataset = load_dataset(
@@ -185,7 +189,7 @@ def run_experiment(
                 start=start,
                 end=end,
                 policy=policy,
-                warmup_bars=int(getattr(strategy, "warmup_bars", 0) or 0),
+                warmup_bars=warmup,
                 now=now,
             )
         except InvalidDatasetError as exc:
@@ -203,6 +207,26 @@ def run_experiment(
             return store(
                 ExperimentStatus.INVALID, reason=exc.reason, detail=exc.detail
             )
+
+    try:
+        # Re-checked here, not only inside load_dataset, because a caller may
+        # hand us a dataset directly - which is exactly how a walk-forward
+        # window arrives. The parent series having passed is not evidence
+        # about this window (P3-02).
+        require_simulation_window(len(dataset), warmup_bars=warmup, policy=policy)
+    except InvalidDatasetError as exc:
+        logger.warning(
+            "experiment_invalid_dataset",
+            component="backtest",
+            event_type="experiment_invalid",
+            experiment_id=experiment_id,
+            symbol=symbol,
+            timeframe=timeframe,
+            reason=exc.reason,
+        )
+        return store(
+            ExperimentStatus.INVALID, data=dataset, reason=exc.reason, detail=exc.detail
+        )
 
     try:
         result = run_backtest(dataset, strategy, config, engine_id=engine_id)

@@ -1,0 +1,9 @@
+$ pytest reports/evidence/phase3_independent/test_phase2_review.py + test_decimal_zero.py + test_zero_acceptance.py (Phase 2 independent, unmodified)
+....................................s..s..s............................. [ 86%]
+...........                                                              [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] reports\evidence\phase3_independent\test_phase2_review.py:160: Concurrency proof requires PostgreSQL
+SKIPPED [1] reports\evidence\phase3_independent\test_phase2_review.py:183: Concurrency proof requires PostgreSQL
+SKIPPED [1] reports\evidence\phase3_independent\test_phase2_review.py:206: Concurrency proof requires PostgreSQL
+80 passed, 3 skipped in 7.08s
+EXIT=0

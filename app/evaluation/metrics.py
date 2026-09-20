@@ -19,10 +19,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal, localcontext
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from app.backtest.config import ARITHMETIC_PRECISION
+from app.backtest.config import deterministic
 from app.backtest.engine import BacktestResult, EquityPoint, TradeRecord
 from app.collectors.timeframes import timeframe_delta
 
@@ -36,8 +36,7 @@ SECONDS_PER_YEAR = Decimal(365 * 24 * 60 * 60)
 
 
 def quantize_metric(value: Decimal) -> Decimal:
-    with localcontext() as context:
-        context.prec = ARITHMETIC_PRECISION
+    with deterministic():
         return value.quantize(METRIC_QUANTUM, rounding=ROUND_HALF_UP)
 
 
@@ -48,8 +47,9 @@ def bars_per_year(timeframe: str) -> Decimal:
     there is no weekend to exclude. Stated explicitly because the choice
     changes every annualised number by ~20%.
     """
-    seconds = Decimal(str(timeframe_delta(timeframe).total_seconds()))
-    return SECONDS_PER_YEAR / seconds
+    with deterministic():
+        seconds = Decimal(str(timeframe_delta(timeframe).total_seconds()))
+        return SECONDS_PER_YEAR / seconds
 
 
 def _bar_returns(curve: Sequence[EquityPoint]) -> list[Decimal]:
@@ -60,8 +60,7 @@ def _bar_returns(curve: Sequence[EquityPoint]) -> list[Decimal]:
     same report answer slightly different questions.
     """
     returns: list[Decimal] = []
-    with localcontext() as context:
-        context.prec = ARITHMETIC_PRECISION
+    with deterministic():
         for previous, current in zip(curve, curve[1:], strict=False):
             if previous.equity == 0:
                 # Total loss: the next return is undefined rather than
@@ -72,8 +71,7 @@ def _bar_returns(curve: Sequence[EquityPoint]) -> list[Decimal]:
 
 
 def _mean(values: Sequence[Decimal]) -> Decimal:
-    with localcontext() as context:
-        context.prec = ARITHMETIC_PRECISION
+    with deterministic():
         return sum(values, start=Decimal(0)) / Decimal(len(values))
 
 
@@ -81,8 +79,7 @@ def _sample_stdev(values: Sequence[Decimal]) -> Decimal | None:
     """Sample standard deviation (n - 1), or ``None`` below two points."""
     if len(values) < 2:
         return None
-    with localcontext() as context:
-        context.prec = ARITHMETIC_PRECISION
+    with deterministic():
         average = _mean(values)
         variance = sum(((value - average) ** 2 for value in values), start=Decimal(0)) / Decimal(
             len(values) - 1
@@ -100,8 +97,7 @@ def max_drawdown(curve: Sequence[EquityPoint]) -> Decimal:
     """
     peak = Decimal(0)
     worst = Decimal(0)
-    with localcontext() as context:
-        context.prec = ARITHMETIC_PRECISION
+    with deterministic():
         for point in curve:
             if point.equity > peak:
                 peak = point.equity
@@ -187,13 +183,16 @@ def compute_metrics(
     if not curve:  # pragma: no cover - a Dataset guarantees at least 2 bars
         raise ValueError("cannot compute metrics without an equity curve")
 
-    closed = _closed(result.trades)
-    returns = _bar_returns(curve)
-    stdev = _sample_stdev(returns)
-    annualiser = bars_per_year(timeframe).sqrt()
+    # Everything below - including the annualisation factor, which used to be
+    # computed outside any managed context and made volatility and Sharpe
+    # depend on the caller's ambient precision (P3-01) - runs inside the one
+    # declared context.
+    with deterministic():
+        closed = _closed(result.trades)
+        returns = _bar_returns(curve)
+        stdev = _sample_stdev(returns)
+        annualiser = bars_per_year(timeframe).sqrt()
 
-    with localcontext() as context:
-        context.prec = ARITHMETIC_PRECISION
         total_return = result.final_equity / result.initial_capital - Decimal(1)
         excess = None if benchmark_return is None else total_return - benchmark_return
         win_count = sum(1 for trade in closed if trade.is_win)

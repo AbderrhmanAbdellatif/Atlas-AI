@@ -14,6 +14,7 @@ against PostgreSQL produces the same numbers as the same run against SQLite.
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -33,11 +34,12 @@ from app.database.models import (
     SimulatedTrade,
 )
 from app.evaluation.metrics import compute_metrics
-from app.strategies.baselines import BuyAndHold, MovingAverageCrossover
+from app.strategies.baselines import BuyAndHold, MovingAverageCrossover, NoTrade
 from tests.phase3_helpers import (
     EXCHANGE,
     NOW,
     PRICES,
+    START,
     SYMBOL,
     TIMEFRAME,
     dataset,
@@ -57,10 +59,13 @@ STRATEGY = MovingAverageCrossover(fast=2, slow=4)
 
 def run(session: Session, **kwargs: object):
     options: dict[str, object] = {"config": CONFIG, "now": NOW}
+    # A no-trade strategy for the data-quality cases: the verdict under test
+    # is the dataset's, and a strategy with a warm-up would mask it.
+    strategy = NoTrade() if kwargs.pop("strategy_override", False) else STRATEGY
     options.update(kwargs)
     return run_experiment(
         session,
-        STRATEGY,
+        strategy,
         exchange=EXCHANGE,
         symbol=SYMBOL,
         timeframe=TIMEFRAME,
@@ -411,3 +416,140 @@ def test_an_experiment_id_is_a_uuid(pg_session: Session) -> None:
     outcome = run(pg_session)
     pg_session.commit()
     assert uuid.UUID(outcome.experiment_id).version == 4
+
+
+# --- P3-01..P3-04 on the server ------------------------------------------
+
+
+def test_p3_03_the_server_refuses_a_fill_before_the_signal_closed(
+    pg_session: Session,
+) -> None:
+    """The new constraint, not the old open-time one.
+
+    ``execution_bar_open_time > signal_bar_open_time`` passes here - the
+    execution bar does open later - and the row is still refused, which is
+    the whole point of storing the signal bar's close time.
+    """
+    seed_candles(pg_session)
+    outcome = run(pg_session)
+    pg_session.commit()
+    stored = repository.load_experiment(pg_session, outcome.experiment_id)
+    assert stored is not None
+
+    with pytest.raises((IntegrityError, DBAPIError)):
+        pg_session.execute(
+            text(
+                "INSERT INTO simulated_orders (experiment_id, sequence, side, status, "
+                "signal_bar_open_time, signal_bar_close_time, execution_bar_open_time, "
+                "quantity, notional, fee) VALUES (:experiment, 9001, 'buy', 'filled', "
+                "'2026-01-01T00:00:00+00', '2026-01-01T02:00:00+00', "
+                "'2026-01-01T01:00:00+00', 1, 1, 0)"
+            ),
+            {"experiment": stored.id},
+        )
+    pg_session.rollback()
+
+
+def test_p3_03_every_stored_order_carries_a_consistent_signal_close(
+    pg_session: Session,
+) -> None:
+    seed_candles(pg_session)
+    outcome = run(pg_session)
+    pg_session.commit()
+    stored = repository.load_experiment(pg_session, outcome.experiment_id)
+    assert stored is not None
+
+    orders = repository.orders_of(pg_session, stored)
+    assert orders
+    for order in orders:
+        assert order.signal_bar_close_time > order.signal_bar_open_time
+        if order.execution_bar_open_time is not None:
+            assert order.execution_bar_open_time >= order.signal_bar_close_time
+
+
+def test_p3_03_a_stretched_candle_on_the_server_invalidates_the_run(
+    pg_session: Session,
+) -> None:
+    from sqlalchemy import update
+
+    from app.database.models import OhlcvCandle
+
+    seed_candles(pg_session)
+    pg_session.execute(
+        update(OhlcvCandle)
+        .where(OhlcvCandle.open_time == START)
+        .values(close_time=START + timedelta(hours=2))
+    )
+    pg_session.flush()
+
+    outcome = run(pg_session)
+    pg_session.commit()
+    assert outcome.status is ExperimentStatus.INVALID
+    assert outcome.invalid_reason == "inconsistent_candle_duration"
+
+
+@pytest.mark.parametrize("position", ["first", "last"])
+def test_p3_04_a_terminal_rejected_issue_invalidates_on_the_server(
+    pg_session: Session, position: str
+) -> None:
+    """conflict_first / conflict_last, against real PostgreSQL."""
+    from app.backtest.dataset import DataQualityPolicy
+    from app.collectors.repository import record_issues
+    from app.collectors.validation import QualityIssue
+    from app.database.models import DataQualityKind, DataQualitySeverity
+
+    index = 0 if position == "first" else 4
+    seed_candles(pg_session, PRICES[:5], skip=(index,))
+    record_issues(
+        pg_session,
+        EXCHANGE,
+        SYMBOL,
+        TIMEFRAME,
+        [
+            QualityIssue(
+                kind=DataQualityKind.DUPLICATE_CANDLE,
+                severity=DataQualitySeverity.REJECTED,
+                open_time=START + index * timedelta(hours=1),
+                detail="conflicting duplicate rejected by the collector",
+                context={},
+            )
+        ],
+    )
+    pg_session.flush()
+
+    outcome = run(
+        pg_session,
+        strategy_override=True,
+        policy=DataQualityPolicy(max_missing_fraction=Decimal(1)),
+        start=START,
+        end=START + 4 * timedelta(hours=1),
+    )
+    pg_session.commit()
+
+    assert outcome.status is ExperimentStatus.INVALID
+    assert outcome.invalid_reason == "rejected_quality_issue"
+
+
+def test_p3_02_a_short_walk_forward_window_is_invalid_on_the_server(
+    pg_session: Session,
+) -> None:
+    seed_candles(pg_session)
+    pg_session.commit()
+    data = load_dataset(pg_session, EXCHANGE, SYMBOL, TIMEFRAME, now=NOW)
+
+    windows = run_walk_forward(
+        pg_session,
+        MovingAverageCrossover(fast=1, slow=5),
+        data,
+        train=3,
+        validation=3,
+        test=3,
+        config=CONFIG,
+    )
+    pg_session.commit()
+
+    outcomes = [outcome for window in windows for outcome in window.outcomes]
+    assert outcomes
+    assert all(outcome.status is ExperimentStatus.INVALID for outcome in outcomes)
+    stored = repository.list_experiments(pg_session, limit=100)
+    assert {row.invalid_reason for row in stored} == {"insufficient_warmup"}

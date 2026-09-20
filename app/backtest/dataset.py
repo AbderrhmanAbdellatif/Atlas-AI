@@ -339,6 +339,28 @@ def _warning_issue_kinds(
     return sorted({str(kind) for kind in rows})
 
 
+def require_simulation_window(
+    bars: int, *, warmup_bars: int, policy: DataQualityPolicy | None = None
+) -> None:
+    """Refuse a series too short for this strategy to decide anything.
+
+    Called for **every** dataset that will actually be simulated, not only
+    for the one this module loaded. A walk-forward window is a real dataset
+    in its own right: the parent series passing the check says nothing about
+    a six-bar window handed to a strategy needing eight bars of warm-up, and
+    running it anyway produced COMPLETED experiments in which the strategy
+    had never reached a decision (P3-02). Reporting "we could not evaluate
+    this window" is a result; reporting a flat line as if it were one is not.
+    """
+    policy = policy or DataQualityPolicy()
+    if bars < warmup_bars + policy.min_bars:
+        raise InsufficientDataError(
+            "insufficient_warmup",
+            f"{bars} bars cannot satisfy a warm-up of {warmup_bars} plus "
+            f"{policy.min_bars} evaluation bars",
+        )
+
+
 def load_dataset(
     session: Session,
     exchange: str,
@@ -375,7 +397,27 @@ def load_dataset(
 
     bars: list[Bar] = []
     seen: set[datetime] = set()
+    interval = timeframe_delta(timeframe)
     for row in rows:
+        # The interval a candle claims must be the interval its timeframe
+        # defines. Every timeframe this project supports is a fixed duration
+        # (calendar months and years are excluded precisely because they are
+        # not), so close_time - open_time has exactly one correct value.
+        #
+        # The stored CHECK constraint only says close_time > open_time, which
+        # a candle claiming a two-hour span on a 1h series passes. Such a
+        # candle then produced a signal that filled at the *next* bar's open -
+        # an instant before the signal candle had actually closed (P3-03).
+        # A row like that is not a candle this system can simulate, so the
+        # dataset is refused rather than repaired.
+        if row.close_time - row.open_time != interval:
+            raise InvalidDatasetError(
+                "inconsistent_candle_duration",
+                f"candle at {row.open_time.isoformat()} spans "
+                f"{row.close_time - row.open_time}, but {timeframe} candles span "
+                f"{interval}; a candle whose close does not match its timeframe "
+                "cannot be placed on the execution timeline",
+            )
         # An unclosed candle must never be simulated. Phase 2 does not store
         # one, so this is a second, independent check rather than the only
         # one - a hand-inserted or back-dated row would still be caught here.
@@ -406,12 +448,7 @@ def load_dataset(
 
     bars.sort(key=lambda bar: bar.open_time)
 
-    if len(bars) < warmup_bars + policy.min_bars:
-        raise InsufficientDataError(
-            "insufficient_warmup",
-            f"{len(bars)} bars cannot satisfy a warm-up of {warmup_bars} plus "
-            f"{policy.min_bars} evaluation bars",
-        )
+    require_simulation_window(len(bars), warmup_bars=warmup_bars, policy=policy)
 
     first, last = bars[0].open_time, bars[-1].open_time
 
@@ -435,22 +472,48 @@ def load_dataset(
             )
 
     # --- recorded defects --------------------------------------------
+    #
+    # Asked over the **requested** range, not over the surviving rows.
+    #
+    # Those two differ exactly where it matters. When Phase 2 rejects a
+    # conflicting candle at the first or last interval the caller asked for,
+    # that interval simply has no stored row - so a range derived from the
+    # surviving rows starts after, or ends before, the very interval the
+    # defect was recorded against, and the issue drops out of the query. The
+    # collector reported PARTIAL and recorded a REJECTED issue; the backtest
+    # reported COMPLETED (P3-04).
+    #
+    # Boundary semantics, stated because a half-open guess here re-creates
+    # the same defect: the interval is **closed on both ends**, [lower,
+    # upper], matched against the issue's ``open_time``. An issue recorded
+    # for the first or the last requested interval is inside the range.
+    # Where the caller left a bound open, the corresponding actual bound is
+    # used, because "everything we have" cannot be narrower than what we
+    # have. ``requested_start``/``requested_end`` stay separate from
+    # ``first``/``last`` throughout - the gap and staleness checks continue
+    # to use the actual span, so asking for a window wider than the stored
+    # history is still not an error.
+    issue_lower = min(start, first) if start is not None else first
+    issue_upper = max(end, last) if end is not None else last
+
     if not policy.allow_rejected_issues:
         rejected = _rejected_issue_exists(
-            session, exchange, symbol, timeframe, start=first, end=last
+            session, exchange, symbol, timeframe, start=issue_lower, end=issue_upper
         )
         if rejected is not None:
             raise InvalidDatasetError(
                 "rejected_quality_issue",
                 f"a {rejected.kind} issue was recorded for "
-                f"{rejected.open_time.isoformat() if rejected.open_time else 'the series'}; "
+                f"{rejected.open_time.isoformat() if rejected.open_time else 'the series'}, "
+                f"inside the requested range "
+                f"[{issue_lower.isoformat()}, {issue_upper.isoformat()}]; "
                 "the stored series is known to be incomplete",
             )
 
     warnings = [
         DatasetWarning(kind=kind, detail="recorded by the collector for this range")
         for kind in _warning_issue_kinds(
-            session, exchange, symbol, timeframe, start=first, end=last
+            session, exchange, symbol, timeframe, start=issue_lower, end=issue_upper
         )
     ]
     if missing:

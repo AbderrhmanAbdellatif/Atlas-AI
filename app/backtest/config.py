@@ -16,8 +16,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
-from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, localcontext
+from decimal import (
+    ROUND_DOWN,
+    ROUND_HALF_EVEN,
+    ROUND_HALF_UP,
+    Context,
+    Decimal,
+    DivisionByZero,
+    InvalidOperation,
+    Overflow,
+    localcontext,
+)
 from enum import StrEnum
 from typing import Any
 
@@ -25,6 +37,44 @@ from typing import Any
 # digit before it is quantised, and fixed so the result does not depend on
 # whatever context the caller happens to have set.
 ARITHMETIC_PRECISION = 60
+
+#: The one decimal context every Phase 3 calculation runs in.
+#:
+#: ``localcontext()`` with no argument *copies the caller's* context and then
+#: overrides only what you set, so raising ``prec`` still inherits the
+#: caller's rounding, traps and exponent limits. That made two identical
+#: backtests disagree depending on the ambient context a caller happened to
+#: have set: an SMA computed under ``prec=28`` erased a difference in the
+#: 18th decimal that ``prec=60`` kept, and the annualisation factor - taken
+#: outside any managed context at all - changed volatility and Sharpe
+#: (P3-01). A *complete* context, applied everywhere, is the fix: nothing in
+#: the money or metric path may read ``decimal.getcontext()``.
+#:
+#: Rounding is ROUND_HALF_EVEN for intermediate arithmetic; the documented
+#: final rounding rules are unchanged, because every quantisation that a
+#: stored or reported number goes through names its own rounding explicitly
+#: (ROUND_HALF_UP for amounts and metrics, ROUND_DOWN for quantities).
+DETERMINISTIC_CONTEXT = Context(
+    prec=ARITHMETIC_PRECISION,
+    rounding=ROUND_HALF_EVEN,
+    Emin=-999_999,
+    Emax=999_999,
+    capitals=1,
+    clamp=0,
+    flags=[],
+    traps=[InvalidOperation, DivisionByZero, Overflow],
+)
+
+
+@contextmanager
+def deterministic() -> Iterator[Context]:
+    """Run a block in :data:`DETERMINISTIC_CONTEXT`, whatever the caller set.
+
+    ``localcontext(ctx)`` installs a *copy*, so flags raised inside do not
+    leak back out and the caller's own context is restored on exit.
+    """
+    with localcontext(DETERMINISTIC_CONTEXT) as context:
+        yield context
 
 # Quote-currency amounts (cash, fees, notionals) are carried at 18 decimal
 # places - the scale ExactDecimal stores - so what the engine computed and
@@ -69,8 +119,7 @@ class ExecutionConvention(StrEnum):
 
 def quantize_quote(value: Decimal) -> Decimal:
     """A quote-currency amount at the stored scale, half-up."""
-    with localcontext() as context:
-        context.prec = ARITHMETIC_PRECISION
+    with deterministic():
         return value.quantize(QUOTE_QUANTUM, rounding=ROUND_HALF_UP)
 
 
@@ -132,8 +181,7 @@ class BacktestConfig:
 
     def quantize_quantity(self, value: Decimal) -> Decimal:
         """Floor a quantity to the configured precision."""
-        with localcontext() as context:
-            context.prec = ARITHMETIC_PRECISION
+        with deterministic():
             return value.quantize(self.quantity_quantum, rounding=ROUND_DOWN)
 
     # --- identity --------------------------------------------------------

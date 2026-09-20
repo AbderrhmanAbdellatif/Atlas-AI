@@ -493,6 +493,11 @@ class SimulatedOrder(Base):
     status: Mapped[str] = mapped_column(String(32), nullable=False)
 
     signal_bar_open_time: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    #: When the signal bar closed. Stored so the "no fill before the signal
+    #: closed" rule is checkable from the row itself: comparing the two open
+    #: times cannot establish it, because a candle claiming a longer span
+    #: than its timeframe still opens earlier than the bar after it (P3-03).
+    signal_bar_close_time: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
     execution_bar_open_time: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     reference_price: Mapped[Decimal | None] = mapped_column(PRICE_TYPE, nullable=True)
     fill_price: Mapped[Decimal | None] = mapped_column(PRICE_TYPE, nullable=True)
@@ -508,6 +513,18 @@ class SimulatedOrder(Base):
         CheckConstraint(
             "execution_bar_open_time IS NULL OR execution_bar_open_time > signal_bar_open_time",
             name="fill_after_signal",
+        ),
+        # The stronger statement, and the one that matters: a fill may not
+        # happen before the bar that produced it had closed. On a consistent
+        # series the two are equal (the signal bar closes exactly when the
+        # execution bar opens), so this is >=, not >.
+        CheckConstraint(
+            "execution_bar_open_time IS NULL "
+            "OR execution_bar_open_time >= signal_bar_close_time",
+            name="fill_after_signal_close",
+        ),
+        CheckConstraint(
+            "signal_bar_close_time > signal_bar_open_time", name="signal_bar_closes_after_open"
         ),
     )
 
