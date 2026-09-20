@@ -59,13 +59,38 @@ class CompilationError(ValueError):
 class _Unavailable:
     """Marker for "not enough visible history yet".
 
-    Distinct from a value, so a missing indicator can never be compared as
-    if it were zero - which would make a strategy trade during its own
-    warm-up.
+    Distinct from a value *and* from ``False``, so a missing indicator can
+    neither be compared as if it were zero nor negated into a signal.
     """
 
+    def __bool__(self) -> bool:  # pragma: no cover - defensive
+        raise TypeError(
+            "UNAVAILABLE is not a boolean: an unknown condition must be "
+            "propagated, not coerced. Compare against UNAVAILABLE explicitly."
+        )
 
+
+#: "Not known yet" - the third truth value.
+#:
+#: Collapsing it to ``False`` was defect P4-06: ``not(unavailable)`` became
+#: ``True``, so a rule whose indicator window had not filled produced an
+#: ENTER during its own warm-up. Boolean composition now follows **Kleene
+#: three-valued logic**, the only reading that keeps "unknown" unknown:
+#:
+#:   NOT U  ->  U
+#:   ALL    ->  FALSE if any operand is FALSE; else U if any is U; else TRUE
+#:   ANY    ->  TRUE  if any operand is TRUE;  else U if any is U; else FALSE
+#:
+#: ALL and ANY settle on the decisive value - one FALSE settles ALL, one TRUE
+#: settles ANY - because an unknown operand beside a decisive one does not
+#: make the answer unknown.
+#:
+#: Only an exact ``True`` produces ENTER or EXIT. Phase 3's warm-up hold is a
+#: second, independent layer and is unchanged.
 UNAVAILABLE = _Unavailable()
+
+#: What a compiled condition evaluates to.
+Truth = bool | _Unavailable
 
 
 class CompiledStrategy:
@@ -111,13 +136,18 @@ class CompiledStrategy:
         }
 
     def decide(self, history: BarHistory, position: PositionView) -> Signal:
-        """Entry when flat, exit when open. Pure, and blind to the future."""
+        """Entry when flat, exit when open. Pure, and blind to the future.
+
+        A rule must be *exactly* true to act. UNAVAILABLE - not enough
+        visible history - holds, and so does False; they are different
+        answers, but neither is a signal.
+        """
         with deterministic():
             if position.is_open:
-                if _evaluate(self._specification.exit, history):
+                if _evaluate(self._specification.exit, history) is True:
                     return Signal.EXIT
                 return Signal.HOLD
-            if _evaluate(self._specification.entry, history):
+            if _evaluate(self._specification.entry, history) is True:
                 return Signal.ENTER
             return Signal.HOLD
 
@@ -133,27 +163,46 @@ def compile_specification(specification: StrategySpecification) -> CompiledStrat
 # --- evaluation ------------------------------------------------------------
 
 
-def _evaluate(condition: Any, history: BarHistory) -> bool:
-    """A condition's truth at the current bar. Unavailable data is false."""
+def _evaluate(condition: Any, history: BarHistory) -> Truth:
+    """A condition's truth at the current bar: True, False or UNAVAILABLE.
+
+    Three-valued on purpose - see :data:`UNAVAILABLE`. "I cannot tell yet"
+    is a different answer from "no", and only the first may not be negated
+    into a yes.
+    """
     if isinstance(condition, AlwaysFalse):
         return False
 
     if isinstance(condition, BooleanOp):
         if condition.kind == "not":
-            return not _evaluate(condition.operands[0], history)
-        results = (_evaluate(operand, history) for operand in condition.operands)
-        return all(results) if condition.kind == "all" else any(results)
+            inner = _evaluate(condition.operands[0], history)
+            # The P4-06 rule: the negation of an unknown is unknown.
+            if inner is UNAVAILABLE:
+                return UNAVAILABLE
+            return not inner
+        results = [_evaluate(operand, history) for operand in condition.operands]
+        if condition.kind == "all":
+            if any(result is False for result in results):
+                return False
+            if any(result is UNAVAILABLE for result in results):
+                return UNAVAILABLE
+            return True
+        if any(result is True for result in results):
+            return True
+        if any(result is UNAVAILABLE for result in results):
+            return UNAVAILABLE
+        return False
 
     if isinstance(condition, Comparison):
         left = _value(condition.left, history, offset=0)
         right = _value(condition.right, history, offset=0)
         if isinstance(left, _Unavailable) or isinstance(right, _Unavailable):
-            return False
+            return UNAVAILABLE
         return _compare(left, condition.op, right)
 
     if isinstance(condition, Cross):
         # A crossing needs *both* bars: the one before and the current one.
-        # Missing either makes it false rather than "probably".
+        # Missing either leaves the answer unknown, not false.
         previous_left = _value(condition.left, history, offset=1)
         previous_right = _value(condition.right, history, offset=1)
         current_left = _value(condition.left, history, offset=0)
@@ -162,7 +211,7 @@ def _evaluate(condition: Any, history: BarHistory) -> bool:
             isinstance(value, _Unavailable)
             for value in (previous_left, previous_right, current_left, current_right)
         ):
-            return False
+            return UNAVAILABLE
         if condition.kind == "crosses_above":
             return previous_left <= previous_right and current_left > current_right
         return previous_left >= previous_right and current_left < current_right

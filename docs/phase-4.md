@@ -9,6 +9,12 @@ Baseline: Phase 3 accepted at commit
 Phase 1-3 behaviour is unchanged apart from two import-graph repairs
 described in §12.
 
+The first Phase 4 submission (`b386577a…`) failed independent review on
+seven defects. They are fixed, and each one is described where it belongs -
+§4 (diagnostics), §5 (three-valued logic), §7 (referential integrity), §9
+(window arithmetic and specification identity), §11 (the test window) and
+§8 (model self-consistency) - with the root causes collected in §15.
+
 ---
 
 ## 1. The chain, and what may cross each arrow
@@ -107,9 +113,34 @@ over one bar, more than 200 nodes or 8 levels of nesting, and a declared
 warm-up below what the rules need.
 
 Two rules about its behaviour. It never *repairs* a document - a repaired
-hypothesis is a different hypothesis. And its `detail` never echoes the
-offending value, so a hostile payload cannot smuggle text into a log through
-an error message.
+hypothesis is a different hypothesis. And **nothing derived from the payload
+reaches a diagnostic**, which is a stronger rule than it sounds and was
+defect P4-01.
+
+The first version wrote its own `detail` strings but passed Pydantic's
+`msg` through for schema errors, and Pydantic quotes the offending value
+("Input should be '1h', '4h' … got 'DROP TABLE …'"). The rule is now
+structural rather than textual:
+
+* `detail` comes from `_SAFE_DETAIL`, a fixed sentence per issue code. It is
+  chosen by code, so there is no sanitising step to forget and no regex that
+  could be evaded - the payload is never a candidate for the output.
+* `path` is rebuilt from the error location one segment at a time, and a
+  segment is emitted only if it is a **known schema name** (a declared field
+  of a DSL model, or a union-member class name); anything else becomes
+  `<unknown>`. Pydantic puts the *rejected key* in the path for an extra
+  field, so this is where a payload would otherwise leak.
+* The same applies to the two refusals the validator raises before Pydantic
+  runs - an unsupported schema version and a non-`dict` document - which now
+  name only the versions we support and the type we require.
+* `app/research/repository.py` logs `specification.timeframe` **only when
+  the document was accepted**; a rejected document is logged by id, hash and
+  issue codes.
+
+The rejected payload itself is still stored verbatim in the row's `document`
+column. That is deliberate: the audit copy is data behind a JSON column,
+never a format string, and losing it would lose the finding. What must not
+happen is that value appearing in a log line, a message or a report.
 
 Future data is unexpressible rather than filtered: `shift` is non-negative
 by schema, so "two bars ago" exists and "next bar" does not.
@@ -129,12 +160,42 @@ execute.
   rules differ.
 * Every operand reads through the `BarHistory` the engine supplies, which
   refuses any bar after the current one.
-* Insufficient history yields *unavailable*, not zero: a condition whose
-  window is incomplete is false, never a comparison against a default.
+* Insufficient history yields **UNAVAILABLE**, a third truth value - not
+  zero, and not `False`. See below.
 * All arithmetic runs in the Phase 3 deterministic decimal context.
 * A crossing the rules could not have observed - because the window was
   still filling - is not reported. A strategy may not claim a change it
   never saw.
+
+### Three-valued logic (P4-06)
+
+"I cannot tell yet" is not "no". The first version returned a sentinel for
+an incomplete window but let the boolean operators treat it as falsy, so
+`not <unavailable>` became **true** and a `NOT` rule fired during warm-up on
+evidence that did not exist.
+
+`UNAVAILABLE` is now a proper third value with Kleene semantics:
+
+| | operand(s) | result |
+|---|---|---|
+| `NOT` | U | U |
+| `ALL` | any F | F |
+| `ALL` | no F, any U | U |
+| `ALL` | all T | T |
+| `ANY` | any T | T |
+| `ANY` | no T, any U | U |
+| `ANY` | all F | F |
+
+Read it as: an operator answers only when the missing operand could not have
+changed the answer. `ALL` with a false operand is false whatever is missing;
+`ANY` with a true operand is true whatever is missing; everything else with
+something missing is unknown.
+
+Two guards keep it that way. `_Unavailable.__bool__` **raises `TypeError`**,
+so `if value:` on an unknown is a crash in a test rather than a silent false
+in production - the defect could not have survived this. And `decide()`
+acts only on `is True`: unknown never becomes a signal, for entries or
+exits.
 
 ## 6. Evidence semantics
 
@@ -169,6 +230,29 @@ only, as in Phase 3.
 Rejected model output is stored too, with its payload and the validator's
 issues: "the model produced something invalid" is a research finding.
 
+### Referential integrity (P4-05)
+
+The research tables cite each other by `(id, version)` - a specification
+cites a hypothesis version, an evaluation cites both. Those pairs had no
+foreign key, so a row could cite a version that was never written and the
+citation would be silently unverifiable.
+
+Migration `d28f2cabc5e3` adds the three composite keys
+(`specification_hypothesis_version`, `evaluation_hypothesis_version`,
+`evaluation_specification_version`), all `ondelete=RESTRICT` because nothing
+here is ever deleted. It uses `op.batch_alter_table`, so one code path
+serves both engines - a plain `ALTER` on PostgreSQL, Alembic's copy-and-move
+rebuild on SQLite, which cannot `ALTER` a constraint in. Declaring them on
+both keeps `alembic check` clean on both.
+
+SQLite still only *enforces* foreign keys under `PRAGMA foreign_keys=ON`, so
+`repository.require_hypothesis_version()` and
+`require_specification_version()` check the reference **before** the insert
+and raise `OrphanReferenceError`, a subclass of SQLAlchemy's
+`IntegrityError`. Caller code that catches `IntegrityError` therefore
+behaves identically on both engines, and on PostgreSQL the server refuses
+the same write even when the insert bypasses the repository.
+
 ## 8. The LLM boundary
 
 `ResearchModel` is a `Protocol` with `generate_hypothesis(context)` and
@@ -176,6 +260,22 @@ issues: "the model produced something invalid" is a research finding.
 `DeterministicResearchModel`, which derives both from its inputs - so the
 tests, the smoke script and the Docker gate need no provider, no key and no
 network, and **Phase 4 works with no external LLM at all**.
+
+`propose_specification()` must propose the rule its hypothesis *describes*
+(P4-07). The first version derived the periods from the hypothesis
+`content_hash` when the model had no pinned periods, while
+`generate_hypothesis()` had already written its own periods into
+`provenance.parameters` - two independent derivations, so the default model
+stated "SMA(3) crossing SMA(7)" and proposed SMA(5)/SMA(13). Every evaluation
+of a default-model hypothesis was then evidence about a different rule than
+the one on trial.
+
+`_windows_of(hypothesis)` now resolves the periods in one order: the
+model's pinned windows, else the periods **the hypothesis itself recorded**
+in `provenance.parameters["fast"/"slow"]`, and only as a last resort - a
+hypothesis from another source with no recorded parameters - the
+`content_hash` derivation. The hypothesis is the source of truth about its
+own claim.
 
 An external adapter, when one is added, must: sit behind this protocol;
 never receive a credential (the settings layer holds it as a `SecretStr` and
@@ -194,6 +294,50 @@ and the window. That is enough to rebuild the run without trusting the
 table's numbers - and the same specification, dataset and config produce the
 same experiment identity and the same metrics, asserted on both engines and
 inside the image.
+
+### One source of truth for the rules (P4-03)
+
+`evaluate_specification()` used to accept a `StrategySpecification` argument
+*and* a stored record, compile the argument, and record the record's hash.
+Those are two sources of truth for one run, and when they disagreed the
+table said hash A while the engine ran rule B - the worst possible failure
+for an audit trail, because nothing in the row looks wrong.
+
+`load_accepted_specification()` is now the only way in, and the rules always
+come from the stored document. It verifies, before anything is written,
+that:
+
+1. the specification row exists;
+2. its `status` is `accepted` - a rejected document cannot be evaluated;
+3. it belongs to this hypothesis. A different version *number* is fine (a
+   status transition appends a version, so a specification accepted against
+   the draft is evaluated under the validated one); a different hypothesis
+   `content_hash` is refused, because a rule accepted for one statement may
+   not be reported as evidence about a reworded one;
+4. the stored document still re-validates and still hashes to the stored
+   `specification_hash`.
+
+The optional `specification=` argument survives only as a cross-check: if it
+is given and does not match the stored record, the call raises
+`SpecificationIdentityError` and nothing is written. What is recorded is
+therefore what ran, by construction rather than by convention.
+
+### Half-open windows (P4-02)
+
+A research period is `[start, end)` - the convention everywhere else in the
+system. The window arithmetic, however, passed `end` to a dataset loader
+that selects candles **inclusively** by open time, so the first candle of
+the next role was pulled into the previous one: the development run saw the
+first validation bar, and validation saw the first test bar. Small, silent,
+and exactly the kind of leak the role split exists to prevent.
+
+`query_bounds(window_start, window_end, timeframe)` converts a declared
+half-open window into the inclusive open-time bounds the loader wants, by
+subtracting one `timeframe_delta` from the end. The evaluation row keeps
+recording the **declared** half-open `period_start`/`period_end`, so the
+stored window still reads as the role's contract; only the query is
+adjusted. Both `load_dataset` and `run_experiment` receive the converted
+bounds, so the dataset fingerprint and the experiment agree.
 
 ## 10. Evaluation and verdicts
 
@@ -215,9 +359,29 @@ and not a prediction.
 
 A hypothesis declares non-overlapping development, validation and test
 windows. `guard_window()` refuses a run whose window is not the one its role
-reserved, and the **test window additionally requires a VALIDATED
-hypothesis** - so a strategy cannot be shaped against the data reserved for
-judging it. No optimisation or parameter search exists in this phase.
+reserved. No optimisation or parameter search exists in this phase.
+
+### The test window is reachable only once, and only last (P4-04)
+
+Requiring a VALIDATED hypothesis was not enough, and `run_research_cycle()`
+would happily be handed `split_role="test"` for a rule created seconds
+earlier: the cycle proposed a specification and evaluated it straight
+against the held-out data. A test window used first is not a test window.
+
+Two rules now hold:
+
+* `run_research_cycle()` raises `LifecycleError` for `split_role="test"`.
+  A cycle *creates* a rule, and creation may only touch in-sample data. The
+  test window is a separate, deliberate act on an existing rule.
+* `require_frozen_for_test()` requires a prior **development or validation**
+  evaluation of *the same `specification_hash`* before a test-window run is
+  allowed. The question "has this rule already been examined in sample?" is
+  about the rule, so it is asked by hash
+  (`repository.evaluations_by_specification_hash`), not by row id - editing
+  the rule produces a new hash and sends it back to in-sample.
+
+Together: the exact rule that faces the test window is the exact rule that
+was frozen after in-sample work, and it got there by an explicit call.
 
 ## 12. Two import-graph repairs to accepted code
 
@@ -252,6 +416,10 @@ Verified in the image as well as on the host: no module under `app.` exposes
 `Settings` has no exchange-credential field; hostile documents are refused
 with structured issues; `freqtrade` is not installed.
 
+One addition from this round: refusing hostile input is not enough if the
+refusal repeats it. A rejected payload is now confined to the audit column
+it is stored in - never a message, a report entry or a log line (§4).
+
 ## 14. Known limitations
 
 1. **The DSL is small on purpose**: SMA, stdev, highest, lowest, sum,
@@ -268,7 +436,9 @@ with structured issues; `freqtrade` is not installed.
 7. **Verdicts are in-sample labels on one window.** They are not evidence
    the effect persists, and `SUPPORTED_IN_SAMPLE` says so in its name.
 8. **Immutability is trigger-enforced on PostgreSQL only**; SQLite relies on
-   the ORM guard.
+   the ORM guard. The composite foreign keys of §7 are *declared* on both
+   engines but only *enforced* by SQLite under `PRAGMA foreign_keys=ON`,
+   which is why the repository checks every reference before inserting.
 9. **Evidence is recorded, not verified.** A URL is stored as text; nothing
    fetches it, and nothing checks that a paper says what a summary claims.
 10. **`description` is free text.** It is stored and never interpreted - the
@@ -276,3 +446,31 @@ with structured issues; `freqtrade` is not installed.
     prose (including code-shaped prose) can be kept, by design.
 11. Carried over: CI has never run; `/info` is unauthenticated; the lock
     file has no hashes.
+
+## 15. The remediation round - root causes
+
+The seven defects of the first submission, and the one-line reason each
+existed. They are not seven unrelated slips; five of them are the same
+mistake, which is worth stating plainly.
+
+| # | Defect | Root cause | Fixed in |
+|---|---|---|---|
+| P4-01 | Hostile input echoed into diagnostics | The refusal path was ours, but the *message* was Pydantic's, and Pydantic quotes the input | `app/strategies/validator.py`, `app/research/repository.py` (§4) |
+| P4-02 | Role windows overlapped by one bar | A half-open window was handed to an inclusive query | `app/research/service.py` (§9) |
+| P4-03 | Recorded hash need not be the executed rule | Two sources of truth for one run | `app/research/service.py` (§9) |
+| P4-04 | The test window was reachable immediately | The guard checked the *hypothesis status*, not whether the *rule* had been examined in sample | `app/research/service.py` (§11) |
+| P4-05 | Research rows could cite versions that do not exist | `(id, version)` was an identity with no constraint behind it | `app/database/models.py`, migration `d28f2cabc5e3`, `app/research/repository.py` (§7) |
+| P4-06 | Unknown collapsed to false | A sentinel that was falsy instead of a value the operators understood | `app/strategies/compiler.py` (§5) |
+| P4-07 | Hypothesis and specification described different rules | Two independent derivations of one fact | `app/research/model.py` (§8) |
+
+P4-02, P4-03, P4-05, P4-06 and P4-07 are one pattern: **a fact was derived
+twice, or left underivable, instead of having one place it comes from.** Two
+window conventions; two sources for the rules; an identity with no
+constraint; a truth value that two layers disagreed about; two derivations
+of a period. The fixes are correspondingly boring - one `query_bounds`, one
+`load_accepted_specification`, one set of foreign keys, one Kleene table,
+one `_windows_of`.
+
+P4-01 and P4-04 are the other pattern: **a guard that was one step short.**
+Diagnostics were ours except where they were not; the lifecycle gate asked
+about the hypothesis when the thing at risk was the rule.

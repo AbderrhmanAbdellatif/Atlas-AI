@@ -1,7 +1,7 @@
-# QA Handoff — Atlas AI Phase 4 (research hypotheses and strategy specification)
+# QA Handoff — Atlas AI Phase 4 remediation (P4-01 … P4-07)
 
-Contract for the independent review: what changed, how to verify it, and
-what it does **not** claim.
+Contract for the independent review: what was wrong, what changed, how to
+falsify it, and what it does **not** claim.
 
 ---
 
@@ -9,270 +9,396 @@ what it does **not** claim.
 
 | Field | Value |
 |---|---|
-| Accepted baseline | `a1f593d131112942cb0364d771431eb99c6a8b40` — Phase 3 accepted, independent result **PASS** |
-| Baseline verification | `HEAD` was **byte-identical** to it before implementation: `git diff --stat a1f593d… HEAD` empty (`reports/evidence/phase4/00_baseline_freeze.txt`) |
-| Accepted inventory preserved | 949 cases (877 default, 65 integration, 7 network) — all still pass |
+| Tested commit (this round's subject) | `b386577a74ad1535a9b4258e32e8ac3e034fe64d` — Phase 4, independent result **FAIL** on seven defects |
+| Accepted baseline below it | `a1f593d131112942cb0364d771431eb99c6a8b40` — Phase 3 accepted, **PASS** |
 | This submission | branch `fix/phase1-qa-remediation`, SHA in §10 |
-| Purpose | Phase 4: hypotheses, a constrained specification DSL, a validator, a deterministic compiler, evidence, the LLM boundary, evaluations |
-| Out of scope | Phase 5; live trading (permanently); authenticated exchange access |
+| Purpose | Fix P4-01 … P4-07 without weakening any test or any accepted behaviour |
+| Out of scope | Phase 5 (**not started**); live trading (permanently); authenticated exchange access |
+| Independent tests | `reports/evidence/phase4_independent/` — **unmodified**, re-run on the host and inside the image |
 
-Phase 1-3 behaviour is unchanged except for two **import-graph repairs** to
-accepted code, described in §4 and required by this phase.
+No accepted Phase 1/2/3 behaviour was redesigned. The only changes outside
+`app/research/` and `app/strategies/` are three composite foreign keys in
+`app/database/models.py` and the migration that adds them.
 
-## 2. Architecture
+## 2. The seven defects — root cause and fix
 
-```
-Research model (or a human)
-  -> ResearchHypothesis   (research metadata, versioned, never an instruction)
-  -> StrategySpecification (a closed, typed JSON document)
-  -> Validator            (the only gate; structured, storable refusals)
-  -> Compiler             (walks the tree; generates no code)
-  -> Phase 3 backtester   (unchanged)
-  -> Evaluation           (a verdict about a past simulation)
-```
+### P4-01 — hostile input echoed into diagnostics and logs
 
-The design is set out in **docs/phase-4.md**; the essentials:
+**Root cause.** Our own `detail` strings never quoted the payload, but the
+schema-error path passed Pydantic's `msg` through, and Pydantic quotes the
+input it rejected ("Input should be '1h', '4h' … got '<payload>'"). The
+rejected value also reached `path` for unknown fields — Pydantic puts the
+offending *key* in the location — and `repository.record_specification`
+logged `specification.timeframe` for every document, accepted or not.
 
-* **The specification cannot express code.** It is a Pydantic schema with
-  `extra="forbid"`: `price`, `constant`, `sma`, `stdev`, `highest`,
-  `lowest`, `sum`; `compare`, `crosses_above/below`, `all/any/not`, `never`.
-  There is no expression string, no callable, no path, no URL, no SQL field.
-  That is a stronger guarantee than filtering such things out afterwards.
-* **No future data is expressible.** `shift` counts bars backwards and is
-  non-negative by schema, so "two bars ago" exists and "next bar" does not.
-* **Identity is a hash of the canonical document**, with decimals in the
-  lossless P3A-01 form. Equivalent documents hash the same; changed rules
-  hash differently. The compiled strategy's `parameters()` *are* that
-  document, so Phase 3's `config_hash` covers the rules.
-* **Everything is append-only and versioned.** A status change writes a new
-  hypothesis version; a changed rule writes a new specification version.
-  ORM guard + PostgreSQL trigger on all four research tables.
-* **Phase 4 works with no external LLM.** `DeterministicResearchModel`
-  derives its output from its inputs, so tests, the smoke script and the
-  Docker gate need no provider, key or network.
+**Fix.** Structural, not textual. `_SAFE_DETAIL` maps each issue code to one
+fixed sentence, chosen **by code**, so the payload is never a candidate for
+the output. `_safe_segment()` emits a path segment only when it is a known
+schema name — a declared field of a DSL model, or a union-member class name
+— and otherwise emits `<unknown>`. The two pre-Pydantic refusals (bad schema
+version, non-`dict` document) now name only our supported versions and the
+type we require. The repository logs the timeframe only for an accepted
+document; a rejected one is logged by id, hash and issue codes.
 
-## 3. What was built
+No regex recognises the QA marker or any other specific string: the fix does
+not filter the payload out of a message, it never puts it in one.
 
-| Module | Responsibility |
-|---|---|
-| `app/strategies/spec.py` | the DSL, canonicalisation and `specification_hash` |
-| `app/strategies/validator.py` | `parse_specification` / `validate_specification`, twelve structured issue codes, validator version |
-| `app/strategies/compiler.py` | `CompiledStrategy` implementing the Phase 3 protocol; no code generation |
-| `app/research/hypothesis.py` | `HypothesisDraft`, statuses and allowed transitions, `EvidenceReference`, `ResearchPeriod`, `ModelProvenance` |
-| `app/research/model.py` | the `ResearchModel` protocol + `DeterministicResearchModel` |
-| `app/research/repository.py` | insert-only persistence for hypotheses, evidence, specifications, evaluations |
-| `app/research/service.py` | the lifecycle, the period guard, `run_research_cycle` |
-| `app/evaluation/research.py` | the four research verdicts and the disclaimer |
-| `app/database/models.py` + migration `b17a83531441` | four append-only tables with immutability triggers |
-| `scripts/research_smoke.py` | the in-container end-to-end check |
+The rejected payload is still stored verbatim in the row's `document`
+column. That is deliberate — the audit copy is the finding, it sits behind a
+JSON column, and it is never a format string.
 
-## 4. Two repairs to accepted code (and why they were necessary)
+**Files.** `app/strategies/validator.py`, `app/research/repository.py`.
 
-Both reproduce **at the accepted Phase 3 commit** and were found by
-importing the packages Phase 4 lives in:
+### P4-02 — research windows overlapped by one bar
 
-```
-python -c "import app.strategies"   # ImportError: partially initialized module
-python -c "import app.evaluation"   # ImportError: partially initialized module
-```
+**Root cause.** A `ResearchPeriod` is half-open, `[start, end)`. The window
+was handed straight to a dataset loader that selects candles **inclusively**
+by open time, so the first candle of the next role was pulled into the
+previous one: development saw the first validation bar, validation saw the
+first test bar.
 
-`app/backtest/__init__.py` imported its whole API eagerly, so importing any
-submodule (`from app.backtest.config import deterministic`) pulled in the
-engine, the service layer, the metrics module and the baselines — closing
-cycles that only resolved when something else had been imported first.
+**Fix.** `query_bounds(window_start, window_end, timeframe)` converts a
+declared half-open window into the inclusive open-time bounds the loader
+wants, by subtracting one `timeframe_delta` from the end. Both
+`load_dataset` and `run_experiment` receive the converted bounds, so the
+dataset fingerprint and the experiment agree. The evaluation row keeps
+recording the **declared** half-open `period_start`/`period_end`, so the
+stored window still reads as the role's contract; only the query moves.
 
-1. `app/backtest/__init__.py` now re-exports **lazily** (PEP 562
-   `__getattr__`) from one name→module table. `from app.backtest import
-   run_backtest` still works; `dir()` and `__all__` are unchanged in content.
-2. Four annotation-only imports moved under `TYPE_CHECKING`
-   (`backtest/execution.py`, `strategies/base.py`, `strategies/baselines.py`,
-   `evaluation/research.py`), and `app/backtest/service.py` imports the
-   benchmark strategy inside the function that uses it, behind a named
-   constant pinned by a test.
+**Files.** `app/research/service.py`.
 
-No behaviour changed. The evidence for that is §6: the full Phase 1-3 suites
-and **every** prior independent QA suite were re-run.
+### P4-03 — the recorded hash need not be the executed rule
 
-## 5. The mandatory acceptance criteria (brief §14)
+**Root cause.** `evaluate_specification()` accepted a `StrategySpecification`
+argument *and* a stored record, compiled the argument, and recorded the
+record's hash. Two sources of truth for one run. When they disagreed the
+table said hash A while the engine ran rule B — the worst kind of audit
+failure, because nothing in the row looks wrong.
 
-One test per bullet in `tests/unit/test_phase4_acceptance.py`:
+**Fix.** `load_accepted_specification()` is the only way in and the rules
+**always** come from the stored document. Before anything is written it
+verifies that the row exists; that its status is `accepted`; that it belongs
+to this hypothesis; and that the stored document still re-validates and
+still hashes to the stored `specification_hash`. The `specification=`
+argument survives only as a cross-check — a mismatch raises
+`SpecificationIdentityError` and nothing is written.
 
-| Criterion | Test prefix | Result |
+On ownership: a different hypothesis *version number* is legitimate, because
+a status transition appends a version, so a specification accepted against
+the draft is evaluated under the validated one. What is refused is a
+different hypothesis `content_hash` — a rule accepted for one statement may
+not be reported as evidence about a reworded one.
+
+**Files.** `app/research/service.py`.
+
+### P4-04 — the TEST window was reachable immediately
+
+**Root cause.** The guard asked whether the *hypothesis* was VALIDATED. It
+never asked whether the *rule* had been examined in sample, and
+`run_research_cycle()` accepted `split_role="test"`, so a cycle could
+propose a specification and evaluate it straight against held-out data. A
+test window used first is not a test window.
+
+**Fix.** Two rules. `run_research_cycle()` raises `LifecycleError` for
+`split_role="test"`: a cycle *creates* a rule, and creation may only touch
+in-sample data. And `require_frozen_for_test()` requires a prior development
+or validation evaluation **of the same `specification_hash`** before any
+test-window run. The question is about the rule, so it is asked by hash
+(`evaluations_by_specification_hash`), not by row id — editing the rule
+produces a new hash and sends it back to in-sample.
+
+**Files.** `app/research/service.py`, `app/research/repository.py`.
+
+### P4-05 — research rows could cite versions that do not exist
+
+**Root cause.** `(id, version)` was the identity of the hypothesis and
+specification tables, and the citing columns were plain columns with no
+constraint behind them.
+
+**Fix.** Migration `d28f2cabc5e3` adds three composite foreign keys —
+`specification_hypothesis_version`, `evaluation_hypothesis_version`,
+`evaluation_specification_version` — all `ondelete=RESTRICT`, because
+nothing here is ever deleted. It uses `op.batch_alter_table`, so one code
+path serves both engines: a plain `ALTER` on PostgreSQL, Alembic's
+copy-and-move rebuild on SQLite, which cannot `ALTER` a constraint in.
+Declaring them on both keeps `alembic check` clean on both.
+
+SQLite enforces foreign keys only under `PRAGMA foreign_keys=ON`, so
+`require_hypothesis_version()` and `require_specification_version()` check
+the reference **before** the insert and raise `OrphanReferenceError`, a
+subclass of SQLAlchemy's `IntegrityError`. Caller code that catches
+`IntegrityError` behaves identically on both engines; on PostgreSQL the
+server refuses the same write even when the insert bypasses the repository,
+which the integration suite proves with raw SQL.
+
+**Files.** `app/database/models.py`, `app/research/repository.py`,
+`app/database/migrations/versions/d28f2cabc5e3_…py`.
+
+### P4-06 — UNAVAILABLE collapsed to False
+
+**Root cause.** An incomplete window produced a sentinel, but the boolean
+operators treated it as falsy. `not <unavailable>` was therefore **true**,
+and a `NOT` rule fired during warm-up on evidence that did not exist.
+
+**Fix.** `UNAVAILABLE` is a third truth value with Kleene semantics:
+
+| | operand(s) | result |
 |---|---|---|
-| malformed model output is rejected | `test_acceptance_1_*` | 10 cases, PASS |
-| unknown DSL operations are rejected | `test_acceptance_2_*` | 7 cases, PASS |
-| arbitrary code strings cannot execute | `test_acceptance_3_*` | 10 cases, PASS |
-| specification hashes are deterministic | `test_acceptance_4_*` | PASS |
-| equivalent specifications canonicalize consistently | `test_acceptance_5_*` | PASS |
-| different logic changes the hash | `test_acceptance_6_*` | PASS |
-| the compiler is deterministic | `test_acceptance_7_*` | PASS |
-| no future candle is visible | `test_acceptance_8_*` | 2 cases, PASS |
-| a stored specification reproduces the same signals | `test_acceptance_9_*` | PASS |
-| same specification + dataset + config → same experiment | `test_acceptance_10_*` | PASS |
-| hypothesis versions are immutable | `test_acceptance_11_*` | 3 cases, PASS |
-| model/provider metadata is preserved | `test_acceptance_12_*` | 2 cases, PASS |
+| `NOT` | U | U |
+| `ALL` | any F | F |
+| `ALL` | no F, any U | U |
+| `ALL` | all T | T |
+| `ANY` | any T | T |
+| `ANY` | no T, any U | U |
+| `ANY` | all F | F |
 
-## 6. Results — actual output
+An operator answers only when the missing operand could not have changed the
+answer. Two guards keep it honest: `_Unavailable.__bool__` **raises
+`TypeError`**, so `if value:` on an unknown is a crash rather than a silent
+false; and `decide()` acts only on `is True`, for entries and exits alike.
+
+**Files.** `app/strategies/compiler.py`.
+
+### P4-07 — the model proposed a rule its hypothesis did not describe
+
+**Root cause.** `generate_hypothesis()` wrote its periods into
+`provenance.parameters`; `propose_specification()` derived periods
+independently from the hypothesis `content_hash`. Two derivations of one
+fact, so the default model stated "SMA(3) crossing SMA(7)" and proposed
+SMA(5)/SMA(13) — every evaluation of a default-model hypothesis was evidence
+about a different rule than the one on trial.
+
+**Fix.** `_windows_of(hypothesis)` resolves periods in one order: the
+model's pinned windows, else the periods **the hypothesis itself recorded**
+in `provenance.parameters`, and only for a hypothesis from another source
+with no recorded parameters, the `content_hash` derivation. The hypothesis
+is the source of truth about its own claim.
+
+**Files.** `app/research/model.py`.
+
+### The pattern
+
+Five of the seven are the same mistake: **a fact was derived twice, or left
+underivable, instead of having one place it comes from.** Two window
+conventions (P4-02); two sources for the rules (P4-03); an identity with no
+constraint behind it (P4-05); a truth value two layers disagreed about
+(P4-06); two derivations of one period (P4-07). The other two are guards
+that stopped one step short: diagnostics that were ours except where they
+were not (P4-01), and a lifecycle gate that asked about the hypothesis when
+the thing at risk was the rule (P4-04).
+
+## 3. Files changed
+
+| File | Change |
+|---|---|
+| `app/strategies/validator.py` | safe details by issue code, redacted path segments, no Pydantic `msg` (P4-01) |
+| `app/strategies/compiler.py` | `UNAVAILABLE` as a third value, Kleene operators, `__bool__` raises (P4-06) |
+| `app/research/service.py` | `query_bounds`, `load_accepted_specification`, `require_frozen_for_test`, `LifecycleError`, `SpecificationIdentityError` (P4-02/03/04) |
+| `app/research/repository.py` | reference checks + `OrphanReferenceError`, `hypothesis_version`, `evaluations_by_specification_hash`, no timeframe in rejection logs (P4-01/04/05) |
+| `app/research/model.py` | `_windows_of` (P4-07) |
+| `app/database/models.py` | three composite `ForeignKeyConstraint`s (P4-05) |
+| `app/database/migrations/versions/d28f2cabc5e3_…py` | **new** — those keys, via `batch_alter_table` (P4-05) |
+| `tests/unit/test_phase4_regressions.py` | **new** — 59 cases, one group per defect |
+| `tests/integration/test_research_postgres.py` | 20 → 27 cases: server-side orphan refusals, boundary and identity on real candles |
+| `tests/unit/test_research_layer.py` | one test updated to the corrected lifecycle (see §7) |
+| `docs/phase-4.md`, `docs/QA_HANDOFF.md` | this round |
+
+## 4. Reproduction, before and after
+
+`reports/evidence/phase4_fix/00_reproduction.txt` is the reviewer's two
+Phase 4 files run against the tested commit's behaviour: **22 failed, 163
+passed**. The same files, unmodified, against this submission:
+**185 passed** (`01_phase4_independent.txt`).
+
+## 5. Results — actual output
 
 Windows-10-10.0.26200-SP0, Python 3.11.9 (host), Python 3.12 (image),
-PostgreSQL 16.10 on loopback 55432. Evidence:
-`reports/evidence/phase4/`, one numbered log per command, each ending in its
-`EXIT=`.
+PostgreSQL 16.10 on a disposable loopback cluster (port 55432). Evidence:
+`reports/evidence/phase4_fix/`, one numbered log per command, each ending in
+its `EXIT=`.
 
 | Suite | Result | exit | Log |
 |---|---|---:|---|
-| Default project suite | **1038 passed**, 92 deselected | 0 | `01_full_suite.txt` |
-| PostgreSQL 16.10 integration | **84 passed, 1 skipped** | 0 | `02_postgres_integration.txt` |
-| Live public exchange (`-m network`) | **7 passed** | 0 | `03_network.txt` |
-| `ruff check .` | All checks passed! | 0 | `04_ruff.txt` |
-| `pip check` | No broken requirements found. | 0 | `05_pip_check.txt` |
-| Phase 4 unit suites (4 modules) | **161 passed** | 0 | `06_phase4_unit.txt` |
-| Phase 4 PostgreSQL suite | **20 passed** | 0 | `07_phase4_postgres.txt` |
-| **All prior independent QA suites** (Phase 1 + 2 + 3, 17 files, unmodified) | **401 passed, 5 skipped** | 0 | `08_all_prior_independent.txt` |
-| Migration chain on PostgreSQL (6 revisions) | upgrade → check → downgrade → upgrade, all ok | 0 | `09_migration_chain.txt` |
-| Research smoke (`scripts/research_smoke.py`) | 9/9 checks PASS | 0 | `10_research_smoke.txt` |
-| Docker build + Compose acceptance | **46 gate rows, all PASS** | 0 | `11_docker_acceptance_stdout.txt` |
+| Independent Phase 4 QA (2 files, unmodified) | **185 passed** | 0 | `01_phase4_independent.txt` |
+| Default project suite | **1097 passed**, 99 deselected | 0 | `02_full_suite.txt` |
+| PostgreSQL 16.10 integration (`-m integration`) | **91 passed, 1 skipped** | 0 | `03_postgres_integration.txt` |
+| Live public exchange (`-m network`) | **7 passed** | 0 | `04_network.txt` |
+| `ruff check .` | All checks passed! | 0 | `05_ruff.txt` |
+| `pip check` | No broken requirements found. | 0 | `06_pip_check.txt` |
+| **All prior independent QA suites** (Phase 1 + 2 + 3, unmodified) | **401 passed, 5 skipped** | 0 | `07_all_prior_independent.txt` |
+| Migration chain on PostgreSQL (7 revisions) | upgrade → check → downgrade → upgrade clean; 7 immutability triggers present | 0 | `08_migration_chain.txt` |
+| Research smoke (`scripts/research_smoke.py --json`) | 10/10 checks PASS | 0 | `09_research_smoke.txt` |
+| Docker build + Compose acceptance | **62 gate rows, all PASS** | 0 | `10_docker_acceptance.txt` |
 
-**Project suite: 1130 pytest cases executed — PASS 1129, FAIL 0, SKIP 1,
-BLOCKED 0.** (1038 default + 85 integration + 7 network.) The one skip is
-`tests/integration/test_postgres.py:266`, the opt-in server restart; it is
-**not** counted as a pass. Phase 4 added **181** cases (161 unit + 20
-PostgreSQL).
+**Project suite: 1196 pytest cases executed — PASS 1195, FAIL 0, SKIP 1,
+BLOCKED 0.** (1097 default + 92 integration + 7 network.) The one skip is
+`tests/integration/test_postgres.py:266`, the opt-in server-restart test; it
+is **not** counted as a pass. The 5 skips in the prior independent suites
+are their own documented SQLite-dialect skips; likewise not counted.
 
-The 5 skips in the prior independent suites are their own documented
-SQLite-dialect skips (concurrency proofs and SQL-trigger parity); none is
-counted as a pass.
+This round added **66** cases: 59 unit regressions and 7 PostgreSQL.
 
-One housekeeping note: the reviewer's `test_migration_backfill.py` writes
-its alembic logs *into its own evidence directory*, so running it overwrote
-seven `.log` files under `reports/evidence/phase3_accepted/`. They were
-restored with `git checkout -- reports/evidence/phase3_accepted/`, and
-`git status --porcelain reports/evidence/phase3_accepted/` is clean. No
-reviewer **test** was modified at any point.
+### PostgreSQL
+
+`91 passed, 1 skipped`. The seven new integration cases prove on the real
+server what SQLite cannot: an orphan specification and an orphan evaluation
+are refused by the **server** through raw SQL that bypasses the repository;
+the three constraints exist in `pg_constraint`; a refused insert rolls the
+transaction back atomically; the half-open boundary holds against real
+stored candles; the recorded hash equals the executed hash; and a research
+cycle cannot reach the test window.
 
 ### Docker
 
-Built `--no-cache` from the working tree, throwaway Compose project,
-ephemeral loopback ports; stack and volumes removed, `.env` deleted in
-`finally`, images removed afterwards. Every earlier gate still passes, plus
-two new ones:
+Built `--no-cache` from the working tree into a throwaway Compose project on
+ephemeral loopback ports; stack and volumes removed and `.env` deleted in
+`finally`. Runner: `reports/evidence/phase4_fix/run_docker_acceptance.py`.
 
-**`docker-phase4-research`** runs `scripts/research_smoke.py --json` inside
-the container against containerised PostgreSQL: candles available,
-specification accepted, cycle evaluated, lifecycle versioned
-(`draft → validated → tested`), malformed output rejected and recorded,
-stored specification replays to the same hash and signals, evaluation
-carries experiment id + config hash + dataset fingerprint + validator and
-compiler versions, provenance preserved, simulation-only.
+Every previously accepted gate still passes in the image (non-root `atlas`,
+`pip check`, lock-file match with Linux markers, Compose health, the full
+migration chain, HTTP health/ready/info, no secret in logs, restart
+persistence, Phase 2 collector, Phase 3 deterministic backtest twice with
+identical hashes, immutability trigger, no order-placement surface, the
+Phase 3 decimal and canonical-replay gates, the Phase 4 research smoke and
+boundary gates).
 
-**`docker-phase4-boundary`** asserts in the image that no module under
-`app.` exposes `create_order`, `cancel_order`, `withdraw`, `transfer_out` or
-`set_leverage`; that `Settings` has no exchange-credential field; that three
-hostile documents are refused with structured issues; that a model note
-cannot be filed as a FACT; and that the research path runs with no external
-LLM.
+**`docker-p4fix-remediation`** re-proves all seven defects inside the
+container against containerised PostgreSQL: a hostile value reaches neither
+the report, nor the stored issues, nor the JSON logs, while the audit
+`document` still holds it; the development window stops before the
+validation boundary; the recorded hash is the executed hash and a mismatched
+specification is refused; a fresh cycle cannot reach the test window; an
+orphan reference is refused by the repository *and* by the server;
+`NOT(unavailable)` stays unavailable and `bool(UNAVAILABLE)` raises; and the
+default model's hypothesis and specification describe one rule.
 
-## 7. Falsification instructions for independent QA
+**`docker-phase4-independent`** copies the reviewer's Phase 4 files into the
+image and runs them there, unmodified, against a separate disposable
+database in our own cluster: **185 passed, 0 failed, 0 skipped** in 38.9 s. JUnit XML:
+`reports/evidence/phase4_fix/container-phase4.xml`.
+
+## 6. Falsification instructions
 
 ```powershell
 git checkout fix/phase1-qa-remediation
 git log -1 --format=%H
-git diff --stat a1f593d131112942cb0364d771431eb99c6a8b40 HEAD
+git diff --stat b386577a74ad1535a9b4258e32e8ac3e034fe64d HEAD
 
 .venv/Scripts/python.exe -m pytest
 .venv/Scripts/python.exe -m ruff check . ; .venv/Scripts/python.exe -m pip check
+.venv/Scripts/python.exe -m pytest reports/evidence/phase4_independent/test_phase4_independent.py reports/evidence/phase4_independent/test_phase4_followup.py
 .venv/Scripts/python.exe scripts/local_postgres.py start
 $env:ATLAS_TEST_DATABASE_URL = .venv/Scripts/python.exe scripts/local_postgres.py url
-$env:DATABASE_URL = $env:ATLAS_TEST_DATABASE_URL   # the migration-backfill QA test shells out to alembic
+$env:DATABASE_URL = $env:ATLAS_TEST_DATABASE_URL
 .venv/Scripts/python.exe -m pytest -m integration -rs
 .venv/Scripts/python.exe scripts/local_postgres.py destroy
 ```
 
-Please attack these specifically — each is meant to be falsifiable:
+Please attack these specifically:
 
-1. **Try to make the DSL execute something.** Any payload: an expression
-   string, a dotted import path, a URL, a shell command, SQL, a callable, a
-   `__class__` trick, a deeply nested bomb, an enormous period. It must be
-   refused with a structured issue, or stored inert as prose the compiler
-   never reads.
-2. **Try to see the future.** A negative `shift`, a window that reaches past
-   the cursor, a slice, an iteration, `closes(10_000)`. Then change a later
-   candle and check every earlier decision, order and fill is unchanged.
-3. **Hashing.** Equivalent documents (field order, omitted defaults,
-   `10`/`10.0`/`1E+1`) must hash the same; any rule change must not. Check
-   that the experiment's `config_hash` moves with the specification.
-4. **Replay.** Store a specification, reload it from the row, recompile, and
-   diff decisions, orders and metrics against the original — on both engines
-   and in the image.
-5. **Immutability and versioning.** UPDATE/DELETE the four research tables
-   through raw SQL on PostgreSQL and through the ORM on SQLite; confirm a
-   status change appends a version and leaves version 1 untouched; confirm
-   an illegal transition (TESTED → DRAFT) is refused.
-6. **The period guard.** Ask for a window outside a declared role; ask for
-   the test window with a DRAFT hypothesis; ask for a role the hypothesis
-   never declared. All three must refuse rather than clamp.
-7. **Evidence semantics.** Try to file a model note, a URL or a paper as a
-   FACT. Try a multi-line locator. Check the deterministic model files its
-   own conjecture as a HYPOTHESIS.
-8. **Provenance.** Confirm provider, model, prompt template version and the
-   output SHA-256 survive to the database, and that no credential-shaped key
-   can be stored in it.
-9. **The security boundary.** Grep the tree and the image for order
-   placement, credentials, leverage or withdrawal paths; `pip freeze` inside
-   the image.
-10. **Non-regression.** Re-run every prior independent suite (they are
-    unmodified in `reports/evidence/phase3_accepted/`) rather than trusting
-    `08_all_prior_independent.txt`. The import-graph repair in §4 touches how
-    every module loads, so this is the check that matters most.
+1. **P4-01.** Put a marker in *any* field — a key, a value, a nested value,
+   a wrong type, an unknown field, a bad schema version, a non-`dict`
+   document — and grep the report, the stored `validation_issues`, the JSON
+   log stream and the exception text for it. Then check the `document`
+   column still holds it verbatim. Try a field name that is also a valid
+   schema name; try a unicode and a very long key.
+2. **P4-02.** Store candles exactly on a role boundary and confirm the
+   development run cannot see the first validation bar, on both engines.
+   Then confirm the evaluation row still records the declared half-open
+   window, not the query window.
+3. **P4-03.** Hand `evaluate_specification` a valid specification that is
+   not the stored one; hand it a rejected record; hand it a record belonging
+   to another hypothesis. All three must refuse **before** any row is
+   written. Then tamper with a stored `document` and confirm the hash check
+   catches it.
+4. **P4-04.** Ask a fresh cycle for the test window; ask for the test window
+   with a rule that has never been evaluated in sample; evaluate in sample,
+   edit the rule, and ask again (the new hash must be refused).
+5. **P4-05.** Insert a specification and an evaluation citing a
+   non-existent version, through the repository *and* through raw SQL on
+   PostgreSQL. Confirm the exception type is an `IntegrityError` on both
+   engines and that the transaction rolls back.
+6. **P4-06.** Every operator with every combination of T/F/U, nested; exit
+   rules as well as entry rules; `bool(UNAVAILABLE)` must raise; and a
+   complete window must still decide normally.
+7. **P4-07.** For several contexts, compare the default model's hypothesis
+   statement, its `required_features` and its proposal's periods. Check an
+   explicitly parameterised model agrees with itself too.
+8. **Non-regression.** Re-run every prior independent suite from
+   `reports/evidence/phase3_accepted/` and `reports/evidence/phase4_independent/`
+   rather than trusting `07_all_prior_independent.txt`.
+
+## 7. Two of my own tests changed — and why that is not weakening
+
+No independent test was touched. Two tests **I** wrote in the previous round
+encoded the defective behaviour and had to change:
+
+* `tests/unit/test_research_layer.py::test_the_test_window_needs_a_validated_hypothesis`
+  asserted that a validated hypothesis suffices for the test window. That is
+  precisely P4-04. It now asserts the corrected lifecycle: the cycle refuses
+  the test role, an in-sample evaluation must exist first, and only then is
+  the test window allowed.
+* Two assertions in my new regression file were wrong when first written (an
+  expected redacted path, and a validation window shorter than the rule's
+  warm-up) and were corrected against the implementation's actual, correct
+  behaviour.
+
+`git diff` on `reports/` shows no change to any reviewer file.
 
 ## 8. Known limitations
 
-Repeated from docs/phase-4.md §14 so a reviewer need not hunt for them:
+Unchanged from the previous round except where noted:
 
-1. **The DSL is deliberately small** — no EMA, RSI or MACD; adding one is a
-   code change with tests, not a payload change.
+1. The DSL is deliberately small — no EMA, RSI or MACD.
 2. One position, long only, spot only (inherited from Phase 3).
 3. A specification names symbols; an experiment runs one symbol.
 4. No optimisation, no parameter search, no automated research loop.
-5. **No external LLM adapter ships in this phase.** The seam exists; nothing
-   is claimed about a provider that is not there.
+5. No external LLM adapter ships in this phase.
 6. The period guard governs *windows*, not knowledge: it stops a run using
-   the test window, not a human reading it.
-7. Verdicts are in-sample labels on one window, not evidence of persistence.
+   the test window, not a human reading it. P4-04 narrows the machine part
+   of this — the window is now reachable only for an already-frozen rule —
+   but the human part is unchanged and unenforceable in code.
+7. Verdicts are in-sample labels on one window.
 8. Immutability is trigger-enforced on PostgreSQL only; SQLite has the ORM
-   guard.
-9. **Evidence is recorded, not verified**: a URL is text, never fetched.
+   guard. **New:** the composite foreign keys are *declared* on both engines
+   but *enforced* by SQLite only under `PRAGMA foreign_keys=ON`, which is
+   why the repository checks every reference before inserting.
+9. Evidence is recorded, not verified.
 10. `description` is free text — stored, never interpreted.
-11. Carried over: CI has never run; `/info` is unauthenticated; readiness
+11. **The audit `document` column holds rejected payloads verbatim.** That
+    is intended (it is the finding), but it means any *future* code that
+    formats a stored document into a message would reintroduce P4-01. The
+    regression suite asserts the current paths; it cannot constrain code
+    that does not exist yet.
+12. Carried over: CI has never run; `/info` is unauthenticated; readiness
     proves connectivity rather than schema version; the lock file has no
-    hashes; `ExactDecimal` binds through `localcontext()` (accepted Phase
-    1/2 behaviour).
+    hashes.
 
-## 9. What this phase does not claim
+## 9. What this round does not claim
 
-* No verdict is a prediction or a recommendation; every stored payload says
-  so, and `SUPPORTED_IN_SAMPLE` says it in its name.
-* The deterministic research model is a fixture. It is not doing research,
-  and its hypotheses are not findings.
-* The DSL boundary stops a model from *expressing* dangerous things; it is
-  not a sandbox for code that already runs in this process.
-* Nothing here says an external LLM would behave. That will need its own
-  adapter, its own tests and its own review.
+* Seven defects are fixed and re-proved on two engines and in the image.
+  That is not a claim that no eighth exists.
+* The Kleene table is complete for the operators that exist. A new operator
+  would need its own row and its own test.
+* The foreign keys constrain *references*, not meaning: they prove a cited
+  version exists, not that citing it was sensible.
+* Nothing here changes what Phase 4 is — research and simulation only, with
+  no path to order placement.
 
 ## 10. Commit
 
 | Field | Value |
 |---|---|
 | Branch | `fix/phase1-qa-remediation` (**not merged**) |
-| Parent | `a1f593d131112942cb0364d771431eb99c6a8b40` |
-| Review SHA | stated in the accompanying reply |
+| Parent | `b386577a74ad1535a9b4258e32e8ac3e034fe64d` |
+| Review SHA | `__COMMIT_SHA__` |
 
 ## 11. Evidence layout
 
 | Path | Contents | New? |
 |---|---|---|
-| `reports/QA_REPORT*.md` / `.json` | All prior reviews | No |
-| `reports/qa_tests/`, `reports/evidence/phase3_accepted/`, earlier round directories | The reviewer's tests and snapshots — untouched | No |
-| `reports/evidence/phase4/` | **This phase's evidence**, including `run_docker_acceptance.py` | New |
+| `reports/evidence/phase4_fix/` | **This round's evidence**, including `run_docker_acceptance.py` | New |
+| `reports/evidence/phase4_independent/` | The reviewer's Phase 4 tests and snapshot — untouched | No |
+| `reports/evidence/phase4/`, `phase3_accepted/`, earlier rounds | Prior evidence — untouched | No |
 
 **Not merged. Phase 5 not started.** Independent verification comes first.

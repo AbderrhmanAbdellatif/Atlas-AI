@@ -43,6 +43,7 @@ from app.research.model import (
 )
 from app.research.repository import ResearchTransitionError
 from app.research.service import (
+    LifecycleError,
     PeriodGuardError,
     draft_hypothesis,
     evaluate_specification,
@@ -485,19 +486,45 @@ def test_the_test_window_needs_a_validated_hypothesis(db_session: Session) -> No
     validated = repository.transition_hypothesis(
         db_session, stored.hypothesis_id, to=HypothesisStatus.VALIDATED, reason="reviewed"
     )
+
+    # VALIDATED alone is still not enough: since P4-04 the test window also
+    # requires that this exact rule has already been examined in sample.
+    with pytest.raises(LifecycleError, match="already been evaluated"):
+        evaluate_specification(
+            db_session,
+            draft=draft,
+            stored_hypothesis=validated,
+            stored_specification=proposal.stored,
+            split_role="test",
+            exchange=EXCHANGE,
+            config=CONFIG,
+            now=NOW,
+        )
+
+    # Examine it on development first - the documented order - and the test
+    # window opens.
+    evaluate_specification(
+        db_session,
+        draft=draft,
+        stored_hypothesis=validated,
+        stored_specification=proposal.stored,
+        split_role="development",
+        exchange=EXCHANGE,
+        config=CONFIG,
+        now=NOW,
+    )
     allowed = evaluate_specification(
         db_session,
         draft=draft,
         stored_hypothesis=validated,
         stored_specification=proposal.stored,
-        specification=proposal.specification,
         split_role="test",
         exchange=EXCHANGE,
         config=CONFIG,
         now=NOW,
     )
     assert allowed.split_role == "test"
-    assert allowed.research.metrics is not None or allowed.verdict in set(ResearchVerdict)
+    assert allowed.verdict in set(ResearchVerdict)
 
 
 def test_an_undeclared_role_is_refused(db_session: Session) -> None:

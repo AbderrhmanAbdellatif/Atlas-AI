@@ -1,0 +1,302 @@
+...........................................................................................................................................2026-09-20 20:51:42 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
+2026-09-20 20:51:42 [info     ] specification_recorded         component=research event_type=specification_recorded status=rejected timeframe=unvalidated
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+2026-09-20 20:51:43 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
+2026-09-20 20:51:43 [info     ] specification_recorded         component=research event_type=specification_recorded status=rejected timeframe=unvalidated
+..INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+..INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+..INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+..INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+...INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+.........INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+..INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+..INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+.....INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+WARNI [app.research.service] {'component': 'research', 'event_type': 'specification_rejected', 'reason': 'malformed_expression', 'timeframe': '1h', 'event': 'specification_rejected', 'level': 'warning', 'logger': 'app.research.service', 'timestamp': '2026-09-20T20:51:55.708366Z'}
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+WARNI [app.research.service] {'component': 'research', 'event_type': 'specification_rejected', 'reason': 'invalid_parameter', 'timeframe': '1h', 'event': 'specification_rejected', 'level': 'warning', 'logger': 'app.research.service', 'timestamp': '2026-09-20T20:51:56.304288Z'}
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+WARNI [app.research.service] {'component': 'research', 'event_type': 'specification_rejected', 'reason': 'unknown_field', 'timeframe': '1h', 'event': 'specification_rejected', 'level': 'warning', 'logger': 'app.research.service', 'timestamp': '2026-09-20T20:51:57.075167Z'}
+..INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+..INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade d28f2cabc5e3 -> b17a83531441, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running downgrade b17a83531441 -> 9f2c41d7ba85, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running downgrade 9f2c41d7ba85 -> 687b325adec0, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running downgrade 687b325adec0 -> 446507b390b4, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running downgrade 446507b390b4 -> 2a4f1c9b7d10, phase2 market data schema
+INFO  [alembic.runtime.migration] Running downgrade 2a4f1c9b7d10 -> 1087bf9d32ee, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running downgrade 1087bf9d32ee -> , phase1 system events audit table
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.schemas
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.tables
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.types
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.constraints
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.defaults
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.comments
+INFO  [alembic.ddl.postgresql] Detected sequence named 'experiments_id_seq' as owned by integer column 'experiments(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'simulated_orders_id_seq' as owned by integer column 'simulated_orders(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'strategy_specifications_id_seq' as owned by integer column 'strategy_specifications(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'simulated_trades_id_seq' as owned by integer column 'simulated_trades(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'hypothesis_evaluations_id_seq' as owned by integer column 'hypothesis_evaluations(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'system_events_id_seq' as owned by integer column 'system_events(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'ohlcv_candles_id_seq' as owned by integer column 'ohlcv_candles(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'research_evidence_id_seq' as owned by integer column 'research_evidence(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'data_quality_issues_id_seq' as owned by integer column 'data_quality_issues(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'research_hypotheses_id_seq' as owned by integer column 'research_hypotheses(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'collection_runs_id_seq' as owned by integer column 'collection_runs(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'markets_id_seq' as owned by integer column 'markets(id)', assuming SERIAL and omitting
+No new upgrade operations detected.
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade d28f2cabc5e3 -> b17a83531441, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running downgrade b17a83531441 -> 9f2c41d7ba85, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.schemas
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.tables
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.types
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.constraints
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.defaults
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.comments
+INFO  [alembic.ddl.postgresql] Detected sequence named 'experiments_id_seq' as owned by integer column 'experiments(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'simulated_orders_id_seq' as owned by integer column 'simulated_orders(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'strategy_specifications_id_seq' as owned by integer column 'strategy_specifications(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'simulated_trades_id_seq' as owned by integer column 'simulated_trades(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'hypothesis_evaluations_id_seq' as owned by integer column 'hypothesis_evaluations(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'system_events_id_seq' as owned by integer column 'system_events(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'ohlcv_candles_id_seq' as owned by integer column 'ohlcv_candles(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'research_evidence_id_seq' as owned by integer column 'research_evidence(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'data_quality_issues_id_seq' as owned by integer column 'data_quality_issues(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'research_hypotheses_id_seq' as owned by integer column 'research_hypotheses(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'collection_runs_id_seq' as owned by integer column 'collection_runs(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'markets_id_seq' as owned by integer column 'markets(id)', assuming SERIAL and omitting
+No new upgrade operations detected.
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade d28f2cabc5e3 -> b17a83531441, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running downgrade b17a83531441 -> 9f2c41d7ba85, phase4 research hypotheses, specifications, evidence and evaluations
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade d28f2cabc5e3 -> b17a83531441, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running downgrade b17a83531441 -> 9f2c41d7ba85, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running downgrade 9f2c41d7ba85 -> 687b325adec0, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running downgrade 687b325adec0 -> 446507b390b4, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running downgrade 446507b390b4 -> 2a4f1c9b7d10, phase2 market data schema
+INFO  [alembic.runtime.migration] Running downgrade 2a4f1c9b7d10 -> 1087bf9d32ee, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running downgrade 1087bf9d32ee -> , phase1 system events audit table
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+
+--------------- generated xml file: /tmp/qa/container-phase4.xml ---------------
+185 passed in 38.92s

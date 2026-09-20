@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 from app.backtest.config import BacktestConfig
 from app.backtest.dataset import DataQualityPolicy, InvalidDatasetError, load_dataset
 from app.backtest.service import ExperimentOutcome, config_from_settings, run_experiment
+from app.collectors.timeframes import timeframe_delta
 from app.config import Settings, get_settings
 from app.database.models import (
     ExperimentStatus,
@@ -74,6 +75,27 @@ class PeriodGuardError(ValueError):
 
 class ResearchBoundaryError(RuntimeError):
     """A research artefact was asked to do something outside its remit."""
+
+
+class SpecificationIdentityError(ValueError):
+    """The specification to execute is not the accepted stored one.
+
+    Evaluation used to take the stored record *and* a specification object,
+    and trust both: it recorded the record's hash while executing whatever
+    object it was handed, so a caller could claim hash A and run rules B
+    (defect P4-03). There is now exactly one source of truth - the stored
+    document - and any disagreement is refused here rather than resolved
+    silently.
+    """
+
+
+class LifecycleError(ValueError):
+    """A lifecycle step was skipped.
+
+    Raised when the test window is asked for a specification that has not
+    been examined out of sample first (defect P4-04). Schema validity is not
+    a licence to use the held-out data.
+    """
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,6 +230,29 @@ def submit_specification(
 # --- the period guard ------------------------------------------------------
 
 
+def query_bounds(
+    window_start: datetime | None, window_end: datetime | None, timeframe: str
+) -> tuple[datetime | None, datetime | None]:
+    """Convert a research window **[start, end)** into Phase 3 bounds.
+
+    Phase 3's ``load_dataset`` selects ``open_time <= end`` - a *closed*
+    range, and rightly so: it is asking for candles, and the candle opening
+    at ``end`` is a candle. Research windows are half-open, because the
+    instant that ends the development period is the instant that begins
+    validation, and one candle cannot belong to both. Passing the window's
+    end straight through therefore pulled the first candle of the *next*
+    role into the current evaluation (defect P4-02).
+
+    The conversion is one interval: the last candle a role may use is the one
+    opening at ``end - timeframe``. Nothing about the Phase 3 contract
+    changes - the adaptation lives here, in the layer that knows the window
+    is half-open.
+    """
+    if window_end is None:
+        return window_start, None
+    return window_start, window_end - timeframe_delta(timeframe)
+
+
 def period_for(draft: HypothesisDraft, role: str) -> ResearchPeriod | None:
     if role == "full":
         return None
@@ -262,13 +307,137 @@ def guard_window(
 # --- step 4 and 5: the backtest, and the verdict ---------------------------
 
 
+def load_accepted_specification(
+    session: Session,
+    stored_specification: repository.StoredSpecification,
+    stored_hypothesis: repository.StoredHypothesis,
+    *,
+    expected: StrategySpecification | None = None,
+) -> tuple[StrategySpecification, SpecificationRecord]:
+    """The one trusted source of the rules: the stored record itself.
+
+    Checks, in order, and refusing rather than repairing:
+
+    * the record exists;
+    * its status is ``accepted`` - a refused document is never executed;
+    * it belongs to this hypothesis **and** this hypothesis version;
+    * its stored document still validates and still hashes to the stored
+      ``specification_hash``;
+    * if the caller also supplied a specification object, that object's hash
+      matches the stored one.
+
+    The document is re-validated on the way out for the same reason
+    :func:`replay_specification` does it: a stored row is still input, and a
+    replay must not execute something the current validator would refuse.
+    """
+    record = session.get(SpecificationRecord, stored_specification.row_id)
+    if record is None:
+        raise SpecificationIdentityError(
+            f"specification row {stored_specification.row_id} does not exist"
+        )
+    if record.status != "accepted":
+        raise SpecificationIdentityError(
+            f"specification {record.specification_id} v{record.version} was "
+            f"{record.status}, and a refused document is never executed"
+        )
+    if record.hypothesis_id != stored_hypothesis.hypothesis_id:
+        raise SpecificationIdentityError(
+            "the specification belongs to a different hypothesis"
+        )
+    if record.hypothesis_version != stored_hypothesis.version:
+        # A different *version number* is normal and legitimate: a status
+        # transition appends a version, so a specification accepted against
+        # the DRAFT is evaluated under the VALIDATED one. What must not
+        # differ is the hypothesis *content* - a rule accepted for one
+        # statement may not be reported as evidence about a reworded one. The
+        # content hash is the thing to compare, and a status change carries it
+        # forward unchanged.
+        accepted_for = repository.hypothesis_version(
+            session, record.hypothesis_id, record.hypothesis_version
+        )
+        evaluating = repository.hypothesis_version(
+            session, stored_hypothesis.hypothesis_id, stored_hypothesis.version
+        )
+        if accepted_for is None or evaluating is None:
+            raise SpecificationIdentityError(
+                "the specification cites a hypothesis version that does not exist"
+            )
+        if accepted_for.content_hash != evaluating.content_hash:
+            raise SpecificationIdentityError(
+                "the specification was accepted for a different statement of "
+                f"this hypothesis (version {record.hypothesis_version}); "
+                "re-propose it against the current wording"
+            )
+
+    report = parse_specification(dict(record.document))
+    if not report.valid or report.specification is None:
+        raise SpecificationIdentityError(
+            f"the stored document for {record.specification_hash[:12]} no longer validates"
+        )
+    specification = report.specification
+    if specification.specification_hash != record.specification_hash:
+        raise SpecificationIdentityError(
+            "the stored document does not hash to its recorded specification_hash"
+        )
+    if expected is not None and expected.specification_hash != record.specification_hash:
+        raise SpecificationIdentityError(
+            "the supplied specification is not the accepted stored one: "
+            f"stored {record.specification_hash[:12]}, supplied "
+            f"{expected.specification_hash[:12]}"
+        )
+    return specification, record
+
+
+def require_frozen_for_test(
+    session: Session,
+    record: SpecificationRecord,
+    *,
+    split_role: str,
+    hypothesis_status: HypothesisStatus,
+) -> None:
+    """The test window is for rules that have already been examined.
+
+    Two conditions, both documented in docs/phase-4.md §11:
+
+    * the hypothesis is VALIDATED (already enforced by the period guard), and
+    * this exact specification **hash** already carries at least one
+      evaluation on the development or validation window.
+
+    The second is the one P4-04 was missing. Without it a single cycle could
+    invent a rule, validate its schema and judge it on the held-out data in
+    one breath - which is exactly the loop out-of-sample data exists to
+    prevent. Schema validity is not evidence of anything.
+    """
+    if split_role != "test":
+        return
+    if hypothesis_status is not HypothesisStatus.VALIDATED:  # pragma: no cover
+        raise LifecycleError(
+            "the test window requires a VALIDATED hypothesis; "
+            f"this one is {hypothesis_status.value}"
+        )
+    prior = [
+        evaluation
+        for evaluation in repository.evaluations_by_specification_hash(
+            session, record.specification_hash
+        )
+        if evaluation.split_role in {"development", "validation"}
+    ]
+    if not prior:
+        raise LifecycleError(
+            "the test window is reserved for a specification that has already "
+            "been evaluated on the development or validation window; this one "
+            f"({record.specification_hash[:12]}) has no prior in-sample "
+            "evaluation. Freeze the rule and examine it out of sample first."
+        )
+
+
 def evaluate_specification(
     session: Session,
     *,
     draft: HypothesisDraft,
     stored_hypothesis: repository.StoredHypothesis,
     stored_specification: repository.StoredSpecification,
-    specification: StrategySpecification,
+    specification: StrategySpecification | None = None,
     split_role: str = "development",
     exchange: str | None = None,
     symbol: str | None = None,
@@ -289,8 +458,14 @@ def evaluate_specification(
     settings = settings or get_settings()
     config = config or config_from_settings(settings)
     exchange = exchange or settings.exchange_id
-    symbol = symbol or specification.symbols[0]
     now = now or datetime.now(tz=UTC)
+
+    # The rules come from the stored record, never from the argument. The
+    # argument, when given, is only cross-checked against it (P4-03).
+    specification, record = load_accepted_specification(
+        session, stored_specification, stored_hypothesis, expected=specification
+    )
+    symbol = symbol or specification.symbols[0]
 
     window_start, window_end = guard_window(
         draft,
@@ -299,6 +474,15 @@ def evaluate_specification(
         end=end,
         hypothesis_status=stored_hypothesis.status,
     )
+    require_frozen_for_test(
+        session,
+        record,
+        split_role=split_role,
+        hypothesis_status=stored_hypothesis.status,
+    )
+
+    # A research window is [start, end); Phase 3 selects a closed range.
+    query_start, query_end = query_bounds(window_start, window_end, specification.timeframe)
 
     strategy = compile_specification(specification)
     evaluation_id = str(uuid.uuid4())
@@ -313,8 +497,8 @@ def evaluate_specification(
             exchange,
             symbol,
             specification.timeframe,
-            start=window_start,
-            end=window_end,
+            start=query_start,
+            end=query_end,
             policy=policy,
             warmup_bars=strategy.warmup_bars,
             now=now,
@@ -330,8 +514,8 @@ def evaluate_specification(
         timeframe=specification.timeframe,
         config=config,
         policy=policy,
-        start=window_start,
-        end=window_end,
+        start=query_start,
+        end=query_end,
         now=now,
         settings=settings,
     )
@@ -357,6 +541,9 @@ def evaluate_specification(
         experiment_row_id=outcome.stored_id,
         config_hash=outcome.config_hash,
         dataset_fingerprint=outcome.dataset_fingerprint,
+        # The declared research window, half-open, as the hypothesis wrote
+        # it. The experiment row records the closed bounds actually queried;
+        # the two are different questions and stay separate.
         period_start=window_start,
         period_end=window_end,
         metrics=outcome.metrics.as_dict() if outcome.metrics else None,
@@ -420,6 +607,18 @@ def run_research_cycle(
     because the model produced an invalid specification, say - leaves a
     record of exactly how far it got.
     """
+    if split_role == "test":
+        # Refused before anything is written: a cycle that invents a rule
+        # cannot also judge it on the held-out window (P4-04). Run it on
+        # development or validation, then evaluate the frozen specification
+        # on the test window in a separate call.
+        raise LifecycleError(
+            "run_research_cycle may not evaluate on the test window: the "
+            "specification it proposes is new. Evaluate it on development or "
+            "validation first, then call evaluate_specification with "
+            "split_role='test'."
+        )
+
     draft, stored_hypothesis = draft_hypothesis(session, model, context)
     proposal = propose_specification(session, model, draft, stored_hypothesis)
 
@@ -449,7 +648,6 @@ def run_research_cycle(
         draft=draft,
         stored_hypothesis=validated,
         stored_specification=proposal.stored,
-        specification=proposal.specification,
         split_role=split_role,
         exchange=exchange,
         config=config,

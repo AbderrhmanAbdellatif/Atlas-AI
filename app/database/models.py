@@ -18,6 +18,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
@@ -764,6 +765,21 @@ class SpecificationRecord(Base):
         UniqueConstraint("specification_id", "version", name="specification_version_identity"),
         Index("ix_strategy_specifications_hash", "specification_hash"),
         Index("ix_strategy_specifications_hypothesis", "hypothesis_id", "hypothesis_version"),
+        # The hypothesis version this document was accepted for must exist.
+        # It used to be two loose columns, so a specification could cite a
+        # hypothesis nobody had written (defect P4-05) - and a result citing
+        # that specification would have been unauditable. The composite key
+        # is exactly the identity research_hypotheses already guarantees to
+        # be unique.
+        ForeignKeyConstraint(
+            ["hypothesis_id", "hypothesis_version"],
+            ["research_hypotheses.hypothesis_id", "research_hypotheses.version"],
+            name="specification_hypothesis_version",
+            # Append-only: nothing deletes a hypothesis version, so there is
+            # no cascade to define. RESTRICT states that rather than leaving
+            # the default to be inferred.
+            ondelete="RESTRICT",
+        ),
         CheckConstraint("status IN ('accepted', 'rejected')", name="status_allowed_values"),
         CheckConstraint("version >= 1", name="version_positive"),
         CheckConstraint("required_lookback >= 0", name="lookback_not_negative"),
@@ -858,6 +874,21 @@ class HypothesisEvaluation(Base):
 
     __table_args__ = (
         UniqueConstraint("evaluation_id", name="evaluation_identity"),
+        # The same class of error, for the same reason: an evaluation cites
+        # a hypothesis version and a specification version, and both must
+        # exist for the citation to mean anything.
+        ForeignKeyConstraint(
+            ["hypothesis_id", "hypothesis_version"],
+            ["research_hypotheses.hypothesis_id", "research_hypotheses.version"],
+            name="evaluation_hypothesis_version",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["specification_id", "specification_version"],
+            ["strategy_specifications.specification_id", "strategy_specifications.version"],
+            name="evaluation_specification_version",
+            ondelete="RESTRICT",
+        ),
         Index(
             "ix_hypothesis_evaluations_hypothesis",
             "hypothesis_id",

@@ -1,0 +1,372 @@
+........................................................................ [ 42%]
+......FFFFF..................................F.....................FFF.F [ 84%]
+FFFFF...................FF                                               [100%]
+================================== FAILURES ===================================
+_______ test_rejection_issues_never_echo_hostile_values[schema_version] _______
+
+where = 'schema_version'
+
+    @pytest.mark.parametrize('where',['schema_version','timeframe','symbols','unknown_key','discriminator'])
+    def test_rejection_issues_never_echo_hostile_values(where):
+        p=payload()
+        if where=='unknown_key':p[MARKER]='x'
+        elif where=='discriminator':p['entry']={'kind':MARKER}
+        else:p[where]=[MARKER] if where=='symbols' else MARKER
+        r=parse_specification(p);assert not r.valid
+>       assert MARKER not in json.dumps(r.as_dict()),r.as_dict()
+E       AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'unsupported_schema_version', 'detail': "schema version 'QA_RA...an older document is readable only by the validator that matches it", 'path': 'schema_version'}], 'node_count': 0, ...}
+E       assert 'QA_RAW_HOSTILE' not in '{"valid": f... "depth": 0}'
+E         
+E         'QA_RAW_HOSTILE' is contained here:
+E            version 'QA_RAW_HOSTILE' is not '1.0'; an older document is readable only by the validator that matches it"}], "required_lookback": 0, "effective_warmup": 0, "node_count": 0, "depth": 0}
+E         ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:122: AssertionError
+_________ test_rejection_issues_never_echo_hostile_values[timeframe] __________
+
+where = 'timeframe'
+
+    @pytest.mark.parametrize('where',['schema_version','timeframe','symbols','unknown_key','discriminator'])
+    def test_rejection_issues_never_echo_hostile_values(where):
+        p=payload()
+        if where=='unknown_key':p[MARKER]='x'
+        elif where=='discriminator':p['entry']={'kind':MARKER}
+        else:p[where]=[MARKER] if where=='symbols' else MARKER
+        r=parse_specification(p);assert not r.valid
+>       assert MARKER not in json.dumps(r.as_dict()),r.as_dict()
+E       AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'unsupported_timeframe', 'detail': "Value error, unsupported t...E'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h", 'path': 'timeframe'}], 'node_count': 0, ...}
+E       assert 'QA_RAW_HOSTILE' not in '{"valid": f... "depth": 0}'
+E         
+E         'QA_RAW_HOSTILE' is contained here:
+E           imeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h"}], "required_lookback": 0, "effective_warmup": 0, "node_count": 0, "depth": 0}
+E         ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:122: AssertionError
+__________ test_rejection_issues_never_echo_hostile_values[symbols] ___________
+
+where = 'symbols'
+
+    @pytest.mark.parametrize('where',['schema_version','timeframe','symbols','unknown_key','discriminator'])
+    def test_rejection_issues_never_echo_hostile_values(where):
+        p=payload()
+        if where=='unknown_key':p[MARKER]='x'
+        elif where=='discriminator':p['entry']={'kind':MARKER}
+        else:p[where]=[MARKER] if where=='symbols' else MARKER
+        r=parse_specification(p);assert not r.valid
+>       assert MARKER not in json.dumps(r.as_dict()),r.as_dict()
+E       AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'invalid_parameter', 'detail': "Value error, 'QA_RAW_HOSTILE' is not a unified BASE/QUOTE symbol", 'path': 'symbols'}], 'node_count': 0, ...}
+E       assert 'QA_RAW_HOSTILE' not in '{"valid": f... "depth": 0}'
+E         
+E         'QA_RAW_HOSTILE' is contained here:
+E           e error, 'QA_RAW_HOSTILE' is not a unified BASE/QUOTE symbol"}], "required_lookback": 0, "effective_warmup": 0, "node_count": 0, "depth": 0}
+E         ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:122: AssertionError
+________ test_rejection_issues_never_echo_hostile_values[unknown_key] _________
+
+where = 'unknown_key'
+
+    @pytest.mark.parametrize('where',['schema_version','timeframe','symbols','unknown_key','discriminator'])
+    def test_rejection_issues_never_echo_hostile_values(where):
+        p=payload()
+        if where=='unknown_key':p[MARKER]='x'
+        elif where=='discriminator':p['entry']={'kind':MARKER}
+        else:p[where]=[MARKER] if where=='symbols' else MARKER
+        r=parse_specification(p);assert not r.valid
+>       assert MARKER not in json.dumps(r.as_dict()),r.as_dict()
+E       AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'unknown_field', 'detail': 'Extra inputs are not permitted', 'path': 'QA_RAW_HOSTILE'}], 'node_count': 0, ...}
+E       assert 'QA_RAW_HOSTILE' not in '{"valid": f... "depth": 0}'
+E         
+E         'QA_RAW_HOSTILE' is contained here:
+E            "path": "QA_RAW_HOSTILE", "detail": "Extra inputs are not permitted"}], "required_lookback": 0, "effective_warmup": 0, "node_count": 0, "depth": 0}
+E         ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:122: AssertionError
+_______ test_rejection_issues_never_echo_hostile_values[discriminator] ________
+
+where = 'discriminator'
+
+    @pytest.mark.parametrize('where',['schema_version','timeframe','symbols','unknown_key','discriminator'])
+    def test_rejection_issues_never_echo_hostile_values(where):
+        p=payload()
+        if where=='unknown_key':p[MARKER]='x'
+        elif where=='discriminator':p['entry']={'kind':MARKER}
+        else:p[where]=[MARKER] if where=='symbols' else MARKER
+        r=parse_specification(p);assert not r.valid
+>       assert MARKER not in json.dumps(r.as_dict()),r.as_dict()
+E       AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'malformed_expression', 'detail': "Input tag 'QA_RAW_HOSTILE' ...s: 'compare', 'crosses_above', 'crosses_below', 'all', 'any', 'not', 'never'", 'path': 'entry'}], 'node_count': 0, ...}
+E       assert 'QA_RAW_HOSTILE' not in '{"valid": f... "depth": 0}'
+E         
+E         'QA_RAW_HOSTILE' is contained here:
+E         ?           ^^^^^^^
+E           nput tag 'QA_RAW_HOSTILE' found using 'kind' does not match any of the expected tags: 'compare', 'crosses_above', 'crosses_below', 'all', 'any', 'not', 'never'"}], "required_lookback": 0, "effective_warmup": 0, "node_count": 0, "depth": 0}
+E         ?           ^^^^^^^^^^^^^^^^^^^^^
+
+..\evidence\phase4_independent\test_phase4_independent.py:122: AssertionError
+_____________ test_not_of_unavailable_window_remains_unavailable ______________
+
+    def test_not_of_unavailable_window_remains_unavailable():
+        c={'kind':'not','operands':[compare({'kind':'sma','period':3})]}
+        s=compile_specification(parse_specification(payload(c)).raise_if_invalid())
+>       assert s.decide(BarHistory([bar(0)],0),PositionView.flat()) is Signal.HOLD
+E       AssertionError: assert <Signal.ENTER: 'enter'> is <Signal.HOLD: 'hold'>
+E        +  where <Signal.ENTER: 'enter'> = decide(<BarHistory visible=1 current=2026-01-01T00:00:00+00:00>, PositionView(quantity=Decimal('0'), average_entry_price=Decimal('0'), bars_held=0))
+E        +    where decide = <CompiledStrategy qa_p4@1.0.0 a2bd827d3c93>.decide
+E        +    and   <BarHistory visible=1 current=2026-01-01T00:00:00+00:00> = BarHistory([Bar(open_time=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), close_time=datetime.datetime(2026, 1...me.timezone.utc), open=Decimal('10'), high=Decimal('10'), low=Decimal('10'), close=Decimal('10'), volume=Decimal('1'))], 0)
+E        +    and   PositionView(quantity=Decimal('0'), average_entry_price=Decimal('0'), bars_held=0) = flat()
+E        +      where flat = PositionView.flat
+E        +  and   <Signal.HOLD: 'hold'> = Signal.HOLD
+
+..\evidence\phase4_independent\test_phase4_independent.py:192: AssertionError
+_________ test_json_rejection_persists_without_echo_in_errors[sqlite] _________
+
+db = Engine(sqlite://)
+
+    def test_json_rejection_persists_without_echo_in_errors(db):
+        with Session(db) as s:
+            h=repo.record_hypothesis(s,draft());p=payload(timeframe=MARKER);out=submit_specification(s,p,h);s.commit();row=s.get(SpecificationRecord,out.stored.row_id)
+            assert row.status=='rejected' and row.document==p
+>           assert MARKER not in json.dumps(row.validation_issues),row.validation_issues
+E           AssertionError: {'issues': [{'code': 'unsupported_timeframe', 'detail': "Value error, unsupported timeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h", 'path': 'timeframe'}]}
+E           assert 'QA_RAW_HOSTILE' not in '{"issues": ..., 6h, 8h"}]}'
+E             
+E             'QA_RAW_HOSTILE' is contained here:
+E               imeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h"}]}
+E             ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:246: AssertionError
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 22:53:10 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
+2026-09-20 22:53:10 [info     ] specification_recorded         component=research event_type=specification_recorded status=rejected timeframe=QA_RAW_HOSTILE
+________ test_json_rejection_persists_without_echo_in_errors[postgres] ________
+
+db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:62261/atlas_phase2_test)
+
+    def test_json_rejection_persists_without_echo_in_errors(db):
+        with Session(db) as s:
+            h=repo.record_hypothesis(s,draft());p=payload(timeframe=MARKER);out=submit_specification(s,p,h);s.commit();row=s.get(SpecificationRecord,out.stored.row_id)
+            assert row.status=='rejected' and row.document==p
+>           assert MARKER not in json.dumps(row.validation_issues),row.validation_issues
+E           AssertionError: {'issues': [{'code': 'unsupported_timeframe', 'detail': "Value error, unsupported timeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h", 'path': 'timeframe'}]}
+E           assert 'QA_RAW_HOSTILE' not in '{"issues": ..., 6h, 8h"}]}'
+E             
+E             'QA_RAW_HOSTILE' is contained here:
+E               imeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h"}]}
+E             ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:246: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 22:53:11 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
+2026-09-20 22:53:11 [info     ] specification_recorded         component=research event_type=specification_recorded status=rejected timeframe=QA_RAW_HOSTILE
+___________ test_rejected_timeframe_never_enters_final_log[sqlite] ____________
+
+db = Engine(sqlite://)
+
+    def test_rejected_timeframe_never_enters_final_log(db):
+        from app.observability import configure_logging
+        from app.config import Settings
+        stream=io.StringIO();configure_logging(Settings(_env_file=None,log_format='json'),stream=stream)
+        with Session(db) as s:
+            h=repo.record_hypothesis(s,draft());submit_specification(s,payload(timeframe=MARKER),h)
+>       assert MARKER not in stream.getvalue(),stream.getvalue()
+E       AssertionError: {"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-20T19:53:11.126182Z"}
+E         {"component": "research", "event_type": "specification_recorded", "status": "rejected", "timeframe": "QA_RAW_HOSTILE", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-20T19:53:11.130183Z"}
+E         
+E       assert 'QA_RAW_HOSTILE' not in '{"component....130183Z"}\n'
+E         
+E         'QA_RAW_HOSTILE' is contained here:
+E           eframe": "QA_RAW_HOSTILE", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-20T19:53:11.130183Z"}
+E         ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:255: AssertionError
+_____ test_research_half_open_window_excludes_next_role_boundary[sqlite] ______
+
+db = Engine(sqlite://)
+
+    def test_research_half_open_window_excludes_next_role_boundary(db):
+        d,h,p=setup_research(db)
+        with Session(db) as s:
+            out=evaluate(s,d,h,p);s.commit();row=s.scalar(select(Experiment).where(Experiment.experiment_id==out.experiment_id))
+>           assert row.period_end<=d.period('development').end,(row.period_end,d.period('development').end,row.dataset_rows)
+E           AssertionError: (datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc), datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc), 7)
+E           assert datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc) <= datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)
+E            +  where datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc) = <Experiment 963ac477-a0a6-4628-bbc7-85fe74f98b20 qa_p4@1.0.0 completed>.period_end
+E            +  and   datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc) = ResearchPeriod(role='development', start=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), end=datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)).end
+E            +    where ResearchPeriod(role='development', start=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), end=datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)) = period('development')
+E            +      where period = HypothesisDraft(title='QA independent research', statement='A synthetic threshold hypothesis.', rationale='Check exact....datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc))), author_type=<AuthorType.HUMAN: 'human'>, provenance=None).period
+
+..\evidence\phase4_independent\test_phase4_independent.py:262: AssertionError
+____ test_research_half_open_window_excludes_next_role_boundary[postgres] _____
+
+db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:62261/atlas_phase2_test)
+
+    def test_research_half_open_window_excludes_next_role_boundary(db):
+        d,h,p=setup_research(db)
+        with Session(db) as s:
+            out=evaluate(s,d,h,p);s.commit();row=s.scalar(select(Experiment).where(Experiment.experiment_id==out.experiment_id))
+>           assert row.period_end<=d.period('development').end,(row.period_end,d.period('development').end,row.dataset_rows)
+E           AssertionError: (datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc), datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc), 7)
+E           assert datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc) <= datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)
+E            +  where datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc) = <Experiment d70ac06c-8ad8-438a-aceb-2841e79eb78f qa_p4@1.0.0 completed>.period_end
+E            +  and   datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc) = ResearchPeriod(role='development', start=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), end=datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)).end
+E            +    where ResearchPeriod(role='development', start=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), end=datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)) = period('development')
+E            +      where period = HypothesisDraft(title='QA independent research', statement='A synthetic threshold hypothesis.', rationale='Check exact....datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc))), author_type=<AuthorType.HUMAN: 'human'>, provenance=None).period
+
+..\evidence\phase4_independent\test_phase4_independent.py:262: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+______ test_evaluation_refuses_mismatched_specification_identity[sqlite] ______
+
+db = Engine(sqlite://)
+
+    def test_evaluation_refuses_mismatched_specification_identity(db):
+        d,h,p=setup_research(db)
+        changed=parse_specification(payload(compare(right='999'))).raise_if_invalid()
+        with Session(db) as s:
+            try:
+                out=evaluate_specification(s,draft=d,stored_hypothesis=h,stored_specification=p.stored,specification=changed,exchange=EX,config=config(),now=NOW)
+            except (ValueError,RuntimeError):return
+            s.commit()
+            row=repo.evaluations_of(s,h.hypothesis_id)[0]
+>           assert row.specification_hash==changed.specification_hash,{'claimed':row.specification_hash,'executed':changed.specification_hash,'outcome':out.verdict.value}
+E           AssertionError: {'claimed': '09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842', 'executed': '2de67c6ff01083b2da92c08179338681307c023ff7720285340e2e4473dcbea1', 'outcome': 'insufficient_data'}
+E           assert '09e5aa674f08...a2df7bd4df842' == '2de67c6ff010...e2e4473dcbea1'
+E             
+E             - 2de67c6ff01083b2da92c08179338681307c023ff7720285340e2e4473dcbea1
+E             + 09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842
+
+..\evidence\phase4_independent\test_phase4_independent.py:274: AssertionError
+_____ test_evaluation_refuses_mismatched_specification_identity[postgres] _____
+
+db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:62261/atlas_phase2_test)
+
+    def test_evaluation_refuses_mismatched_specification_identity(db):
+        d,h,p=setup_research(db)
+        changed=parse_specification(payload(compare(right='999'))).raise_if_invalid()
+        with Session(db) as s:
+            try:
+                out=evaluate_specification(s,draft=d,stored_hypothesis=h,stored_specification=p.stored,specification=changed,exchange=EX,config=config(),now=NOW)
+            except (ValueError,RuntimeError):return
+            s.commit()
+            row=repo.evaluations_of(s,h.hypothesis_id)[0]
+>           assert row.specification_hash==changed.specification_hash,{'claimed':row.specification_hash,'executed':changed.specification_hash,'outcome':out.verdict.value}
+E           AssertionError: {'claimed': '09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842', 'executed': '2de67c6ff01083b2da92c08179338681307c023ff7720285340e2e4473dcbea1', 'outcome': 'insufficient_data'}
+E           assert '09e5aa674f08...a2df7bd4df842' == '2de67c6ff010...e2e4473dcbea1'
+E             
+E             - 2de67c6ff01083b2da92c08179338681307c023ff7720285340e2e4473dcbea1
+E             + 09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842
+
+..\evidence\phase4_independent\test_phase4_independent.py:274: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+_____ test_new_model_rule_cannot_immediately_evaluate_test_window[sqlite] _____
+
+db = Engine(sqlite://)
+
+    def test_new_model_rule_cannot_immediately_evaluate_test_window(db):
+        seed(db,[bar(i,str(10+i%4)) for i in range(20)])
+        class Model(DeterministicResearchModel):
+            def generate_hypothesis(self,context):return draft()
+            def propose_specification(self,h):return SpecificationProposal(payload(),ModelProvenance(provider='qa',model='qa',prompt_template_version='1',output_sha256='0'*64))
+        with Session(db) as s:
+>           with pytest.raises((PeriodGuardError,ValueError,RuntimeError)):
+E           Failed: DID NOT RAISE any of (<class 'app.research.service.PeriodGuardError'>, <class 'ValueError'>, <class 'RuntimeError'>)
+
+..\evidence\phase4_independent\test_phase4_independent.py:283: Failed
+____ test_new_model_rule_cannot_immediately_evaluate_test_window[postgres] ____
+
+db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:62261/atlas_phase2_test)
+
+    def test_new_model_rule_cannot_immediately_evaluate_test_window(db):
+        seed(db,[bar(i,str(10+i%4)) for i in range(20)])
+        class Model(DeterministicResearchModel):
+            def generate_hypothesis(self,context):return draft()
+            def propose_specification(self,h):return SpecificationProposal(payload(),ModelProvenance(provider='qa',model='qa',prompt_template_version='1',output_sha256='0'*64))
+        with Session(db) as s:
+>           with pytest.raises((PeriodGuardError,ValueError,RuntimeError)):
+E           Failed: DID NOT RAISE any of (<class 'app.research.service.PeriodGuardError'>, <class 'ValueError'>, <class 'RuntimeError'>)
+
+..\evidence\phase4_independent\test_phase4_independent.py:283: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+________ test_database_rejects_orphan_specification_reference[sqlite] _________
+
+db = Engine(sqlite://)
+
+    def test_database_rejects_orphan_specification_reference(db):
+        with Session(db) as s:
+            r=parse_specification(payload())
+>           with pytest.raises(IntegrityError):
+E           Failed: DID NOT RAISE <class 'sqlalchemy.exc.IntegrityError'>
+
+..\evidence\phase4_independent\test_phase4_independent.py:328: Failed
+_______ test_database_rejects_orphan_specification_reference[postgres] ________
+
+db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:62261/atlas_phase2_test)
+
+    def test_database_rejects_orphan_specification_reference(db):
+        with Session(db) as s:
+            r=parse_specification(payload())
+>           with pytest.raises(IntegrityError):
+E           Failed: DID NOT RAISE <class 'sqlalchemy.exc.IntegrityError'>
+
+..\evidence\phase4_independent\test_phase4_independent.py:328: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase4_independent\phase4-review.xml -
+=========================== short test summary info ===========================
+FAILED ::test_rejection_issues_never_echo_hostile_values[schema_version] - As...
+FAILED ::test_rejection_issues_never_echo_hostile_values[timeframe] - Asserti...
+FAILED ::test_rejection_issues_never_echo_hostile_values[symbols] - Assertion...
+FAILED ::test_rejection_issues_never_echo_hostile_values[unknown_key] - Asser...
+FAILED ::test_rejection_issues_never_echo_hostile_values[discriminator] - Ass...
+FAILED ::test_not_of_unavailable_window_remains_unavailable - AssertionError:...
+FAILED ::test_json_rejection_persists_without_echo_in_errors[sqlite] - Assert...
+FAILED ::test_json_rejection_persists_without_echo_in_errors[postgres] - Asse...
+FAILED ::test_rejected_timeframe_never_enters_final_log[sqlite] - AssertionEr...
+FAILED ::test_research_half_open_window_excludes_next_role_boundary[sqlite]
+FAILED ::test_research_half_open_window_excludes_next_role_boundary[postgres]
+FAILED ::test_evaluation_refuses_mismatched_specification_identity[sqlite] - ...
+FAILED ::test_evaluation_refuses_mismatched_specification_identity[postgres]
+FAILED ::test_new_model_rule_cannot_immediately_evaluate_test_window[sqlite]
+FAILED ::test_new_model_rule_cannot_immediately_evaluate_test_window[postgres]
+FAILED ::test_database_rejects_orphan_specification_reference[sqlite] - Faile...
+FAILED ::test_database_rejects_orphan_specification_reference[postgres] - Fai...
+17 failed, 153 passed in 30.74s

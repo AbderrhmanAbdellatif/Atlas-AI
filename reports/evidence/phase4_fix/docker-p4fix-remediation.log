@@ -1,0 +1,14 @@
+P4-01 ok: no hostile echo in report, stored issues or logs
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-20T20:51:15.374799Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "fe531d03-3bb9-471d-9039-661784513bfc", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "p4_docker", "bars": 12, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-20T20:51:15.398240Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "fe531d03-3bb9-471d-9039-661784513bfc", "status": "completed", "strategy": "p4_docker", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-20T20:51:15.415127Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-20T20:51:15.426066Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "fe531d03-3bb9-471d-9039-661784513bfc", "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-20T20:51:15.426673Z"}
+P4-02 ok: the development window stops before the validation boundary
+P4-03 ok: the recorded hash is the hash that ran
+P4-03 ok: a supplied specification must match the stored one
+P4-04 ok: a new rule cannot be judged on the test window
+P4-05 ok: orphan references refused by the repository and by PostgreSQL
+P4-06 ok: NOT(unavailable) stays unavailable
+P4-07 ok: hypothesis and specification describe one rule
+phase4 remediation gates ok

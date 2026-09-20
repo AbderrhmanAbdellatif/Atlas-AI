@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="17" skipped="0" tests="170" time="30.733" timestamp="2026-09-20T22:52:49.914969+03:00" hostname="Taha"><testcase classname="" name="test_clean_process_import_orders[order0]" time="1.950" /><testcase classname="" name="test_clean_process_import_orders[order1]" time="1.965" /><testcase classname="" name="test_clean_process_import_orders[order2]" time="2.023" /><testcase classname="" name="test_clean_process_import_orders[order3]" time="1.907" /><testcase classname="" name="test_clean_process_import_orders[order4]" time="1.981" /><testcase classname="" name="test_clean_process_import_orders[order5]" time="1.987" /><testcase classname="" name="test_clean_process_import_orders[order6]" time="1.956" /><testcase classname="" name="test_clean_process_import_orders[order7]" time="1.957" /><testcase classname="" name="test_clean_process_import_orders[order8]" time="1.924" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[eval-location0]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[eval-location1]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[eval-location2]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[eval-location3]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[eval-location4]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[exec-location0]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[exec-location1]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[exec-location2]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[exec-location3]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[exec-location4]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[expression-location0]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[expression-location1]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[expression-location2]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[expression-location3]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[expression-location4]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[command-location0]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[command-location1]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[command-location2]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[command-location3]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[command-location4]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[module-location0]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[module-location1]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[module-location2]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[module-location3]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[module-location4]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[url-location0]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[url-location1]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[url-location2]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[url-location3]" time="0.001" /><testcase classname="" name="test_unknown_escape_fields_are_rejected_at_every_node[url-location4]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[price--1]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[price--100]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[price-future]" time="0.002" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[price-T+1]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[price-1; SELECT 1]" time="0.002" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[price-None]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[price-value6]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[price-value7]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[price-1.5]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[price-5001]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[sma--1]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[sma--100]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[sma-future]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[sma-T+1]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[sma-1; SELECT 1]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[sma-None]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[sma-value6]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[sma-value7]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[sma-1.5]" time="0.001" /><testcase classname="" name="test_malformed_or_future_shifts_are_rejected[sma-5001]" time="0.001" /><testcase classname="" name="test_valid_backward_shifts_stay_backward[price-0]" time="0.025" /><testcase classname="" name="test_valid_backward_shifts_stay_backward[price-1]" time="0.025" /><testcase classname="" name="test_valid_backward_shifts_stay_backward[price-5000]" time="0.024" /><testcase classname="" name="test_valid_backward_shifts_stay_backward[sma-0]" time="0.024" /><testcase classname="" name="test_valid_backward_shifts_stay_backward[sma-1]" time="0.024" /><testcase classname="" name="test_valid_backward_shifts_stay_backward[sma-5000]" time="0.024" /><testcase classname="" name="test_unsupported_discriminators[python]" time="0.001" /><testcase classname="" name="test_unsupported_discriminators[eval]" time="0.001" /><testcase classname="" name="test_unsupported_discriminators[sql]" time="0.001" /><testcase classname="" name="test_unsupported_discriminators[module]" time="0.001" /><testcase classname="" name="test_unsupported_discriminators[url]" time="0.001" /><testcase classname="" name="test_unsupported_discriminators[ema]" time="0.001" /><testcase classname="" name="test_unsupported_discriminators[__class__]" time="0.001" /><testcase classname="" name="test_boolean_arity_is_closed[all-0]" time="0.001" /><testcase classname="" name="test_boolean_arity_is_closed[any-0]" time="0.001" /><testcase classname="" name="test_boolean_arity_is_closed[not-0]" time="0.001" /><testcase classname="" name="test_boolean_arity_is_closed[all-1]" time="0.001" /><testcase classname="" name="test_boolean_arity_is_closed[any-1]" time="0.001" /><testcase classname="" name="test_boolean_arity_is_closed[not-2]" time="0.001" /><testcase classname="" name="test_rejection_issues_never_echo_hostile_values[schema_version]" time="0.003"><failure message="AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'unsupported_schema_version', 'detail': &quot;schema version 'QA_RA...an older document is readable only by the validator that matches it&quot;, 'path': 'schema_version'}], 'node_count': 0, ...}&#10;assert 'QA_RAW_HOSTILE' not in '{&quot;valid&quot;: f... &quot;depth&quot;: 0}'&#10;  &#10;  'QA_RAW_HOSTILE' is contained here:&#10;     version 'QA_RAW_HOSTILE' is not '1.0'; an older document is readable only by the validator that matches it&quot;}], &quot;required_lookback&quot;: 0, &quot;effective_warmup&quot;: 0, &quot;node_count&quot;: 0, &quot;depth&quot;: 0}&#10;  ?           ++++++++++++++">where = 'schema_version'
+
+    @pytest.mark.parametrize('where',['schema_version','timeframe','symbols','unknown_key','discriminator'])
+    def test_rejection_issues_never_echo_hostile_values(where):
+        p=payload()
+        if where=='unknown_key':p[MARKER]='x'
+        elif where=='discriminator':p['entry']={'kind':MARKER}
+        else:p[where]=[MARKER] if where=='symbols' else MARKER
+        r=parse_specification(p);assert not r.valid
+&gt;       assert MARKER not in json.dumps(r.as_dict()),r.as_dict()
+E       AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'unsupported_schema_version', 'detail': "schema version 'QA_RA...an older document is readable only by the validator that matches it", 'path': 'schema_version'}], 'node_count': 0, ...}
+E       assert 'QA_RAW_HOSTILE' not in '{"valid": f... "depth": 0}'
+E         
+E         'QA_RAW_HOSTILE' is contained here:
+E            version 'QA_RAW_HOSTILE' is not '1.0'; an older document is readable only by the validator that matches it"}], "required_lookback": 0, "effective_warmup": 0, "node_count": 0, "depth": 0}
+E         ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:122: AssertionError</failure></testcase><testcase classname="" name="test_rejection_issues_never_echo_hostile_values[timeframe]" time="0.002"><failure message="AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'unsupported_timeframe', 'detail': &quot;Value error, unsupported t...E'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h&quot;, 'path': 'timeframe'}], 'node_count': 0, ...}&#10;assert 'QA_RAW_HOSTILE' not in '{&quot;valid&quot;: f... &quot;depth&quot;: 0}'&#10;  &#10;  'QA_RAW_HOSTILE' is contained here:&#10;    imeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h&quot;}], &quot;required_lookback&quot;: 0, &quot;effective_warmup&quot;: 0, &quot;node_count&quot;: 0, &quot;depth&quot;: 0}&#10;  ?           ++++++++++++++">where = 'timeframe'
+
+    @pytest.mark.parametrize('where',['schema_version','timeframe','symbols','unknown_key','discriminator'])
+    def test_rejection_issues_never_echo_hostile_values(where):
+        p=payload()
+        if where=='unknown_key':p[MARKER]='x'
+        elif where=='discriminator':p['entry']={'kind':MARKER}
+        else:p[where]=[MARKER] if where=='symbols' else MARKER
+        r=parse_specification(p);assert not r.valid
+&gt;       assert MARKER not in json.dumps(r.as_dict()),r.as_dict()
+E       AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'unsupported_timeframe', 'detail': "Value error, unsupported t...E'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h", 'path': 'timeframe'}], 'node_count': 0, ...}
+E       assert 'QA_RAW_HOSTILE' not in '{"valid": f... "depth": 0}'
+E         
+E         'QA_RAW_HOSTILE' is contained here:
+E           imeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h"}], "required_lookback": 0, "effective_warmup": 0, "node_count": 0, "depth": 0}
+E         ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:122: AssertionError</failure></testcase><testcase classname="" name="test_rejection_issues_never_echo_hostile_values[symbols]" time="0.002"><failure message="AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'invalid_parameter', 'detail': &quot;Value error, 'QA_RAW_HOSTILE' is not a unified BASE/QUOTE symbol&quot;, 'path': 'symbols'}], 'node_count': 0, ...}&#10;assert 'QA_RAW_HOSTILE' not in '{&quot;valid&quot;: f... &quot;depth&quot;: 0}'&#10;  &#10;  'QA_RAW_HOSTILE' is contained here:&#10;    e error, 'QA_RAW_HOSTILE' is not a unified BASE/QUOTE symbol&quot;}], &quot;required_lookback&quot;: 0, &quot;effective_warmup&quot;: 0, &quot;node_count&quot;: 0, &quot;depth&quot;: 0}&#10;  ?           ++++++++++++++">where = 'symbols'
+
+    @pytest.mark.parametrize('where',['schema_version','timeframe','symbols','unknown_key','discriminator'])
+    def test_rejection_issues_never_echo_hostile_values(where):
+        p=payload()
+        if where=='unknown_key':p[MARKER]='x'
+        elif where=='discriminator':p['entry']={'kind':MARKER}
+        else:p[where]=[MARKER] if where=='symbols' else MARKER
+        r=parse_specification(p);assert not r.valid
+&gt;       assert MARKER not in json.dumps(r.as_dict()),r.as_dict()
+E       AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'invalid_parameter', 'detail': "Value error, 'QA_RAW_HOSTILE' is not a unified BASE/QUOTE symbol", 'path': 'symbols'}], 'node_count': 0, ...}
+E       assert 'QA_RAW_HOSTILE' not in '{"valid": f... "depth": 0}'
+E         
+E         'QA_RAW_HOSTILE' is contained here:
+E           e error, 'QA_RAW_HOSTILE' is not a unified BASE/QUOTE symbol"}], "required_lookback": 0, "effective_warmup": 0, "node_count": 0, "depth": 0}
+E         ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:122: AssertionError</failure></testcase><testcase classname="" name="test_rejection_issues_never_echo_hostile_values[unknown_key]" time="0.002"><failure message="AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'unknown_field', 'detail': 'Extra inputs are not permitted', 'path': 'QA_RAW_HOSTILE'}], 'node_count': 0, ...}&#10;assert 'QA_RAW_HOSTILE' not in '{&quot;valid&quot;: f... &quot;depth&quot;: 0}'&#10;  &#10;  'QA_RAW_HOSTILE' is contained here:&#10;     &quot;path&quot;: &quot;QA_RAW_HOSTILE&quot;, &quot;detail&quot;: &quot;Extra inputs are not permitted&quot;}], &quot;required_lookback&quot;: 0, &quot;effective_warmup&quot;: 0, &quot;node_count&quot;: 0, &quot;depth&quot;: 0}&#10;  ?           ++++++++++++++">where = 'unknown_key'
+
+    @pytest.mark.parametrize('where',['schema_version','timeframe','symbols','unknown_key','discriminator'])
+    def test_rejection_issues_never_echo_hostile_values(where):
+        p=payload()
+        if where=='unknown_key':p[MARKER]='x'
+        elif where=='discriminator':p['entry']={'kind':MARKER}
+        else:p[where]=[MARKER] if where=='symbols' else MARKER
+        r=parse_specification(p);assert not r.valid
+&gt;       assert MARKER not in json.dumps(r.as_dict()),r.as_dict()
+E       AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'unknown_field', 'detail': 'Extra inputs are not permitted', 'path': 'QA_RAW_HOSTILE'}], 'node_count': 0, ...}
+E       assert 'QA_RAW_HOSTILE' not in '{"valid": f... "depth": 0}'
+E         
+E         'QA_RAW_HOSTILE' is contained here:
+E            "path": "QA_RAW_HOSTILE", "detail": "Extra inputs are not permitted"}], "required_lookback": 0, "effective_warmup": 0, "node_count": 0, "depth": 0}
+E         ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:122: AssertionError</failure></testcase><testcase classname="" name="test_rejection_issues_never_echo_hostile_values[discriminator]" time="0.002"><failure message="AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'malformed_expression', 'detail': &quot;Input tag 'QA_RAW_HOSTILE' ...s: 'compare', 'crosses_above', 'crosses_below', 'all', 'any', 'not', 'never'&quot;, 'path': 'entry'}], 'node_count': 0, ...}&#10;assert 'QA_RAW_HOSTILE' not in '{&quot;valid&quot;: f... &quot;depth&quot;: 0}'&#10;  &#10;  'QA_RAW_HOSTILE' is contained here:&#10;  ?           ^^^^^^^&#10;    nput tag 'QA_RAW_HOSTILE' found using 'kind' does not match any of the expected tags: 'compare', 'crosses_above', 'crosses_below', 'all', 'any', 'not', 'never'&quot;}], &quot;required_lookback&quot;: 0, &quot;effective_warmup&quot;: 0, &quot;node_count&quot;: 0, &quot;depth&quot;: 0}&#10;  ?           ^^^^^^^^^^^^^^^^^^^^^">where = 'discriminator'
+
+    @pytest.mark.parametrize('where',['schema_version','timeframe','symbols','unknown_key','discriminator'])
+    def test_rejection_issues_never_echo_hostile_values(where):
+        p=payload()
+        if where=='unknown_key':p[MARKER]='x'
+        elif where=='discriminator':p['entry']={'kind':MARKER}
+        else:p[where]=[MARKER] if where=='symbols' else MARKER
+        r=parse_specification(p);assert not r.valid
+&gt;       assert MARKER not in json.dumps(r.as_dict()),r.as_dict()
+E       AssertionError: {'depth': 0, 'effective_warmup': 0, 'issues': [{'code': 'malformed_expression', 'detail': "Input tag 'QA_RAW_HOSTILE' ...s: 'compare', 'crosses_above', 'crosses_below', 'all', 'any', 'not', 'never'", 'path': 'entry'}], 'node_count': 0, ...}
+E       assert 'QA_RAW_HOSTILE' not in '{"valid": f... "depth": 0}'
+E         
+E         'QA_RAW_HOSTILE' is contained here:
+E         ?           ^^^^^^^
+E           nput tag 'QA_RAW_HOSTILE' found using 'kind' does not match any of the expected tags: 'compare', 'crosses_above', 'crosses_below', 'all', 'any', 'not', 'never'"}], "required_lookback": 0, "effective_warmup": 0, "node_count": 0, "depth": 0}
+E         ?           ^^^^^^^^^^^^^^^^^^^^^
+
+..\evidence\phase4_independent\test_phase4_independent.py:122: AssertionError</failure></testcase><testcase classname="" name="test_complex_documents_are_refused_without_repair[9-not]" time="0.001" /><testcase classname="" name="test_complex_documents_are_refused_without_repair[64-not]" time="0.003" /><testcase classname="" name="test_complex_documents_are_refused_without_repair[201-all]" time="0.006" /><testcase classname="" name="test_invalid_constants_are_rejected[NaN]" time="0.001" /><testcase classname="" name="test_invalid_constants_are_rejected[Infinity]" time="0.001" /><testcase classname="" name="test_invalid_constants_are_rejected[-Infinity]" time="0.001" /><testcase classname="" name="test_invalid_constants_are_rejected[bad;rm]" time="0.001" /><testcase classname="" name="test_invalid_constants_are_rejected[None]" time="0.001" /><testcase classname="" name="test_invalid_constants_are_rejected[value5]" time="0.001" /><testcase classname="" name="test_invalid_constants_are_rejected[value6]" time="0.001" /><testcase classname="" name="test_invalid_constants_are_rejected[&lt;lambda&gt;]" time="0.001" /><testcase classname="" name="test_description_is_inert_and_model_requires_no_network" time="0.002" /><testcase classname="" name="test_every_aggregate_has_hand_computed_output[sma-7]" time="0.001" /><testcase classname="" name="test_every_aggregate_has_hand_computed_output[stdev-2]" time="0.001" /><testcase classname="" name="test_every_aggregate_has_hand_computed_output[highest-9]" time="0.001" /><testcase classname="" name="test_every_aggregate_has_hand_computed_output[lowest-5]" time="0.001" /><testcase classname="" name="test_every_aggregate_has_hand_computed_output[sum-21]" time="0.001" /><testcase classname="" name="test_every_price_field[open]" time="0.001" /><testcase classname="" name="test_every_price_field[high]" time="0.001" /><testcase classname="" name="test_every_price_field[low]" time="0.001" /><testcase classname="" name="test_every_price_field[close]" time="0.001" /><testcase classname="" name="test_every_price_field[volume]" time="0.001" /><testcase classname="" name="test_all_comparison_operators[gt-False]" time="0.001" /><testcase classname="" name="test_all_comparison_operators[gte-True]" time="0.001" /><testcase classname="" name="test_all_comparison_operators[lt-False]" time="0.001" /><testcase classname="" name="test_all_comparison_operators[lte-True]" time="0.001" /><testcase classname="" name="test_all_comparison_operators[eq-True]" time="0.001" /><testcase classname="" name="test_all_comparison_operators[neq-False]" time="0.001" /><testcase classname="" name="test_boolean_truth_tables[condition0-False]" time="0.001" /><testcase classname="" name="test_boolean_truth_tables[condition1-True]" time="0.001" /><testcase classname="" name="test_boolean_truth_tables[condition2-False]" time="0.001" /><testcase classname="" name="test_boolean_truth_tables[condition3-True]" time="0.001" /><testcase classname="" name="test_crossings_require_both_observed_sides[crosses_above-prices0]" time="0.001" /><testcase classname="" name="test_crossings_require_both_observed_sides[crosses_below-prices1]" time="0.001" /><testcase classname="" name="test_not_of_unavailable_window_remains_unavailable" time="0.001"><failure message="AssertionError: assert &lt;Signal.ENTER: 'enter'&gt; is &lt;Signal.HOLD: 'hold'&gt;&#10; +  where &lt;Signal.ENTER: 'enter'&gt; = decide(&lt;BarHistory visible=1 current=2026-01-01T00:00:00+00:00&gt;, PositionView(quantity=Decimal('0'), average_entry_price=Decimal('0'), bars_held=0))&#10; +    where decide = &lt;CompiledStrategy qa_p4@1.0.0 a2bd827d3c93&gt;.decide&#10; +    and   &lt;BarHistory visible=1 current=2026-01-01T00:00:00+00:00&gt; = BarHistory([Bar(open_time=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), close_time=datetime.datetime(2026, 1...me.timezone.utc), open=Decimal('10'), high=Decimal('10'), low=Decimal('10'), close=Decimal('10'), volume=Decimal('1'))], 0)&#10; +    and   PositionView(quantity=Decimal('0'), average_entry_price=Decimal('0'), bars_held=0) = flat()&#10; +      where flat = PositionView.flat&#10; +  and   &lt;Signal.HOLD: 'hold'&gt; = Signal.HOLD">def test_not_of_unavailable_window_remains_unavailable():
+        c={'kind':'not','operands':[compare({'kind':'sma','period':3})]}
+        s=compile_specification(parse_specification(payload(c)).raise_if_invalid())
+&gt;       assert s.decide(BarHistory([bar(0)],0),PositionView.flat()) is Signal.HOLD
+E       AssertionError: assert &lt;Signal.ENTER: 'enter'&gt; is &lt;Signal.HOLD: 'hold'&gt;
+E        +  where &lt;Signal.ENTER: 'enter'&gt; = decide(&lt;BarHistory visible=1 current=2026-01-01T00:00:00+00:00&gt;, PositionView(quantity=Decimal('0'), average_entry_price=Decimal('0'), bars_held=0))
+E        +    where decide = &lt;CompiledStrategy qa_p4@1.0.0 a2bd827d3c93&gt;.decide
+E        +    and   &lt;BarHistory visible=1 current=2026-01-01T00:00:00+00:00&gt; = BarHistory([Bar(open_time=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), close_time=datetime.datetime(2026, 1...me.timezone.utc), open=Decimal('10'), high=Decimal('10'), low=Decimal('10'), close=Decimal('10'), volume=Decimal('1'))], 0)
+E        +    and   PositionView(quantity=Decimal('0'), average_entry_price=Decimal('0'), bars_held=0) = flat()
+E        +      where flat = PositionView.flat
+E        +  and   &lt;Signal.HOLD: 'hold'&gt; = Signal.HOLD
+
+..\evidence\phase4_independent\test_phase4_independent.py:192: AssertionError</failure></testcase><testcase classname="" name="test_compiled_future_candle_mutations_cannot_change_past[price]" time="0.001" /><testcase classname="" name="test_compiled_future_candle_mutations_cannot_change_past[sma]" time="0.001" /><testcase classname="" name="test_compiled_future_candle_mutations_cannot_change_past[stdev]" time="0.001" /><testcase classname="" name="test_compiled_future_candle_mutations_cannot_change_past[highest]" time="0.001" /><testcase classname="" name="test_compiled_future_candle_mutations_cannot_change_past[lowest]" time="0.001" /><testcase classname="" name="test_compiled_future_candle_mutations_cannot_change_past[sum]" time="0.001" /><testcase classname="" name="test_compiled_future_candle_mutations_cannot_change_past[crosses_above]" time="0.001" /><testcase classname="" name="test_compiled_future_candle_mutations_cannot_change_past[crosses_below]" time="0.001" /><testcase classname="" name="test_compiled_future_candle_mutations_cannot_change_past[all]" time="0.001" /><testcase classname="" name="test_compiled_future_candle_mutations_cannot_change_past[any]" time="0.001" /><testcase classname="" name="test_compiled_future_candle_mutations_cannot_change_past[not]" time="0.001" /><testcase classname="" name="test_canonical_identity_and_hostile_context_roundtrip" time="0.002" /><testcase classname="" name="test_evidence_kinds_remain_distinct[fact]" time="0.001" /><testcase classname="" name="test_evidence_kinds_remain_distinct[source_claim]" time="0.001" /><testcase classname="" name="test_evidence_kinds_remain_distinct[hypothesis]" time="0.001" /><testcase classname="" name="test_evidence_kinds_remain_distinct[inference]" time="0.001" /><testcase classname="" name="test_external_text_cannot_be_fact[public_url]" time="0.001" /><testcase classname="" name="test_external_text_cannot_be_fact[academic_paper]" time="0.001" /><testcase classname="" name="test_external_text_cannot_be_fact[research_note]" time="0.001" /><testcase classname="" name="test_evidence_and_provenance_invalid_inputs" time="0.002" /><testcase classname="" name="test_repeated_validation_is_deterministic" time="0.001" /><testcase classname="" name="test_json_rejection_persists_without_echo_in_errors[sqlite]" time="0.056"><failure message="AssertionError: {'issues': [{'code': 'unsupported_timeframe', 'detail': &quot;Value error, unsupported timeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h&quot;, 'path': 'timeframe'}]}&#10;assert 'QA_RAW_HOSTILE' not in '{&quot;issues&quot;: ..., 6h, 8h&quot;}]}'&#10;  &#10;  'QA_RAW_HOSTILE' is contained here:&#10;    imeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h&quot;}]}&#10;  ?           ++++++++++++++">db = Engine(sqlite://)
+
+    def test_json_rejection_persists_without_echo_in_errors(db):
+        with Session(db) as s:
+            h=repo.record_hypothesis(s,draft());p=payload(timeframe=MARKER);out=submit_specification(s,p,h);s.commit();row=s.get(SpecificationRecord,out.stored.row_id)
+            assert row.status=='rejected' and row.document==p
+&gt;           assert MARKER not in json.dumps(row.validation_issues),row.validation_issues
+E           AssertionError: {'issues': [{'code': 'unsupported_timeframe', 'detail': "Value error, unsupported timeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h", 'path': 'timeframe'}]}
+E           assert 'QA_RAW_HOSTILE' not in '{"issues": ..., 6h, 8h"}]}'
+E             
+E             'QA_RAW_HOSTILE' is contained here:
+E               imeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h"}]}
+E             ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:246: AssertionError</failure></testcase><testcase classname="" name="test_json_rejection_persists_without_echo_in_errors[postgres]" time="0.699"><failure message="AssertionError: {'issues': [{'code': 'unsupported_timeframe', 'detail': &quot;Value error, unsupported timeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h&quot;, 'path': 'timeframe'}]}&#10;assert 'QA_RAW_HOSTILE' not in '{&quot;issues&quot;: ..., 6h, 8h&quot;}]}'&#10;  &#10;  'QA_RAW_HOSTILE' is contained here:&#10;    imeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h&quot;}]}&#10;  ?           ++++++++++++++">db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:62261/atlas_phase2_test)
+
+    def test_json_rejection_persists_without_echo_in_errors(db):
+        with Session(db) as s:
+            h=repo.record_hypothesis(s,draft());p=payload(timeframe=MARKER);out=submit_specification(s,p,h);s.commit();row=s.get(SpecificationRecord,out.stored.row_id)
+            assert row.status=='rejected' and row.document==p
+&gt;           assert MARKER not in json.dumps(row.validation_issues),row.validation_issues
+E           AssertionError: {'issues': [{'code': 'unsupported_timeframe', 'detail': "Value error, unsupported timeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h", 'path': 'timeframe'}]}
+E           assert 'QA_RAW_HOSTILE' not in '{"issues": ..., 6h, 8h"}]}'
+E             
+E             'QA_RAW_HOSTILE' is contained here:
+E               imeframe 'QA_RAW_HOSTILE'; supported: 12h, 15m, 1d, 1h, 1m, 1w, 2h, 30m, 3d, 3m, 4h, 5m, 6h, 8h"}]}
+E             ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:246: AssertionError</failure></testcase><testcase classname="" name="test_rejected_timeframe_never_enters_final_log[sqlite]" time="0.025"><failure message="AssertionError: {&quot;component&quot;: &quot;research&quot;, &quot;event_type&quot;: &quot;hypothesis_recorded&quot;, &quot;status&quot;: &quot;draft&quot;, &quot;symbol&quot;: &quot;BTC/USDT&quot;, &quot;timeframe&quot;: &quot;1h&quot;, &quot;event&quot;: &quot;hypothesis_recorded&quot;, &quot;level&quot;: &quot;info&quot;, &quot;logger&quot;: &quot;app.research.repository&quot;, &quot;timestamp&quot;: &quot;2026-09-20T19:53:11.126182Z&quot;}&#10;  {&quot;component&quot;: &quot;research&quot;, &quot;event_type&quot;: &quot;specification_recorded&quot;, &quot;status&quot;: &quot;rejected&quot;, &quot;timeframe&quot;: &quot;QA_RAW_HOSTILE&quot;, &quot;event&quot;: &quot;specification_recorded&quot;, &quot;level&quot;: &quot;info&quot;, &quot;logger&quot;: &quot;app.research.repository&quot;, &quot;timestamp&quot;: &quot;2026-09-20T19:53:11.130183Z&quot;}&#10;  &#10;assert 'QA_RAW_HOSTILE' not in '{&quot;component....130183Z&quot;}\n'&#10;  &#10;  'QA_RAW_HOSTILE' is contained here:&#10;    eframe&quot;: &quot;QA_RAW_HOSTILE&quot;, &quot;event&quot;: &quot;specification_recorded&quot;, &quot;level&quot;: &quot;info&quot;, &quot;logger&quot;: &quot;app.research.repository&quot;, &quot;timestamp&quot;: &quot;2026-09-20T19:53:11.130183Z&quot;}&#10;  ?           ++++++++++++++">db = Engine(sqlite://)
+
+    def test_rejected_timeframe_never_enters_final_log(db):
+        from app.observability import configure_logging
+        from app.config import Settings
+        stream=io.StringIO();configure_logging(Settings(_env_file=None,log_format='json'),stream=stream)
+        with Session(db) as s:
+            h=repo.record_hypothesis(s,draft());submit_specification(s,payload(timeframe=MARKER),h)
+&gt;       assert MARKER not in stream.getvalue(),stream.getvalue()
+E       AssertionError: {"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-20T19:53:11.126182Z"}
+E         {"component": "research", "event_type": "specification_recorded", "status": "rejected", "timeframe": "QA_RAW_HOSTILE", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-20T19:53:11.130183Z"}
+E         
+E       assert 'QA_RAW_HOSTILE' not in '{"component....130183Z"}\n'
+E         
+E         'QA_RAW_HOSTILE' is contained here:
+E           eframe": "QA_RAW_HOSTILE", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-20T19:53:11.130183Z"}
+E         ?           ++++++++++++++
+
+..\evidence\phase4_independent\test_phase4_independent.py:255: AssertionError</failure></testcase><testcase classname="" name="test_rejected_timeframe_never_enters_final_log[postgres]" time="0.536" /><testcase classname="" name="test_research_half_open_window_excludes_next_role_boundary[sqlite]" time="0.107"><failure message="AssertionError: (datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc), datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc), 7)&#10;assert datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc) &lt;= datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)&#10; +  where datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc) = &lt;Experiment 963ac477-a0a6-4628-bbc7-85fe74f98b20 qa_p4@1.0.0 completed&gt;.period_end&#10; +  and   datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc) = ResearchPeriod(role='development', start=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), end=datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)).end&#10; +    where ResearchPeriod(role='development', start=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), end=datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)) = period('development')&#10; +      where period = HypothesisDraft(title='QA independent research', statement='A synthetic threshold hypothesis.', rationale='Check exact....datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc))), author_type=&lt;AuthorType.HUMAN: 'human'&gt;, provenance=None).period">db = Engine(sqlite://)
+
+    def test_research_half_open_window_excludes_next_role_boundary(db):
+        d,h,p=setup_research(db)
+        with Session(db) as s:
+            out=evaluate(s,d,h,p);s.commit();row=s.scalar(select(Experiment).where(Experiment.experiment_id==out.experiment_id))
+&gt;           assert row.period_end&lt;=d.period('development').end,(row.period_end,d.period('development').end,row.dataset_rows)
+E           AssertionError: (datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc), datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc), 7)
+E           assert datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc) &lt;= datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)
+E            +  where datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc) = &lt;Experiment 963ac477-a0a6-4628-bbc7-85fe74f98b20 qa_p4@1.0.0 completed&gt;.period_end
+E            +  and   datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc) = ResearchPeriod(role='development', start=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), end=datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)).end
+E            +    where ResearchPeriod(role='development', start=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), end=datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)) = period('development')
+E            +      where period = HypothesisDraft(title='QA independent research', statement='A synthetic threshold hypothesis.', rationale='Check exact....datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc))), author_type=&lt;AuthorType.HUMAN: 'human'&gt;, provenance=None).period
+
+..\evidence\phase4_independent\test_phase4_independent.py:262: AssertionError</failure></testcase><testcase classname="" name="test_research_half_open_window_excludes_next_role_boundary[postgres]" time="0.673"><failure message="AssertionError: (datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc), datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc), 7)&#10;assert datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc) &lt;= datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)&#10; +  where datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc) = &lt;Experiment d70ac06c-8ad8-438a-aceb-2841e79eb78f qa_p4@1.0.0 completed&gt;.period_end&#10; +  and   datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc) = ResearchPeriod(role='development', start=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), end=datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)).end&#10; +    where ResearchPeriod(role='development', start=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), end=datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)) = period('development')&#10; +      where period = HypothesisDraft(title='QA independent research', statement='A synthetic threshold hypothesis.', rationale='Check exact....datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc))), author_type=&lt;AuthorType.HUMAN: 'human'&gt;, provenance=None).period">db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:62261/atlas_phase2_test)
+
+    def test_research_half_open_window_excludes_next_role_boundary(db):
+        d,h,p=setup_research(db)
+        with Session(db) as s:
+            out=evaluate(s,d,h,p);s.commit();row=s.scalar(select(Experiment).where(Experiment.experiment_id==out.experiment_id))
+&gt;           assert row.period_end&lt;=d.period('development').end,(row.period_end,d.period('development').end,row.dataset_rows)
+E           AssertionError: (datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc), datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc), 7)
+E           assert datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc) &lt;= datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)
+E            +  where datetime.datetime(2026, 1, 1, 7, 0, tzinfo=datetime.timezone.utc) = &lt;Experiment d70ac06c-8ad8-438a-aceb-2841e79eb78f qa_p4@1.0.0 completed&gt;.period_end
+E            +  and   datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc) = ResearchPeriod(role='development', start=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), end=datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)).end
+E            +    where ResearchPeriod(role='development', start=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), end=datetime.datetime(2026, 1, 1, 6, 0, tzinfo=datetime.timezone.utc)) = period('development')
+E            +      where period = HypothesisDraft(title='QA independent research', statement='A synthetic threshold hypothesis.', rationale='Check exact....datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc))), author_type=&lt;AuthorType.HUMAN: 'human'&gt;, provenance=None).period
+
+..\evidence\phase4_independent\test_phase4_independent.py:262: AssertionError</failure></testcase><testcase classname="" name="test_evaluation_refuses_mismatched_specification_identity[sqlite]" time="0.047"><failure message="AssertionError: {'claimed': '09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842', 'executed': '2de67c6ff01083b2da92c08179338681307c023ff7720285340e2e4473dcbea1', 'outcome': 'insufficient_data'}&#10;assert '09e5aa674f08...a2df7bd4df842' == '2de67c6ff010...e2e4473dcbea1'&#10;  &#10;  - 2de67c6ff01083b2da92c08179338681307c023ff7720285340e2e4473dcbea1&#10;  + 09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842">db = Engine(sqlite://)
+
+    def test_evaluation_refuses_mismatched_specification_identity(db):
+        d,h,p=setup_research(db)
+        changed=parse_specification(payload(compare(right='999'))).raise_if_invalid()
+        with Session(db) as s:
+            try:
+                out=evaluate_specification(s,draft=d,stored_hypothesis=h,stored_specification=p.stored,specification=changed,exchange=EX,config=config(),now=NOW)
+            except (ValueError,RuntimeError):return
+            s.commit()
+            row=repo.evaluations_of(s,h.hypothesis_id)[0]
+&gt;           assert row.specification_hash==changed.specification_hash,{'claimed':row.specification_hash,'executed':changed.specification_hash,'outcome':out.verdict.value}
+E           AssertionError: {'claimed': '09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842', 'executed': '2de67c6ff01083b2da92c08179338681307c023ff7720285340e2e4473dcbea1', 'outcome': 'insufficient_data'}
+E           assert '09e5aa674f08...a2df7bd4df842' == '2de67c6ff010...e2e4473dcbea1'
+E             
+E             - 2de67c6ff01083b2da92c08179338681307c023ff7720285340e2e4473dcbea1
+E             + 09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842
+
+..\evidence\phase4_independent\test_phase4_independent.py:274: AssertionError</failure></testcase><testcase classname="" name="test_evaluation_refuses_mismatched_specification_identity[postgres]" time="0.588"><failure message="AssertionError: {'claimed': '09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842', 'executed': '2de67c6ff01083b2da92c08179338681307c023ff7720285340e2e4473dcbea1', 'outcome': 'insufficient_data'}&#10;assert '09e5aa674f08...a2df7bd4df842' == '2de67c6ff010...e2e4473dcbea1'&#10;  &#10;  - 2de67c6ff01083b2da92c08179338681307c023ff7720285340e2e4473dcbea1&#10;  + 09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842">db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:62261/atlas_phase2_test)
+
+    def test_evaluation_refuses_mismatched_specification_identity(db):
+        d,h,p=setup_research(db)
+        changed=parse_specification(payload(compare(right='999'))).raise_if_invalid()
+        with Session(db) as s:
+            try:
+                out=evaluate_specification(s,draft=d,stored_hypothesis=h,stored_specification=p.stored,specification=changed,exchange=EX,config=config(),now=NOW)
+            except (ValueError,RuntimeError):return
+            s.commit()
+            row=repo.evaluations_of(s,h.hypothesis_id)[0]
+&gt;           assert row.specification_hash==changed.specification_hash,{'claimed':row.specification_hash,'executed':changed.specification_hash,'outcome':out.verdict.value}
+E           AssertionError: {'claimed': '09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842', 'executed': '2de67c6ff01083b2da92c08179338681307c023ff7720285340e2e4473dcbea1', 'outcome': 'insufficient_data'}
+E           assert '09e5aa674f08...a2df7bd4df842' == '2de67c6ff010...e2e4473dcbea1'
+E             
+E             - 2de67c6ff01083b2da92c08179338681307c023ff7720285340e2e4473dcbea1
+E             + 09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842
+
+..\evidence\phase4_independent\test_phase4_independent.py:274: AssertionError</failure></testcase><testcase classname="" name="test_new_model_rule_cannot_immediately_evaluate_test_window[sqlite]" time="0.049"><failure message="Failed: DID NOT RAISE any of (&lt;class 'app.research.service.PeriodGuardError'&gt;, &lt;class 'ValueError'&gt;, &lt;class 'RuntimeError'&gt;)">db = Engine(sqlite://)
+
+    def test_new_model_rule_cannot_immediately_evaluate_test_window(db):
+        seed(db,[bar(i,str(10+i%4)) for i in range(20)])
+        class Model(DeterministicResearchModel):
+            def generate_hypothesis(self,context):return draft()
+            def propose_specification(self,h):return SpecificationProposal(payload(),ModelProvenance(provider='qa',model='qa',prompt_template_version='1',output_sha256='0'*64))
+        with Session(db) as s:
+&gt;           with pytest.raises((PeriodGuardError,ValueError,RuntimeError)):
+E           Failed: DID NOT RAISE any of (&lt;class 'app.research.service.PeriodGuardError'&gt;, &lt;class 'ValueError'&gt;, &lt;class 'RuntimeError'&gt;)
+
+..\evidence\phase4_independent\test_phase4_independent.py:283: Failed</failure></testcase><testcase classname="" name="test_new_model_rule_cannot_immediately_evaluate_test_window[postgres]" time="0.605"><failure message="Failed: DID NOT RAISE any of (&lt;class 'app.research.service.PeriodGuardError'&gt;, &lt;class 'ValueError'&gt;, &lt;class 'RuntimeError'&gt;)">db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:62261/atlas_phase2_test)
+
+    def test_new_model_rule_cannot_immediately_evaluate_test_window(db):
+        seed(db,[bar(i,str(10+i%4)) for i in range(20)])
+        class Model(DeterministicResearchModel):
+            def generate_hypothesis(self,context):return draft()
+            def propose_specification(self,h):return SpecificationProposal(payload(),ModelProvenance(provider='qa',model='qa',prompt_template_version='1',output_sha256='0'*64))
+        with Session(db) as s:
+&gt;           with pytest.raises((PeriodGuardError,ValueError,RuntimeError)):
+E           Failed: DID NOT RAISE any of (&lt;class 'app.research.service.PeriodGuardError'&gt;, &lt;class 'ValueError'&gt;, &lt;class 'RuntimeError'&gt;)
+
+..\evidence\phase4_independent\test_phase4_independent.py:283: Failed</failure></testcase><testcase classname="" name="test_direct_role_guard_rejects_wrong_or_unreserved_window" time="0.001" /><testcase classname="" name="test_end_to_end_repeated_cycle_and_immutable_versions[sqlite]" time="0.060" /><testcase classname="" name="test_end_to_end_repeated_cycle_and_immutable_versions[postgres]" time="0.629" /><testcase classname="" name="test_database_and_orm_append_only_guards[sqlite-UPDATE-research_hypotheses]" time="0.047" /><testcase classname="" name="test_database_and_orm_append_only_guards[sqlite-UPDATE-research_evidence]" time="0.047" /><testcase classname="" name="test_database_and_orm_append_only_guards[sqlite-UPDATE-strategy_specifications]" time="0.045" /><testcase classname="" name="test_database_and_orm_append_only_guards[sqlite-UPDATE-hypothesis_evaluations]" time="0.046" /><testcase classname="" name="test_database_and_orm_append_only_guards[sqlite-DELETE-research_hypotheses]" time="0.049" /><testcase classname="" name="test_database_and_orm_append_only_guards[sqlite-DELETE-research_evidence]" time="0.043" /><testcase classname="" name="test_database_and_orm_append_only_guards[sqlite-DELETE-strategy_specifications]" time="0.045" /><testcase classname="" name="test_database_and_orm_append_only_guards[sqlite-DELETE-hypothesis_evaluations]" time="0.044" /><testcase classname="" name="test_database_and_orm_append_only_guards[postgres-UPDATE-research_hypotheses]" time="0.705" /><testcase classname="" name="test_database_and_orm_append_only_guards[postgres-UPDATE-research_evidence]" time="0.605" /><testcase classname="" name="test_database_and_orm_append_only_guards[postgres-UPDATE-strategy_specifications]" time="0.711" /><testcase classname="" name="test_database_and_orm_append_only_guards[postgres-UPDATE-hypothesis_evaluations]" time="0.625" /><testcase classname="" name="test_database_and_orm_append_only_guards[postgres-DELETE-research_hypotheses]" time="0.612" /><testcase classname="" name="test_database_and_orm_append_only_guards[postgres-DELETE-research_evidence]" time="0.606" /><testcase classname="" name="test_database_and_orm_append_only_guards[postgres-DELETE-strategy_specifications]" time="0.606" /><testcase classname="" name="test_database_and_orm_append_only_guards[postgres-DELETE-hypothesis_evaluations]" time="0.622" /><testcase classname="" name="test_database_rejects_orphan_specification_reference[sqlite]" time="0.016"><failure message="Failed: DID NOT RAISE &lt;class 'sqlalchemy.exc.IntegrityError'&gt;">db = Engine(sqlite://)
+
+    def test_database_rejects_orphan_specification_reference(db):
+        with Session(db) as s:
+            r=parse_specification(payload())
+&gt;           with pytest.raises(IntegrityError):
+E           Failed: DID NOT RAISE &lt;class 'sqlalchemy.exc.IntegrityError'&gt;
+
+..\evidence\phase4_independent\test_phase4_independent.py:328: Failed</failure></testcase><testcase classname="" name="test_database_rejects_orphan_specification_reference[postgres]" time="0.590"><failure message="Failed: DID NOT RAISE &lt;class 'sqlalchemy.exc.IntegrityError'&gt;">db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:62261/atlas_phase2_test)
+
+    def test_database_rejects_orphan_specification_reference(db):
+        with Session(db) as s:
+            r=parse_specification(payload())
+&gt;           with pytest.raises(IntegrityError):
+E           Failed: DID NOT RAISE &lt;class 'sqlalchemy.exc.IntegrityError'&gt;
+
+..\evidence\phase4_independent\test_phase4_independent.py:328: Failed</failure></testcase></testsuite></testsuites>

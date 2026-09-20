@@ -128,9 +128,105 @@ _SHAPE_ERRORS = {
     "literal_error",
 }
 
+#: One fixed sentence per issue code. Nothing from the rejected document
+#: reaches a report, a stored row or a log.
+#:
+#: The previous version reused Pydantic's ``msg``, which quotes the offending
+#: value ("unsupported timeframe 'QA_RAW_HOSTILE'"), and built the ``path``
+#: from Pydantic's ``loc``, whose last element for an unknown field *is* the
+#: hostile key. So a rejected payload wrote its own text into
+#: ``validation_issues`` and into the JSON logs (defect P4-01). A refusal
+#: must say what was wrong, not repeat what was sent.
+_SAFE_DETAIL: dict[IssueCode, str] = {
+    IssueCode.SCHEMA_INVALID: (
+        "the value at this location does not satisfy the schema; the rejected "
+        "value is not repeated here"
+    ),
+    IssueCode.UNKNOWN_FIELD: (
+        "an unknown field was present at this location; the closed schema "
+        "accepts only declared fields"
+    ),
+    IssueCode.UNSUPPORTED_INDICATOR: "the indicator at this location is not supported",
+    IssueCode.INVALID_PARAMETER: (
+        "the parameter at this location is outside its documented domain"
+    ),
+    IssueCode.IMPOSSIBLE_LOOKBACK: "the rules require no data at all",
+    IssueCode.UNSUPPORTED_TIMEFRAME: (
+        "the timeframe is not one this project supports; the rejected value is "
+        "not repeated here"
+    ),
+    IssueCode.FUTURE_DATA: "this operand would read data later than the current bar",
+    IssueCode.AMBIGUOUS_TIMING: "this rule cannot be placed on the execution timeline",
+    IssueCode.MALFORMED_EXPRESSION: (
+        "this node is not a rule of the specification language"
+    ),
+    IssueCode.ARBITRARY_CODE: "executable content is not expressible in this schema",
+    IssueCode.TOO_COMPLEX: "the document exceeds a documented complexity limit",
+    IssueCode.UNSUPPORTED_SCHEMA_VERSION: (
+        "the declared schema version is not the one this validator reads; the "
+        "declared value is not repeated here"
+    ),
+}
+
+#: Every field name the schema declares, plus the structural keys. A path
+#: segment outside this set is replaced rather than echoed, so an unknown
+#: field's own name never leaves the parser.
+_KNOWN_SEGMENTS: frozenset[str] = frozenset(
+    {
+        "schema_version",
+        "name",
+        "version",
+        "timeframe",
+        "symbols",
+        "entry",
+        "exit",
+        "warmup_bars",
+        "position_sizing",
+        "description",
+        "kind",
+        "left",
+        "right",
+        "op",
+        "operands",
+        "field",
+        "shift",
+        "period",
+        "source",
+        "value",
+        # Pydantic adds the chosen union member's class name to a location
+        # inside a discriminated union; those are ours, not the payload's.
+        "PriceSource",
+        "Constant",
+        "Window",
+        "Comparison",
+        "Cross",
+        "BooleanOp",
+        "AlwaysFalse",
+        "function-after",
+        "literal",
+    }
+)
+
+#: What an unknown segment becomes.
+_REDACTED_SEGMENT = "<unknown>"
+
+
+def _safe_segment(part: Any) -> str:
+    """One path element, or a placeholder if it came from the payload."""
+    if isinstance(part, int):
+        return str(part)
+    text = str(part)
+    return text if text in _KNOWN_SEGMENTS else _REDACTED_SEGMENT
+
 
 def _path_of(location: tuple[Any, ...]) -> str:
-    return "/".join(str(part) for part in location) or "<root>"
+    """A location built only from names this schema declares.
+
+    Indices are kept (they are positions, not content); anything else is
+    replaced, because for an unknown field Pydantic's last path element is
+    the attacker-supplied key itself.
+    """
+    return "/".join(_safe_segment(part) for part in location) or "<root>"
 
 
 def _classify(error: dict[str, Any]) -> IssueCode:
@@ -163,6 +259,17 @@ def _classify(error: dict[str, Any]) -> IssueCode:
     return IssueCode.SCHEMA_INVALID
 
 
+def safe_detail(code: IssueCode) -> str:
+    """The fixed sentence for a code. Never derived from the payload."""
+    return _SAFE_DETAIL[code]
+
+
+def _issue_from(error: dict[str, Any]) -> ValidationIssue:
+    """One structured issue, built without reading the rejected value."""
+    code = _classify(error)
+    return ValidationIssue(code=code, path=_path_of(error.get("loc", ())), detail=safe_detail(code))
+
+
 def _walk(node: Any, depth: int = 1) -> tuple[int, int]:
     """Count nodes and measure depth, so complexity limits are checkable."""
     if isinstance(node, BooleanOp):
@@ -188,7 +295,11 @@ def parse_specification(payload: dict[str, Any]) -> ValidationReport:
                 ValidationIssue(
                     code=IssueCode.MALFORMED_EXPRESSION,
                     path="<root>",
-                    detail=f"a specification must be an object, got {type(payload).__name__}",
+                    # The *type* is safe to name; the value is not.
+                    detail=(
+                        safe_detail(IssueCode.MALFORMED_EXPRESSION)
+                        + f" (expected an object, got {type(payload).__name__})"
+                    ),
                 ),
             ),
         )
@@ -202,10 +313,11 @@ def parse_specification(payload: dict[str, Any]) -> ValidationReport:
                 ValidationIssue(
                     code=IssueCode.UNSUPPORTED_SCHEMA_VERSION,
                     path="schema_version",
+                    # The expected version is ours and safe to name; the
+                    # declared one came from the payload and is not repeated.
                     detail=(
-                        f"schema version {declared!r} is not {SPEC_SCHEMA_VERSION!r}; "
-                        "an older document is readable only by the validator that "
-                        "matches it"
+                        safe_detail(IssueCode.UNSUPPORTED_SCHEMA_VERSION)
+                        + f" (expected {SPEC_SCHEMA_VERSION})"
                     ),
                 ),
             ),
@@ -214,17 +326,7 @@ def parse_specification(payload: dict[str, Any]) -> ValidationReport:
     try:
         specification = StrategySpecification.model_validate(payload)
     except ValidationError as exc:
-        issues = tuple(
-            ValidationIssue(
-                code=_classify(error),
-                path=_path_of(error.get("loc", ())),
-                # Pydantic's message only; the offending *value* is not
-                # echoed, so a hostile payload cannot smuggle text into a
-                # log or a report through an error message.
-                detail=str(error.get("msg", "invalid value")),
-            )
-            for error in exc.errors()
-        )
+        issues = tuple(_issue_from(error) for error in exc.errors())
         return ValidationReport(
             valid=False, validator_version=VALIDATOR_VERSION, issues=issues
         )
@@ -241,7 +343,7 @@ def validate_specification(specification: StrategySpecification) -> ValidationRe
             ValidationIssue(
                 code=IssueCode.UNSUPPORTED_TIMEFRAME,
                 path="timeframe",
-                detail=f"{specification.timeframe!r} is not a supported timeframe",
+                detail=safe_detail(IssueCode.UNSUPPORTED_TIMEFRAME),
             )
         )
 
@@ -351,7 +453,10 @@ def _operand_issues(specification: StrategySpecification) -> list[ValidationIssu
                 ValidationIssue(
                     code=IssueCode.INVALID_PARAMETER,
                     path=path,
-                    detail=f"{node.kind} over one bar is just that bar's {node.source}",
+                    detail=(
+                    safe_detail(IssueCode.INVALID_PARAMETER)
+                    + ": a one-bar highest/lowest is just that bar's value"
+                ),
                 )
             )
         if isinstance(node, Constant) and not node.value.is_finite():  # pragma: no cover

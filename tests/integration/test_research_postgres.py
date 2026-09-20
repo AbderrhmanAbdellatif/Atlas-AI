@@ -23,13 +23,14 @@ from sqlalchemy.orm import Session
 
 from app.backtest.config import BacktestConfig
 from app.database.models import (
+    Experiment,
     HypothesisEvaluation,
     HypothesisRecord,
     ResearchVerdict,
     SpecificationRecord,
 )
 from app.research import repository
-from app.research.hypothesis import HypothesisStatus
+from app.research.hypothesis import AuthorType, HypothesisStatus
 from app.research.model import DeterministicResearchModel, context_from_periods
 from app.research.service import run_research_cycle, submit_specification
 from app.strategies.spec import StrategySpecification
@@ -372,3 +373,166 @@ def test_a_hypothesis_transition_is_append_only_on_the_server(
         {"id": stored.hypothesis_id},
     ).all()
     assert [(version, status) for version, status in rows] == [(1, "draft"), (2, "validated")]
+
+
+# --- P4-01..P4-07 on the server ------------------------------------------
+
+
+def test_p4_05_the_server_refuses_an_orphan_specification(pg_session: Session) -> None:
+    """The composite foreign key, not the repository check.
+
+    The repository refuses first, so the SQL below bypasses it deliberately:
+    what is under test is that the database itself would also refuse.
+    """
+    from sqlalchemy import text
+
+    with pytest.raises((IntegrityError, DBAPIError)):
+        pg_session.execute(
+            text(
+                "INSERT INTO strategy_specifications (specification_id, version, "
+                "specification_hash, hypothesis_id, hypothesis_version, name, "
+                "declared_version, schema_version, timeframe, symbol_list, document, "
+                "status, validator_version, required_lookback, effective_warmup, "
+                "author_type, created_at) VALUES "
+                "(:sid, 1, :hash, '00000000-0000-0000-0000-000000000000', 1, 'orphan', "
+                "'1.0.0', '1.0', '1h', 'BTC/USDT', '{}', 'accepted', '1.0.0', 1, 1, "
+                "'human', now())"
+            ),
+            {"sid": str(uuid.uuid4()), "hash": "0" * 64},
+        )
+    pg_session.rollback()
+
+
+def test_p4_05_the_server_refuses_an_orphan_evaluation(pg_session: Session) -> None:
+    from sqlalchemy import text
+
+    run = cycle(pg_session)
+    existing = repository.evaluations_of(pg_session, run.hypothesis.hypothesis_id)[0]
+
+    with pytest.raises((IntegrityError, DBAPIError)):
+        pg_session.execute(
+            text(
+                "INSERT INTO hypothesis_evaluations (evaluation_id, hypothesis_id, "
+                "hypothesis_version, specification_id, specification_version, "
+                "specification_hash, validator_version, compiler_version, split_role, "
+                "verdict, data_quality_verdict, validation_status, trades, simulated, "
+                "evaluated_at) VALUES (:id, :h, 999, :s, 1, :hash, '1', '1', "
+                "'development', 'not_supported', 'ok', 'accepted', 0, true, now())"
+            ),
+            {
+                "id": str(uuid.uuid4()),
+                "h": existing.hypothesis_id,
+                "s": existing.specification_id,
+                "hash": existing.specification_hash,
+            },
+        )
+    pg_session.rollback()
+
+
+def test_p4_05_the_foreign_keys_exist_on_the_server(pg_schema: Engine) -> None:
+    from sqlalchemy import text
+
+    with pg_schema.connect() as connection:
+        names = set(
+            connection.execute(
+                text(
+                    "SELECT conname FROM pg_constraint WHERE contype = 'f' AND conname IN "
+                    "('specification_hypothesis_version', 'evaluation_hypothesis_version', "
+                    "'evaluation_specification_version')"
+                )
+            ).scalars()
+        )
+    assert names == {
+        "specification_hypothesis_version",
+        "evaluation_hypothesis_version",
+        "evaluation_specification_version",
+    }
+
+
+def test_p4_05_an_orphan_reference_rolls_back_atomically(pg_session: Session) -> None:
+    from app.research.repository import OrphanReferenceError
+    from app.strategies.validator import parse_specification
+
+    stored = repository.record_hypothesis(pg_session, hypothesis_draft())
+    pg_session.commit()
+
+    with pytest.raises(OrphanReferenceError):
+        repository.record_specification(
+            pg_session,
+            hypothesis_id=stored.hypothesis_id,
+            hypothesis_version=99,
+            report=parse_specification(spec_payload()),
+            payload=spec_payload(),
+            author_type=AuthorType.HUMAN,
+        )
+    pg_session.rollback()
+
+    # The hypothesis survives and the session is usable again.
+    assert repository.latest_hypothesis(pg_session, stored.hypothesis_id) is not None
+    accepted = submit_specification(pg_session, spec_payload(), stored)
+    pg_session.commit()
+    assert accepted.accepted
+
+
+def test_p4_02_the_half_open_window_holds_against_real_candles(
+    pg_session: Session,
+) -> None:
+    from app.research.service import evaluate_specification
+    from tests.phase4_helpers import DEVELOPMENT
+
+    seed_candles(pg_session)
+    draft = hypothesis_draft()
+    stored = repository.record_hypothesis(pg_session, draft)
+    proposal = submit_specification(pg_session, spec_payload(), stored)
+
+    result = evaluate_specification(
+        pg_session,
+        draft=draft,
+        stored_hypothesis=stored,
+        stored_specification=proposal.stored,
+        split_role="development",
+        exchange=EXCHANGE,
+        config=CONFIG,
+        now=NOW,
+    )
+    pg_session.commit()
+
+    experiment = pg_session.execute(
+        select(Experiment).where(Experiment.experiment_id == result.experiment_id)
+    ).scalar_one()
+    assert experiment.period_end is not None and experiment.period_end <= DEVELOPMENT.end
+
+
+def test_p4_03_the_server_records_the_hash_that_ran(pg_session: Session) -> None:
+    run = cycle(pg_session)
+    assert run.evaluation is not None
+
+    evaluation = repository.evaluations_of(pg_session, run.hypothesis.hypothesis_id)[0]
+    experiment = pg_session.execute(
+        select(Experiment).where(Experiment.experiment_id == evaluation.experiment_id)
+    ).scalar_one()
+    assert (
+        evaluation.specification_hash
+        == experiment.strategy_parameters["specification_hash"]
+        == run.proposal.stored.specification_hash
+    )
+
+
+def test_p4_04_a_cycle_cannot_reach_the_test_window_on_the_server(
+    pg_session: Session,
+) -> None:
+    from app.research.service import LifecycleError, run_research_cycle
+
+    seed_candles(pg_session)
+    with pytest.raises(LifecycleError):
+        run_research_cycle(
+            pg_session,
+            DeterministicResearchModel(fast=2, slow=4),
+            context(),
+            exchange=EXCHANGE,
+            config=CONFIG,
+            split_role="test",
+            now=NOW,
+        )
+    pg_session.rollback()
+    assert pg_session.execute(select(Experiment)).scalars().all() == []

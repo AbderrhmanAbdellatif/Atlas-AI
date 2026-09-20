@@ -187,7 +187,7 @@ class DeterministicResearchModel:
         return draft
 
     def propose_specification(self, hypothesis: HypothesisDraft) -> SpecificationProposal:
-        fast, slow = self._windows(hypothesis.content_hash)
+        fast, slow = self._windows_of(hypothesis)
         payload: dict[str, Any] = {
             "schema_version": "1.0",
             "name": f"sma_{fast}_{slow}_cross",
@@ -228,6 +228,32 @@ class DeterministicResearchModel:
         fast = 2 + digits % 8            # 2..9
         slow = fast + 3 + (digits // 8) % 12   # always > fast
         return fast, slow
+
+    def _windows_of(self, hypothesis: HypothesisDraft) -> tuple[int, int]:
+        """The windows the hypothesis *already states*, not a fresh guess.
+
+        This used to derive them again from the hypothesis's content hash -
+        a different seed from the context fingerprint the hypothesis was
+        written with - so the prose described SMA(4)/SMA(9) while the
+        proposed specification implemented SMA(2)/SMA(7) (defect P4-07). A
+        specification that does not implement its own hypothesis makes every
+        verdict about it meaningless.
+
+        The parameters are chosen once, in ``generate_hypothesis``, and
+        recorded on its provenance; this reads them back. A hypothesis
+        arriving from elsewhere without them (a human-written one, say)
+        falls back to the declared windows, and only then to deriving from
+        the content - and the fallback is *stated*, not silent.
+        """
+        if self._fast is not None and self._slow is not None:
+            return self._fast, self._slow
+        provenance = hypothesis.provenance
+        if provenance is not None:
+            recorded = provenance.parameters
+            fast, slow = recorded.get("fast"), recorded.get("slow")
+            if isinstance(fast, int) and isinstance(slow, int) and 0 < fast < slow:
+                return fast, slow
+        return self._windows(hypothesis.content_hash)
 
     def _evidence(
         self, context: ResearchContext, fast: int, slow: int

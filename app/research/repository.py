@@ -21,6 +21,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database.models import (
@@ -41,9 +42,31 @@ from app.strategies.validator import ValidationReport
 
 logger = get_logger(__name__)
 
+#: What a log field says instead of an unvalidated value. A fixed marker, so
+#: a refusal is still greppable without echoing what was refused (P4-01).
+_UNVALIDATED = "unvalidated"
+
 
 class ResearchTransitionError(ValueError):
     """An illegal lifecycle move, refused before anything is written."""
+
+
+class OrphanReferenceError(IntegrityError):
+    """A record cited a hypothesis or specification version that does not exist.
+
+    It is an :class:`~sqlalchemy.exc.IntegrityError` because that is what it
+    is - a referential-integrity failure - and because PostgreSQL raises the
+    same class for the same mistake through the composite foreign keys added
+    in migration ``c4d1e5f60a72``. The check here runs first so the refusal
+    is identical on SQLite, whose foreign keys are not enforced by default;
+    docs/phase-4.md records that asymmetry rather than implying parity.
+
+    Nothing is written before the check, so the caller's transaction is
+    untouched and a rollback is still the correct response.
+    """
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(detail, None, Exception(detail))
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +91,42 @@ class StoredSpecification:
 
 def _symbol_list(symbols: tuple[str, ...]) -> str:
     return ",".join(symbols)
+
+
+def require_hypothesis_version(
+    session: Session, hypothesis_id: str, version: int
+) -> HypothesisRecord:
+    """The hypothesis version a record is about to cite, or a refusal."""
+    record = session.execute(
+        select(HypothesisRecord).where(
+            HypothesisRecord.hypothesis_id == hypothesis_id,
+            HypothesisRecord.version == version,
+        )
+    ).scalar_one_or_none()
+    if record is None:
+        raise OrphanReferenceError(
+            f"hypothesis {hypothesis_id} version {version} does not exist; a "
+            "specification or evaluation may not cite a hypothesis version "
+            "that was never written"
+        )
+    return record
+
+
+def require_specification_version(
+    session: Session, specification_id: str, version: int
+) -> SpecificationRecord:
+    """The specification version an evaluation is about to cite."""
+    record = session.execute(
+        select(SpecificationRecord).where(
+            SpecificationRecord.specification_id == specification_id,
+            SpecificationRecord.version == version,
+        )
+    ).scalar_one_or_none()
+    if record is None:
+        raise OrphanReferenceError(
+            f"specification {specification_id} version {version} does not exist"
+        )
+    return record
 
 
 def record_hypothesis(
@@ -137,6 +196,18 @@ def latest_hypothesis(session: Session, hypothesis_id: str) -> HypothesisRecord 
         .where(HypothesisRecord.hypothesis_id == hypothesis_id)
         .order_by(HypothesisRecord.version.desc())
         .limit(1)
+    ).scalar_one_or_none()
+
+
+def hypothesis_version(
+    session: Session, hypothesis_id: str, version: int
+) -> HypothesisRecord | None:
+    """One exact version, or None. The read behind the ownership check."""
+    return session.execute(
+        select(HypothesisRecord).where(
+            HypothesisRecord.hypothesis_id == hypothesis_id,
+            HypothesisRecord.version == version,
+        )
     ).scalar_one_or_none()
 
 
@@ -226,6 +297,10 @@ def record_specification(
     identity of an accepted one is its hash; of a rejected one, the fact
     that it was refused and why.
     """
+    # Checked before anything is written, so an orphan reference cannot
+    # even reach the database (P4-05).
+    require_hypothesis_version(session, hypothesis_id, hypothesis_version)
+
     accepted = report.valid and report.specification is not None
     specification: StrategySpecification | None = report.specification
     identifier = specification_id or str(uuid.uuid4())
@@ -283,12 +358,19 @@ def record_specification(
     session.add(record)
     session.flush()
 
+    # Only a validated value may be logged. A rejected document's fields are
+    # attacker-controlled: logging ``record.timeframe`` from a refused payload
+    # put the payload's own text into the JSON logs (defect P4-01). The
+    # rejected document is kept in the audit column, which is the one place
+    # the contract allows it, and the log carries a fixed marker instead.
     logger.info(
         "specification_recorded",
         component="research",
         event_type="specification_recorded",
         status=record.status,
-        timeframe=record.timeframe,
+        timeframe=(
+            specification.timeframe if specification is not None else _UNVALIDATED
+        ),
     )
     return StoredSpecification(
         row_id=record.id,
@@ -356,6 +438,9 @@ def record_evaluation(
     trades: int = 0,
 ) -> HypothesisEvaluation:
     """Write one evaluation record. Append-only, like everything here."""
+    require_hypothesis_version(session, hypothesis_id, hypothesis_version)
+    require_specification_version(session, specification_id, specification_version)
+
     record = HypothesisEvaluation(
         evaluation_id=evaluation_id or str(uuid.uuid4()),
         hypothesis_id=hypothesis_id,
@@ -404,6 +489,26 @@ def evaluations_of(
     if split_role is not None:
         statement = statement.where(HypothesisEvaluation.split_role == split_role)
     return list(session.execute(statement).scalars())
+
+
+def evaluations_by_specification_hash(
+    session: Session, specification_hash: str
+) -> list[HypothesisEvaluation]:
+    """Every evaluation of one exact rule, whatever hypothesis version ran it.
+
+    Used by the test-window lifecycle guard: "has this rule already been
+    examined out of sample?" is a question about the *rule*, so it is asked
+    by hash rather than by row id.
+    """
+    if not specification_hash:
+        return []
+    return list(
+        session.execute(
+            select(HypothesisEvaluation)
+            .where(HypothesisEvaluation.specification_hash == specification_hash)
+            .order_by(HypothesisEvaluation.id)
+        ).scalars()
+    )
 
 
 def evidence_of(
