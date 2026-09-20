@@ -21,7 +21,15 @@ down_revision: str | None = "1087bf9d32ee"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-_CONSTRAINT_NAME = "ck_system_events_severity_allowed_values"
+# The *bare* name. Base.metadata carries the naming convention
+# `ck_%(table_name)s_%(constraint_name)s`, so Alembic renders this as
+# `ck_system_events_severity_allowed_values` - matching what the model
+# declares. Passing the already-prefixed name made the convention apply a
+# second time and PostgreSQL ended up with
+# `ck_system_events_ck_system_events_severity_allowed_values`. SQLite's
+# schema dump never showed it, so only running the migration against a real
+# PostgreSQL server exposed it.
+_CONSTRAINT_NAME = "severity_allowed_values"
 _CONDITION = "severity IN ('info', 'warning', 'error')"
 
 
@@ -34,5 +42,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # The bare name here too: the convention is applied on drop as well as
+    # on create, so passing the rendered name would look for a doubled one.
     with op.batch_alter_table("system_events") as batch_op:
         batch_op.drop_constraint(_CONSTRAINT_NAME, type_="check")

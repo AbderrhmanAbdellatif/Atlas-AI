@@ -37,6 +37,10 @@ _configured = False
 # the final event rather than redacted.
 _INTERNAL_KEYS = ("_record", "_from_structlog")
 
+# Fields holding a rendered traceback. Sanitized line by line so the frames
+# survive even when one line has to be suppressed.
+_TRACEBACK_KEYS = ("exception", "stack")
+
 
 # Keys holding live objects that later processors need intact, and which
 # must therefore not be walked by the binary policy.
@@ -67,6 +71,42 @@ def enforce_binary_policy(
     return event_dict
 
 
+class BinaryPolicyFilter(logging.Filter):
+    """Apply the binary policy to a LogRecord before its message is rendered.
+
+    ``ProcessorFormatter`` builds the event by calling
+    ``LogRecord.getMessage()``, which runs ``str(self.msg)`` and
+    ``self.msg % self.args``. Both happen inside the formatter, i.e. after
+    every structlog processor has had its chance, so bytes passed as the
+    message or as an argument were rendered as ``b'...'`` and reached the
+    sink (R6-01).
+
+    A handler filter is the narrowest hook that still runs earlier:
+    ``Handler.handle()`` applies filters, then calls ``emit()``, which
+    formats. Installing it on this project's handler leaves Python's
+    logging machinery and every other handler untouched.
+
+    Only binary values are rewritten. ``%``-formatting, exception info,
+    stack info and every other attribute are left exactly as they were, so
+    ``logger.warning("count=%d", 3)`` still renders ``count=3``.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.msg, (bytes, bytearray, memoryview)):
+            record.msg = normalize_binary(record.msg)
+        elif not isinstance(record.msg, str):
+            # A dict or object used as the message may itself contain bytes.
+            record.msg = normalize_binary(record.msg)
+
+        if record.args:
+            # normalize_binary preserves the container type, so a tuple of
+            # positional args stays a tuple and a mapping for %(name)s
+            # formatting stays a mapping.
+            record.args = normalize_binary(record.args)
+
+        return True
+
+
 def redact_event(
     _logger: Any, _method: str, event_dict: structlog.types.EventDict
 ) -> structlog.types.EventDict:
@@ -81,9 +121,24 @@ def redact_event(
             continue
         if is_sensitive_key(key):
             event_dict[key] = REDACTED
+        elif key in _TRACEBACK_KEYS and isinstance(event_dict[key], str):
+            event_dict[key] = _sanitize_traceback(event_dict[key])
         else:
             event_dict[key] = redact_value(event_dict[key])
     return event_dict
+
+
+def _sanitize_traceback(text: str) -> str:
+    """Sanitize a rendered traceback one line at a time.
+
+    Treating the traceback as a single blob meant that one unsafe line -
+    typically the exception message, or a source line that happens to
+    contain a credential - suppressed the entire field, discarding the
+    frames that make it worth logging. Per-line handling keeps the
+    structure: only the lines that cannot be made safe are replaced, and
+    the suppression decision is still per-line fail-closed.
+    """
+    return "\n".join(sanitize_text(line) for line in text.split("\n"))
 
 
 def _scrub_event_message(
@@ -193,6 +248,9 @@ def configure_logging(
 
     handler = logging.StreamHandler(stream or sys.stdout)
     handler.setFormatter(formatter)
+    # Runs before the formatter calls getMessage(), which is the only place
+    # binary msg/args can still be caught (R6-01). Scoped to this handler.
+    handler.addFilter(BinaryPolicyFilter())
 
     root = logging.getLogger()
     for existing in list(root.handlers):

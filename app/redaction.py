@@ -498,14 +498,25 @@ def normalize_binary(value: Any, *, _depth: int = 0) -> Any:
         return value
     if isinstance(value, (bytes, bytearray, memoryview)):
         return _normalize_bytes(value)
+
+    # Containers are rebuilt only when something inside actually changed.
+    # This function runs on every log record, so allocating a fresh tuple
+    # and dict each time would be pure waste - and "unchanged" becomes a
+    # property a caller can assert on.
     if isinstance(value, Mapping):
-        return {key: normalize_binary(item, _depth=_depth + 1) for key, item in value.items()}
-    if isinstance(value, list):
-        return [normalize_binary(item, _depth=_depth + 1) for item in value]
-    if isinstance(value, tuple):
-        return tuple(normalize_binary(item, _depth=_depth + 1) for item in value)
-    if isinstance(value, (set, frozenset)):
-        return type(value)(normalize_binary(item, _depth=_depth + 1) for item in value)
+        replaced = {key: normalize_binary(item, _depth=_depth + 1) for key, item in value.items()}
+        if all(replaced[key] is item for key, item in value.items()):
+            return value
+        return replaced
+    if isinstance(value, (list, tuple, set, frozenset)):
+        replaced = [normalize_binary(item, _depth=_depth + 1) for item in value]
+        if len(replaced) == len(value) and all(
+            new_item is old_item for new_item, old_item in zip(replaced, value, strict=True)
+        ):
+            return value
+        if isinstance(value, list):
+            return replaced
+        return type(value)(replaced)
     return value
 
 

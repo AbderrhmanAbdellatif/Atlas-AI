@@ -1,4 +1,4 @@
-# QA Handoff — Atlas AI Phase 1 (remediation round 6)
+# QA Handoff — Atlas AI Phase 1 (remediation round 7)
 
 This document is the contract for the independent review: what is handed
 over, what it claims, how to verify each claim, and — just as explicitly —
@@ -8,220 +8,269 @@ what it does **not** claim.
 
 ## 1. Scope
 
-| Field | Value |
-|---|---|
-| Milestone | Phase 1 — Foundation (v0.1.0) |
-| Round 1 | `bce7e5b` — FAIL, 10 defects (QA-001…QA-010) |
-| Round 2 | `da4533d` — FAIL, 4 defects (F-01…F-04) |
-| Round 3 | `e87d760` — FAIL, 1 defect (R-01), 6 cases |
-| Round 4 | `485ff25` — FAIL, 2 defects (RF-01, RF-02), 5 cases |
-| Round 5 | `9e3165d` — FAIL, 1 defect (AC-01), 3 cases + CI startup_failure |
-| This submission | branch `fix/phase1-qa-remediation`, SHA in §7 |
-| Purpose | Fix AC-01; diagnose the Actions startup failure with evidence |
-| Out of scope | Phases 2–6, live trading (permanently) |
+| Round | Commit | Outcome |
+|---|---|---|
+| 1 | `bce7e5b` | FAIL — 10 defects (QA-001…QA-010) |
+| 2 | `da4533d` | FAIL — 4 defects (F-01…F-04) |
+| 3 | `e87d760` | FAIL — 1 defect (R-01), 6 cases |
+| 4 | `485ff25` | FAIL — 2 defects (RF-01, RF-02), 5 cases |
+| 5 | `9e3165d` | FAIL — 1 defect (AC-01), 3 cases |
+| 6 | `3c2d817` | FAIL — 1 defect (R6-01), 2 cases; **PostgreSQL gate closed** |
+| **This** | see §7 | Fix R6-01; investigate Docker and CI |
 
-## 2. AC-01 — root cause and fix
+Out of scope: Phases 2–6, live trading (permanently).
 
-### Root cause: processor **ordering**, not the policy
+## 2. R6-01 — root cause and implementation
 
-Round 4 established the binary policy: bytes are reduced to
-`<bytes len=N>` and never decoded, because a bare credential in a byte
-string has no key name, no URL and no structure, so no sanitizer downstream
-could recognise it.
+### Root cause
 
-`structlog.processors.UnicodeDecoder()` sat in `shared_processors`. Those run
-**before** `tail_processors`, where the type policy lives. So for a value
-sitting directly in the event dict the sequence was:
+`ProcessorFormatter` builds its event by calling `LogRecord.getMessage()`,
+which runs `str(self.msg)` and `self.msg % self.args`. Both happen **inside
+the formatter** — after every structlog processor, including
+`foreign_pre_chain`. So bytes passed as a stdlib message or as a `%s`
+argument were rendered by stdlib as `b'...'` and reached the sink:
 
 ```
-UnicodeDecoder        bytes -> str      <-- the policy is now blind
-...
-to_safe_json_value    str -> str        <-- sees a string, applies nothing
-JSONRenderer          emits the string
+logger.warning(payload)             -> str(bytes)        -> b'...'
+logger.warning("payload=%s", value) -> msg % (bytes,)    -> b'...'
+                                       ^ inside format(), too late
 ```
 
-The two processors are in direct contradiction: one exists to decode bytes
-into text, the policy exists never to render byte content. Nested bytes
-happened to be safe only because `UnicodeDecoder` does not recurse into
-dictionaries — so the round-4 tests passed while the top-level case leaked.
-The defect was the order, and the pair of processors coexisting at all.
+Round 5 placed the binary policy first *in the processor chain*. The chain
+is simply not early enough for this path.
 
-### Fix
+### Implementation
 
-1. **`UnicodeDecoder` is removed.** Its purpose contradicts the policy.
-2. **`enforce_binary_policy` is installed as the first value-touching
-   processor**, in `shared_processors`, so it applies to structlog events and
-   to stdlib records (via `foreign_pre_chain`) alike, before any stage can
-   decode or stringify.
-3. **`normalize_binary`** (new, in `app/redaction.py`) is deliberately
-   narrower than `to_safe_json_value`: it touches bytes-like values only,
-   preserves container types, and leaves unknown objects alone. It has to be,
-   because it runs while the event still holds live objects — an `exc_info`
-   triple that `format_exc_info` consumes later, and structlog's own
-   bookkeeping keys. Those keys are skipped explicitly.
+A `logging.Filter` on **this project's handler** — the narrowest hook that
+still runs before rendering, because `Handler.handle()` applies filters and
+then calls `emit()`, which is what calls `format()`:
 
-The resulting order is: binary policy → context/level/timestamp →
-`format_exc_info` → message scrub → redaction → final JSON-type
-normalisation → renderer.
+```python
+handler.addFilter(BinaryPolicyFilter())
+```
 
-## 3. Files modified
+`BinaryPolicyFilter.filter()` rewrites only `record.msg` and `record.args`,
+and only when they contain binary values. Python's logging machinery is not
+modified globally; no other handler or logger is touched. `exc_info`,
+`stack_info` and every other attribute are left alone, so
+`logger.warning("count=%d", 3)` still renders `count=3`.
+
+`normalize_binary` now returns the **original object** when nothing was
+binary, rather than rebuilding containers. It runs on every log record, so
+that matters on a hot path — and it makes "this record was not rewritten" an
+assertable property.
+
+### A second change, in the same area
+
+The rendered traceback is now sanitized **line by line** instead of as one
+blob. Suppressing the whole field over a single unsafe line discarded the
+frames, which are the only reason to log a traceback. Per-line handling
+keeps `Traceback (most recent call last):` and the frame list while still
+replacing any line that cannot be made safe — the suppression decision is
+unchanged, only its granularity is.
+
+Consequence worth flagging to the reviewer: the two cases round 6 recorded
+as *exploratory and out of contract*
+(`test_exception_traceback_remains_useful_and_redacted`) now **pass**. They
+were not counted against the contract and were not the reason for this
+change; keeping diagnostics while removing the secret is simply better. All
+6 cases in `test_binary_boundaries.py` pass unmodified.
+
+## 3. Files changed
 
 | File | Change |
 |---|---|
-| `app/redaction.py` | `normalize_binary` — narrow, order-independent binary normaliser |
-| `app/observability.py` | `enforce_binary_policy` as the first value-touching processor; `UnicodeDecoder` removed |
-| `tests/unit/test_serialization_safety.py` | +14 tests, including the ordering invariant |
-| `scripts/diagnose_actions.py` | **New.** Read-only GitHub Actions diagnostic (§5) |
+| `app/observability.py` | `BinaryPolicyFilter` + handler installation; per-line traceback sanitization via `_TRACEBACK_KEYS` / `_sanitize_traceback` |
+| `app/redaction.py` | `normalize_binary` returns the input unchanged when nothing is binary |
+| `app/database/migrations/versions/2a4f1c9b7d10_*.py` | Constraint name fix (§4) |
+| `tests/unit/test_stdlib_record_policy.py` | **New.** 22 tests for `msg`/`args`, formatting, exceptions, scope |
+| `tests/integration/test_postgres.py` | +2 tests: constraint name, opt-in server restart |
+| `scripts/local_postgres.py` | **New.** Disposable PostgreSQL cluster manager |
+| `.github/workflows/probe.yml` | **New.** CI diagnostic probe (§6) |
 | `docs/QA_HANDOFF.md` | This document |
 
-No existing test was weakened, deleted or skipped; the reviewer's files are
-byte-identical (`git status --porcelain reports/` is empty for them).
+No previous test was weakened, deleted or skipped. The reviewer's files are
+byte-identical.
 
-## 4. Results — actual output
+## 4. A defect found by running against real PostgreSQL
+
+Worth recording because it is exactly what the PostgreSQL gate existed for.
+The severity constraint was created with an **already-prefixed** name while
+`Base.metadata` carries the convention
+`ck_%(table_name)s_%(constraint_name)s`, so the convention applied twice and
+the server held:
+
+```
+ck_system_events_ck_system_events_severity_allowed_values
+```
+
+SQLite's schema dump never surfaces constraint names, so six rounds of
+SQLite-only runs could not have shown it. Fixed by passing the bare name in
+both `create_check_constraint` and `drop_constraint` (the convention applies
+to both), verified by a full `downgrade base` → `upgrade head` cycle against
+the real server, and pinned by
+`test_check_constraint_has_the_conventional_name`.
+
+The revision was edited in place rather than superseded: the only databases
+that have ever had it applied are disposable test clusters, which the
+fixtures drop and recreate.
+
+## 5. Results — actual output
 
 Environment: Windows-10-10.0.26200-SP0, Python 3.11.9, existing `.venv`.
-Evidence: `reports/evidence/acceptance2/` (`.log`, `.xml`, `.exit` each).
+Evidence: `reports/evidence/round7/` (`.log`, `.xml`, `.exit` per suite).
 
 | Suite | Result | exit |
 |---|---|---:|
-| Project suite | **310 passed, 15 skipped** | 0 |
-| Independent QA, rounds 1–4 (15+7+8+22, unmodified) | **52 passed** | 0 |
-| **Round-5 logging contract (unmodified)** | **12 passed** (was 9 passed / 3 failed) | 0 |
+| Project suite (no database configured) | **332 passed, 17 skipped** | 0 |
+| Project suite **with PostgreSQL 16.10** | **348 passed, 1 skipped** | 0 |
+| Independent QA, rounds 1–5 (15+7+8+22+12, unmodified) | **64 passed** | 0 |
+| **Round-6 binary boundaries (unmodified)** | **6 passed** (was 2 passed / 4 failed) | 0 |
+| Round-6 exception contract (unmodified) | **4 passed** | 0 |
 | Live HTTP/TCP (copy, unmodified content) | **5 passed** | 0 |
-| PostgreSQL integration | **0 passed, 15 skipped — BLOCKED** | 0 |
+| PostgreSQL integration | **16 passed, 1 skipped** (opt-in restart) | 0 |
+| PostgreSQL integration, restart opt-in | **1 passed** | 0 |
 | `ruff check .` | All checks passed! | 0 |
 | `pip check` | No broken requirements found. | 0 |
+| `actionlint` on both workflows | no findings | 0 |
 
-**Counts: PASS 379, FAIL 0, BLOCKED 15** (the PostgreSQL cases), plus 2
-blocked Docker gates and 1 blocked CI gate. Line coverage of `app/`: 92%.
+**PASS 448, FAIL 0.** The single remaining skip is the opt-in server-restart
+test, which passes when enabled (see below). Coverage of `app/`: 92%.
 
-The three named cases — `event-binary`, `field-binary`,
-`stdlib-extra-binary` — pass, asserted on the emitted JSON line, not on the
-sanitizer's return value. New regression tests additionally pin:
+The two named R6-01 cases — `stdlib-message` and `stdlib-argument` — pass,
+asserted on the emitted JSON line.
 
-- top-level bytes through all three channels, asserting `<bytes len=N>`
-  appears and the emitted line still parses as JSON;
-- `UnicodeDecoder` is absent from the configured chain;
-- the **ordering invariant** — every processor preceding the binary policy
-  must be value-neutral (only a level filter qualifies), so re-introducing a
-  decoding stage ahead of it fails the suite;
-- `exc_info` survives the policy, and the traceback is still logged;
-- `normalize_binary` preserves container types and leaves objects alone.
+## 6. Infrastructure
 
-No test-specific pattern was added. The fix is ordering plus the removal of
-a contradictory processor.
+### PostgreSQL 16 — CLOSED
 
-## 5. GitHub Actions — diagnosis
+A real server is now installed and used. `scripts/local_postgres.py`
+provisions it as **disposable by construction**: its own data directory,
+port 55432 (never 5432, so it cannot be mistaken for a real server),
+loopback-only, and a database used solely by the tests.
 
-**Run:** <https://github.com/AbderrhmanAbdellatif/Atlas-AI/actions/runs/35492602927>
-**Status:** `startup_failure`, zero jobs.
-**Cause: NOT DETERMINED. Reported as BLOCKED, with the missing access named
-below rather than a guess.**
+```powershell
+.venv/Scripts/python.exe scripts/local_postgres.py start
+.venv/Scripts/python.exe scripts/local_postgres.py test
+.venv/Scripts/python.exe scripts/local_postgres.py destroy   # removes the data dir
+```
 
-### What was established locally, with evidence
+Installed without administrator rights, as the portable PostgreSQL 16.10
+binaries under `~/pgtools/pgsql` — a plain folder, no service, no registry
+entries. Remove it by deleting `~/pgtools`.
+
+Verified on the real engine (`reports/evidence/postgres-verified/`,
+`reports/evidence/round7/postgres*.xml`):
+
+| Property | Result |
+|---|---|
+| Migration chain applies; `alembic check` clean; downgrade reversible | pass |
+| `details` column is genuinely `jsonb`; containment query works | pass |
+| `timestamptz` round-trips `15:00+03:00` as `12:00Z` | pass |
+| Naive datetimes rejected | pass |
+| CHECK constraint enforced **by the server**, bypassing the ORM | pass |
+| NOT NULL violation rolls back | pass |
+| Pool recovers after `pg_terminate_backend`, on a different PID | pass |
+| Uncommitted work invisible to another session | pass |
+| **Genuine server restart** preserves the row and its JSONB | pass (opt-in) |
+| App over real TCP: `/health`, `/health/ready` ok, `/info` redacts the DSN | pass |
+| The DSN password appears nowhere in the server's own log | pass |
+
+### Docker — BLOCKED, on one administrator click
 
 | Check | Result |
 |---|---|
-| `.github/workflows/ci.yml` present at the pushed commit `9e3165d` | **yes** — `git ls-tree -r 9e3165d` lists it |
-| Branch matches the trigger | **yes** — `fix/phase1-qa-remediation` matches `on.push.branches: fix/**` |
-| YAML parses; no tabs in indentation; no BOM; no duplicate keys | **clean** |
-| Every job has `runs-on` and a `steps` list | **yes** (`tests`, `postgres`, `docker`) |
-| Every step has exactly one of `uses`/`run`; every action version-pinned | **yes** — `actions/checkout@v4`, `actions/setup-python@v5`, `actions/upload-artifact@v4` |
-| Expression contexts all valid; `needs` all resolvable | **yes** |
-| Secrets referenced | **none** |
-| Repository readable anonymously | **no** — `api.github.com/repos/…` returns **404** while the owner returns 200, i.e. the repository is private |
-| Run readable anonymously | **no** — **404** on both the API and the HTML page |
-| `gh` CLI available | **no** |
+| `docker`, `docker-compose`, `podman` on PATH | absent |
+| `winget show Docker.DockerDesktop` | **available, 4.91.0**, installer type `exe` |
+| Hypervisor present | **yes** — virtualization-based security running |
+| WSL | version 2 default, **no distribution installed** |
+| This shell elevated | **no** |
 
-So the workflow file is not the cause as far as any local check can
-establish, and the run's own reason is unreadable without credentials.
-
-### One verified, separate finding
-
-`.github/workflows/ci.yml` does **not** exist on the default branch:
-`git ls-tree -r origin/main` shows no `.github/` at all, because `main` is
-still at `bce7e5b`. Consequence: the **“Run workflow” button does not
-appear**, since `workflow_dispatch` is offered only from the default branch.
-That does not explain a `startup_failure` on a `push` run, and it is not
-presented as the cause — but it does mean manual dispatch is unavailable
-until the workflow reaches `main`.
-
-### Exactly what is missing
-
-A GitHub token that can read this private repository, with **Actions: read**
-and **Metadata: read** (plus **Administration: read** for the
-Actions-permissions check). With it, `scripts/diagnose_actions.py`
-distinguishes the remaining candidates in one pass:
+The installer requires elevation and a reboot, which cannot be done from
+here. To close the gate:
 
 ```powershell
-$env:GITHUB_TOKEN = "<token>"
-.venv/Scripts/python.exe scripts/diagnose_actions.py 35492602927
+winget install --id Docker.DockerDesktop --accept-package-agreements --accept-source-agreements
+# then reboot, start Docker Desktop, and:
+docker compose up -d --build
+docker compose exec api alembic upgrade head
 ```
 
-It is read-only — every call is a GET — and it reports:
+### GitHub Actions — BLOCKED, cause still not determined
 
-| Candidate cause | How the script settles it |
+Run <https://github.com/AbderrhmanAbdellatif/Atlas-AI/actions/runs/35492602927>
+— `startup_failure`, zero jobs, zero check runs.
+
+What the round-6 **authenticated** evidence establishes
+(`reports/evidence/round6/ci-diagnostics.json`, `ci-first-attempt.json`):
+
+| Field | Value | What it rules out |
+|---|---|---|
+| `actions.permissions.enabled` | `true` | Actions disabled |
+| `allowed_actions` | `all` | an action allow-list |
+| jobs / check runs | `0` / none | — no annotation to read |
+| `run.path` | **`"BuildFailed"`** | — GitHub never resolved the workflow file |
+| `run.name` | `""` | — it never read the `name:` field |
+| `workflows.total_count` | **`0`** | — no workflow is registered at all |
+
+Billing is excluded by `enabled: true` with `allowed_actions: all`.
+
+Added this round, with tools rather than reasoning: **`actionlint` 1.7.12**,
+which implements GitHub's own workflow schema, expression checker and
+shellcheck integration, reports **no findings, exit 0** on `ci.yml`. A
+separate schema check (tabs, BOM, duplicate keys, `runs-on`, `steps`,
+`uses`/`run` exclusivity, action pinning, expression contexts, `needs`
+resolution) is also clean. And `git ls-tree` confirms `ci.yml` is present at
+the pushed commit, on a branch that matches `on.push.branches: fix/**`.
+
+So two possibilities remain, and **no local check can separate them**:
+
+* **A** — something in `ci.yml` that GitHub's parser rejects and actionlint
+  does not model.
+* **B** — a repository- or account-level condition preventing any workflow
+  from being built.
+
+`.github/workflows/probe.yml` is added to discriminate. It is deliberately
+trivial: no services, no matrix, no expressions, no third-party actions.
+Push this branch and read the Actions tab:
+
+| Probe result | Conclusion |
 |---|---|
-| Actions disabled for the repository | `GET /actions/permissions` → `enabled: false` |
-| An allowed-actions allow-list blocking `actions/*` | `allowed_actions: selected` + the selected list |
-| The workflow disabled in the UI | `GET /actions/workflows` → `state: disabled_manually` |
-| Included Actions minutes exhausted (private repo) | `GET /users/…/settings/billing/actions` → used ≥ included |
-| GitHub's own stated reason | the run's `conclusion`, its jobs list, and the check-run **annotations**, which is where the startup reason is written |
+| probe also `startup_failure` | cause is **B** — not in our workflow; a GitHub-side or account condition, and worth a support query with these run IDs |
+| probe runs, `ci.yml` still fails | cause is **A** — inside `ci.yml`, and bisecting it by removing one job at a time becomes cheap |
 
-I did not extract the credential stored in Windows Credential Manager for
-`git push`. Using a saved credential to authenticate an unrelated API call
-is not something to do unasked, so the token stays with you and the script
-is the handoff.
+I did not guess a cause, and I did not extract the credential Windows
+Credential Manager holds for `git push`.
 
-## 6. Infrastructure — BLOCKED
-
-`reports/evidence/acceptance2/infrastructure-availability.json`:
-
-| Requirement | Status |
-|---|---|
-| `docker`, `docker-compose`, `podman` | **not on PATH** |
-| WSL distributions | **none installed** |
-| `psql`, `pg_ctl` | **not on PATH** |
-| `gh`, `act` | **not on PATH** |
-| Network to `api.github.com` | reachable (HTTP 200) |
-| This repository, anonymously | **404 — private** |
-
-Therefore **not executed and not claimed**, for the sixth round running:
-PostgreSQL 16 integration (15 tests, all skipped), Docker image build,
-Compose startup, migrations inside the container, container health checks,
-and restart/persistence.
-
-To close them, one of:
-
-1. **Install Docker Desktop** locally — closes every gate on this machine.
-2. **Get CI running** — diagnose with §5, then push this branch; the
-   `fix/**` trigger starts the run, and the `postgres` job fails rather than
-   passes if the integration tests merely skip.
+**No CI job has executed. No CI success is claimed.**
 
 ## 7. Commit
 
 | Field | Value |
 |---|---|
 | Branch | `fix/phase1-qa-remediation` (**not merged**) |
-| Parent | `9e3165d8fdb14944bc03f250a6ad183c5ff4e9e4` |
-| Review SHA | `git log -1 --format=%H` on this branch; stated in the accompanying reply |
+| Parent | `3c2d817de6e637cb510a6c7cefc7296154a60620` |
+| Review SHA | `git log -1 --format=%H`; stated in the accompanying reply |
 
 ## 8. Remaining limitations
 
-1. **CI: never run.** `startup_failure` undiagnosed pending token access
-   (§5). The workflow remains an untested artefact.
-2. **`workflow_dispatch` unavailable** until the workflow reaches `main`.
-3. **Docker: never executed.**
-4. **PostgreSQL: never connected to.** JSONB, `timestamptz`, server-side
-   CHECK, pool recovery and transaction isolation unproven on the real engine.
-5. **Free-text credential detection is heuristic and incomplete.** A bare
-   secret with no key name, URL or parseable structure passes. The defence is
-   `app/errors.py`: not putting credentials into messages.
-6. **Binary content is never logged** — `<bytes len=N>` only. A real loss of
-   debugging information for upstream response bodies, accepted deliberately.
-7. **Suppression loses diagnostics.** Text tripping the gate is replaced
-   wholesale; `error_code`, `error_type` and `request_id` remain.
-8. **Python 3.12 / Linux: not executed locally.**
+1. **CI has never run.** Cause undetermined; the probe is the next step.
+2. **Docker has never run.** Needs an elevated install and a reboot.
+   Container build, Compose startup, in-container health and
+   restart/persistence remain unverified — the local PostgreSQL results do
+   **not** substitute for them.
+3. **`workflow_dispatch` is unavailable** until a workflow reaches `main`.
+4. **Free-text credential detection is heuristic and incomplete.** A bare
+   secret with no key name, URL or parseable structure passes. The defence
+   is `app/errors.py`: not putting credentials into messages.
+5. **Binary content is never logged** — `<bytes len=N>` only. A deliberate
+   loss of debugging information.
+6. **Per-line suppression still loses lines.** A traceback line that cannot
+   be made safe is replaced; the frames around it survive.
+7. **Python 3.12 and Linux are still unexercised.** Local runs are 3.11.9 on
+   Windows; the image targets 3.12-slim.
+8. **The PostgreSQL install is a local portable folder**, not a managed
+   service — appropriate for tests, not a deployment.
 9. **Lock file has no hashes**; the base image is not digest-pinned.
 10. **`/info` is unauthenticated.** Loopback by default, no secrets in the
     payload.
@@ -235,12 +284,10 @@ To close them, one of:
 
 | Path | Contents | Modified this round? |
 |---|---|---|
-| `reports/QA_REPORT*.md` / `.json` | Reviews, rounds 1–5 | No |
-| `reports/qa_tests/`, `evidence/final/`, `evidence/release/`, `evidence/release_final/`, `evidence/acceptance/` | Reviewer tests and evidence | No |
-| `reports/evidence/remediation/`, `final2/`, `release2/`, `release_final2/` | Earlier fix rounds | No |
-| `reports/evidence/acceptance2/` | **This round's evidence** | New |
-
-`test_live_http.py` writes its logs beside itself, so a copy was run from
-this round's evidence directory, leaving the reviewer's copies untouched.
+| `reports/QA_REPORT*.md` / `.json` | Reviews, rounds 1–6 | No |
+| `reports/qa_tests/`, `evidence/final/`, `release/`, `release_final/`, `acceptance/`, `round6/` | Reviewer tests and evidence | No |
+| `reports/evidence/remediation/`, `final2/`, `release2/`, `release_final2/`, `acceptance2/` | Earlier fix rounds | No |
+| `reports/evidence/postgres-verified/` | First real-PostgreSQL verification | New |
+| `reports/evidence/round7/` | **This round's evidence** | New |
 
 **Not merged.** Independent verification comes first.

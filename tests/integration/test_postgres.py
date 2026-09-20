@@ -279,3 +279,104 @@ def test_uncommitted_work_is_invisible_to_other_sessions(pg_schema: Engine) -> N
     finally:
         writer.close()
         reader.close()
+
+
+def test_check_constraint_has_the_conventional_name(pg_schema: Engine) -> None:
+    """The name must match the naming convention exactly, once.
+
+    Found by running the migration against a real server: the revision
+    passed an already-prefixed name to create_check_constraint, so the
+    metadata convention applied a second time and PostgreSQL ended up with
+    `ck_system_events_ck_system_events_severity_allowed_values`. SQLite's
+    schema dump does not surface constraint names, which is why six rounds
+    of SQLite-only runs never showed it.
+    """
+    with pg_schema.connect() as connection:
+        names = connection.execute(
+            text(
+                "SELECT conname FROM pg_constraint "
+                "WHERE contype = 'c' AND conrelid = 'system_events'::regclass"
+            )
+        ).scalars().all()
+
+    assert "ck_system_events_severity_allowed_values" in names, names
+    assert not [name for name in names if name.count("ck_system_events") > 1], (
+        f"the naming convention was applied twice: {names}"
+    )
+
+
+def test_server_restart_preserves_committed_rows(pg_schema: Engine) -> None:
+    """A committed row and its JSONB survive a genuine server restart.
+
+    The engine-disposal test proves only that the client reconnects; taking
+    the server down is what proves the data reached disk.
+
+    **Opt-in** via ``ATLAS_PG_ALLOW_RESTART=1``. Restarting a server that
+    other tests in this module share is disruptive, and the runner does not
+    guarantee this test goes last - so it is off by default rather than
+    left to destabilise the suite. The same property is verified
+    standalone; see reports/evidence/postgres-verified/.
+    """
+    import os
+    import shutil
+    import subprocess
+    import time
+    from pathlib import Path
+
+    if os.getenv("ATLAS_PG_ALLOW_RESTART") != "1":
+        pytest.skip("set ATLAS_PG_ALLOW_RESTART=1 to allow restarting the test server")
+
+    data_dir = Path(
+        os.getenv("ATLAS_PG_STATE", Path.home() / "pgtools" / "atlas-test-cluster")
+    ) / "data"
+    pg_ctl = shutil.which("pg_ctl") or str(
+        Path.home() / "pgtools" / "pgsql" / "bin" / "pg_ctl.exe"
+    )
+    if not data_dir.exists() or not Path(pg_ctl).exists():
+        pytest.skip("no locally managed cluster to restart")
+
+    with pg_schema.connect() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO system_events "
+                "(occurred_at, component, event_type, severity, message, "
+                " details, created_at, updated_at) "
+                "VALUES (now(), 'infra', 'restart', 'info', 'survives', "
+                " '{\"verified\": true}'::jsonb, now(), now())"
+            )
+        )
+        connection.commit()
+
+    pg_schema.dispose()
+    subprocess.run(  # noqa: S603
+        # -l keeps the restarted server logging to the same file; without it
+        # the new postmaster inherits DEVNULL and its log is discarded.
+        [pg_ctl, "-D", str(data_dir), "-l", str(data_dir.parent / "server.log"),
+         "restart", "-m", "fast", "-w"],
+        check=True,
+        timeout=180,
+        # Not capture_output: pg_ctl starts the server as a child that
+        # inherits the pipe and never closes it, so a captured run never
+        # returns on Windows.
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    for _ in range(30):
+        try:
+            with pg_schema.connect() as connection:
+                connection.execute(text("SELECT 1"))
+            break
+        except Exception:  # noqa: BLE001 - waiting for the server to come back
+            time.sleep(1)
+    else:
+        pytest.fail("the server did not come back after restart")
+
+    with pg_schema.connect() as connection:
+        row = connection.execute(
+            text(
+                "SELECT message, details->>'verified' FROM system_events "
+                "WHERE event_type = 'restart'"
+            )
+        ).one()
+    assert row[0] == "survives"
+    assert row[1] == "true", "the JSONB value must survive too"

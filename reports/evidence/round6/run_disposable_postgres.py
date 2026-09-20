@@ -1,0 +1,55 @@
+"""Own cluster, own temporary directory and port. Never uses an existing database."""
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+OUT = Path(__file__).resolve().parent
+ROOT = OUT.parents[2]
+SNAP = ROOT/'reports/round6_snapshot'
+BIN = Path('C:/Users/ABDULRAHMAN/pgtools/pgsql/bin')
+STATE = Path(tempfile.mkdtemp(prefix='atlas-round6-qa-')).resolve()
+DATA = STATE/'data'
+with socket.socket() as sock:
+    sock.bind(('127.0.0.1',0))
+    port = sock.getsockname()[1]
+env = os.environ.copy()
+password = 'QA_ROUND6_DISPOSABLE_ONLY'
+pwfile = STATE/'init-password.txt'
+pwfile.write_text(password)
+url = f'postgresql+psycopg://qa_round6:{password}@127.0.0.1:{port}/atlas_round6_test'
+env.update(ATLAS_TEST_DATABASE_URL=url,DATABASE_URL=url,PGPASSWORD=password)
+results = {'directory':str(STATE),'port':port,'isolated':True,'commands':[]}
+
+def run(name, command, timeout=90):
+    with (OUT/(name+'.log')).open('w',encoding='utf-8') as log:
+        process = subprocess.run([str(x) for x in command],cwd=SNAP,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=timeout,creationflags=subprocess.CREATE_NO_WINDOW)
+    (OUT/(name+'.exit')).write_text(str(process.returncode))
+    results['commands'].append({'name':name,'command':[str(x) for x in command],'exit_code':process.returncode})
+    (OUT/'postgres-disposable.json').write_text(json.dumps(results,indent=2))
+    if process.returncode:
+        raise RuntimeError(name+' failed; see preserved log')
+
+try:
+    run('pg-version',[BIN/'postgres.exe','--version'])
+    run('pg-init',[BIN/'initdb.exe','-D',DATA,'-U','qa_round6','--pwfile',pwfile,'--auth-host=scram-sha-256','--auth-local=scram-sha-256','--encoding=UTF8','--locale=C'])
+    run('pg-start',[BIN/'pg_ctl.exe','-D',DATA,'-l',STATE/'server.log','-o',f'-h 127.0.0.1 -p {port}','-w','start'])
+    run('pg-createdb',[BIN/'createdb.exe','-h','127.0.0.1','-p',str(port),'-U','qa_round6','atlas_round6_test'])
+    run('postgres-executed',[sys.executable,'-m','pytest','-m','integration','-rs','--junitxml=../evidence/round6/postgres-executed.xml'])
+    for name,args in [('pg-upgrade',['upgrade','head']),('pg-check',['check']),('pg-downgrade',['downgrade','base']),('pg-upgrade-again',['upgrade','head'])]:
+        run(name,[sys.executable,'-m','alembic',*args])
+    insert = "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-round6',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    run('pg-persistence-insert',[sys.executable,'-c',insert])
+    run('pg-restart',[BIN/'pg_ctl.exe','-D',DATA,'-m','fast','-w','restart'])
+    verify = "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    run('pg-persistence-verify',[sys.executable,'-c',verify])
+finally:
+    if (DATA/'postmaster.pid').exists():
+        run('pg-stop',[BIN/'pg_ctl.exe','-D',DATA,'-m','fast','-w','stop'])
+    pwfile.unlink(missing_ok=True)
+    results['server_stopped'] = not (DATA/'postmaster.pid').exists()
+    (OUT/'postgres-disposable.json').write_text(json.dumps(results,indent=2))
+print(json.dumps(results))

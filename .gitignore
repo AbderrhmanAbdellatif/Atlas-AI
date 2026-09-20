@@ -31,11 +31,13 @@ reports/final_snapshot/
 reports/release_snapshot/
 reports/release_final_snapshot/
 reports/acceptance_snapshot/
+reports/round6_snapshot/
 reports/evidence/submitted.zip
 reports/evidence/final/source.zip
 reports/evidence/release/source.zip
 reports/evidence/release_final/source.zip
 reports/evidence/acceptance/source.zip
+reports/evidence/round6/source.zip
 reports/**/__pycache__/
 # ... but the QA run logs are evidence, not transient output, so they win
 # over the blanket *.log rule above.

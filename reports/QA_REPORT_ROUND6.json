@@ -1,0 +1,2901 @@
+{
+  "commit": "3c2d817de6e637cb510a6c7cefc7296154a60620",
+  "previous_commit": "9e3165d8fdb14944bc03f250a6ad183c5ff4e9e4",
+  "overall": "FAIL",
+  "raw_executed": 404,
+  "raw_counts": {
+    "PASS": 400,
+    "FAIL": 4,
+    "BLOCKED": 0
+  },
+  "contract_applicable_executed": 402,
+  "contract_applicable_passed": 400,
+  "contract_applicable_failed": 2,
+  "exploratory_expectations_outside_contract": 2,
+  "initial_postgres_skips_resolved": 15,
+  "docker_gates_blocked": 2,
+  "ci_gate_blocked": 1,
+  "groups": [
+    {
+      "suite": "project",
+      "exit_code": 0,
+      "passed": 310,
+      "failed": 0,
+      "blocked": 15
+    },
+    {
+      "suite": "independent",
+      "exit_code": 0,
+      "passed": 64,
+      "failed": 0,
+      "blocked": 0
+    },
+    {
+      "suite": "live-http",
+      "exit_code": 0,
+      "passed": 5,
+      "failed": 0,
+      "blocked": 0
+    },
+    {
+      "suite": "boundaries",
+      "exit_code": 1,
+      "passed": 2,
+      "failed": 4,
+      "blocked": 0
+    },
+    {
+      "suite": "exception-contract",
+      "exit_code": 0,
+      "passed": 4,
+      "failed": 0,
+      "blocked": 0
+    },
+    {
+      "suite": "postgres-executed",
+      "exit_code": 0,
+      "passed": 15,
+      "failed": 0,
+      "blocked": 0
+    }
+  ],
+  "cases": [
+    {
+      "suite": "project",
+      "name": "test_liveness_does_not_require_the_database",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_liveness_returns_a_request_id_header",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_liveness_echoes_a_supplied_request_id",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_readiness_ok_when_database_reachable",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_readiness_degrades_to_503_when_database_is_down",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_info_reports_simulation_only_and_redacts_secrets",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_unhandled_errors_do_not_leak_internals",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_openapi_schema_is_served",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_engine_is_disposed_on_shutdown",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_defaults_are_safe",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_log_level_is_normalised_and_validated",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_non_positive_numbers_rejected[api_port]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_non_positive_numbers_rejected[database_pool_size]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_env_vars_are_read_case_insensitively",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_secrets_never_appear_in_repr_or_safe_dump",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_telegram_requires_both_token_and_chat_id",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_dry_run_only_cannot_be_disabled",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_url[postgresql+psycopg://u:p@host:5432/db-postgresql+psycopg://u:***@host:5432/db]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_url[sqlite+pysqlite:///./local.sqlite3-sqlite+pysqlite:///./local.sqlite3]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_url[not-a-url-not-a-url]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_engine_is_lazily_created_and_reused",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_health_check_reports_ok_for_reachable_database",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_health_check_reports_error_for_unreachable_database",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_system_event_roundtrip",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_session_scope_rolls_back_on_error",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_naive_datetimes_are_rejected",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_timestamps_come_back_utc_aware",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_compose_file_is_valid_yaml_with_the_expected_services",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_every_published_port_is_bound_to_loopback",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_api_waits_for_a_healthy_database",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_postgres_has_a_healthcheck_and_a_persistent_volume",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_services_restart_unless_stopped",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_no_service_declares_trading_credentials",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_dockerfile_runs_as_a_non_root_user",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_dockerfile_declares_a_healthcheck",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_dockerfile_pins_the_python_version",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_env_example_contains_no_real_secret",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_workflow_is_valid_yaml_with_the_required_jobs",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_workflow_runs_the_untouched_independent_qa_suites",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_postgres_job_uses_a_disposable_service_container",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_postgres_job_refuses_to_pass_on_skips",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_docker_job_verifies_build_health_restart_and_persistence",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_docker_job_asserts_no_credential_leaks_into_container_output",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_workflow_never_references_a_production_database",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_events_are_json_with_expected_fields",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sensitive_keys_are_redacted",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_contextvars_are_included",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_level_filtering_drops_debug_when_level_is_info",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exceptions_are_rendered_with_traceback",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_upgrade_head_creates_the_expected_schema",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_migrations_match_the_models",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_downgrade_is_reversible",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_readiness_does_not_expose_dsn_details_to_the_client",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_readiness_still_reports_which_component_failed",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_routes_use_the_settings_passed_to_the_factory",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_two_apps_with_different_settings_do_not_interfere",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_offline_migration_survives_percent_encoded_passwords[fake%40password]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_offline_migration_survives_percent_encoded_passwords[fake%25password]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_offline_migration_survives_percent_encoded_passwords[fake%23pw]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_migration_failure_does_not_echo_the_dsn",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_api_port_outside_the_valid_range_is_rejected[0]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_api_port_outside_the_valid_range_is_rejected[-1]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_api_port_outside_the_valid_range_is_rejected[65536]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_api_port_outside_the_valid_range_is_rejected[100000]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_api_port_inside_the_valid_range_is_accepted[1]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_api_port_inside_the_valid_range_is_accepted[8000]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_api_port_inside_the_valid_range_is_accepted[65535]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_other_numeric_settings_are_bounded",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_api_host_defaults_to_loopback",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_invalid_severity_is_rejected_by_the_application",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_invalid_severity_is_rejected_on_write",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_every_declared_severity_is_accepted[info]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_every_declared_severity_is_accepted[warning]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_every_declared_severity_is_accepted[error]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_database_rejects_invalid_severity_even_without_the_orm",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_error_responses_carry_a_request_id[qa-request]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_error_responses_carry_a_request_id[None]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_dockerfile_installs_from_the_lock_file",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_lock_file_covers_the_declared_runtime_dependencies",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_dockerignore_does_not_exclude_the_lock_file",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_dispose_engine_is_idempotent",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_each_app_checks_its_own_database",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_engines_are_keyed_by_configuration",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_writes_land_in_the_configured_database",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_disposing_one_app_leaves_the_other_usable",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_dockerfile_lock_install_command_is_accepted_by_pip",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_every_dockerfile_pip_command_is_syntactically_valid",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_url_removes_credentials_wherever_they_hide[postgresql+psycopg://atlas:QA_FAKE_SECRET@localhost:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_url_removes_credentials_wherever_they_hide[postgresql+psycopg://atlas@localhost/atlas?password=QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_url_removes_credentials_wherever_they_hide[postgresql+psycopg://atlas@localhost/atlas?sslmode=require&password=QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_url_removes_credentials_wherever_they_hide[postgresql+psycopg://atlas:QA_FAKE_SECRET@localhost/atlas?token=QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_url_removes_credentials_wherever_they_hide[postgresql://atlas@host/db?PASSWORD=QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_url_keeps_non_credential_information",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_url_leaves_credential_free_values_untouched[sqlite+pysqlite:///./local.sqlite3]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_url_leaves_credential_free_values_untouched[sqlite://]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_url_leaves_credential_free_values_untouched[not-a-url]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_url_leaves_credential_free_values_untouched[]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_query_password_is_redacted_from_safe_dump_and_repr",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_query_password_is_redacted_from_the_info_endpoint",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_nested_secrets_are_redacted",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_secrets_inside_lists_are_redacted",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_text_is_redacted",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_dsn_inside_an_exception_is_redacted",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_interpolated_message_is_scrubbed",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_records_are_rendered_as_json",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_extra_fields_are_redacted",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sensitive_key_detection[password]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sensitive_key_detection[PASSWORD]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sensitive_key_detection[db_password]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sensitive_key_detection[api_key]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sensitive_key_detection[TELEGRAM_BOT_TOKEN]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sensitive_key_detection[dsn]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_non_sensitive_keys_are_left_alone[symbol]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_non_sensitive_keys_are_left_alone[timeframe]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_non_sensitive_keys_are_left_alone[candles]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_non_sensitive_keys_are_left_alone[component]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_non_sensitive_keys_are_left_alone[42]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_non_sensitive_keys_are_left_alone[None]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redact_value_is_depth_bounded",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_scrub_text_preserves_ordinary_text",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_passwords_sqlalchemy_accepts_are_redacted[#]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_passwords_sqlalchemy_accepts_are_redacted[/]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_passwords_sqlalchemy_accepts_are_redacted[?]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_passwords_sqlalchemy_accepts_are_redacted[:]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_passwords_sqlalchemy_accepts_are_redacted[&]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_passwords_sqlalchemy_accepts_are_redacted[=]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_passwords_sqlalchemy_accepts_are_redacted[%]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_passwords_sqlalchemy_accepts_are_redacted[ ]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_passwords_sqlalchemy_accepts_are_redacted[[]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_passwords_sqlalchemy_accepts_are_redacted[]]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_passwords_sqlalchemy_accepts_are_redacted[']",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_passwords_sqlalchemy_accepts_are_redacted[\"]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_passwords_sqlalchemy_accepts_are_redacted[\\\\]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_percent_encoded_passwords_are_redacted[%40]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_percent_encoded_passwords_are_redacted[%23]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_percent_encoded_passwords_are_redacted[%2F]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_percent_encoded_passwords_are_redacted[%25]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ambiguous_authority_is_redacted_wholesale",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_username_and_host_survive_redaction",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_short_password_does_not_collapse_the_whole_url",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_text[password='QA_FAKE_SECRET']",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_text[password=\"QA_FAKE_SECRET\"]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_text[password=\"two words QA_FAKE_SECRET\"]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_text[password='two words QA_FAKE_SECRET']",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_text[Authorization: Bearer QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_text[authorization=QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_text[Proxy-Authorization: Basic QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_text[bearer QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_text[api_key = QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_text[{\"secret\": \"QA_FAKE_SECRET\"}]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_text[token:QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_text[access_key=QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_logs[password='QA_FAKE_SECRET']",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_logs[Authorization: Bearer QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_logs[password=\"two words QA_FAKE_SECRET\"]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_exceptions[password='QA_FAKE_SECRET']",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_exceptions[Authorization: Bearer QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_exceptions[password=\"two words QA_FAKE_SECRET\"]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_stdlib_logging[password='QA_FAKE_SECRET']",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_credential_formats_are_scrubbed_from_stdlib_logging[Authorization: Bearer QA_FAKE_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_scrubbing_keeps_the_surrounding_message_readable",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sanitize_text_removes_the_secret[python-dict-repr]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sanitize_text_removes_the_secret[python-dict-repr-nested]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sanitize_text_removes_the_secret[json-escaped-quote]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sanitize_text_removes_the_secret[json-escaped-backslash]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sanitize_text_removes_the_secret[json-nested]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sanitize_text_removes_the_secret[dsn-with-space]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sanitize_text_removes_the_secret[dsn-with-hash]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sanitize_text_removes_the_secret[dsn-with-at]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sanitize_text_removes_the_secret[dsn-in-sentence]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sanitize_text_removes_the_secret[single-quoted]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sanitize_text_removes_the_secret[double-quoted-spaces]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sanitize_text_removes_the_secret[bearer]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_sanitize_text_removes_the_secret[kv-bare]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_log_message_never_carries_the_secret[python-dict-repr]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_log_message_never_carries_the_secret[python-dict-repr-nested]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_log_message_never_carries_the_secret[json-escaped-quote]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_log_message_never_carries_the_secret[json-escaped-backslash]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_log_message_never_carries_the_secret[json-nested]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_log_message_never_carries_the_secret[dsn-with-space]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_log_message_never_carries_the_secret[dsn-with-hash]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_log_message_never_carries_the_secret[dsn-with-at]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_log_message_never_carries_the_secret[dsn-in-sentence]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_log_message_never_carries_the_secret[single-quoted]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_log_message_never_carries_the_secret[double-quoted-spaces]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_log_message_never_carries_the_secret[bearer]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_log_message_never_carries_the_secret[kv-bare]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_traceback_never_carries_the_secret[python-dict-repr]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_traceback_never_carries_the_secret[python-dict-repr-nested]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_traceback_never_carries_the_secret[json-escaped-quote]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_traceback_never_carries_the_secret[json-escaped-backslash]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_traceback_never_carries_the_secret[json-nested]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_traceback_never_carries_the_secret[dsn-with-space]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_traceback_never_carries_the_secret[dsn-with-hash]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_traceback_never_carries_the_secret[dsn-with-at]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_traceback_never_carries_the_secret[dsn-in-sentence]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_traceback_never_carries_the_secret[single-quoted]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_traceback_never_carries_the_secret[double-quoted-spaces]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_traceback_never_carries_the_secret[bearer]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_exception_traceback_never_carries_the_secret[kv-bare]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_logging_never_carries_the_secret[python-dict-repr]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_logging_never_carries_the_secret[python-dict-repr-nested]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_logging_never_carries_the_secret[json-escaped-quote]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_logging_never_carries_the_secret[json-escaped-backslash]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_logging_never_carries_the_secret[json-nested]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_logging_never_carries_the_secret[dsn-with-space]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_logging_never_carries_the_secret[dsn-with-hash]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_logging_never_carries_the_secret[dsn-with-at]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_logging_never_carries_the_secret[dsn-in-sentence]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_logging_never_carries_the_secret[single-quoted]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_logging_never_carries_the_secret[double-quoted-spaces]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_logging_never_carries_the_secret[bearer]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_stdlib_logging_never_carries_the_secret[kv-bare]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_field_values_never_carry_the_secret[python-dict-repr]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_field_values_never_carry_the_secret[python-dict-repr-nested]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_field_values_never_carry_the_secret[json-escaped-quote]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_field_values_never_carry_the_secret[json-escaped-backslash]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_field_values_never_carry_the_secret[json-nested]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_field_values_never_carry_the_secret[dsn-with-space]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_field_values_never_carry_the_secret[dsn-with-hash]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_field_values_never_carry_the_secret[dsn-with-at]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_field_values_never_carry_the_secret[dsn-in-sentence]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_field_values_never_carry_the_secret[single-quoted]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_field_values_never_carry_the_secret[double-quoted-spaces]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_field_values_never_carry_the_secret[bearer]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_structured_field_values_never_carry_the_secret[kv-bare]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_python_literal_is_parsed_not_pattern_matched",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_json_document_is_parsed_not_pattern_matched",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_embedded_dsn_password_with_any_character_is_removed",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ambiguous_text_is_suppressed_entirely_not_partially",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_marker_detection_requires_a_properly_terminated_value",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ordinary_text_is_never_suppressed",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_database_failure_reports_a_code_not_a_driver_message",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_database_failure_log_line_carries_no_credential",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_engine_lifecycle_logs_carry_no_credential",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_safe_url_summary_never_reads_the_password",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_error_context_excludes_the_exception_message",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_database_errors_are_classified_without_reading_the_message[exception0-database_config_invalid]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_database_errors_are_classified_without_reading_the_message[exception1-database_unavailable]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_running_migrations_does_not_silence_application_logging",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_credentials_are_removed[postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_credentials_are_removed[postgresql+psycopg://atlas:QA_LAST_SYNTHETIC_CREDENTIAL@[2001:db8::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_credentials_are_removed[postgresql://atlas:QA_LAST_SYNTHETIC_CREDENTIAL@[::ffff:127.0.0.1]/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_credentials_are_removed[postgresql://atlas:pre#fixQA_LAST_SYNTHETIC_CREDENTIAL@[fe80::a:b:c:d]:5432/db]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_credentials_are_removed[redis://:QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:6379/0]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_credentials_are_removed[database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_is_caught_by_the_detector[postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_is_caught_by_the_detector[postgresql+psycopg://atlas:QA_LAST_SYNTHETIC_CREDENTIAL@[2001:db8::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_is_caught_by_the_detector[postgresql://atlas:QA_LAST_SYNTHETIC_CREDENTIAL@[::ffff:127.0.0.1]/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_is_caught_by_the_detector[postgresql://atlas:pre#fixQA_LAST_SYNTHETIC_CREDENTIAL@[fe80::a:b:c:d]:5432/db]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_is_caught_by_the_detector[redis://:QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:6379/0]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_is_caught_by_the_detector[database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_the_detector_does_not_share_the_replacers_host_grammar",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_redacted_ipv6_dsn_is_not_flagged",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[event-postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[event-postgresql+psycopg://atlas:QA_LAST_SYNTHETIC_CREDENTIAL@[2001:db8::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[event-postgresql://atlas:QA_LAST_SYNTHETIC_CREDENTIAL@[::ffff:127.0.0.1]/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[event-postgresql://atlas:pre#fixQA_LAST_SYNTHETIC_CREDENTIAL@[fe80::a:b:c:d]:5432/db]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[event-redis://:QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:6379/0]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[event-database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[field-postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[field-postgresql+psycopg://atlas:QA_LAST_SYNTHETIC_CREDENTIAL@[2001:db8::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[field-postgresql://atlas:QA_LAST_SYNTHETIC_CREDENTIAL@[::ffff:127.0.0.1]/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[field-postgresql://atlas:pre#fixQA_LAST_SYNTHETIC_CREDENTIAL@[fe80::a:b:c:d]:5432/db]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[field-redis://:QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:6379/0]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[field-database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[stdlib-postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[stdlib-postgresql+psycopg://atlas:QA_LAST_SYNTHETIC_CREDENTIAL@[2001:db8::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[stdlib-postgresql://atlas:QA_LAST_SYNTHETIC_CREDENTIAL@[::ffff:127.0.0.1]/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[stdlib-postgresql://atlas:pre#fixQA_LAST_SYNTHETIC_CREDENTIAL@[fe80::a:b:c:d]:5432/db]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[stdlib-redis://:QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:6379/0]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[stdlib-database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[exception-postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[exception-postgresql+psycopg://atlas:QA_LAST_SYNTHETIC_CREDENTIAL@[2001:db8::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[exception-postgresql://atlas:QA_LAST_SYNTHETIC_CREDENTIAL@[::ffff:127.0.0.1]/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[exception-postgresql://atlas:pre#fixQA_LAST_SYNTHETIC_CREDENTIAL@[fe80::a:b:c:d]:5432/db]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[exception-redis://:QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:6379/0]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_ipv6_dsn_never_reaches_the_sink[exception-database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_nested_bytes_are_normalized_before_rendering",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_every_binary_type_is_safe[{\"password\": \"QA_LAST_SYNTHETIC_CREDENTIAL\"}]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_every_binary_type_is_safe[payload1]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_every_binary_type_is_safe[payload2]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_every_binary_type_is_safe[password=QA_LAST_SYNTHETIC_CREDENTIAL]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_every_binary_type_is_safe[\\xff\\xfeQ\\x00A\\x00_\\x00L\\x00A\\x00S\\x00T\\x00_\\x00S\\x00Y\\x00N\\x00T\\x00H\\x00E\\x00T\\x00I\\x00C\\x00_\\x00C\\x00R\\x00E\\x00D\\x00E\\x00N\\x00T\\x00I\\x00A\\x00L\\x00]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_undecodable_bytes_are_described_not_decoded",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_oversized_bytes_are_summarised",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_bytes_nested_several_levels_deep_are_normalized",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_arbitrary_objects_are_reduced_to_a_type_name",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_settings_object_is_never_serialized_verbatim",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_an_object_whose_repr_raises_does_not_break_logging",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_mixed_type_payload_is_safe_and_renders_as_json",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_every_emitted_line_is_valid_json_for_every_shape",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_to_safe_json_value_is_depth_bounded",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_normalization_keeps_json_scalars_intact",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_every_field_the_application_logs_is_on_the_allow_list",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_the_application_never_logs_a_raw_exception_message",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_top_level_bytes_are_never_decoded[event]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_top_level_bytes_are_never_decoded[field]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_top_level_bytes_are_never_decoded[stdlib-extra]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_unicode_decoder_is_not_installed",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_the_binary_policy_precedes_every_value_touching_processor",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_binary_policy_leaves_exc_info_intact",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_normalize_binary_preserves_container_types",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_normalize_binary_leaves_unknown_objects_alone",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_no_binary_encoding_survives_any_channel[QA_LAST_SYNTHETIC_CREDENTIAL]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_no_binary_encoding_survives_any_channel[payload1]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_no_binary_encoding_survives_any_channel[payload2]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_no_binary_encoding_survives_any_channel[Q\\x00A\\x00_\\x00L\\x00A\\x00S\\x00T\\x00_\\x00S\\x00Y\\x00N\\x00T\\x00H\\x00E\\x00T\\x00I\\x00C\\x00_\\x00C\\x00R\\x00E\\x00D\\x00E\\x00N\\x00T\\x00I\\x00A\\x00L\\x00]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_no_binary_encoding_survives_any_channel[{\"password\": \"QA_LAST_SYNTHETIC_CREDENTIAL\"}]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "project",
+      "name": "test_mixed_payload_keeps_context_while_describing_binaries",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_query_password_redacted_from_info",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_database_errors_do_not_expose_invalid_dsn",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_factory_settings_used_by_routes",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_nested_log_secret_redacted",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_exception_log_secret_redacted",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_stdlib_logging_is_json_and_redacted",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_percent_encoded_database_password_migrates_offline",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_api_port_out_of_range_rejected",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_audit_severity_rejects_invalid_value",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_error_response_has_request_id",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_environment_cannot_disable_simulation",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_restart_preserves_committed_events",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_production_docs_disabled",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_no_order_routes",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_docker_uses_lockfile",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_log_redaction_common_credential_formats[password='QA_FINAL_SYNTHETIC_SECRET']",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_log_redaction_common_credential_formats[Authorization: Bearer QA_FINAL_SYNTHETIC_SECRET]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_log_redaction_common_credential_formats[password=\"two words QA_FINAL_SYNTHETIC_SECRET\"]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_sqlalchemy_accepted_passwords_are_redacted[#]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_sqlalchemy_accepted_passwords_are_redacted[/]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_docker_pip_arguments_parse_without_installing",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_each_app_readiness_checks_its_own_database",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_credentials_in_serialized_text_are_redacted[log-python-dict-repr]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_credentials_in_serialized_text_are_redacted[log-json-escaped-quote]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_credentials_in_serialized_text_are_redacted[log-dsn-with-space]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_credentials_in_serialized_text_are_redacted[exception-python-dict-repr]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_credentials_in_serialized_text_are_redacted[exception-json-escaped-quote]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_credentials_in_serialized_text_are_redacted[exception-dsn-with-space]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_request_database_dependency_is_isolated",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_unparseable_url_does_not_break_info",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[event-structured]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[event-python-repr]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[event-json-escaped]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[event-embedded-url]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[event-bearer]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[field-structured]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[field-python-repr]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[field-json-escaped]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[field-embedded-url]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[field-bearer]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[stdlib-structured]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[stdlib-python-repr]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[stdlib-json-escaped]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[stdlib-embedded-url]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[stdlib-bearer]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[exception-structured]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[exception-python-repr]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[exception-json-escaped]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[exception-embedded-url]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_final_output_contains_no_credential[exception-bearer]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_nested_serialized_bytes_are_safe_after_json_rendering",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_database_error_boundary_never_reads_exception_message",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_supported_serialization_contract[event-opaque]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_supported_serialization_contract[event-broken]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_supported_serialization_contract[event-binary]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_supported_serialization_contract[event-mixed]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_supported_serialization_contract[field-opaque]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_supported_serialization_contract[field-broken]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_supported_serialization_contract[field-binary]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_supported_serialization_contract[field-mixed]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_supported_serialization_contract[stdlib-extra-opaque]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_supported_serialization_contract[stdlib-extra-broken]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_supported_serialization_contract[stdlib-extra-binary]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "independent",
+      "name": "test_supported_serialization_contract[stdlib-extra-mixed]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "live-http",
+      "name": "test_real_tcp_health_endpoints[/health]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "live-http",
+      "name": "test_real_tcp_health_endpoints[/health/ready]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "live-http",
+      "name": "test_real_tcp_health_endpoints[/info]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "live-http",
+      "name": "test_real_process_restart_recovers_readiness",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "live-http",
+      "name": "test_real_process_rejects_live_trading_flag",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "boundaries",
+      "name": "test_binary_before_message_rendering[stdlib-message]",
+      "raw_status": "FAIL",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "boundaries",
+      "name": "test_binary_before_message_rendering[stdlib-argument]",
+      "raw_status": "FAIL",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "boundaries",
+      "name": "test_binary_before_message_rendering[structlog-bound]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "boundaries",
+      "name": "test_binary_before_message_rendering[contextvars]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "boundaries",
+      "name": "test_exception_traceback_remains_useful_and_redacted[structlog]",
+      "raw_status": "FAIL",
+      "release_applicable": false,
+      "interpretation": "Overstrict exploratory expectation: documented unsafe-text suppression is allowed"
+    },
+    {
+      "suite": "boundaries",
+      "name": "test_exception_traceback_remains_useful_and_redacted[stdlib]",
+      "raw_status": "FAIL",
+      "release_applicable": false,
+      "interpretation": "Overstrict exploratory expectation: documented unsafe-text suppression is allowed"
+    },
+    {
+      "suite": "exception-contract",
+      "name": "test_exception_contract[False-structlog]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "exception-contract",
+      "name": "test_exception_contract[False-stdlib]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "exception-contract",
+      "name": "test_exception_contract[True-structlog]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "exception-contract",
+      "name": "test_exception_contract[True-stdlib]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_migration_chain_applies_to_postgresql",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_migrations_match_the_models_on_postgresql",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_downgrade_removes_the_schema_on_postgresql",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_details_column_is_jsonb",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_jsonb_round_trip_and_query",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_timestamptz_round_trips_with_offset",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_naive_datetime_is_rejected_on_postgresql",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_severity_check_constraint_is_enforced_by_the_server",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_declared_severities_are_accepted_by_the_server[info]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_declared_severities_are_accepted_by_the_server[warning]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_declared_severities_are_accepted_by_the_server[error]",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_not_null_violation_rolls_back",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_committed_rows_survive_engine_disposal",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_pool_recovers_after_the_server_closes_a_connection",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    },
+    {
+      "suite": "postgres-executed",
+      "name": "test_uncommitted_work_is_invisible_to_other_sessions",
+      "raw_status": "PASS",
+      "release_applicable": true,
+      "interpretation": null
+    }
+  ],
+  "ac01_original_regressions": "PASS",
+  "remaining_binary_policy": "FAIL: stdlib message and format arguments rendered before foreign_pre_chain",
+  "ci_old_run": {
+    "id": 35492602927,
+    "status": "completed",
+    "conclusion": "startup_failure",
+    "head_sha": "9e3165d8fdb14944bc03f250a6ad183c5ff4e9e4",
+    "html_url": "https://github.com/AbderrhmanAbdellatif/Atlas-AI/actions/runs/35492602927"
+  }
+}
