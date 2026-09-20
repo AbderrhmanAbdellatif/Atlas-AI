@@ -606,3 +606,294 @@ def _reject_mutation(_mapper: object, _connection: object, target: object) -> No
 for _immutable in (Experiment, SimulatedOrder, SimulatedTrade):
     event.listen(_immutable, "before_update", _reject_mutation)
     event.listen(_immutable, "before_delete", _reject_mutation)
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: research hypotheses, strategy specifications and evaluations.
+#
+# Every table here is append-only and versioned. A hypothesis is research
+# metadata - what someone believed, why, and what would falsify it - and a
+# status change writes a new version rather than editing the old one, so the
+# record of what was believed *at the time* survives. The same applies to a
+# specification: changed rules mean a new row with a new hash, never an
+# in-place edit of the document a result already cites.
+#
+# Nothing in these tables is executable. A specification is stored as JSON
+# describing indicators and comparisons (app/strategies/spec.py); there is no
+# column that holds code, a path, a command or a URL that this system fetches.
+# ---------------------------------------------------------------------------
+
+
+class HypothesisRecord(Base):
+    """One immutable version of one research hypothesis.
+
+    ``(hypothesis_id, version)`` is the identity. A transition inserts
+    ``version + 1`` with the new status and the same content hash, so the
+    lifecycle is readable as a sequence of rows.
+    """
+
+    __tablename__ = "research_hypotheses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Stable external identifier, shared by every version.
+    hypothesis_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    #: SHA-256 over the canonical hypothesis content. Two versions that
+    #: differ only in status share it; a reworded hypothesis does not.
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    statement: Mapped[str] = mapped_column(Text, nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The full canonical document: assumptions, features, entry/exit prose,
+    #: risk, failure conditions, periods. Kept whole so a later reader does
+    #: not have to reassemble a hypothesis from columns.
+    content: Mapped[dict[str, Any]] = mapped_column(JSONVariant, nullable=False)
+
+    symbol_list: Mapped[str] = mapped_column(String(256), nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(16), nullable=False)
+
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    author_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: Provider/model/prompt-version/output-hash when a model wrote it, and
+    #: NULL when a human did. Never a credential - ModelProvenance refuses
+    #: any sensitive key.
+    provenance: Mapped[dict[str, Any] | None] = mapped_column(JSONVariant, nullable=True)
+    #: Why this version exists: "created", "validated", "rejected: <code>".
+    transition_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("hypothesis_id", "version", name="hypothesis_version_identity"),
+        Index("ix_research_hypotheses_lookup", "hypothesis_id", "version"),
+        Index("ix_research_hypotheses_status", "status", "created_at"),
+        CheckConstraint(
+            "status IN ('draft', 'validated', 'rejected', 'tested', 'archived')",
+            name="status_allowed_values",
+        ),
+        CheckConstraint(
+            "author_type IN ('human', 'model', 'system')", name="author_type_allowed_values"
+        ),
+        CheckConstraint("version >= 1", name="version_positive"),
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"<HypothesisRecord {self.hypothesis_id} v{self.version} {self.status}>"
+
+
+class EvidenceRecord(Base):
+    """One citation attached to one hypothesis version.
+
+    ``kind`` carries the epistemic status - FACT, SOURCE_CLAIM, HYPOTHESIS,
+    INFERENCE - because a measurement and a model's sentence must not be
+    stored as the same thing. ``locator`` is text this system never fetches,
+    opens or executes.
+    """
+
+    __tablename__ = "research_evidence"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    hypothesis_row_id: Mapped[int] = mapped_column(
+        ForeignKey("research_hypotheses.id", ondelete="CASCADE"), nullable=False
+    )
+    hypothesis_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    hypothesis_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    reference_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    locator: Mapped[str] = mapped_column(String(512), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONVariant, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("hypothesis_row_id", "sequence", name="evidence_sequence_identity"),
+        Index("ix_research_evidence_hypothesis", "hypothesis_id", "hypothesis_version"),
+        CheckConstraint(
+            "kind IN ('fact', 'source_claim', 'hypothesis', 'inference')",
+            name="kind_allowed_values",
+        ),
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"<EvidenceRecord {self.kind} {self.locator[:40]}>"
+
+
+class SpecificationRecord(Base):
+    """One immutable version of one strategy specification.
+
+    The stored ``document`` is exactly what the validator accepted and what
+    the compiler reads; ``specification_hash`` is its SHA-256. A changed rule
+    produces a new version and a new hash - the row a result cites can never
+    come to mean something else.
+    """
+
+    __tablename__ = "strategy_specifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    specification_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    specification_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+    hypothesis_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    hypothesis_version: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    declared_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    schema_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(16), nullable=False)
+    symbol_list: Mapped[str] = mapped_column(String(256), nullable=False)
+    document: Mapped[dict[str, Any]] = mapped_column(JSONVariant, nullable=False)
+
+    #: accepted / rejected. A rejected document is kept with its issues:
+    #: "the model produced something invalid" is a research finding, and
+    #: throwing the payload away would make it unreviewable.
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    validator_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    compiler_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    validation_issues: Mapped[dict[str, Any] | None] = mapped_column(JSONVariant, nullable=True)
+    required_lookback: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    effective_warmup: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    author_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    provenance: Mapped[dict[str, Any] | None] = mapped_column(JSONVariant, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("specification_id", "version", name="specification_version_identity"),
+        Index("ix_strategy_specifications_hash", "specification_hash"),
+        Index("ix_strategy_specifications_hypothesis", "hypothesis_id", "hypothesis_version"),
+        CheckConstraint("status IN ('accepted', 'rejected')", name="status_allowed_values"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        CheckConstraint("required_lookback >= 0", name="lookback_not_negative"),
+        CheckConstraint(
+            "author_type IN ('human', 'model', 'system')", name="author_type_allowed_values"
+        ),
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return (
+            f"<SpecificationRecord {self.name} v{self.version} "
+            f"{self.specification_hash[:12]} {self.status}>"
+        )
+
+
+class ResearchVerdict(StrEnum):
+    """What a *simulation* showed. Never a prediction or a recommendation.
+
+    The names say "in sample" where that is what happened, because a verdict
+    that hides which window it came from is how an in-sample result gets
+    read as a forecast.
+    """
+
+    SUPPORTED_IN_SAMPLE = "supported_in_sample"
+    NOT_SUPPORTED = "not_supported"
+    INVALID_DATA = "invalid_data"
+    INSUFFICIENT_DATA = "insufficient_data"
+
+    @classmethod
+    def values(cls) -> tuple[str, ...]:
+        return tuple(member.value for member in cls)
+
+
+class HypothesisEvaluation(Base):
+    """One evaluation of one hypothesis version against one experiment.
+
+    Append-only, and every identity needed to reproduce the run is on the
+    row: hypothesis version, specification hash, validator and compiler
+    versions, the Phase 3 experiment id, its config hash and the dataset
+    fingerprint. A later reader can rebuild the run without trusting this
+    table's numbers.
+    """
+
+    __tablename__ = "hypothesis_evaluations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    evaluation_id: Mapped[str] = mapped_column(String(36), nullable=False)
+
+    hypothesis_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    hypothesis_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    specification_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    specification_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    specification_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    validator_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    compiler_version: Mapped[str] = mapped_column(String(32), nullable=False)
+
+    #: The Phase 3 experiment this verdict reads. Nullable because an
+    #: evaluation can exist without one - INVALID_DATA is a verdict too.
+    experiment_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    experiment_row_id: Mapped[int | None] = mapped_column(
+        ForeignKey("experiments.id", ondelete="SET NULL"), nullable=True
+    )
+    config_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    dataset_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    #: Which research window this ran on. The guard that stops the test
+    #: period being used during construction lives in the service layer.
+    split_role: Mapped[str] = mapped_column(String(16), nullable=False)
+    period_start: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    period_end: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+
+    verdict: Mapped[str] = mapped_column(String(32), nullable=False)
+    #: The dataset policy's answer: ok / the InvalidDatasetError reason.
+    data_quality_verdict: Mapped[str] = mapped_column(String(64), nullable=False)
+    validation_status: Mapped[str] = mapped_column(String(16), nullable=False)
+
+    total_return: Mapped[Decimal | None] = mapped_column(SIGNED_AMOUNT_TYPE, nullable=True)
+    benchmark_return: Mapped[Decimal | None] = mapped_column(SIGNED_AMOUNT_TYPE, nullable=True)
+    excess_return: Mapped[Decimal | None] = mapped_column(SIGNED_AMOUNT_TYPE, nullable=True)
+    max_drawdown: Mapped[Decimal | None] = mapped_column(PRICE_TYPE, nullable=True)
+    sharpe_ratio: Mapped[Decimal | None] = mapped_column(SIGNED_AMOUNT_TYPE, nullable=True)
+    exposure: Mapped[Decimal | None] = mapped_column(PRICE_TYPE, nullable=True)
+    turnover: Mapped[Decimal | None] = mapped_column(PRICE_TYPE, nullable=True)
+    fees_paid: Mapped[Decimal | None] = mapped_column(PRICE_TYPE, nullable=True)
+    trades: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    #: The full metric payload as the experiment stored it, so this table
+    #: never becomes the only copy of a number.
+    metrics: Mapped[dict[str, Any] | None] = mapped_column(JSONVariant, nullable=True)
+    #: Stored on the row rather than assumed by a reader.
+    simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    evaluated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("evaluation_id", name="evaluation_identity"),
+        Index(
+            "ix_hypothesis_evaluations_hypothesis",
+            "hypothesis_id",
+            "hypothesis_version",
+            "evaluated_at",
+        ),
+        Index("ix_hypothesis_evaluations_specification", "specification_hash", "split_role"),
+        CheckConstraint(
+            "verdict IN ('supported_in_sample', 'not_supported', 'invalid_data', "
+            "'insufficient_data')",
+            name="verdict_allowed_values",
+        ),
+        CheckConstraint(
+            "split_role IN ('development', 'validation', 'test', 'full')",
+            name="split_role_allowed_values",
+        ),
+        CheckConstraint("trades >= 0", name="trades_not_negative"),
+        CheckConstraint("simulated", name="simulated_only"),
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return (
+            f"<HypothesisEvaluation {self.hypothesis_id} v{self.hypothesis_version} "
+            f"{self.split_role} {self.verdict}>"
+        )
+
+
+# The same append-only guarantee the Phase 3 experiment tables have, for the
+# same reason: a research record that can be edited in place is a record that
+# cannot be cited. PostgreSQL gets the trigger in the Phase 4 migration;
+# every session gets this guard.
+for _immutable_research in (
+    HypothesisRecord,
+    EvidenceRecord,
+    SpecificationRecord,
+    HypothesisEvaluation,
+):
+    event.listen(_immutable_research, "before_update", _reject_mutation)
+    event.listen(_immutable_research, "before_delete", _reject_mutation)

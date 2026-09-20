@@ -6,5 +6,14 @@ none of them is a prediction.
 """
 
 from app.evaluation.metrics import Metrics, bars_per_year, compute_metrics, max_drawdown
+from app.evaluation.research import DISCLAIMER, ResearchOutcome, judge
 
-__all__ = ["Metrics", "bars_per_year", "compute_metrics", "max_drawdown"]
+__all__ = [
+    "DISCLAIMER",
+    "Metrics",
+    "ResearchOutcome",
+    "bars_per_year",
+    "compute_metrics",
+    "judge",
+    "max_drawdown",
+]

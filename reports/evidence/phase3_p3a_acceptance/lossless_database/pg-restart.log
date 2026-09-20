@@ -1,0 +1,15 @@
+waiting for server to shut down..... done
+server stopped
+waiting for server to start....2026-09-20 20:08:13.256 +03 [46928] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-20 20:08:13.258 +03 [46928] LOG:  listening on IPv4 address "127.0.0.1", port 49684
+2026-09-20 20:08:13.335 +03 [40808] LOG:  database system was shut down at 2026-09-20 20:08:11 +03
+2026-09-20 20:08:13.377 +03 [46928] LOG:  database system is ready to accept connections
+ done
+server started
+2026-09-20 20:08:18.590 +03 [46928] LOG:  received fast shutdown request
+2026-09-20 20:08:18.593 +03 [46928] LOG:  aborting any active transactions
+2026-09-20 20:08:18.601 +03 [46928] LOG:  background worker "logical replication launcher" (PID 45040) exited with exit code 1
+2026-09-20 20:08:18.604 +03 [44676] LOG:  shutting down
+2026-09-20 20:08:18.607 +03 [44676] LOG:  checkpoint starting: shutdown immediate
+2026-09-20 20:08:18.694 +03 [44676] LOG:  checkpoint complete: wrote 20 buffers (0.1%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.037 s, sync=0.027 s, total=0.091 s; sync files=19, longest=0.004 s, average=0.002 s; distance=9 kB, estimate=9 kB; lsn=0/1A95E10, redo lsn=0/1A95E10
+2026-09-20 20:08:18.729 +03 [46928] LOG:  database system is shut down

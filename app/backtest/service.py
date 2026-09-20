@@ -38,9 +38,14 @@ from app.errors import ErrorCode
 from app.evaluation.metrics import Metrics, compute_metrics
 from app.observability import get_logger
 from app.strategies.base import Strategy, describe
-from app.strategies.baselines import BuyAndHold
 
 logger = get_logger(__name__)
+
+#: The benchmark's name, as a constant rather than an import: comparing
+#: against it must not drag a strategy module into this one's import graph.
+#: ``test_the_benchmark_name_constant_matches_the_strategy`` pins the two
+#: together, so the constant cannot drift.
+_BENCHMARK_STRATEGY_NAME = "buy_and_hold"
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +102,13 @@ def benchmark_return(dataset: Dataset, config: BacktestConfig) -> Decimal | None
     against, otherwise the comparison rewards trading less rather than
     trading better.
     """
+    # Imported here rather than at module scope: app.backtest's package
+    # __init__ pulls in this module, so a top-level import of a strategy
+    # would make ``import app.strategies`` depend on app.backtest already
+    # being loaded. The dependency is real but it is only needed when a
+    # benchmark actually runs.
+    from app.strategies.baselines import BuyAndHold
+
     reference = run_backtest(dataset, BuyAndHold(), config)
     if reference.initial_capital == 0:  # pragma: no cover - config forbids it
         return None
@@ -235,7 +247,7 @@ def run_experiment(
         result = run_backtest(dataset, strategy, config, engine_id=engine_id)
         reference = (
             benchmark_return(dataset, config)
-            if with_benchmark and identity["name"] != BuyAndHold.name
+            if with_benchmark and identity["name"] != _BENCHMARK_STRATEGY_NAME
             else None
         )
         metrics = compute_metrics(

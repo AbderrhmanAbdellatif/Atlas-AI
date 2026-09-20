@@ -1,0 +1,11 @@
+2026-09-20 21:42:49.219 +03 [48232] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-20 21:42:49.221 +03 [48232] LOG:  listening on IPv4 address "127.0.0.1", port 49242
+2026-09-20 21:42:49.353 +03 [49988] LOG:  database system was shut down at 2026-09-20 21:42:44 +03
+2026-09-20 21:42:49.405 +03 [48232] LOG:  database system is ready to accept connections
+2026-09-20 21:43:18.814 +03 [48232] LOG:  received fast shutdown request
+2026-09-20 21:43:18.816 +03 [48232] LOG:  aborting any active transactions
+2026-09-20 21:43:18.827 +03 [48232] LOG:  background worker "logical replication launcher" (PID 36280) exited with exit code 1
+2026-09-20 21:43:18.829 +03 [48340] LOG:  shutting down
+2026-09-20 21:43:18.831 +03 [48340] LOG:  checkpoint starting: shutdown immediate
+2026-09-20 21:43:19.908 +03 [48340] LOG:  checkpoint complete: wrote 1095 buffers (6.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.477 s, sync=0.506 s, total=1.080 s; sync files=499, longest=0.003 s, average=0.002 s; distance=5961 kB, estimate=5961 kB; lsn=0/1B4A7D8, redo lsn=0/1B4A7D8
+2026-09-20 21:43:20.911 +03 [48232] LOG:  database system is shut down

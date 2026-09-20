@@ -26,9 +26,17 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from enum import StrEnum
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from app.backtest.bars import BarHistory, PositionView
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    # Annotation-only, and deliberately not a runtime import. The engine
+    # imports this module, so importing app.backtest here would mean
+    # ``import app.strategies`` could only succeed when something else had
+    # already imported app.backtest first - which is how it behaved, and why
+    # Phase 4 (whose specification modules live in app.strategies) tripped
+    # over it. ``from __future__ import annotations`` keeps the signatures
+    # readable and checkable without the cycle.
+    from app.backtest.bars import BarHistory, PositionView
 
 
 class Signal(StrEnum):

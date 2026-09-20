@@ -1,0 +1,48 @@
+# secrets
+.env
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# tooling caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# runtime artefacts
+data/
+*.log
+*.sqlite3
+.migration_check.sqlite3
+
+# QA artefacts: the report, the independent tests and their evidence are
+# tracked (an audit trail is worthless if it only exists on one machine).
+# Excluded: the frozen source snapshot the reviewer took, which duplicates
+# what Git already stores, and transient hook output.
+reports/submitted/
+reports/final_snapshot/
+reports/release_snapshot/
+reports/release_final_snapshot/
+reports/acceptance_snapshot/
+reports/round6_snapshot/
+reports/round7_snapshot/
+reports/phase2_snapshot/
+reports/evidence/submitted.zip
+reports/evidence/final/source.zip
+reports/evidence/release/source.zip
+reports/evidence/release_final/source.zip
+reports/evidence/acceptance/source.zip
+reports/evidence/round6/source.zip
+reports/evidence/phase2_independent/source.zip
+reports/**/__pycache__/
+# ... but the QA run logs are evidence, not transient output, so they win
+# over the blanket *.log rule above.
+!reports/evidence/**/*.log
+!reports/evidence/**/*.txt

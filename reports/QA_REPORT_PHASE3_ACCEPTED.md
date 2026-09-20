@@ -2,199 +2,246 @@
 
 ## 1. القرار التنفيذي
 
-**Overall: FAIL — لا أوصي بقبول Phase 3 عند الالتزام المختبر.**
+**Overall: PASS — أوصي بقبول Phase 3 رسميًا عند الالتزام المختبر.**
 
-**نجحت الإخفاقات السابقة الستة، وبقيت الإخفاقات الأصلية الـ11 ناجحة دون تعديل اختباراتها.** أصلحت النسخة اعتماد قرار الفجوات وبصمة البيانات وconfig hash على سياق Decimal في حالات المراجعة السابقة، وبقيت P3-02/P3-03/P3-04 ناجحة.
+أُغلق **P3A-01** بالتحقق المستقل: نجحت الحالات الثلاث التي كانت تفشل في ملف المراجع الأصلي، دون تعديل هذا الملف. يحتفظ التنفيذ الجديد بالحد `10 + 10^-60` كاملًا، ويُنتج له نصًا وبصمة مختلفين عن `10`. بقي اختلاف قرار التنفيذ محفوظًا بعد التخزين وإعادة تشغيل PostgreSQL وإعادة التحميل وإعادة التجربة، محليًا وداخل Docker.
 
-لكن المراجعة المحدودة للتغيير الجديد أثبتت **عيبًا واحدًا جديدًا P3A-01**: `canonical_decimal_text()` يستخدم `normalize()` داخل دقة 60، فيقرّب إعدادًا يقبله التطبيق بدل أن يحفظ قيمته الدقيقة. قد يصبح إعدادان مختلفان بالبصمة نفسها، وتعيد الإعدادات المخزنة قرار **FILLED** بدل **SKIPPED_MIN_NOTIONAL**. تكرر العيب على SQLite وPostgreSQL وعلى المضيف والحاوية، وثبت غيابه في الالتزام السابق. هذا إخفاق في شرط الهوية وإعادة الإنتاج الموثق، لا اشتراط ميزة جديدة.
+**النتائج النهائية: 1653 PASS، و0 FAIL، و5 SKIP، و0 BLOCKED.** نُفذت 1653 حالة، وإجمالي الحالات المحددة 1658. يتضمن العدد **236 إعادة اختبار داخل الحاوية**؛ دون تكرار البيئة توجد **1417 PASS و5 SKIP**. لا تُحسب الحالات المتخطاة نجاحًا ولا تُجمع assertions داخل الحالة كاختبارات مستقلة.
 
-**1468 حالة pytest منفذة عبر البيئتين: 1462 PASS، و6 FAIL، و5 SKIP إضافية، و0 BLOCKED.** عدد الحالات المحددة 1473. دون تكرار الحاوية: **1294 منفذة، 1291 PASS، و3 FAIL، و5 SKIP**. الحاوية تعيد 174 حالة: 171 PASS و3 FAIL. الإخفاقات الستة هي ثلاث حالات للعيب نفسه نُفذت في بيئتين، وليست ستة عيوب.
+**البنية التحتية PASS:** PostgreSQL 16، الترحيلات، البناء النظيف، الصحة، الاستمرارية وإعادة التجارب. نجحت سجلات تحقق Docker الـ48. لا يوجد عيب إلزامي متبقٍ قابل لإعادة الإنتاج ضمن نطاق المراجعة المحدد. لم يُعدّل التنفيذ، ولم يحدث push أو merge أو بدء Phase 4.
 
-البنية التحتية والترحيلات وRuff وpip check **PASS**؛ قبول التطبيق ككل **FAIL** بسبب P3A-01.
+## 2. النسخة والنطاق واستقلالية الأدلة
 
-## 2. النسخة والبيئة والأدلة
+- **SHA المختبر بالضبط:** `a1f593d131112942cb0364d771431eb99c6a8b40`.
+- الفرع: `fix/phase1-qa-remediation`؛ النسخة السابقة المختبرة: `3cf97a4cdeed1d6832a895484e126f306ca57b13`.
+- قُرئت `docs/phase-3.md` و`docs/QA_HANDOFF.md` و`reports/QA_REPORT_PHASE3_FINAL.md` والتقرير الذي كشف P3A-01. أُرشف تقرير القبول السابق وJSON قبل استبدالهما: `previous-QA_REPORT_PHASE3_ACCEPTED.md/.json` في مجلد أدلة هذه الجولة.
+- روجع فرق الالتزام وكل الاختبارات الدائمة الجديدة. **ملف الإنتاج الوحيد المتغير هو `app/backtest/config.py`، والدالة المتغيرة `canonical_decimal_text()` عند السطر 126.** لم تتغير خوارزمية تنفيذ الأوامر أو الترحيلات أو سياسات البيانات أو واجهات الحفظ/التحميل/البصمة. تغيّرت الوثائق، وأُضيفت 61 حالة دائمة؛ نُفذت جميعها ونجحت.
+- التنفيذ من لقطة ثابتة مستخرجة بـ`git archive` عند SHA المطلوب في `reports/phase3_p3a_snapshot`. تحقق ختامي من بصمات **110 ملفات** أصلية ومسار `app` المستورد أثبت استعمال هذه النسخة، ومن نظافة فرق ملفات التطبيق والاختبارات والوثائق المتتبعة.
+- بقيت ملفات المراجع السابقة **17/17 مطابقة بايتًا وبصمة SHA-256** للنسخة السابقة ولـ`evidence-sha256.json` السابق. الدليل: `original-tests-verification.json`. اختبار Phase 1 المتتبع داخل اللقطة داخل تحقق المصدر أيضًا.
+- أُضيفت اختبارات QA مستقلة فقط في مجلد الأدلة. ملاحظة تصحيح أداة الفحص الجديدة موضحة في القسم 11؛ لم تُعدّل اختبارات المراجع الأصلية أو اختبارات المطور.
+- البيئة: Windows 10 build 26200، Python **3.11.9**، PostgreSQL **16.10** مؤقت؛ Docker Engine **29.8.0**، Compose **5.5.1**، Python **3.12.14** داخل الصورة. تفاصيل الحزم ومسار الاستيراد في `environment.json`.
 
-- **SHA المختبر:** `3cf97a4cdeed1d6832a895484e126f306ca57b13`.
-- الفرع: `fix/phase1-qa-remediation`؛ المقارنة مع `fc2c734787a4d1e017f3550a7ae82888cc3e1fa3`.
-- قُرئ التقرير السابق `reports/QA_REPORT_PHASE3_FINAL.md`، ووثيقتا Phase 3 وQA_HANDOFF، وفرق التنفيذ وكل الاختبارات الدائمة الجديدة. لم تُستخدم نتائج Claude بديلًا عن إعادة التنفيذ.
-- فرق التطبيق أربعة ملفات فقط: `app/backtest/config.py` و`dataset.py` و`service.py` و`app/evaluation/metrics.py`. لم تتغير خوارزمية التنفيذ أو الإحماء أو الترحيل أو قيود توقيت الأوامر. الإصلاحات السابقة أُعيد اختبارها عمليًا أيضًا.
-- المصدر من `git archive` عند SHA المطلوب، في `reports/phase3_accepted_snapshot`. `source-manifest.json` يثبت بصمات ملفات اللقطة، و`implementation.diff` يحفظ الفرق، و`environment.json` يثبت مسار الوحدة المستوردة والحزم.
-- Windows/Python 3.11.9 محليًا، Python 3.12 داخل Docker، PostgreSQL 16.10 مؤقت محليًا وPostgreSQL 16 داخل Compose؛ 59 حزمة Linux من lock مطابقة للصورة.
-- الاختبارات المستقلة السابقة مطابقة بايتًا وبصمةً للأدلة السابقة؛ `preserved-tests.json`. أُضيف ملف QA جديد منفصل ولم يُعدّل أي اختبار سابق أو تنفيذ أو وثيقة للمطور. لا push ولا merge ولا بدء Phase 4.
+**الأدلة:** [phase3_p3a_acceptance](C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase3_p3a_acceptance).
+**النتائج الآلية الكاملة:** [QA_REPORT_PHASE3_ACCEPTED.json](C:/Users/ABDULRAHMAN/AiBot/reports/QA_REPORT_PHASE3_ACCEPTED.json).
+جميع أسماء الأدلة المختصرة أدناه نسبية إلى هذا المجلد.
 
-**الأدلة:** `C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase3_accepted/`.
-**النتائج الآلية:** [QA_REPORT_PHASE3_ACCEPTED.json](C:/Users/ABDULRAHMAN/AiBot/reports/QA_REPORT_PHASE3_ACCEPTED.json).
-
-## 3. النتائج الفعلية
+## 3. الاختبارات الفعلية وأكواد الخروج
 
 | الحزمة | PASS | FAIL | SKIP | BLOCKED | exit | دليل pytest |
 |---|---:|---:|---:|---:|---:|---|
-| المشروع الافتراضي | 816 | 0 | 0 | 0 | 0 | `project.xml` |
-| PostgreSQL الأصلي مع restart | 65 | 0 | 0 | 0 | 0 | `postgres-executed.xml` |
-| الشبكة العامة، منفصلة | 7 | 0 | 0 | 0 | 0 | `network.xml` |
-| Phase 1 المستقلة | 74 | 0 | 0 | 0 | 0 | `independent.xml` |
+| المشروع الافتراضي | 877 | 0 | 0 | 0 | 0 | `project.xml` |
+| PostgreSQL الأصلي، مع restart | 65 | 0 | 0 | 0 | 0 | `postgres-executed.xml` |
+| البيانات العامة الحية، منفصلة | 7 | 0 | 0 | 0 | 0 | `network.xml` |
+| Phase 1 المستقلة والأمن | 74 | 0 | 0 | 0 | 0 | `independent.xml` |
 | HTTP/TCP المستقلة | 5 | 0 | 0 | 0 | 0 | `live-http.xml` |
 | Phase 2 المستقلة | 42 | 0 | 3 | 0 | 0 | `phase2-review.xml` |
 | signed zero الأصلية | 4 | 0 | 0 | 0 | 0 | `decimal-zero.xml` |
-| مصفوفة قبول الصفر | 34 | 0 | 0 | 0 | 0 | `zero-acceptance.xml` |
+| مصفوفة قبول الصفر السابقة | 34 | 0 | 0 | 0 | 0 | `zero-acceptance.xml` |
 | Phase 3 المستقلة الرئيسية | 56 | 0 | 2 | 0 | 0 | `phase3-review.xml` |
 | Phase 3 المتابعة | 7 | 0 | 0 | 0 | 0 | `phase3-followup.xml` |
 | حدود جودة الجمع | 10 | 0 | 0 | 0 | 0 | `phase3-collection.xml` |
-| اختبارات إصلاح الجولة السابقة | 75 | 0 | 0 | 0 | 0 | `remediation.xml` |
-| بصمة البيانات المخزنة السابقة | 2 | 0 | 0 | 0 | 0 | `decimal-stored.xml` |
-| الترحيل والتراجع الذري | 2 | 0 | 0 | 0 | 0 | `migration-backfill.xml` |
-| مصفوفة الحتمية المستقلة الجديدة | 92 | 3 | 0 | 0 | 1 | `determinism.xml` |
-| إعادة حزم Decimal والترحيل داخل الحاوية | 171 | 3 | 0 | 0 | 1 | `container-remediation.xml` |
-| **الإجمالي عبر البيئتين** | **1462** | **6** | **5** | **0** | — | — |
+| اختبارات إصلاح الحتمية السابقة | 75 | 0 | 0 | 0 | 0 | `remediation.xml` |
+| هوية البيانات المخزنة السابقة | 2 | 0 | 0 | 0 | 0 | `decimal-stored.xml` |
+| ترحيل البيانات والتراجع الذري | 2 | 0 | 0 | 0 | 0 | `migration-backfill.xml` |
+| ملف المراجع الأصلي، وفيه P3A-01 | 95 | 0 | 0 | 0 | 0 | `determinism.xml` |
+| مصفوفة الدقة والسياقات الجديدة | 62 | 0 | 0 | 0 | 0 | `lossless.xml` |
+| إعادة الحزم المعنية داخل Docker | 236 | 0 | 0 | 0 | 0 | `container-remediation.xml` |
+| **الإجمالي النهائي عبر البيئتين** | **1653** | **0** | **5** | **0** | — | — |
 
-المشروع وحده **888 PASS** = 816 افتراضيًا +65 integration +7 network. الحالات المستبعدة بالـmarkers في التشغيل الأول نُفذت منفصلة ولم تُحسب مرتين. SKIP الخمسة هي حراس SQLite السابقة للتزامن والـtrigger الخاص بـPostgreSQL؛ نُفذت نظائر PostgreSQL، ولا يُحسب SKIP نجاحًا.
+المشروع وحده **949 PASS** = 877 في التشغيل الافتراضي +65 PostgreSQL +7 network. الحالات المستبعدة بالـmarkers نُفذت في التشغيلات المنفصلة، دون عدّها مرتين. اختبار إعادة تشغيل PostgreSQL الاختياري نُفذ بالفعل؛ لا يُنقل تخطيه من نتيجة المطور إلى هذه النتيجة.
 
-هذه أعداد pytest، ولا تشمل أوامر الإعداد والتنظيف أو فحوص shell كأنها اختبارات إضافية. سجل Docker يحتوي **41 PASS و1 FAIL** للأوامر والتحقق؛ الفشل هو pytest الذي أثبت العيب الجديد. خروج runner بـ0 يعني اكتمال التسجيل والتنظيف، وليس نجاح اختباراته الداخلية ذات exit=1.
+SKIP الخمسة حراس لهجة SQLite في الاختبارات السابقة: ثلاثة للتزامن في Phase 2، واثنان للـtrigger والتزامن في Phase 3. نجحت نظائر PostgreSQL المطلوبة. أسماء الحالات وأسباب تخطيها محفوظة في XML وJSON. لا يوجد فحص إلزامي متعذر التنفيذ.
 
-### الأوامر الدقيقة والأدلة
+Ruff: **PASS، exit=0، `All checks passed!`**. فحص التبعيات محليًا وداخل الصورة: **PASS، exit=0، `No broken requirements found.`**. تغطية التشغيل الافتراضي وحده 2679/2842 سطرًا، أي **94.26%**؛ ليست هذه نسبة تغطية مجمّعة لكل تشغيلات PostgreSQL والحاوية.
 
-شُغلت البرامج الآتية من `C:\Users\ABDULRAHMAN\AiBot`، وهي محفوظة وتحتوي كامل الأوامر ومعاملات pytest وإنشاء قواعد الاختبار:
+### الأوامر الدقيقة
+
+من `C:\Users\ABDULRAHMAN\AiBot` شُغلت البرامج المحفوظة التالية؛ كلها انتهت بـexit=0، وفُحصت نتائج أوامرها الداخلية أيضًا:
 
 ```powershell
-.venv/Scripts/python.exe reports/evidence/phase3_accepted/run_local.py
-.venv/Scripts/python.exe reports/evidence/phase3_accepted/run_disposable_postgres.py
-.venv/Scripts/python.exe reports/evidence/phase3_accepted/run_review_postgres.py
-.venv/Scripts/python.exe reports/evidence/phase3_accepted/run_followup_postgres.py
-.venv/Scripts/python.exe reports/evidence/phase3_accepted/run_collection_postgres.py
-.venv/Scripts/python.exe reports/evidence/phase3_accepted/run_remediation_postgres.py
-.venv/Scripts/python.exe reports/evidence/phase3_accepted/run_decimal_stored_postgres.py
-.venv/Scripts/python.exe reports/evidence/phase3_accepted/run_migration_postgres.py
-.venv/Scripts/python.exe reports/evidence/phase3_accepted/run_determinism_postgres.py
-.venv/Scripts/python.exe reports/evidence/phase3_accepted/run_docker_acceptance.py
+.venv/Scripts/python.exe reports/evidence/phase3_p3a_acceptance/run_local.py
+.venv/Scripts/python.exe reports/evidence/phase3_p3a_acceptance/run_disposable_postgres.py
+.venv/Scripts/python.exe reports/evidence/phase3_p3a_acceptance/run_review_postgres.py
+.venv/Scripts/python.exe reports/evidence/phase3_p3a_acceptance/run_followup_postgres.py
+.venv/Scripts/python.exe reports/evidence/phase3_p3a_acceptance/run_collection_postgres.py
+.venv/Scripts/python.exe reports/evidence/phase3_p3a_acceptance/run_remediation_postgres.py
+.venv/Scripts/python.exe reports/evidence/phase3_p3a_acceptance/run_decimal_stored_postgres.py
+.venv/Scripts/python.exe reports/evidence/phase3_p3a_acceptance/run_migration_postgres.py
+.venv/Scripts/python.exe reports/evidence/phase3_p3a_acceptance/run_determinism_postgres.py
+.venv/Scripts/python.exe reports/evidence/phase3_p3a_acceptance/run_lossless_postgres.py
+.venv/Scripts/python.exe reports/evidence/phase3_p3a_acceptance/run_docker_acceptance.py
+.venv/Scripts/python.exe reports/evidence/phase3_p3a_acceptance/final_verify.py
 ```
 
-أوامر subprocess الفعلية بمساراتها المطلقة وأكواد الخروج محفوظة في `local-commands.json` و`postgres-disposable.json` وكل `*_database/postgres-disposable.json` و`docker-acceptance.json` ومجمعة في JSON النهائي. لكل حزمة سجل `.log` وملف `.exit` وXML. تشمل الأوامر `pytest -m integration -rs` و`pytest -m network -rs` و`ruff check .` و`pip check` و`alembic upgrade head/check/downgrade base/upgrade head`.
+أوامر subprocess الفعلية، بالمسارات والمعاملات وأكواد الخروج، في `local-commands.json` و`postgres-disposable.json` وكل `*_database/postgres-disposable.json` و`docker-acceptance.json` وJSON النهائي. مدخلات أوامر `python -` داخل الحاوية محفوظة في runner وملفات Python المرافقة. لكل حزمة XML وسجل نصي وملف `.exit`.
 
-مثال الاختبار الجديد، من مجلد اللقطة وبعد أن ينشئ runner قاعدة الاختبار الخاصة به:
+الأوامر الأساسية، من مجلد اللقطة، وبمتغيرات قاعدة الاختبار التي ينشئها runner:
 
 ```text
-C:\Users\ABDULRAHMAN\AiBot\.venv\Scripts\python.exe -m pytest ../evidence/phase3_accepted/test_final_determinism.py -c pyproject.toml --junitxml=../evidence/phase3_accepted/determinism.xml
+python -m pytest --junitxml=../evidence/phase3_p3a_acceptance/project.xml --cov=app --cov-report=term-missing --cov-report=json:../evidence/phase3_p3a_acceptance/coverage.json
+python -m pytest -m integration -rs --junitxml=../evidence/phase3_p3a_acceptance/postgres-executed.xml
+python -m pytest -m network -rs --junitxml=../evidence/phase3_p3a_acceptance/network.xml
+python -m pytest ../evidence/phase3_p3a_acceptance/test_final_determinism.py -c pyproject.toml --junitxml=../evidence/phase3_p3a_acceptance/determinism.xml
+python -m pytest ../evidence/phase3_p3a_acceptance/test_lossless_canonical.py -c pyproject.toml --junitxml=../evidence/phase3_p3a_acceptance/lossless.xml
+python -m ruff check .
+python -m pip check
+python -m alembic upgrade head
+python -m alembic check
+python -m alembic downgrade base
+python -m alembic upgrade head
 ```
 
-المتوقع: assertions ناجحة لجميع شروط الحتمية. الفعلي: **92 passed, 3 failed**، exit=1. داخل الحاوية، الحزم السابقة والجديدة معًا: **171 passed, 3 failed**، exit=1. الأدلة الإيجابية الأخرى: `816 passed`، و`65 passed`، و`All checks passed!`، و`No broken requirements found.`.
+المتوقع لجميع أوامر الاختبار الإيجابي: نجاح assertions وخروج 0. الفعلي مطابق. اختبارات الشبكة شُغلت مع `ATLAS_ALLOW_NETWORK_TESTS=1`، وتشغيل PostgreSQL مع `ATLAS_PG_ALLOW_RESTART=1` على عنقود أنشأه المراجع فقط. لا تستخدم أوامر الترحيل هذه ضد قاعدة موجودة؛ runner يضبط `DATABASE_URL` و`ATLAS_TEST_DATABASE_URL` على القاعدة المؤقتة نفسها.
 
-## 4. إعادة الحالات السابقة دون تعديل
+## 4. تحقق P3A-01 — PASS
 
-| الحالة السابقة التي كانت تفشل | النتيجة الحالية |
+كانت النسخة السابقة تستخدم `normalize()` تحت precision=60، فتُقرب حدًا مقبولًا إلى `10`؛ نتج تصادم config_hash وتغيّر قرار إعادة التجربة. الإصلاح يعالج السبب: لا توجد عملية Decimal حسابية أثناء بناء النص.
+
+أُعيد **`test_final_determinism.py` الأصلي دون تعديل: 95 PASS، exit=0**، وكان 92 PASS و3 FAIL. الحالات الثلاث نفسها داخل Docker **PASS** أيضًا:
+
+| الحالة الأصلية | النتيجة |
 |---|---|
+| `test_canonical_config_does_not_collapse_a_distinct_accepted_threshold` | PASS |
+| `test_persisted_configuration_replays_the_same_order_decision[sqlite]` | PASS |
+| `test_persisted_configuration_replays_the_same_order_decision[postgres]` | PASS |
+
+إعادة الإنتاج المستقلة الحالية استخدمت `A=Decimal("10")` و`B=Decimal("10." + "0"*59 + "1")`، ورأس مال 10 ورسومًا وانزلاقًا صفرًا، مع قرار ENTER. **A != B**، والنصان مختلفان، والبصمتان مختلفتان؛ A ينفذ `filled` وB يبقى `skipped_min_notional`، قبل الحفظ وبعده.
+
+| العنصر | A | B |
+|---|---|---|
+| النص canonical | `10` | `10.000000000000000000000000000000000000000000000000000000000001` |
+| القرار | `filled` | `skipped_min_notional` |
+| الرصيد النهائي في تجربة restart، بأسعار 10 ثم 10 ثم 20 | `20` | `10` |
+| config_hash | `66f8cd8819c8cc738bc18eb750de3e36e700a2a0f4df75b060043d53b8939528` | `e450d22c7d885b85b33547a208a20afc4539faeb583145eec81b67af5b9c0ab4` |
+
+بصمة البيانات متساوية للتجربتين: `faff685f9f847eb3897ad3e7642baccf86a3d029a2c88c859e2b1f2368cbe511`. التغيير في القرار ناتج عن اختلاف الإعداد المقبول وحده. B قيمة إعداد محفوظة في JSON؛ لم تُحشر في حقل OHLCV ذي NUMERIC(38,18).
+
+## 5. مراجعة الخوارزمية، الدقة والسياقات — PASS
+
+فحص المصدر والـAST أثبت أن المسار يقرأ `is_finite()` و`as_tuple()`، ثم يعالج أرقام المعامل والأس كأعداد Python صحيحة ويبني سلسلة نصية. لا `normalize()` ولا `quantize()` ولا unary plus ولا جمع/طرح/ضرب/قسمة على قيمة Decimal، ولا وصول إلى سياق المستدعي أو تنسيق Decimal لإنتاج النص المقبول. جمع الأس وضرب النص بالأصفار عمليتان صحيحتان/نصيتان ولا تُقربان العدد.
+
+ملف المراجع الجديد `test_lossless_canonical.py`: **62 PASS** محليًا وداخل الحاوية. يتضمن 30 حالة للسياقات، و30 حالة للبصمة المتداخلة، وفحص المصدر، ورفض non-finite دون تغيير flags.
+
+اختُبرت **274 قيمة** داخل كل سياق: 24 قيمة حدودية صريحة و250 قيمة مولدة ببذرة ثابتة `319260`؛ لا يُضاف عدد المقارنات إلى عداد pytest. شملت المصفوفة:
+
+- تكافؤ `10 / 10.0 / 1E+1` و`1000 / 1E+3` وكل أشكال الصفر الموقّع، بما فيها صفر بأس موجب/سالب كبير.
+- اختلافات بعد 28 و60 و100 منزلة، و`1E-18` و`1E-60`، وأرقام ذات 120 خانة صحيحة و120 عشرية، وأصفار لاحقة وقيم موجبة وسالبة.
+- أسس حتى `+10000/-10000`، وأرقام عشوائية حتى 179 خانة. قورنت النتائج بمرجع CPython fixed-point مستقل، وبالشرط المباشر `Decimal(text) == value`، وبغياب أي تصادم بين قيم مختلفة في المصفوفة.
+- `NaN` و`sNaN` و±Infinity رُفضت بـValueError دون تغيير flags.
+
+السياقات الثلاثون = prec **1/6/9/28/60** × **HALF_EVEN/FLOOR/CEILING** × capitals **0/1**؛ جميعها مع `Emin=Emax=0` و`clamp=1`، وtraps لـInexact/Rounded/InvalidOperation، وflags سابقة لـFloatOperation/Rounded. بقي النص والبصمة مطابقين للمرجع، ولم تتغير القيمة أو إعدادات السياق أو flags/traps. اختُبرت سلامة السياق بعد كل canonicalization، وعند نهاية تسلسل بناء الإعداد والبصمة.
+
+اختُبرت Decimal داخل **dict/list/tuple متداخلة**: التمثيلات العددية المتكافئة لها الهوية نفسها، وتغيير قيمة عميقة من B إلى A يغيّر الهوية. `from_canonical(canonical(config))` استعاد الإعداد الدقيق. هذا تحقق لعقد الهوية؛ لا يضيف ادعاء دعم كائنات Python غير القابلة لتسلسل JSON في جميع حقول التخزين.
+
+## 6. PostgreSQL والحفظ وإعادة التشغيل — PASS
+
+استُخدمت عناقيد **PostgreSQL 16.10 مؤقتة منفصلة** بمجلدات ومنافذ loopback عشوائية، بكلمات مرور اصطناعية. لم يُستخدم خادم المستخدم الموجود أو قاعدة إنتاج. اختبارات المشروع الـ65 نجحت، بما فيها restart الاختياري، إضافة إلى اختبارات QA الأصلية على محرك PostgreSQL الحقيقي.
+
+في اختبار مستقل إضافي حُفظت تجربتا A وB والتُزمت المعاملة، ثم نُفذ **`pg_ctl ... -m fast -w restart`** فعليًا. بعد إعادة التشغيل حُمّلت الصفوف الأصلية وأُعيد بناء BacktestConfig من JSON المخزن ثم شُغلت تجربتان جديدتان. النتيجة:
+
+- بقاء كل قيمة canonical كاملة وconfig_hash وdataset_fingerprint دون تغيير.
+- بقاء اختلاف A/B، وإعادة إنتاج الأوامر والصفقات والمقاييس وكامل payload للنتيجة مقارنة بالأصل؛ اختلف معرف التجربة الجديدة كما يقتضي الحفظ غير القابل للاستبدال.
+- الدليل: `lossless_database/deep-replay-seed.log`، و`pg-restart.log`، و`deep-replay-verify.log`، و`deep-replay-state.json`. السجل النهائي: `reloaded_and_replayed: 2` و`same_decisions_orders_trades_metrics_full_result: true`.
+
+**الترحيلات:** upgrade head → check → downgrade base → upgrade head نجحت. اختبار البيانات الموجودة أعاد دورتين، وحافظ على **42 أمرًا عبر 14 timeframe**، منها 14 أمرًا منتهيًا، مع توليد أزمنة إغلاق الإشارة الصحيحة. قيود SQLSTATE `23514` ومنع تعديل النتائج `23001` نجحت.
+
+اختبار ترحيل بيانات قديمة غير صالحة أعاد exit=1 **كما هو متوقع**، ثم أكد التراجع الذري وعدم ترك schema جزئية. لذلك `atomic-upgrade-expected-rejection.exit=1` دليل نجاح الحالة السلبية، وليس إخفاق قبول مُخفى. الحالة نفسها في `migration-backfill.xml` PASS.
+
+## 7. Docker — PASS
+
+الصورة: `atlas-qa-p2-6e0d1436:a1f593d`؛ مشروع Compose المنعزل: `atlas-qa-p2-6e0d1436`. بُنيت من اللقطة المثبتة بالأمر:
+
+```text
+docker build --no-cache --progress=plain -t atlas-qa-p2-6e0d1436:a1f593d .
+docker run --rm atlas-qa-p2-6e0d1436:a1f593d pip check
+docker compose --project-name atlas-qa-p2-6e0d1436 --file C:\Users\ABDULRAHMAN\AiBot\reports\phase3_p3a_snapshot\docker-compose.yml up -d --build --wait --wait-timeout 180
+```
+
+جميع أكواد الخروج 0؛ الأوامر الكاملة بملف Docker التنفيذي المطلق محفوظة في `docker-acceptance.json`.
+
+| بوابة Docker | النتيجة والدليل |
+|---|---|
+| البناء النظيف وتثبيت التبعيات | PASS؛ `docker-build.log`، مع مطابقة **59 حزمة Linux** للـlock دون انحراف |
+| pip check والاستيراد | PASS؛ `docker-pip-check.log` و`docker-import.log` |
+| تشغيل دون root | PASS؛ المستخدم `atlas` |
+| Compose وصحة API وPostgreSQL | PASS؛ الخدمتان `healthy`، و`/health` و`/health/ready` ناجحان |
+| الترحيل up/check/down/up | PASS؛ سجلات `docker-migrate-*` |
+| جمع Phase 2 والصفر الموقّع | PASS؛ أول جمع حفظ 5، والتكرار حفظ 0 وحسب 5 duplicates؛ المقارنات والقيم باقية بعد restart |
+| backtest حتمي والنتائج غير القابلة للتعديل | PASS؛ تجربتان لهما المقاييس والبصمات نفسها؛ رفض 6 محاولات SQL UPDATE/DELETE |
+| اختبارات P3A-01 والمصفوفة الدقيقة | PASS؛ **236 passed** داخل الصورة، منها كل حالات الملف الأصلي والملف الجديد |
+| تجربتا الدقة العميقة ثم restart/reload/replay | PASS؛ قاعدة منفصلة `atlas_qa_deep`، وقرارا `filled`/`skipped_min_notional` وبصماتهما ثابتة |
+| الأمان والاستمرارية | PASS؛ dry_run_only=true وlive_trading_supported=false، وكلمة المرور الاصطناعية غائبة عن سجلات الخدمات و/info قبل وبعد restart |
+| الإزالة بعد الفحص | PASS؛ `compose down -v --remove-orphans` للمشروع المؤقت فقط؛ لا حاويات أو volumes تخصه متبقية |
+
+الأدلة الإضافية: `docker-deep-seed.log` و`docker-deep-replay.log` و`docker-deep-replay-state.json`، و`docker-phase3-persistence.log` الذي أكد بقاء **2 experiments / 4 orders / 2 trades** في قاعدة التجربة الأساسية. قواعد اختبارات الحذف والتزامن منفصلة عن قاعدة أدلة الاستمرارية.
+
+## 8. استمرار الإصلاحات السابقة والأمن — PASS
+
+| العيب السابق | التحقق الحالي |
+|---|---|
+| P3-01 | قرارات الاستراتيجية والمقاييس ثابتة عبر السياقات؛ الاختبارات الأصلية والدائمة PASS |
+| P3R-01 | حكم فجوات البيانات بالأعداد الدقيقة مستقل عن السياق وعن النص البشري للنسبة؛ PASS |
+| P3R-02 | تحميل OHLCV والبصمة من SQLite/PostgreSQL تحت السياقات المقيدة؛ PASS |
+| P3R-03 | capitals والتمثيلات المتكافئة لا تغير config_hash؛ PASS |
+| P3-02 | warm-up مفروض في كل شريحة walk-forward؛ PASS |
+| P3-03 | رفض مدد الشموع غير الصحيحة وعدم تنفيذ ENTER/EXIT قبل إغلاق الإشارة؛ PASS |
+| P3-04 | قضايا الجودة عند أول وآخر الفترة المطلوبة تؤخذ في الحكم؛ PASS |
+| P3A-01 | نص canonical دون تقريب وهوية وحفظ وإعادة تجربة دقيقان؛ PASS |
+
+بالإضافة إلى الحالات الثلاث أعلاه، أعيدت الحالات الست التي فشلت في مراجعة الحتمية السابقة؛ نتائجها الحالية:
+
+| حالة فاشلة سابقًا | النتيجة الحالية |
+|---|---|
+| `test_canonical_config_does_not_collapse_a_distinct_accepted_threshold` | PASS |
+| `test_persisted_configuration_replays_the_same_order_decision[sqlite]` | PASS |
+| `test_persisted_configuration_replays_the_same_order_decision[postgres]` | PASS |
 | `test_fingerprint_and_service_independent_of_ambient_exponent_limit` | PASS |
 | `test_configuration_hash_independent_of_decimal_capitals` | PASS |
 | `test_gap_quality_verdict_is_independent_of_ambient_context[sqlite]` | PASS |
 | `test_gap_quality_verdict_is_independent_of_ambient_context[postgres]` | PASS |
 | `test_valid_stored_prices_remain_loadable_under_another_decimal_context[sqlite]` | PASS |
 | `test_valid_stored_prices_remain_loadable_under_another_decimal_context[postgres]` | PASS |
-| `test_builtin_strategy_does_not_depend_on_ambient_decimal_precision` | PASS |
-| `test_metrics_do_not_depend_on_ambient_decimal_precision` | PASS |
-| `test_walk_forward_enforces_warmup_per_slice` | PASS |
-| `test_invalid_candle_duration_cannot_enable_execution_before_close[sqlite]` | PASS |
-| `test_invalid_candle_duration_cannot_enable_execution_before_close[postgres]` | PASS |
-| `test_exit_cannot_execute_before_signal_candle_close[sqlite]` | PASS |
-| `test_exit_cannot_execute_before_signal_candle_close[postgres]` | PASS |
-| `test_partial_collection_quality_is_honored_over_requested_range[sqlite-conflict_first]` | PASS |
-| `test_partial_collection_quality_is_honored_over_requested_range[sqlite-conflict_last]` | PASS |
-| `test_partial_collection_quality_is_honored_over_requested_range[postgres-conflict_first]` | PASS |
-| `test_partial_collection_quality_is_honored_over_requested_range[postgres-conflict_last]` | PASS |
 
-الحزمتان اللتان احتوتا الإخفاقات الستة أصبحتا **77 PASS**؛ الحزم الأصلية الثلاث للمرحلة الثالثة بقيت **73 PASS و2 SKIP**. كذلك نجحت جميع الاختبارات الدائمة الجديدة الـ74 ضمن حزمة المشروع.
+حزم Phase 3 الأصلية بقيت **73 PASS و2 SKIP**. حزمة إصلاح الحتمية مع مسار البيانات المخزنة **77 PASS**، والملف الأصلي التالي **95 PASS**. لم يُفتح عيب مقبول سابقًا دون دليل جديد.
 
-## 5. تحقق P3R-01 — PASS
+الأمن: اختبارات Phase 1 المستقلة **74 PASS** وفحوص HTTP/TCP **5 PASS**؛ بقيت الحماية من تسرب كلمات المرور وBearer وDSNs وbytes والاستثناءات في المخرجات النهائية. فحص الواجهة العامة محليًا وفي الصورة أكد غياب الطرق المعتمدة لوضع/إلغاء أوامر أو سحب/تحويل أموال أو قراءة رصيد/مراكز حساب، وغياب بيانات اعتماد exchange. Freqtrade غير مثبت. هذه نتيجة لواجهة Atlas المدعومة؛ المكتبة الأساسية ccxt ليست sandbox ضد شيفرة Python تعسفية.
 
-راجعت التنفيذ: المقارنة أصبحت `missing * denominator > numerator * expected` بأعداد Python الصحيحة، اعتمادًا على نسبة Decimal الدقيقة؛ لا قسمة عشرية في الحكم.
+اختبارات الشبكة العامة **7 PASS** وقت التشغيل؛ تُسجل توفر الخدمة الخارجي منفصلًا عن صحة التنفيذ. الاختبارات المحددة للمنطق تستعمل بيانات مضبوطة ولا تعتمد على اتصال المنصة.
 
-اختُبرت 15 حالة سياق مستقلة: prec=6/9/28/60 × HALF_EVEN/FLOOR/CEILING، مع ثلاث حالات إضافية لحدود Emax/Emin المقيدة حتى صفر، وcapitals=0، وclamp=1، وtraps لـInvalidOperation/Inexact/Rounded، وflags مبدئية لاختبار عدم تغيير المستدعي.
+## 9. العيوب المتبقية والقيود الموثقة
 
-لكل سياق، قارنت النتائج بمرجع مستقل `fractions.Fraction`، بما فيه missing=1/expected=3/threshold=0.3333333، والمساواة 1/4 مع 0.25، وحدّا 0.249999999999999999 و0.250000000000000001، وصفر موقّع، وتسامح صفر وواحد، وأعداد فترات حتى 10^100. تطابقت النتائج وظل السياق كاملًا دون تغيير.
+**لا عيب جديد قابل لإعادة الإنتاج ضمن حدود canonicalization/hash/persistence/replay، ولا خلل إلزامي متبقٍ يمنع القبول.**
 
-اختبار الخدمة على المحركين استبدل **في الاختبار فقط** النص البشري للنسبة بصفر، وأثبت بقاء القرار الصحيح: INVALID عند 0.3333333 وCOMPLETED عند 0.34. التنسيق لا يدخل في الحكم، والملفات التطبيقية لم تُعدّل.
+حدود النتيجة، دون تحويلها إلى شروط إصدار جديدة:
 
-## 6. تحقق P3R-02 — PASS
+1. طول النص fixed-point يتناسب مع الأس؛ اختُبرت ±10000، ولا يُدّعى ضمان موارد غير محدودة لكل أس ممكن. موثق في §10 من Phase 3.
+2. ربط ExactDecimal/SignedExactDecimal عند الكتابة تحت Emax متطرف يبقى حدًا موثقًا من Phase 2. اختبارات SQLite الأصلية تمارس الحساب والهوية تحت السياق المقيد ثم تحفظ بالسياق المعتاد؛ PostgreSQL ومسارات canonical JSON اختُبرت أيضًا. لم يُغيّر هذا السلوك أو يُخفَ بتعديل الاختبارات.
+3. منع التعديل المباشر بالـtriggers خاص بـPostgreSQL؛ SQLite يعتمد على ORM كما وثّق التصميم. اختبارات PostgreSQL الفعلية أُجريت ولم يُستنتج نجاحها من SQLite.
+4. المحاكاة spot/long-only لرمز واحد، وتنفيذ market عند افتتاح الشمعة التالية، بلا partial fills أو intrabar أو تمويل أو بحث معاملات. ليست ميزات مطلوبة لهذه الجولة.
+5. قضايا الجودة series-level بلا open_time تبقى خارج مطابقة الفترة كما ورد في الوثيقة. لا تغيّر لهذه السياسة في الالتزام الحالي.
+6. اختبارات توفر API تمثل وقت التنفيذ فقط. لم تُشغّل GitHub Actions في هذه الجولة ولم يُدّعَ نجاح CI بعيد؛ أدلة القبول من تشغيل Windows وDocker Linux الفعليين المطلوبين.
 
-أُدخلت البيانات مرة واحدة بالسياق العادي ثم حُمّلت تحت السياقات الـ15 على SQLite وPostgreSQL. شملت القيم `1E-18` و`2E-18` و`1E+3` و`10000000000.000000000000000001` والحد `99999999999999999999.999999999999999999`.
+## 10. بوابة القبول
 
-النتائج: نفس OHLCV، وبصمة واحدة بين البيانات المبنية مباشرة والمخزنة، ودون InvalidOperation أو تسرب flags/traps أو تغيير سياق المستدعي. تغيير قيمة شمعة واحدة من 1E-18 إلى 2E-18 غيّر البصمة، مما يؤكد أن الثبات ليس تصادمًا بين بيانات مختلفة. الاختبارات القديمة الستة تضمنت أيضًا المسار الذي كان يفشل بعد تحميل بيانات صحيحة مخزنة؛ أصبح ناجحًا على المحركين.
+| المعيار المطلوب | الحالة |
+|---|---|
+| تطابق الالتزام واستقلال اختبارات المراجع | PASS |
+| canonicalization دون Decimal arithmetic ودون فقد الدقة | PASS |
+| تكافؤ التمثيلات وتمييز القيم والبصمات عبر السياقات | PASS |
+| حفظ وتحميل وإعادة تجربة دقيقة بعد restart فعلي | PASS |
+| عدم تراجع إصلاحات الحتمية وجودة البيانات وتوقيت التنفيذ | PASS |
+| suite كاملة وPhase 1/2/3 وRuff وpip check | PASS |
+| PostgreSQL 16 والترحيلات والقيود والاستمرارية | PASS |
+| Docker نظيف وصحة وأمان وإعادة تنفيذ الاختبارات المعنية | PASS |
 
-هذه النتيجة تخص تحميل البيانات والبصمة في المجال الموثق. لم أغيّر قيد binding المعروف في أنواع قاعدة البيانات المقبولة سابقًا.
+**Phase 3 مقبولة عند `a1f593d131112942cb0364d771431eb99c6a8b40`.** لا إجراء تصحيحي إلزامي مطلوب من Claude لهذه الجولة. قبول المرحلة لا يبدأ Phase 4 ولا ينفذ نشرًا أو دمجًا.
 
-## 7. تحقق P3R-03 — أصل المشكلة PASS، وارتداد جديد FAIL
+## 11. حفظ الأدلة وشفافية المنهج
 
-نجحت مقارنة config hash عبر السياقات الـ15، ومساواة `1000` و`1E+3`، و`0.00000001` و`1E-8`، وصيغ الصفر الموقّعة وغير الموقّعة حيث يسمح الإعداد بذلك. اختُبرت Decimal داخل معاملات استراتيجية متداخلة في dict/list عبر مسار hashing، وبقيت بصمتها قانونية وثابتة. التغييرات العددية العادية حتى 1e-18 ومعامل استراتيجية مختلف أنتجت بصمات مختلفة. ظل سياق المستدعي دون تغيير.
+اكتشف التشغيل الأول **خطأ في فاحص AST الجديد الذي كتبه المراجع لهذه الجولة**: عامل `not value.is_finite()` المنطقي عُدّ خطأ عملية Decimal حسابية، فكانت نتيجته 61 PASS و1 FAIL. صُحح تصنيف العمليات الأحادية الحسابية إلى UAdd/USub/Invert فقط؛ فحص منع Decimal arithmetic وبقية assertions لم يُحذفا. أُعيد الملف: **62 PASS** محليًا وداخل Docker.
 
-لكن **إزالة التمثيل الأُسي ليست عملية دقيقة في التنفيذ الحالي لكل القيم التي يقبلها الإعداد**: `normalize()` يقرّب إلى precision=60 أولًا. حالات التطبيع العادية ناجحة، بينما حد الدقة الجديد يكسر حفظ القيمة وإعادة الإنتاج كما يثبت P3A-01.
+لم يُعدّل ملف مراجع سابق أو تنفيذ للمطور. النسخة الأولية من هذا الفاحص الجديد وXML والسجل كاملًا محفوظة في `reviewer_ast_initial/`. الأعداد في القسم 3 تخص النتائج النهائية للنسخة الصحيحة من الفاحص، ولا تُخفي عيب تطبيق فاشل أو تُعد التشغيل الأول نجاحًا.
 
-## 8. العيب الجديد P3A-01
+تحقق ختامي من إيقاف **10 عناقيد PostgreSQL أنشأتها هذه المراجعة**، بما فيها تشغيل الفاحص الأولي، ومن غياب ملفات postmaster.pid لها. أزيل مشروع Compose وvolumes التابعة له فقط، وحُذف ملف البيئة المؤقت من اللقطة. احتُفظ بصورة الاختبار وبالأدلة والتقارير وبصماتها. لم تُلمس قاعدة مستخدم موجودة.
 
-**الشدة: High. الموضع: `app/backtest/config.py:157`، ضمن `canonical_decimal_text()`، ويصل أثره إلى `canonical()` و`config_hash()` وتخزين config JSON.**
-
-### إعادة الإنتاج الدقيقة
-
-1. استخدم رأس مال 10، ورسومًا وانزلاقًا صفرًا، وquantity_precision=0، وثلاث شموع بسعر 10، واستراتيجية ENTER عند الشمعة الأولى.
-2. أنشئ إعدادًا بحد أدنى `Decimal("10")`، وآخر بحد أدنى `Decimal("10." + "0" * 59 + "1")`، أي **10 + 10^-60، وله 62 رقمًا معنويًا**.
-3. كلاهما مقبول من `BacktestConfig` ومن `Settings.backtest_min_order_quote`. لا يوجد حد مقياس/دقة معلن أو مطبق على هذا الحقل؛ يُخزن ضمن JSON، وليس حقل OHLCV من نوع NUMERIC(38,18). الدليل المستقل `settings-threshold.log`.
-4. شغّل الإعدادين. الأول ينتج FILLED، والثاني SKIPPED_MIN_NOTIONAL لأن notional=10 أقل من حده الفعلي. هذه مقارنة دقيقة في `app/backtest/execution.py:222`.
-5. قارن config hash: **متطابق**، لأن canonical للحد الأعلى صار النص `"10"`.
-6. احفظ تجربة الحد الأعلى، واقرأ config من DB، وابنِ `BacktestConfig.from_canonical(stored.config)` ثم أعد التجربة: الأمر يصبح **FILLED** بدل **SKIPPED_MIN_NOTIONAL** رغم أن الهوية المسجلة لم تتغير.
-
-**المتوقع:** حفظ القيمة المقبولة كاملة، وبصمتان مختلفتان لإعدادين مختلفين يغيران قرار المحاكي؛ إعادة التشغيل من config المحفوظ تعيد القرار الأصلي.
-
-**الفعلي:** تقريب صامت أثناء إنشاء الهوية والتخزين. الاختبار يثبت الفرق في القرار والصفقة/المركز، ولا يدعي تغير حقوق الملكية في مثال السعر الثابت؛ قيمتها النهائية 10 في كلا التشغيلين.
-
-### الأدلة والسبب والنطاق
-
-- `test_canonical_config_does_not_collapse_a_distinct_accepted_threshold` — FAIL.
-- `test_persisted_configuration_replays_the_same_order_decision[sqlite]` — FAIL.
-- `test_persisted_configuration_replays_the_same_order_decision[postgres]` — FAIL.
-- الثلاثة تكررت داخل Docker. الأدلة: `determinism_database/determinism.log`، و`determinism.xml`، و`docker-remediation-tests.log`، و`container-remediation.xml`.
-- المقارنة المستقلة بنفس المدخلات على اللقطتين: `canonical-comparison-previous.log` و`canonical-comparison-submitted.log`. عند `fc2c734` احتُفظ بالحد كاملًا، واختلفت البصمتان، وبقي replay=skipped_min_notional. عند `3cf97a4` أصبح الحد `10`، وتساوت البصمتان، وreplay=filled. العيب أُدخل في التغيير الحالي وليس إعادة فتح عيب قديم خارج النطاق.
-- **النطاق الدقيق:** يحتاج المثال قيمة إعداد مقبولة تتجاوز دقة 60. لا دليل على تصادم في قيم أسعار Phase 2 ذات الدقة الموثقة 38؛ نجحت اختبارات مجالها كاملًا. مع ذلك فالسلوك الحالي لا يرفض إعداد الـ62 رقمًا، بل يستخدم قيمته الأصلية في المحاكاة ثم يخزن قيمة أخرى؛ لذلك لا يجوز اعتباره تنسيقًا تجميليًا أو مدخلًا مرفوضًا.
-
-**الإصلاح المطلوب:** جعل التمثيل القانوني يحافظ على القيمة دون أي عملية حسابية مقربة، مثل تنسيق fixed-point الدقيق مع معالجة الأصفار نصيًا أو اعتماد tuple القيمة. حافظ على سياسة توحيد التمثيلات المكافئة والصفر، وعلى اختلاف القيم الفعلية. إعادة الاختبارات الثلاثة كما هي ثم مصفوفة الحتمية والانحدار؛ لا إصلاح صامت من QA.
-
-## 9. الحتمية الكاملة والتخزين
-
-نجحت 30 حالة خدمة كاملة في المصفوفة الجديدة، 15 لكل محرك، باستراتيجية SMA وبيانات متحركة ورسوم وانزلاق كسريين. قورنت الإشارات والأوامر والصفقات والكميات والرسوم والنقد والمنحنى وحقوق الملكية وكل المقاييس، وبصمتا config/dataset، وmetrics JSON. أُهملت فقط UUID/وقت التنفيذ اللذان يتغيران عمدًا.
-
-- **PostgreSQL:** نُفذ run_experiment مع persist=True، ثم commit وإعادة تحميل الهوية وmetrics/config تحت السياق المقيد نفسه، مع التحقق من عدم تغيير السياق.
-- **SQLite:** نُفذت المحاكاة والتحميل والهوية تحت السياق المقيد، ثم التخزين وإعادة التحميل بعد استعادة سياق binding العادي؛ هذا هو الحد المعروف المصرح به في الوثائق، وليس ادعاء نجاح الكتابة تحت Emax شديد التقييد. لم تُخفَّف الاختبارات السابقة، ولم يُجر تعديل على ExactDecimal/SignedExactDecimal.
-
-نجحت أمثلة المحاسبة القديمة: صفقة رابحة وخاسرة ولا صفقات ومركز مفتوح وصفقات متعاقبة، والرسوم مرة لكل طرف والانزلاق وrealized/unrealized PnL والدوران والتراجع والتعرض. بقي عزل look-ahead والتوقيت والإحماء وحدود الجودة ناجحًا. الحالة الجديدة P3A-01 خارج نجاح هذه الأمثلة الاعتيادية، وتمنع تعميمه إلى جميع الإعدادات المقبولة.
-
-## 10. PostgreSQL والترحيلات — PASS
-
-استُخدمت عناقيد PostgreSQL 16 مؤقتة جديدة لكل مجموعة، بمجلدات بيانات خاصة ومنافذ loopback متاحة وكلمات مرور اصطناعية. لم يُستخدم خادم المستخدم على 55432 ولا قاعدة إنتاج أو قاعدة موجودة. manifests تسجل جميع الأوامر؛ **جميع الخوادم التي أنشأها المراجع توقفت** بعد الاختبار.
-
-نجحت upgrade → check → downgrade base → upgrade head، واختبارات restart/persistence. أُعيد اختبار ترحيل `9f2c41d7ba85` دون تعديل: 42 أمرًا موجودًا في 14 إطارًا زمنيًا، منها 14 أمرًا منتهيًا دون fill؛ دورتا downgrade/upgrade مع حفظ الصفوف كاملًا واشتقاق signal close من timeframe كل تجربة. رفض SQL التنفيذ المبكر بـ23514، ورفض UPDATE/DELETE بـ23001 مع بقاء triggers.
-
-اختبار بيانات قديمة غير صالحة رفض upgrade عمدًا وتحقق من rollback ذري: بقي revision السابق ولم يظهر عمود جزئي وبقي trigger. exit=1 في `atomic-upgrade-expected-rejection.exit` هو النتيجة المتوقعة لهذا الاختبار السلبي؛ حالتا migration-backfill كلتاهما PASS، محليًا وداخل الحاوية.
-
-## 11. Docker — البنية PASS، اختبارات التطبيق FAIL
-
-- بناء نظيف `--no-cache --progress=plain` من اللقطة المحددة: **PASS**، exit=0، **95.5 ثانية**؛ الصورة `atlas-qa-p2-8344cc2d:3cf97a4`.
-- pip check داخل الصورة، تطابق lock لحزم Linux، مستخدم `atlas` غير root: PASS.
-- Compose API/PostgreSQL healthy، `/health` و`/health/ready` و`/info`، وترحيلات up/check/down/up: PASS.
-- جامع Phase 2 والصفر الموقّع وإعادة الجمع، وتجربتا Phase 3 المتكررتان، وحراس immutability: PASS.
-- نُفذت حزم Decimal السابقة والجديدة والترحيل داخل الحاوية على **قاعدة منفصلة مؤقتة `atlas_qa_edges`** لحماية سجلات فحص الاستمرارية من fixtures التدميرية: **171 PASS، 3 FAIL**. أصل P3R-01/02/03 نجح، والعيب الجديد نفسه تكرر.
-- إعادة تشغيل API وPostgreSQL، ثم تحقق الجاهزية وبقاء الشموع ونتائج الجمع والتجارب والأوامر والصفقات والمقاييس والبصمات: PASS.
-- لا ظهور لكلمة مرور الاختبار الاصطناعية في السجلات المفحوصة أو معلومات التطبيق؛ simulation-only=true وlive-trading=false؛ لا واجهة مدعومة لتنفيذ أمر مالي أو حساب تداول موثق؛ Freqtrade غير مثبت.
-- أزيل مشروع Compose الخاص بالجولة وحجومه، وحُذف `.env` الاصطناعي للّقطة. لا بيانات مستخدم مستهدفة. لا ادعاء بأن Python sandbox؛ الفحص يخص واجهة Atlas المدعومة.
-
-## 12. الحدود المتبقية والانضباط
-
-1. البيانات الشبكية العامة نجحت منفصلة وقت الاختبار، ولا تعتمد عليها اختبارات الوحدة الحتمية. لا ضمان توفر المنصة مستقبلًا.
-2. قيود spot/long-only ورمز واحد، والرسوم والانزلاق الثابتين، وعدم التحسين أو البحث في المعاملات، وعدم دعم calendar-month، كلها باقية وفق الوثائق ولم تتحول إلى متطلبات جديدة.
-3. مشكلة جودة بلا open_time خارج استعلام النطاق وفق الحد الموثق. SQLite لا يفرض triggers immutability مثل PostgreSQL. قيود Decimal binding الشديدة بقيت معلنة وخارج تعديل هذه الجولة، مع بيان أثرها على طريقة الاختبار أعلاه.
-4. معاملات Strategy المخزنة مطالبة بأن تكون JSON-serializable وفق العقد؛ اختبار Decimal المتداخل هنا يثبت دعم **hashing** المطلوب، وليس ادعاء أن كل كائن Python قابل للتخزين المباشر.
-5. لا ادعاء بنجاح GitHub Actions؛ بوابات البنية المطلوبة نُفذت فعليًا محليًا وفي Docker. لا BLOCKED متبقٍ في هذه الجولة.
-6. الاختبار الإضافي السابق لمسار البيانات المخزنة شُغّل بترتيب تحميل التطبيق المعتاد `import app.backtest` كما في runner المحفوظ السابق، دون تعديل ملفه. لم تُعد فتح ملاحظة import cycle السابقة خارج هذا النطاق.
-
-## 13. بوابة الإصدار وإجراءات المطور
-
-**FAIL.** الإصلاحات السابقة اجتازت إعادة التحقق، لكن P3A-01 يخالف مباشرة شرط عدم دمج إعدادات عددية مختلفة، وشرط إعادة إنتاج التجربة من config المخزن. اسم الملف المطلوب `QA_REPORT_PHASE3_ACCEPTED.md` لا يعني أن النتيجة قبول.
-
-المطلوب من Claude: إصلاح canonicalization بحيث لا يقرب القيم المقبولة، ثم إعادة حالات التصادم وإعادة التشغيل الثلاث دون تعديل، والمحافظة على نجاح الـ17 حالة السابقة والمصفوفة والانحدار والترحيلات. لا حاجة إلى Phase 4 أو إعادة تصميم المرحلة الثانية لإصلاح هذا الحد.
-
-لم يُعدّل التنفيذ، ولم تُضعف الاختبارات، ولم يحدث push أو merge أو بدء Phase 4. حُفظ التقرير والأدلة محليًا ولم تُرسل إشعارات خارجية.
+لم يُرسل إشعار خارجي. حُفظ التقرير محليًا، وانتهت المراجعة دون تعديل التنفيذ أو push أو merge أو بدء المرحلة التالية.

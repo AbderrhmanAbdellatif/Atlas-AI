@@ -1,0 +1,220 @@
+{
+  "commit": "a1f593d131112942cb0364d771431eb99c6a8b40",
+  "branch": "fix/phase1-qa-remediation",
+  "snapshot_files_verified": 110,
+  "source_changed": [],
+  "original_independent_files_verified": 17,
+  "protected_working_tree_unchanged": true,
+  "postgres_clusters": [
+    {
+      "manifest": "postgres-disposable.json",
+      "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-i31u2lgy",
+      "port": 63350,
+      "server_stopped": true,
+      "postmaster_pid_absent": true
+    },
+    {
+      "manifest": "collection_database\\postgres-disposable.json",
+      "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-dxgyohaa",
+      "port": 62823,
+      "server_stopped": true,
+      "postmaster_pid_absent": true
+    },
+    {
+      "manifest": "decimal_stored_database\\postgres-disposable.json",
+      "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-gip9c3cn",
+      "port": 62826,
+      "server_stopped": true,
+      "postmaster_pid_absent": true
+    },
+    {
+      "manifest": "determinism_database\\postgres-disposable.json",
+      "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-9ye954h_",
+      "port": 63351,
+      "server_stopped": true,
+      "postmaster_pid_absent": true
+    },
+    {
+      "manifest": "followup_database\\postgres-disposable.json",
+      "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-rxgiajj0",
+      "port": 62460,
+      "server_stopped": true,
+      "postmaster_pid_absent": true
+    },
+    {
+      "manifest": "lossless_database\\postgres-disposable.json",
+      "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-rsr950z4",
+      "port": 49684,
+      "server_stopped": true,
+      "postmaster_pid_absent": true
+    },
+    {
+      "manifest": "migration_database\\postgres-disposable.json",
+      "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-v_kxzcaf",
+      "port": 62824,
+      "server_stopped": true,
+      "postmaster_pid_absent": true
+    },
+    {
+      "manifest": "remediation_database\\postgres-disposable.json",
+      "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-nwmdx2m_",
+      "port": 62825,
+      "server_stopped": true,
+      "postmaster_pid_absent": true
+    },
+    {
+      "manifest": "reviewer_ast_initial\\database\\postgres-disposable.json",
+      "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-haj4c39_",
+      "port": 65320,
+      "server_stopped": true,
+      "postmaster_pid_absent": true
+    },
+    {
+      "manifest": "review_database\\postgres-disposable.json",
+      "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-5c70v9mk",
+      "port": 63363,
+      "server_stopped": true,
+      "postmaster_pid_absent": true
+    }
+  ],
+  "docker_image_id": "sha256:041d1270338adcbb532cc2b0232545ed2a1880b7a013ce4ef1af72d6cc363cad",
+  "own_docker_containers_absent": true,
+  "own_docker_volumes_absent": true,
+  "snapshot_env_absent": true,
+  "commands": [
+    {
+      "name": "final-head",
+      "command": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+      "exit_code": 0
+    },
+    {
+      "name": "final-branch",
+      "command": [
+        "git",
+        "branch",
+        "--show-current"
+      ],
+      "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+      "exit_code": 0
+    },
+    {
+      "name": "protected-working-tree-diff",
+      "command": [
+        "git",
+        "diff",
+        "HEAD",
+        "--",
+        "app",
+        "tests",
+        "docs",
+        "migrations",
+        "requirements.lock.txt",
+        "pyproject.toml",
+        "Dockerfile",
+        "docker-compose.yml",
+        "reports/qa_tests"
+      ],
+      "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+      "exit_code": 0
+    },
+    {
+      "name": "host-environment",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "import app,platform,sys,json,importlib.metadata as m; print(json.dumps({'python':sys.version,'platform':platform.platform(),'executable':sys.executable,'app_imported_from':app.__file__,'packages':{p:m.version(p) for p in ['pytest','ruff','SQLAlchemy','alembic','psycopg','structlog','ccxt','pydantic','fastapi']}}))"
+      ],
+      "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase3_p3a_snapshot",
+      "exit_code": 0
+    },
+    {
+      "name": "security-static-runtime",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase3_p3a_acceptance\\security_probe.py"
+      ],
+      "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase3_p3a_snapshot",
+      "exit_code": 0
+    },
+    {
+      "name": "image-python",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "run",
+        "--rm",
+        "atlas-qa-p2-6e0d1436:a1f593d",
+        "python",
+        "--version"
+      ],
+      "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+      "exit_code": 0
+    },
+    {
+      "name": "docker-version",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "version",
+        "--format",
+        "{{json .}}"
+      ],
+      "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+      "exit_code": 0
+    },
+    {
+      "name": "docker-compose-version",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "version"
+      ],
+      "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+      "exit_code": 0
+    },
+    {
+      "name": "docker-image-id",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "image",
+        "inspect",
+        "atlas-qa-p2-6e0d1436:a1f593d",
+        "--format",
+        "{{.Id}}"
+      ],
+      "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+      "exit_code": 0
+    },
+    {
+      "name": "docker-final-containers",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "ps",
+        "-a",
+        "--filter",
+        "label=com.docker.compose.project=atlas-qa-p2-6e0d1436",
+        "--format",
+        "{{.ID}}"
+      ],
+      "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+      "exit_code": 0
+    },
+    {
+      "name": "docker-final-volumes",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "volume",
+        "ls",
+        "--filter",
+        "label=com.docker.compose.project=atlas-qa-p2-6e0d1436",
+        "--format",
+        "{{.Name}}"
+      ],
+      "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+      "exit_code": 0
+    }
+  ]
+}

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from app.backtest.bars import Bar
 from app.backtest.config import (
@@ -28,7 +29,14 @@ from app.backtest.config import (
     quantize_quote,
 )
 from app.backtest.portfolio import Portfolio
-from app.strategies.base import Signal
+
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    # Imported for the annotation only. At runtime this module must not
+    # import app.strategies: strategies import app.backtest.bars, so a
+    # runtime import here closes a cycle that breaks whenever
+    # ``app.strategies`` happens to be the first Atlas package imported.
+    # ``from __future__ import annotations`` keeps the annotation working.
+    from app.strategies.base import Signal
 
 
 class OrderSide(StrEnum):

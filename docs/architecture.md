@@ -100,9 +100,9 @@ Three separations that are deliberate and load-bearing:
 | `app/collectors` | Public OHLCV/ticker collection, retry, rate limits, freshness | 2 ✅ |
 | `app/backtest` | Datasets, look-ahead boundary, deterministic simulator, experiments | 3 ✅ |
 | `app/browser` | Playwright access to public pages (no login, no forms) | 4 |
-| `app/research` | LLM adapter, research reports, hypothesis generation | 4 |
-| `app/strategies` | Strategy contract + baselines (3); proposal schema, versioning, approval (4-5) | 3 ✅ |
-| `app/evaluation` | Metrics, out-of-sample splits, baseline comparison, experiments | 3 ✅ |
+| `app/research` | Hypotheses, evidence, the LLM boundary, the research lifecycle | 4 ✅ |
+| `app/strategies` | Strategy contract + baselines (3); specification DSL, validator, compiler (4) | 3-4 ✅ |
+| `app/evaluation` | Metrics (3); research verdicts on simulated runs (4) | 3-4 ✅ |
 | `app/reporting` | Arabic Telegram report, read-only commands | 6 |
 | `app/scheduler` | APScheduler jobs, graceful shutdown | 6 |
 
@@ -144,3 +144,46 @@ and every result records its `engine_id`, so a Freqtrade adapter can be added
 later as a second implementation for cross-checking, isolated behind that
 seam. The "Simulation database (Freqtrade's own)" line in the README is
 superseded accordingly.
+
+## 9. Amendment, Phase 4: the research layer
+
+§3 of this document promised that "the LLM never emits executable code. It
+emits a JSON strategy *proposal* validated against a Pydantic schema. A
+deterministic layer converts an approved proposal into predefined,
+parameterised strategy rules." Phase 4 is that layer, and the shape is
+stricter than the promise:
+
+```
+Research model -> Hypothesis -> Specification -> Validator -> Compiler -> Phase 3 -> Evaluation
+```
+
+* The specification is a **closed, typed data structure** (`app/strategies/spec.py`):
+  a fixed set of indicators, comparisons and boolean combinators, parsed
+  with ``extra="forbid"``. There is no expression string, so there is
+  nothing to `eval`, and no field in which a model could express a path, a
+  URL, SQL or a command.
+* The **validator** (`app/strategies/validator.py`) is the only gate, and it
+  reports structured, storable refusals. The compiler re-validates rather
+  than trusting its caller.
+* The **compiler** (`app/strategies/compiler.py`) walks the tree and
+  evaluates it; it generates no code. Its `parameters()` are the canonical
+  document, so a Phase 3 experiment's identity covers the rules.
+* Research records are **append-only and versioned** - a status change
+  writes a new hypothesis version, a changed rule a new specification hash -
+  with the same ORM guard and PostgreSQL trigger as the Phase 3 experiment
+  tables.
+* A research model receives no session, no engine, no exchange client and no
+  credential, and is never called during a backtest. Phase 4 ships a
+  deterministic model, so the whole phase works with **no external LLM**.
+
+Full detail, including the evidence semantics and the anti-overfitting
+period guard, is in docs/phase-4.md.
+
+## 10. Note on the import graph
+
+`app/backtest/__init__.py` re-exports lazily (PEP 562). It used to import
+its whole API eagerly, which meant importing any submodule pulled in the
+engine, the service layer and the strategy baselines - and made
+``import app.strategies`` or ``import app.evaluation`` fail on a clean
+interpreter depending on what had been imported first. docs/phase-4.md §12
+records the repair; no behaviour changed.

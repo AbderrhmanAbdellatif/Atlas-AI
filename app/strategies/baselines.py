@@ -13,9 +13,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
-from app.backtest.bars import BarHistory, PositionView
 from app.backtest.config import deterministic
+
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from app.backtest.bars import BarHistory, PositionView
 from app.strategies.base import Signal
 
 

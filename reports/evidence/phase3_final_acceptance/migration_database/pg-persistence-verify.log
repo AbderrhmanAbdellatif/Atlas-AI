@@ -1,0 +1,2 @@
+2026-09-20 21:43:52 [info     ] database_engine_created        database=atlas_phase2_test dialect=postgresql+psycopg host=127.0.0.1 port=49354
+persistence after real PostgreSQL restart verified

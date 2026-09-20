@@ -1,255 +1,278 @@
-# QA Handoff — Atlas AI Phase 3, P3A-01 (lossless canonical configuration identity)
+# QA Handoff — Atlas AI Phase 4 (research hypotheses and strategy specification)
 
 Contract for the independent review: what changed, how to verify it, and
 what it does **not** claim.
 
 ---
 
-## 1. Scope
+## 1. Scope and baseline
 
 | Field | Value |
 |---|---|
-| Reviewed commit | `3cf97a4cdeed1d6832a895484e126f306ca57b13` — **FAIL**, one defect |
-| Defect | **P3A-01** — canonicalisation silently rounded an accepted configuration value, colliding config hashes and breaking replay |
-| Accepted in that review, not reopened | P3-02, P3-03, P3-04, P3R-01, P3R-02, P3R-03, migrations, infrastructure |
-| This submission | branch `fix/phase1-qa-remediation`, SHA in §8 |
-| Out of scope | Phase 4; live trading (permanently); Phase 1 and Phase 2 |
+| Accepted baseline | `a1f593d131112942cb0364d771431eb99c6a8b40` — Phase 3 accepted, independent result **PASS** |
+| Baseline verification | `HEAD` was **byte-identical** to it before implementation: `git diff --stat a1f593d… HEAD` empty (`reports/evidence/phase4/00_baseline_freeze.txt`) |
+| Accepted inventory preserved | 949 cases (877 default, 65 integration, 7 network) — all still pass |
+| This submission | branch `fix/phase1-qa-remediation`, SHA in §10 |
+| Purpose | Phase 4: hypotheses, a constrained specification DSL, a validator, a deterministic compiler, evidence, the LLM boundary, evaluations |
+| Out of scope | Phase 5; live trading (permanently); authenticated exchange access |
 
-Reproduced first, with the reviewer's test file unmodified: **3 failed, 92
-passed** (`reports/evidence/phase3_accepted_fix/00_reproduction.txt`). The
-three are the two required by §1 of the brief plus its PostgreSQL parameter.
-All three now pass; the file is **95 passed, 0 failed**.
+Phase 1-3 behaviour is unchanged except for two **import-graph repairs** to
+accepted code, described in §4 and required by this phase.
 
-## 2. Root cause
+## 2. Architecture
 
-The P3R-03 fix replaced `str(Decimal)` with
-`format(value.normalize(), "f")` inside the deterministic context.
-`normalize()` is **arithmetic**: it rounds to the context's precision before
-returning. At `prec=60` an accepted `min_order_quote` of
-`Decimal("10." + "0"*59 + "1")` — 10 + 10⁻⁶⁰, 62 significant digits, and a
-value both `BacktestConfig` and `Settings` accept — canonicalised to `"10"`.
+```
+Research model (or a human)
+  -> ResearchHypothesis   (research metadata, versioned, never an instruction)
+  -> StrategySpecification (a closed, typed JSON document)
+  -> Validator            (the only gate; structured, storable refusals)
+  -> Compiler             (walks the tree; generates no code)
+  -> Phase 3 backtester   (unchanged)
+  -> Evaluation           (a verdict about a past simulation)
+```
 
-Three consequences, all reproduced:
+The design is set out in **docs/phase-4.md**; the essentials:
 
-1. **Colliding identity.** `config_hash` for the threshold `10` and for
-   `10 + 10⁻⁶⁰` was byte-identical, although the two make the simulator
-   decide differently (`FILLED` vs `SKIPPED_MIN_NOTIONAL`, an exact
-   comparison in `app/backtest/execution.py`).
-2. **Lossy storage.** The experiment's stored `config` held `"10"`, not the
-   value the run actually used.
-3. **Broken replay.** `BacktestConfig.from_canonical(stored.config)` rebuilt
-   the *wrong* configuration, so replaying the stored experiment produced
-   FILLED where the original produced SKIPPED_MIN_NOTIONAL — the
-   reproducibility claim the whole phase rests on.
+* **The specification cannot express code.** It is a Pydantic schema with
+  `extra="forbid"`: `price`, `constant`, `sma`, `stdev`, `highest`,
+  `lowest`, `sum`; `compare`, `crosses_above/below`, `all/any/not`, `never`.
+  There is no expression string, no callable, no path, no URL, no SQL field.
+  That is a stronger guarantee than filtering such things out afterwards.
+* **No future data is expressible.** `shift` counts bars backwards and is
+  non-negative by schema, so "two bars ago" exists and "next bar" does not.
+* **Identity is a hash of the canonical document**, with decimals in the
+  lossless P3A-01 form. Equivalent documents hash the same; changed rules
+  hash differently. The compiled strategy's `parameters()` *are* that
+  document, so Phase 3's `config_hash` covers the rules.
+* **Everything is append-only and versioned.** A status change writes a new
+  hypothesis version; a changed rule writes a new specification version.
+  ORM guard + PostgreSQL trigger on all four research tables.
+* **Phase 4 works with no external LLM.** `DeterministicResearchModel`
+  derives its output from its inputs, so tests, the smoke script and the
+  Docker gate need no provider, key or network.
 
-My error, and a plain one: I fixed a *spelling* problem with an operation
-that changes *values*.
+## 3. What was built
 
-## 3. Implementation, and why it is lossless
-
-`canonical_decimal_text()` in `app/backtest/config.py` now performs **no
-Decimal arithmetic at all**. It reads the value's own exact representation
-with `as_tuple()` — a property of the object, not of any context — and
-rewrites it as text:
-
-| Element | Rule |
+| Module | Responsibility |
 |---|---|
-| **sign** | `-` only for a negative **non-zero** value |
-| **coefficient digits** | taken verbatim from the tuple |
-| **trailing zeros** | dropped by raising the exponent one per digit. Exact by construction: `d0 × 10^e` *is* `d × 10^(e+1)`, so `10`, `10.0` and `1E+1` become one string and nothing is rounded away |
-| **leading zeros** | none, except the single `0` before the point when `|value| < 1` (`1E-8` → `0.00000001`) |
-| **signed zero** | every spelling — `0`, `-0`, `0.0`, `-0.0`, `0E-12`, `-0E+5` — is `"0"`; zero has no sign as a number, and the sign was the only thing that could differ |
-| **notation** | always fixed-point, never scientific: an exponent marker is what made the previous spelling `capitals`-dependent, so there is none to get wrong |
+| `app/strategies/spec.py` | the DSL, canonicalisation and `specification_hash` |
+| `app/strategies/validator.py` | `parse_specification` / `validate_specification`, twelve structured issue codes, validator version |
+| `app/strategies/compiler.py` | `CompiledStrategy` implementing the Phase 3 protocol; no code generation |
+| `app/research/hypothesis.py` | `HypothesisDraft`, statuses and allowed transitions, `EvidenceReference`, `ResearchPeriod`, `ModelProvenance` |
+| `app/research/model.py` | the `ResearchModel` protocol + `DeterministicResearchModel` |
+| `app/research/repository.py` | insert-only persistence for hypotheses, evidence, specifications, evaluations |
+| `app/research/service.py` | the lifecycle, the period guard, `run_research_cycle` |
+| `app/evaluation/research.py` | the four research verdicts and the disclaimer |
+| `app/database/models.py` + migration `b17a83531441` | four append-only tables with immutability triggers |
+| `scripts/research_smoke.py` | the in-container end-to-end check |
 
-**Why it cannot round.** The only operations are `as_tuple()`, list/`str`
-manipulation and concatenation. No `+`, `*`, `/`, `quantize`, `normalize` or
-`+value` appears, so precision, rounding, `Emin`/`Emax`, traps and flags have
-nothing to act on. The property is asserted directly:
-`Decimal(canonical_decimal_text(v)) == v` for every value in the regression
-matrix, including the 62-digit threshold and
-`99999999999999999999.999999999999999999`.
+## 4. Two repairs to accepted code (and why they were necessary)
 
-**Determinism across versions.** `Decimal.as_tuple()` and string slicing are
-specified language behaviour, not CPython implementation detail, so the
-output is identical on 3.11 (host) and 3.12 (image) — exercised on both, see
-§5 and §6.
+Both reproduce **at the accepted Phase 3 commit** and were found by
+importing the packages Phase 4 lives in:
 
-**No context side effects.** The function never enters a context manager, so
-it cannot raise a flag or trip a trap, and the caller's context is trivially
-unchanged. Asserted anyway (prec, rounding, Emin, Emax, capitals, clamp,
-flags **and** traps compared before and after) under eleven hostile contexts.
+```
+python -c "import app.strategies"   # ImportError: partially initialized module
+python -c "import app.evaluation"   # ImportError: partially initialized module
+```
 
-**What was not done**, per the brief: precision was not raised to a larger
-arbitrary number, and no new rejection was introduced — the configuration
-domain is unchanged and the reviewer's value is still accepted.
+`app/backtest/__init__.py` imported its whole API eagerly, so importing any
+submodule (`from app.backtest.config import deterministic`) pulled in the
+engine, the service layer, the metrics module and the baselines — closing
+cycles that only resolved when something else had been imported first.
 
-## 4. Files changed
+1. `app/backtest/__init__.py` now re-exports **lazily** (PEP 562
+   `__getattr__`) from one name→module table. `from app.backtest import
+   run_backtest` still works; `dir()` and `__all__` are unchanged in content.
+2. Four annotation-only imports moved under `TYPE_CHECKING`
+   (`backtest/execution.py`, `strategies/base.py`, `strategies/baselines.py`,
+   `evaluation/research.py`), and `app/backtest/service.py` imports the
+   benchmark strategy inside the function that uses it, behind a named
+   constant pinned by a test.
 
-| File | Change |
-|---|---|
-| `app/backtest/config.py` | `canonical_decimal_text()` rewritten on `as_tuple()`; the docstring records each canonicalisation rule and why `normalize()` was wrong |
-| `tests/unit/test_phase3_regressions.py` | **+61 cases**: the equivalence/distinctness matrix, signed zero, round-trip, nested strategy parameters, eleven hostile contexts, the two-threshold decision, and store → reload → replay |
-| `docs/phase-3.md` | the canonical-form rules as a table; review history; one new limitation |
+No behaviour changed. The evidence for that is §6: the full Phase 1-3 suites
+and **every** prior independent QA suite were re-run.
 
-No other production file changed. `canonical()`, `from_canonical()`,
-`config_hash()`, the engine, the dataset policy and the migrations are
-untouched.
+## 5. The mandatory acceptance criteria (brief §14)
 
-**No independent QA test was modified.** `git status --porcelain reports/`
-shows the reviewer's files untouched; the only new path under `reports/` is
-this round's evidence.
+One test per bullet in `tests/unit/test_phase4_acceptance.py`:
 
-## 5. Behavioural identity — the exact case from §3 of the brief
-
-Verified in `test_p3a_01_*` and re-verified inside Docker:
-
-| Claim | Result |
-|---|---|
-| A = `Decimal("10")`, B = `Decimal("10." + "0"*59 + "1")` are numerically distinct | ✅ `B > A` |
-| `canonical(A) != canonical(B)` | ✅ `"10"` vs a 63-character fixed-point string |
-| `config_hash(A) != config_hash(B)` | ✅ |
-| A produces FILLED | ✅ notional 10 meets a threshold of 10 |
-| B produces SKIPPED_MIN_NOTIONAL | ✅ |
-| Persist B, reload the stored canonical config, reconstruct, replay | ✅ still SKIPPED_MIN_NOTIONAL, same `config_hash` |
-| The persisted configuration does not become A | ✅ `Decimal(stored["min_order_quote"]) == B` |
+| Criterion | Test prefix | Result |
+|---|---|---|
+| malformed model output is rejected | `test_acceptance_1_*` | 10 cases, PASS |
+| unknown DSL operations are rejected | `test_acceptance_2_*` | 7 cases, PASS |
+| arbitrary code strings cannot execute | `test_acceptance_3_*` | 10 cases, PASS |
+| specification hashes are deterministic | `test_acceptance_4_*` | PASS |
+| equivalent specifications canonicalize consistently | `test_acceptance_5_*` | PASS |
+| different logic changes the hash | `test_acceptance_6_*` | PASS |
+| the compiler is deterministic | `test_acceptance_7_*` | PASS |
+| no future candle is visible | `test_acceptance_8_*` | 2 cases, PASS |
+| a stored specification reproduces the same signals | `test_acceptance_9_*` | PASS |
+| same specification + dataset + config → same experiment | `test_acceptance_10_*` | PASS |
+| hypothesis versions are immutable | `test_acceptance_11_*` | 3 cases, PASS |
+| model/provider metadata is preserved | `test_acceptance_12_*` | 2 cases, PASS |
 
 ## 6. Results — actual output
 
 Windows-10-10.0.26200-SP0, Python 3.11.9 (host), Python 3.12 (image),
 PostgreSQL 16.10 on loopback 55432. Evidence:
-`reports/evidence/phase3_accepted_fix/`, one numbered log per command, each
-ending in its `EXIT=`.
+`reports/evidence/phase4/`, one numbered log per command, each ending in its
+`EXIT=`.
 
 | Suite | Result | exit | Log |
 |---|---|---:|---|
-| **The reviewer's determinism file**, unmodified | **95 passed** — was 92 passed / **3 failed** | 0 | `01_final_determinism.txt` |
-| **All Phase 3 independent suites** (7 files) | **247 passed, 2 skipped** | 0 | `02_phase3_independent_all.txt` |
-| Default project suite | **877 passed**, 72 deselected | 0 | `03_full_suite.txt` |
-| PostgreSQL 16.10 integration | **64 passed, 1 skipped** | 0 | `04_postgres_integration.txt` |
-| Live public exchange (`-m network`) | **7 passed** | 0 | `05_network.txt` |
-| `ruff check .` | All checks passed! | 0 | `06_ruff.txt` |
-| `pip check` | No broken requirements found. | 0 | `07_pip_check.txt` |
-| Phase 1 independent suites, unmodified | **74 passed** | 0 | `08_phase1_independent.txt` |
-| Phase 2 independent suites, unmodified | **80 passed, 3 skipped** | 0 | `09_phase2_independent.txt` |
-| Migration chain on PostgreSQL | upgrade → check → downgrade → upgrade, all ok | 0 | `10_migration_chain.txt` |
-| Docker build + Compose acceptance | **42 gate rows, all PASS** | 0 | `11_docker_acceptance_stdout.txt` |
+| Default project suite | **1038 passed**, 92 deselected | 0 | `01_full_suite.txt` |
+| PostgreSQL 16.10 integration | **84 passed, 1 skipped** | 0 | `02_postgres_integration.txt` |
+| Live public exchange (`-m network`) | **7 passed** | 0 | `03_network.txt` |
+| `ruff check .` | All checks passed! | 0 | `04_ruff.txt` |
+| `pip check` | No broken requirements found. | 0 | `05_pip_check.txt` |
+| Phase 4 unit suites (4 modules) | **161 passed** | 0 | `06_phase4_unit.txt` |
+| Phase 4 PostgreSQL suite | **20 passed** | 0 | `07_phase4_postgres.txt` |
+| **All prior independent QA suites** (Phase 1 + 2 + 3, 17 files, unmodified) | **401 passed, 5 skipped** | 0 | `08_all_prior_independent.txt` |
+| Migration chain on PostgreSQL (6 revisions) | upgrade → check → downgrade → upgrade, all ok | 0 | `09_migration_chain.txt` |
+| Research smoke (`scripts/research_smoke.py`) | 9/9 checks PASS | 0 | `10_research_smoke.txt` |
+| Docker build + Compose acceptance | **46 gate rows, all PASS** | 0 | `11_docker_acceptance_stdout.txt` |
 
-**Project suite: 949 pytest cases executed — PASS 948, FAIL 0, SKIP 1,
-BLOCKED 0.** (877 default + 65 integration + 7 network.) The one skip is
+**Project suite: 1130 pytest cases executed — PASS 1129, FAIL 0, SKIP 1,
+BLOCKED 0.** (1038 default + 85 integration + 7 network.) The one skip is
 `tests/integration/test_postgres.py:266`, the opt-in server restart; it is
-**not** counted as a pass. This round added **61** permanent cases.
+**not** counted as a pass. Phase 4 added **181** cases (161 unit + 20
+PostgreSQL).
 
-Skips outside the project suite, none counted as passing: 2 in the
-reviewer's Phase 3 suites (its own SQLite-dialect skips) and 3 in the
-reviewer's Phase 2 suite.
+The 5 skips in the prior independent suites are their own documented
+SQLite-dialect skips (concurrency proofs and SQL-trigger parity); none is
+counted as a pass.
 
-One note on running the reviewer's `test_migration_backfill.py`: it shells
-out to `python -m alembic`, which reads **`DATABASE_URL`**, not
-`ATLAS_TEST_DATABASE_URL`. With only the latter exported it fails to
-authenticate against the default DSN. Exporting both against the same
-disposable cluster runs it green (2 passed) — an invocation detail, not a
-product change, and recorded in the log header.
+One housekeeping note: the reviewer's `test_migration_backfill.py` writes
+its alembic logs *into its own evidence directory*, so running it overwrote
+seven `.log` files under `reports/evidence/phase3_accepted/`. They were
+restored with `git checkout -- reports/evidence/phase3_accepted/`, and
+`git status --porcelain reports/evidence/phase3_accepted/` is clean. No
+reviewer **test** was modified at any point.
 
 ### Docker
 
 Built `--no-cache` from the working tree, throwaway Compose project,
 ephemeral loopback ports; stack and volumes removed, `.env` deleted in
-`finally`, all images removed afterwards. Every earlier gate still passes
-(build, `pip check`, lock-vs-installed under Linux markers, non-root user,
-healthy services, migrations up/check/down/up, `/health`, `/info`
-`dry_run_only: true` + `live_trading_supported: false`, no secret in logs,
-persistence across restart, Phase 2 collector, deterministic backtest twice,
-immutability trigger, no order-placement surface and no freqtrade, the
-P3-01..04 gate and the P3R decimal gate). One gate was added —
-**`docker-p3a-replay`** — which inside the container reports:
+`finally`, images removed afterwards. Every earlier gate still passes, plus
+two new ones:
 
-```
-P3A-01 ok: canonical text is exact, 63 characters
-P3A-01 ok: identical under 5 hostile contexts, caller context intact
-P3A-01 ok: distinct thresholds -> distinct config hashes
-P3A-01 ok: the threshold changes the order decision
-P3A-01 ok: persisted config replays skipped_min_notional
-```
+**`docker-phase4-research`** runs `scripts/research_smoke.py --json` inside
+the container against containerised PostgreSQL: candles available,
+specification accepted, cycle evaluated, lifecycle versioned
+(`draft → validated → tested`), malformed output rejected and recorded,
+stored specification replays to the same hash and signals, evaluation
+carries experiment id + config hash + dataset fingerprint + validator and
+compiler versions, provenance preserved, simulation-only.
 
-Log: `docker-p3a-replay.log`.
+**`docker-phase4-boundary`** asserts in the image that no module under
+`app.` exposes `create_order`, `cancel_order`, `withdraw`, `transfer_out` or
+`set_leverage`; that `Settings` has no exchange-credential field; that three
+hostile documents are refused with structured issues; that a model note
+cannot be filed as a FACT; and that the research path runs with no external
+LLM.
 
-## 7. Known limitations
-
-1. Spot, long-only, one position per symbol; one symbol per experiment.
-2. Candle-granularity fills only — no stop/limit orders, no partial fills.
-3. A single taker fee rate; slippage is a fixed proportional assumption.
-4. Benchmark is buy-and-hold on the same symbol, not an index.
-5. No optimisation, no parameter search, no AI-generated strategies.
-6. Immutability is trigger-enforced on PostgreSQL only; SQLite has the ORM
-   guard.
-7. Walk-forward is supported, not automated.
-8. The duration check assumes fixed-length timeframes — the set this project
-   supports.
-9. Quality issues with no `open_time` are not matched by the range query.
-10. **CI has still never run.** Unchanged; cause undetermined. Every gate
-    above was executed locally.
-11. Carried over from Phase 1: `/info` is unauthenticated, readiness proves
-    connectivity rather than schema version, the lock file has no hashes,
-    and free-text credential detection remains heuristic.
-12. Determinism is asserted across ambient decimal contexts, engines,
-    repeated runs and both Python versions in use. It is not a claim about a
-    different `decimal` implementation.
-13. **The canonical form is fixed-point, so its length follows the
-    exponent.** `Decimal("1E+100000")` would render as a 100 001-character
-    string. The fields that drive the simulation are bounded by `Settings`;
-    `min_order_quote` deliberately has only a non-negative bound, because
-    the reviewer's accepted value depends on that. Recorded rather than
-    capped — inventing a precision limit here is exactly what P3A-01
-    punished.
-14. **`ExactDecimal`/`SignedExactDecimal` bind through `localcontext()`**
-    (accepted Phase 1/2 code, out of scope). Reading is unaffected; writing
-    a candle under an extreme ambient `Emax` would raise from the type
-    itself.
-
-## 8. Commit
-
-| Field | Value |
-|---|---|
-| Branch | `fix/phase1-qa-remediation` (**not merged**) |
-| Parent | `3cf97a4cdeed1d6832a895484e126f306ca57b13` |
-| Review SHA | stated in the accompanying reply |
-
-## 9. Independent QA instructions
+## 7. Falsification instructions for independent QA
 
 ```powershell
 git checkout fix/phase1-qa-remediation
 git log -1 --format=%H
-git diff --stat 3cf97a4cdeed1d6832a895484e126f306ca57b13 HEAD   # one production file
+git diff --stat a1f593d131112942cb0364d771431eb99c6a8b40 HEAD
 
 .venv/Scripts/python.exe -m pytest
 .venv/Scripts/python.exe -m ruff check . ; .venv/Scripts/python.exe -m pip check
 .venv/Scripts/python.exe scripts/local_postgres.py start
 $env:ATLAS_TEST_DATABASE_URL = .venv/Scripts/python.exe scripts/local_postgres.py url
-$env:DATABASE_URL = $env:ATLAS_TEST_DATABASE_URL     # test_migration_backfill.py shells out to alembic
+$env:DATABASE_URL = $env:ATLAS_TEST_DATABASE_URL   # the migration-backfill QA test shells out to alembic
 .venv/Scripts/python.exe -m pytest -m integration -rs
-.venv/Scripts/python.exe -m pytest reports/evidence/phase3_accepted/test_final_determinism.py -c pyproject.toml -rs
 .venv/Scripts/python.exe scripts/local_postgres.py destroy
 ```
 
-Worth attacking specifically:
+Please attack these specifically — each is meant to be falsifiable:
 
-1. **Losslessness.** Any accepted Decimal, however many digits or however
-   extreme the exponent: assert `Decimal(canonical(v)) == v`. A
-   counter-example would mean the string rendering is wrong, since no
-   arithmetic is involved.
-2. **Equivalence vs distinctness.** Values that are equal must canonicalise
-   identically (`10`/`10.0`/`1E+1`, every zero); values that differ by one
-   unit in the last place, at any scale, must not.
-3. **Context independence.** The eleven contexts in the regression matrix
-   plus your own; check that no flag is raised and no trap fires as a side
-   effect.
-4. **Replay.** Persist a configuration with an awkward threshold, reload,
-   reconstruct, replay, and compare the order status *and* the hash — on
-   both engines and in the image.
-5. **Non-regression.** P3R-01/02/03, gap verdicts, fingerprints, stored
-   decimal loading, execution timing, walk-forward warm-up, metric context
-   independence, look-ahead, accounting and immutability all still pass in
-   `02_phase3_independent_all.txt`; re-run them rather than taking that log
-   on trust.
+1. **Try to make the DSL execute something.** Any payload: an expression
+   string, a dotted import path, a URL, a shell command, SQL, a callable, a
+   `__class__` trick, a deeply nested bomb, an enormous period. It must be
+   refused with a structured issue, or stored inert as prose the compiler
+   never reads.
+2. **Try to see the future.** A negative `shift`, a window that reaches past
+   the cursor, a slice, an iteration, `closes(10_000)`. Then change a later
+   candle and check every earlier decision, order and fill is unchanged.
+3. **Hashing.** Equivalent documents (field order, omitted defaults,
+   `10`/`10.0`/`1E+1`) must hash the same; any rule change must not. Check
+   that the experiment's `config_hash` moves with the specification.
+4. **Replay.** Store a specification, reload it from the row, recompile, and
+   diff decisions, orders and metrics against the original — on both engines
+   and in the image.
+5. **Immutability and versioning.** UPDATE/DELETE the four research tables
+   through raw SQL on PostgreSQL and through the ORM on SQLite; confirm a
+   status change appends a version and leaves version 1 untouched; confirm
+   an illegal transition (TESTED → DRAFT) is refused.
+6. **The period guard.** Ask for a window outside a declared role; ask for
+   the test window with a DRAFT hypothesis; ask for a role the hypothesis
+   never declared. All three must refuse rather than clamp.
+7. **Evidence semantics.** Try to file a model note, a URL or a paper as a
+   FACT. Try a multi-line locator. Check the deterministic model files its
+   own conjecture as a HYPOTHESIS.
+8. **Provenance.** Confirm provider, model, prompt template version and the
+   output SHA-256 survive to the database, and that no credential-shaped key
+   can be stored in it.
+9. **The security boundary.** Grep the tree and the image for order
+   placement, credentials, leverage or withdrawal paths; `pip freeze` inside
+   the image.
+10. **Non-regression.** Re-run every prior independent suite (they are
+    unmodified in `reports/evidence/phase3_accepted/`) rather than trusting
+    `08_all_prior_independent.txt`. The import-graph repair in §4 touches how
+    every module loads, so this is the check that matters most.
 
-**Not merged. Phase 4 not started.** Independent verification comes first.
+## 8. Known limitations
+
+Repeated from docs/phase-4.md §14 so a reviewer need not hunt for them:
+
+1. **The DSL is deliberately small** — no EMA, RSI or MACD; adding one is a
+   code change with tests, not a payload change.
+2. One position, long only, spot only (inherited from Phase 3).
+3. A specification names symbols; an experiment runs one symbol.
+4. No optimisation, no parameter search, no automated research loop.
+5. **No external LLM adapter ships in this phase.** The seam exists; nothing
+   is claimed about a provider that is not there.
+6. The period guard governs *windows*, not knowledge: it stops a run using
+   the test window, not a human reading it.
+7. Verdicts are in-sample labels on one window, not evidence of persistence.
+8. Immutability is trigger-enforced on PostgreSQL only; SQLite has the ORM
+   guard.
+9. **Evidence is recorded, not verified**: a URL is text, never fetched.
+10. `description` is free text — stored, never interpreted.
+11. Carried over: CI has never run; `/info` is unauthenticated; readiness
+    proves connectivity rather than schema version; the lock file has no
+    hashes; `ExactDecimal` binds through `localcontext()` (accepted Phase
+    1/2 behaviour).
+
+## 9. What this phase does not claim
+
+* No verdict is a prediction or a recommendation; every stored payload says
+  so, and `SUPPORTED_IN_SAMPLE` says it in its name.
+* The deterministic research model is a fixture. It is not doing research,
+  and its hypotheses are not findings.
+* The DSL boundary stops a model from *expressing* dangerous things; it is
+  not a sandbox for code that already runs in this process.
+* Nothing here says an external LLM would behave. That will need its own
+  adapter, its own tests and its own review.
+
+## 10. Commit
+
+| Field | Value |
+|---|---|
+| Branch | `fix/phase1-qa-remediation` (**not merged**) |
+| Parent | `a1f593d131112942cb0364d771431eb99c6a8b40` |
+| Review SHA | stated in the accompanying reply |
+
+## 11. Evidence layout
+
+| Path | Contents | New? |
+|---|---|---|
+| `reports/QA_REPORT*.md` / `.json` | All prior reviews | No |
+| `reports/qa_tests/`, `reports/evidence/phase3_accepted/`, earlier round directories | The reviewer's tests and snapshots — untouched | No |
+| `reports/evidence/phase4/` | **This phase's evidence**, including `run_docker_acceptance.py` | New |
+
+**Not merged. Phase 5 not started.** Independent verification comes first.

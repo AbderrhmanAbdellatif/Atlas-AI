@@ -16,7 +16,7 @@ Autonomous cryptocurrency **market research and paper-trading** system.
 | 1 | Foundation: config, database, migrations, logging, health checks, tests, Docker | **Implemented, independently accepted** at `29eecc3` |
 | 2 | Public market-data collector + validation | **Implemented, tested** (SQLite, PostgreSQL 16.10, live public exchange) |
 | 3 | Deterministic backtesting, strategy contract, baselines, experiments | **Implemented, tested** (SQLite, PostgreSQL 16.10, Docker) |
-| 4 | LLM research agent, browser research, hypotheses | Not started |
+| 4 | Research hypotheses, strategy specification DSL, validator, compiler, evaluations | **Implemented, tested** (SQLite, PostgreSQL 16.10, Docker) |
 | 5 | Experiment tracking and evaluation | Not started |
 | 6 | Telegram reporting, scheduling, deployment | Not started |
 
