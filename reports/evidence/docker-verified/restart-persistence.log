@@ -1,0 +1,2 @@
+2026-09-20 07:31:49 [info     ] database_engine_created        database=atlas dialect=postgresql+psycopg host=postgres port=5432
+persisted: survives container restart | jsonb: {'verified': True} | tz-aware: True

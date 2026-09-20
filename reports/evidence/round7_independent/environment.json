@@ -1,0 +1,28 @@
+{
+  "platform": "Windows-10-10.0.26200-SP0",
+  "python": "3.11.9",
+  "tools": {
+    "docker": null,
+    "docker-compose": null,
+    "podman": null,
+    "psql": null,
+    "pg_ctl": null,
+    "gh": null,
+    "act": null
+  },
+  "postgres_test_url_present": false,
+  "known_install_paths": {
+    "C:/Program Files/Docker/Docker/resources/bin/docker.exe": true,
+    "C:/Program Files/PostgreSQL": false
+  },
+  "services": {
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "wsl": {
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+}

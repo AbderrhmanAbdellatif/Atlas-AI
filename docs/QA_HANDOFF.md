@@ -142,6 +142,8 @@ asserted on the emitted JSON line.
 
 ## 6. Infrastructure
 
+Two of the three long-standing gates are now closed. Only CI remains.
+
 ### PostgreSQL 16 — CLOSED
 
 A real server is now installed and used. `scripts/local_postgres.py`
@@ -176,25 +178,41 @@ Verified on the real engine (`reports/evidence/postgres-verified/`,
 | App over real TCP: `/health`, `/health/ready` ok, `/info` redacts the DSN | pass |
 | The DSN password appears nowhere in the server's own log | pass |
 
-### Docker — BLOCKED, on one administrator click
+### Docker — CLOSED
 
-| Check | Result |
-|---|---|
-| `docker`, `docker-compose`, `podman` on PATH | absent |
-| `winget show Docker.DockerDesktop` | **available, 4.91.0**, installer type `exe` |
-| Hypervisor present | **yes** — virtualization-based security running |
-| WSL | version 2 default, **no distribution installed** |
-| This shell elevated | **no** |
+Docker Desktop 4.91.0 was installed by the project owner during this round
+(`winget install --id Docker.DockerDesktop`), which required the elevation
+this session could not perform. Engine **29.8.0, linux/x86_64**; Compose
+**v5.5.1**; the `docker-desktop` WSL distribution is running.
 
-The installer requires elevation and a reboot, which cannot be done from
-here. To close the gate:
+Every Docker gate has now been executed. Evidence:
+`reports/evidence/docker-verified/` (per-step `.log` and `.exit`, plus
+`summary.json`).
 
-```powershell
-winget install --id Docker.DockerDesktop --accept-package-agreements --accept-source-agreements
-# then reboot, start Docker Desktop, and:
-docker compose up -d --build
-docker compose exec api alembic upgrade head
-```
+| Gate | Result | Evidence |
+|---|---|---|
+| `docker build` | **PASS** | `build.log`, exit 0 |
+| `pip check` inside the image | **PASS** — no broken requirements | `pip-check.log` |
+| **Image Python version** | **3.12.14** — the 3.12 target, unexercised until now | `python-version.log` |
+| Runs as non-root | **PASS** — user `atlas` | `whoami.log` |
+| **Installed versions vs the lock file** | **PASS — 39/39 match, zero drift** | `image-freeze.txt` |
+| `docker compose up -d --build` | **PASS** | `compose-up.log`, `compose-ps.log` |
+| Container healthcheck | **PASS** — `healthy` | `healthcheck.log` |
+| Migrations inside the container | **PASS** — both revisions applied | `migrations.log` |
+| `alembic check` inside the container | **PASS** — no drift | `alembic-check.log` |
+| Readiness against containerised PostgreSQL | **PASS** — `database: ok` | `ready.json` |
+| **Restart and persistence** | **PASS** — row, JSONB value and tz-aware timestamp all survived `docker compose restart api postgres` | `restart-persistence.log` |
+| Credential in container logs or `/info` | **PASS — 0 occurrences**; `/info` shows `postgresql+psycopg://atlas:***@postgres:5432/atlas` | `stack.log`, `info.json` |
+| Published ports | **PASS** — `127.0.0.1:8000`, `127.0.0.1:5432` only | `ports.log` |
+| Exposed routes | **PASS** — `/health`, `/health/ready`, `/info` only | — |
+
+The stack was torn down with `docker compose down -v`, and the throwaway
+`.env` used for the run was deleted. The password in it
+(`compose_verify_throwaway`) was created for this verification and is not
+used anywhere else.
+
+This closes QA-010 / F-04 with a real build rather than a `--dry-run`: the
+image installs from the lock file and the installed set matches it exactly.
 
 ### GitHub Actions — BLOCKED, cause still not determined
 
@@ -255,11 +273,8 @@ Credential Manager holds for `git push`.
 ## 8. Remaining limitations
 
 1. **CI has never run.** Cause undetermined; the probe is the next step.
-2. **Docker has never run.** Needs an elevated install and a reboot.
-   Container build, Compose startup, in-container health and
-   restart/persistence remain unverified — the local PostgreSQL results do
-   **not** substitute for them.
-3. **`workflow_dispatch` is unavailable** until a workflow reaches `main`.
+   This is now the **only** remaining blocked gate.
+2. **`workflow_dispatch` is unavailable** until a workflow reaches `main`.
 4. **Free-text credential detection is heuristic and incomplete.** A bare
    secret with no key name, URL or parseable structure passes. The defence
    is `app/errors.py`: not putting credentials into messages.
@@ -267,8 +282,9 @@ Credential Manager holds for `git push`.
    loss of debugging information.
 6. **Per-line suppression still loses lines.** A traceback line that cannot
    be made safe is replaced; the frames around it survive.
-7. **Python 3.12 and Linux are still unexercised.** Local runs are 3.11.9 on
-   Windows; the image targets 3.12-slim.
+7. **Python 3.12 and Linux are now exercised**, but only inside the image
+   (3.12.14, linux/x86_64). The test suite itself still runs on 3.11.9 on
+   Windows; the suite has not been run *inside* the container.
 8. **The PostgreSQL install is a local portable folder**, not a managed
    service — appropriate for tests, not a deployment.
 9. **Lock file has no hashes**; the base image is not digest-pinned.
@@ -288,6 +304,7 @@ Credential Manager holds for `git push`.
 | `reports/qa_tests/`, `evidence/final/`, `release/`, `release_final/`, `acceptance/`, `round6/` | Reviewer tests and evidence | No |
 | `reports/evidence/remediation/`, `final2/`, `release2/`, `release_final2/`, `acceptance2/` | Earlier fix rounds | No |
 | `reports/evidence/postgres-verified/` | First real-PostgreSQL verification | New |
-| `reports/evidence/round7/` | **This round's evidence** | New |
+| `reports/evidence/round7/` | **This round's test evidence** | New |
+| `reports/evidence/docker-verified/` | **Docker gate evidence** | New |
 
 **Not merged.** Independent verification comes first.

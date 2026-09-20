@@ -1,0 +1,762 @@
+diff --git a/.github/workflows/probe.yml b/.github/workflows/probe.yml
+new file mode 100644
+index 0000000..703c3ff
+--- /dev/null
++++ b/.github/workflows/probe.yml
+@@ -0,0 +1,36 @@
++# A deliberately trivial workflow, added as a diagnostic.
++#
++# Run 35492602927 returned `startup_failure` with `path: "BuildFailed"`,
++# `name: ""`, zero jobs and zero check runs, while the authenticated API
++# reported `actions.enabled: true`, `allowed_actions: all` and
++# `workflows.total_count: 0`. So Actions is enabled and unrestricted, and
++# GitHub never managed to load a workflow definition at all.
++#
++# Two independent validators clear ci.yml: a schema check against GitHub's
++# documented constraints, and actionlint 1.7.12 (exit 0, no findings). That
++# leaves two possibilities which no local check can separate:
++#
++#   A. something in ci.yml that GitHub's own parser rejects and actionlint
++#      does not model;
++#   B. a repository- or account-level condition that prevents any workflow
++#      from being built.
++#
++# This file discriminates between them. It uses no services, no matrix, no
++# expressions and no third-party actions - if *this* also returns
++# startup_failure, the cause is (B) and is not in our workflow; if it runs
++# and ci.yml still fails, the cause is (A) and is inside ci.yml.
++#
++# Delete it once the question is settled.
++
++name: probe
++
++on:
++  push:
++    branches: ["main", "fix/**"]
++  workflow_dispatch:
++
++jobs:
++  hello:
++    runs-on: ubuntu-latest
++    steps:
++      - run: echo "workflow build succeeded"
+diff --git a/app/database/migrations/versions/2a4f1c9b7d10_constrain_system_event_severity.py b/app/database/migrations/versions/2a4f1c9b7d10_constrain_system_event_severity.py
+index db6fe64..870614c 100644
+--- a/app/database/migrations/versions/2a4f1c9b7d10_constrain_system_event_severity.py
++++ b/app/database/migrations/versions/2a4f1c9b7d10_constrain_system_event_severity.py
+@@ -21,7 +21,15 @@ down_revision: str | None = "1087bf9d32ee"
+ branch_labels: str | Sequence[str] | None = None
+ depends_on: str | Sequence[str] | None = None
+ 
+-_CONSTRAINT_NAME = "ck_system_events_severity_allowed_values"
++# The *bare* name. Base.metadata carries the naming convention
++# `ck_%(table_name)s_%(constraint_name)s`, so Alembic renders this as
++# `ck_system_events_severity_allowed_values` - matching what the model
++# declares. Passing the already-prefixed name made the convention apply a
++# second time and PostgreSQL ended up with
++# `ck_system_events_ck_system_events_severity_allowed_values`. SQLite's
++# schema dump never showed it, so only running the migration against a real
++# PostgreSQL server exposed it.
++_CONSTRAINT_NAME = "severity_allowed_values"
+ _CONDITION = "severity IN ('info', 'warning', 'error')"
+ 
+ 
+@@ -34,5 +42,7 @@ def upgrade() -> None:
+ 
+ 
+ def downgrade() -> None:
++    # The bare name here too: the convention is applied on drop as well as
++    # on create, so passing the rendered name would look for a doubled one.
+     with op.batch_alter_table("system_events") as batch_op:
+         batch_op.drop_constraint(_CONSTRAINT_NAME, type_="check")
+diff --git a/app/observability.py b/app/observability.py
+index d02e03b..fa7be41 100644
+--- a/app/observability.py
++++ b/app/observability.py
+@@ -37,6 +37,10 @@ _configured = False
+ # the final event rather than redacted.
+ _INTERNAL_KEYS = ("_record", "_from_structlog")
+ 
++# Fields holding a rendered traceback. Sanitized line by line so the frames
++# survive even when one line has to be suppressed.
++_TRACEBACK_KEYS = ("exception", "stack")
++
+ 
+ # Keys holding live objects that later processors need intact, and which
+ # must therefore not be walked by the binary policy.
+@@ -67,6 +71,42 @@ def enforce_binary_policy(
+     return event_dict
+ 
+ 
++class BinaryPolicyFilter(logging.Filter):
++    """Apply the binary policy to a LogRecord before its message is rendered.
++
++    ``ProcessorFormatter`` builds the event by calling
++    ``LogRecord.getMessage()``, which runs ``str(self.msg)`` and
++    ``self.msg % self.args``. Both happen inside the formatter, i.e. after
++    every structlog processor has had its chance, so bytes passed as the
++    message or as an argument were rendered as ``b'...'`` and reached the
++    sink (R6-01).
++
++    A handler filter is the narrowest hook that still runs earlier:
++    ``Handler.handle()`` applies filters, then calls ``emit()``, which
++    formats. Installing it on this project's handler leaves Python's
++    logging machinery and every other handler untouched.
++
++    Only binary values are rewritten. ``%``-formatting, exception info,
++    stack info and every other attribute are left exactly as they were, so
++    ``logger.warning("count=%d", 3)`` still renders ``count=3``.
++    """
++
++    def filter(self, record: logging.LogRecord) -> bool:
++        if isinstance(record.msg, (bytes, bytearray, memoryview)):
++            record.msg = normalize_binary(record.msg)
++        elif not isinstance(record.msg, str):
++            # A dict or object used as the message may itself contain bytes.
++            record.msg = normalize_binary(record.msg)
++
++        if record.args:
++            # normalize_binary preserves the container type, so a tuple of
++            # positional args stays a tuple and a mapping for %(name)s
++            # formatting stays a mapping.
++            record.args = normalize_binary(record.args)
++
++        return True
++
++
+ def redact_event(
+     _logger: Any, _method: str, event_dict: structlog.types.EventDict
+ ) -> structlog.types.EventDict:
+@@ -81,11 +121,26 @@ def redact_event(
+             continue
+         if is_sensitive_key(key):
+             event_dict[key] = REDACTED
++        elif key in _TRACEBACK_KEYS and isinstance(event_dict[key], str):
++            event_dict[key] = _sanitize_traceback(event_dict[key])
+         else:
+             event_dict[key] = redact_value(event_dict[key])
+     return event_dict
+ 
+ 
++def _sanitize_traceback(text: str) -> str:
++    """Sanitize a rendered traceback one line at a time.
++
++    Treating the traceback as a single blob meant that one unsafe line -
++    typically the exception message, or a source line that happens to
++    contain a credential - suppressed the entire field, discarding the
++    frames that make it worth logging. Per-line handling keeps the
++    structure: only the lines that cannot be made safe are replaced, and
++    the suppression decision is still per-line fail-closed.
++    """
++    return "\n".join(sanitize_text(line) for line in text.split("\n"))
++
++
+ def _scrub_event_message(
+     _logger: Any, _method: str, event_dict: structlog.types.EventDict
+ ) -> structlog.types.EventDict:
+@@ -193,6 +248,9 @@ def configure_logging(
+ 
+     handler = logging.StreamHandler(stream or sys.stdout)
+     handler.setFormatter(formatter)
++    # Runs before the formatter calls getMessage(), which is the only place
++    # binary msg/args can still be caught (R6-01). Scoped to this handler.
++    handler.addFilter(BinaryPolicyFilter())
+ 
+     root = logging.getLogger()
+     for existing in list(root.handlers):
+diff --git a/app/redaction.py b/app/redaction.py
+index ecc295c..61d2b96 100644
+--- a/app/redaction.py
++++ b/app/redaction.py
+@@ -498,14 +498,25 @@ def normalize_binary(value: Any, *, _depth: int = 0) -> Any:
+         return value
+     if isinstance(value, (bytes, bytearray, memoryview)):
+         return _normalize_bytes(value)
++
++    # Containers are rebuilt only when something inside actually changed.
++    # This function runs on every log record, so allocating a fresh tuple
++    # and dict each time would be pure waste - and "unchanged" becomes a
++    # property a caller can assert on.
+     if isinstance(value, Mapping):
+-        return {key: normalize_binary(item, _depth=_depth + 1) for key, item in value.items()}
+-    if isinstance(value, list):
+-        return [normalize_binary(item, _depth=_depth + 1) for item in value]
+-    if isinstance(value, tuple):
+-        return tuple(normalize_binary(item, _depth=_depth + 1) for item in value)
+-    if isinstance(value, (set, frozenset)):
+-        return type(value)(normalize_binary(item, _depth=_depth + 1) for item in value)
++        replaced = {key: normalize_binary(item, _depth=_depth + 1) for key, item in value.items()}
++        if all(replaced[key] is item for key, item in value.items()):
++            return value
++        return replaced
++    if isinstance(value, (list, tuple, set, frozenset)):
++        replaced = [normalize_binary(item, _depth=_depth + 1) for item in value]
++        if len(replaced) == len(value) and all(
++            new_item is old_item for new_item, old_item in zip(replaced, value, strict=True)
++        ):
++            return value
++        if isinstance(value, list):
++            return replaced
++        return type(value)(replaced)
+     return value
+ 
+ 
+diff --git a/scripts/local_postgres.py b/scripts/local_postgres.py
+new file mode 100644
+index 0000000..ee74e31
+--- /dev/null
++++ b/scripts/local_postgres.py
+@@ -0,0 +1,218 @@
++#!/usr/bin/env python
++"""Manage a disposable local PostgreSQL cluster for the integration tests.
++
++The integration suite needs a real PostgreSQL 16 server; SQLite cannot prove
++JSONB, ``timestamptz``, server-side CHECK enforcement or pool recovery. This
++script provisions one that is **disposable by construction**:
++
++* its own data directory, created by ``initdb`` and thrown away by ``destroy``
++* a non-default port, so it cannot collide with a real server
++* a database named ``atlas_test``, used only by the tests
++
++It never touches an existing cluster and never connects to a server it did
++not start. That matters because the suite runs ``alembic downgrade base``,
++which drops tables.
++
++Usage:
++
++    python scripts/local_postgres.py init      # create the cluster
++    python scripts/local_postgres.py start
++    python scripts/local_postgres.py url       # print the test DSN
++    python scripts/local_postgres.py test      # start if needed, run the suite
++    python scripts/local_postgres.py stop
++    python scripts/local_postgres.py destroy   # stop and delete the data dir
++
++Point it at an installation with ``ATLAS_PG_HOME`` (a directory containing
++``bin/initdb``), or let it search the usual locations.
++"""
++
++from __future__ import annotations
++
++import os
++import shutil
++import socket
++import subprocess
++import sys
++import time
++from pathlib import Path
++
++PROJECT_ROOT = Path(__file__).resolve().parents[1]
++
++# Deliberately not 5432: this cluster must never be mistaken for, or collide
++# with, a real server on the default port.
++PORT = int(os.getenv("ATLAS_PG_PORT", "55432"))
++SUPERUSER = "atlas"
++# Local-only, throwaway cluster on loopback. Not a secret to protect: it
++# guards a database whose entire contents are created and dropped by tests.
++PASSWORD = os.getenv("ATLAS_PG_PASSWORD", "atlas_local_test")
++TEST_DATABASE = "atlas_test"
++
++STATE_DIR = Path(os.getenv("ATLAS_PG_STATE", Path.home() / "pgtools" / "atlas-test-cluster"))
++DATA_DIR = STATE_DIR / "data"
++LOG_FILE = STATE_DIR / "server.log"
++PASSWORD_FILE = STATE_DIR / "initdb-password.txt"
++
++SEARCH_PATHS = [
++    Path(os.getenv("ATLAS_PG_HOME", "")) if os.getenv("ATLAS_PG_HOME") else None,
++    Path.home() / "pgtools" / "pgsql",
++    Path("C:/Program Files/PostgreSQL/16"),
++    Path("/usr/lib/postgresql/16"),
++]
++
++
++def find_home() -> Path:
++    for candidate in SEARCH_PATHS:
++        if candidate and (candidate / "bin").is_dir():
++            for name in ("initdb.exe", "initdb"):
++                if (candidate / "bin" / name).exists():
++                    return candidate
++    sys.exit(
++        "No PostgreSQL installation found. Set ATLAS_PG_HOME to a directory "
++        "containing bin/initdb, or install the portable binaries."
++    )
++
++
++HOME = find_home()
++
++
++def tool(name: str) -> str:
++    for suffix in (".exe", ""):
++        candidate = HOME / "bin" / f"{name}{suffix}"
++        if candidate.exists():
++            return str(candidate)
++    sys.exit(f"{name} not found under {HOME / 'bin'}")
++
++
++def dsn(database: str = TEST_DATABASE) -> str:
++    return f"postgresql+psycopg://{SUPERUSER}:{PASSWORD}@127.0.0.1:{PORT}/{database}"
++
++
++def is_listening() -> bool:
++    with socket.socket() as probe:
++        probe.settimeout(1)
++        return probe.connect_ex(("127.0.0.1", PORT)) == 0
++
++
++def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess:
++    print("$", " ".join(argv))
++    return subprocess.run(argv, check=True, text=True, **kwargs)  # noqa: S603
++
++
++def cmd_init() -> None:
++    if (DATA_DIR / "PG_VERSION").exists():
++        print(f"cluster already initialised at {DATA_DIR}")
++        return
++    STATE_DIR.mkdir(parents=True, exist_ok=True)
++    PASSWORD_FILE.write_text(PASSWORD, encoding="utf-8")
++    try:
++        run(
++            [
++                tool("initdb"),
++                "--pgdata", str(DATA_DIR),
++                "--username", SUPERUSER,
++                "--pwfile", str(PASSWORD_FILE),
++                "--encoding", "UTF8",
++                "--locale", "C",
++                "--auth-local", "trust",
++                "--auth-host", "scram-sha-256",
++            ]
++        )
++    finally:
++        PASSWORD_FILE.unlink(missing_ok=True)
++
++    # Loopback only: this cluster must not be reachable from the network.
++    with (DATA_DIR / "postgresql.conf").open("a", encoding="utf-8") as conf:
++        conf.write(
++            "\n# Atlas AI disposable test cluster\n"
++            "listen_addresses = '127.0.0.1'\n"
++            f"port = {PORT}\n"
++            "timezone = 'UTC'\n"
++            "log_timezone = 'UTC'\n"
++            "fsync = off            # a test cluster; durability is not the point\n"
++            "full_page_writes = off\n"
++        )
++    print(f"initialised {DATA_DIR}")
++
++
++def cmd_start() -> None:
++    if is_listening():
++        print(f"already listening on 127.0.0.1:{PORT}")
++        return
++    cmd_init()
++    run([tool("pg_ctl"), "--pgdata", str(DATA_DIR), "--log", str(LOG_FILE), "start", "-w"])
++    for _ in range(30):
++        if is_listening():
++            break
++        time.sleep(1)
++    else:
++        sys.exit(f"server did not start; see {LOG_FILE}")
++
++    existing = subprocess.run(  # noqa: S603
++        [tool("psql"), "--username", SUPERUSER, "--port", str(PORT), "--host", "127.0.0.1",
++         "--dbname", "postgres", "--tuples-only", "--no-align",
++         "--command", f"SELECT 1 FROM pg_database WHERE datname='{TEST_DATABASE}'"],
++        capture_output=True, text=True, env={**os.environ, "PGPASSWORD": PASSWORD},
++    )
++    if existing.stdout.strip() != "1":
++        run(
++            [tool("createdb"), "--username", SUPERUSER, "--port", str(PORT),
++             "--host", "127.0.0.1", TEST_DATABASE],
++            env={**os.environ, "PGPASSWORD": PASSWORD},
++        )
++        print(f"created database {TEST_DATABASE}")
++    print(f"ready: {dsn()}")
++
++
++def cmd_stop() -> None:
++    if not (DATA_DIR / "PG_VERSION").exists():
++        print("no cluster to stop")
++        return
++    subprocess.run(  # noqa: S603
++        [tool("pg_ctl"), "--pgdata", str(DATA_DIR), "stop", "-m", "fast", "-w"],
++        text=True,
++    )
++
++
++def cmd_destroy() -> None:
++    cmd_stop()
++    if STATE_DIR.exists():
++        shutil.rmtree(STATE_DIR, ignore_errors=True)
++        print(f"removed {STATE_DIR}")
++
++
++def cmd_url() -> None:
++    print(dsn())
++
++
++def cmd_test() -> None:
++    cmd_start()
++    environment = {**os.environ, "ATLAS_TEST_DATABASE_URL": dsn()}
++    result = subprocess.run(  # noqa: S603
++        [sys.executable, "-m", "pytest", "-m", "integration", "-rs", *sys.argv[2:]],
++        cwd=PROJECT_ROOT,
++        env=environment,
++    )
++    raise SystemExit(result.returncode)
++
++
++COMMANDS = {
++    "init": cmd_init,
++    "start": cmd_start,
++    "stop": cmd_stop,
++    "destroy": cmd_destroy,
++    "url": cmd_url,
++    "test": cmd_test,
++}
++
++
++def main() -> None:
++    action = sys.argv[1] if len(sys.argv) > 1 else "start"
++    handler = COMMANDS.get(action)
++    if handler is None:
++        sys.exit(f"unknown command {action!r}; one of {', '.join(COMMANDS)}")
++    print(f"postgres home: {HOME}")
++    handler()
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/integration/test_postgres.py b/tests/integration/test_postgres.py
+index 1e0a015..45753e2 100644
+--- a/tests/integration/test_postgres.py
++++ b/tests/integration/test_postgres.py
+@@ -279,3 +279,104 @@ def test_uncommitted_work_is_invisible_to_other_sessions(pg_schema: Engine) -> N
+     finally:
+         writer.close()
+         reader.close()
++
++
++def test_check_constraint_has_the_conventional_name(pg_schema: Engine) -> None:
++    """The name must match the naming convention exactly, once.
++
++    Found by running the migration against a real server: the revision
++    passed an already-prefixed name to create_check_constraint, so the
++    metadata convention applied a second time and PostgreSQL ended up with
++    `ck_system_events_ck_system_events_severity_allowed_values`. SQLite's
++    schema dump does not surface constraint names, which is why six rounds
++    of SQLite-only runs never showed it.
++    """
++    with pg_schema.connect() as connection:
++        names = connection.execute(
++            text(
++                "SELECT conname FROM pg_constraint "
++                "WHERE contype = 'c' AND conrelid = 'system_events'::regclass"
++            )
++        ).scalars().all()
++
++    assert "ck_system_events_severity_allowed_values" in names, names
++    assert not [name for name in names if name.count("ck_system_events") > 1], (
++        f"the naming convention was applied twice: {names}"
++    )
++
++
++def test_server_restart_preserves_committed_rows(pg_schema: Engine) -> None:
++    """A committed row and its JSONB survive a genuine server restart.
++
++    The engine-disposal test proves only that the client reconnects; taking
++    the server down is what proves the data reached disk.
++
++    **Opt-in** via ``ATLAS_PG_ALLOW_RESTART=1``. Restarting a server that
++    other tests in this module share is disruptive, and the runner does not
++    guarantee this test goes last - so it is off by default rather than
++    left to destabilise the suite. The same property is verified
++    standalone; see reports/evidence/postgres-verified/.
++    """
++    import os
++    import shutil
++    import subprocess
++    import time
++    from pathlib import Path
++
++    if os.getenv("ATLAS_PG_ALLOW_RESTART") != "1":
++        pytest.skip("set ATLAS_PG_ALLOW_RESTART=1 to allow restarting the test server")
++
++    data_dir = Path(
++        os.getenv("ATLAS_PG_STATE", Path.home() / "pgtools" / "atlas-test-cluster")
++    ) / "data"
++    pg_ctl = shutil.which("pg_ctl") or str(
++        Path.home() / "pgtools" / "pgsql" / "bin" / "pg_ctl.exe"
++    )
++    if not data_dir.exists() or not Path(pg_ctl).exists():
++        pytest.skip("no locally managed cluster to restart")
++
++    with pg_schema.connect() as connection:
++        connection.execute(
++            text(
++                "INSERT INTO system_events "
++                "(occurred_at, component, event_type, severity, message, "
++                " details, created_at, updated_at) "
++                "VALUES (now(), 'infra', 'restart', 'info', 'survives', "
++                " '{\"verified\": true}'::jsonb, now(), now())"
++            )
++        )
++        connection.commit()
++
++    pg_schema.dispose()
++    subprocess.run(  # noqa: S603
++        # -l keeps the restarted server logging to the same file; without it
++        # the new postmaster inherits DEVNULL and its log is discarded.
++        [pg_ctl, "-D", str(data_dir), "-l", str(data_dir.parent / "server.log"),
++         "restart", "-m", "fast", "-w"],
++        check=True,
++        timeout=180,
++        # Not capture_output: pg_ctl starts the server as a child that
++        # inherits the pipe and never closes it, so a captured run never
++        # returns on Windows.
++        stdout=subprocess.DEVNULL,
++        stderr=subprocess.DEVNULL,
++    )
++    for _ in range(30):
++        try:
++            with pg_schema.connect() as connection:
++                connection.execute(text("SELECT 1"))
++            break
++        except Exception:  # noqa: BLE001 - waiting for the server to come back
++            time.sleep(1)
++    else:
++        pytest.fail("the server did not come back after restart")
++
++    with pg_schema.connect() as connection:
++        row = connection.execute(
++            text(
++                "SELECT message, details->>'verified' FROM system_events "
++                "WHERE event_type = 'restart'"
++            )
++        ).one()
++    assert row[0] == "survives"
++    assert row[1] == "true", "the JSONB value must survive too"
+diff --git a/tests/unit/test_stdlib_record_policy.py b/tests/unit/test_stdlib_record_policy.py
+new file mode 100644
+index 0000000..eeddde4
+--- /dev/null
++++ b/tests/unit/test_stdlib_record_policy.py
+@@ -0,0 +1,220 @@
++"""R6-01: the binary policy must reach LogRecord.msg and .args.
++
++``ProcessorFormatter`` builds its event by calling ``LogRecord.getMessage()``,
++which runs ``str(self.msg)`` and ``self.msg % self.args``. Both happen inside
++the formatter — after every structlog processor — so bytes passed as a stdlib
++message or as a ``%s`` argument were rendered as ``b'...'`` and reached the
++sink. A handler filter is the narrowest hook that still runs first, and these
++tests pin both the behaviour and the narrowness: ordinary formatting,
++exception info and structured fields must be untouched.
++
++Assertions are made on the final emitted JSON line.
++"""
++
++from __future__ import annotations
++
++import io
++import json
++import logging
++
++import pytest
++
++from app.config import Settings
++from app.observability import BinaryPolicyFilter, configure_logging, get_logger
++
++SECRET = "QA_ROUND6_SYNTHETIC_CREDENTIAL"
++
++
++def configured() -> io.StringIO:
++    sink = io.StringIO()
++    configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=sink)
++    return sink
++
++
++def last_line(sink: io.StringIO) -> dict:
++    lines = [line for line in sink.getvalue().splitlines() if line.strip()]
++    assert lines, "an unemitted record is not a pass"
++    payload = json.loads(lines[-1])
++    assert isinstance(payload, dict)
++    return payload
++
++
++# --- the two failing cases ------------------------------------------------
++
++
++def test_binary_as_the_stdlib_message_is_described() -> None:
++    sink = configured()
++    logging.getLogger("qa.r601").warning(SECRET.encode())
++
++    assert SECRET not in sink.getvalue()
++    assert last_line(sink)["event"] == f"<bytes len={len(SECRET)}>"
++
++
++def test_binary_as_a_stdlib_argument_is_described() -> None:
++    sink = configured()
++    logging.getLogger("qa.r601").warning("payload=%s", SECRET.encode())
++
++    assert SECRET not in sink.getvalue()
++    assert last_line(sink)["event"] == f"payload=<bytes len={len(SECRET)}>"
++
++
++@pytest.mark.parametrize(
++    "payload",
++    [
++        b"raw",
++        bytearray(b"raw"),
++        memoryview(b"raw"),
++        SECRET.encode("utf-16-le"),
++        b"\x80\x81",
++    ],
++)
++def test_every_binary_type_is_handled_in_msg_and_args(payload: object) -> None:
++    sink = configured()
++    logger = logging.getLogger("qa.r601")
++    logger.warning(payload)
++    logger.warning("value=%s", payload)
++    logger.warning("nested=%s", {"body": payload})
++
++    output = sink.getvalue()
++    assert SECRET not in output
++    assert "b'" not in output, output
++    assert "bytearray(" not in output
++    for line in output.splitlines():
++        json.loads(line)
++
++
++# --- narrowness: ordinary logging must be unaffected ----------------------
++
++
++@pytest.mark.parametrize(
++    ("template", "args", "expected"),
++    [
++        ("count=%d", (3,), "count=3"),
++        ("ratio=%.2f", (1.5,), "ratio=1.50"),
++        ("symbol=%s", ("BTC/USDT",), "symbol=BTC/USDT"),
++        ("%s/%s", ("a", "b"), "a/b"),
++        ("mapping %(a)s-%(b)s", {"a": "x", "b": "y"}, "mapping x-y"),
++        ("no arguments", (), "no arguments"),
++        # No args means logging does not apply %-formatting at all, so
++        # the template is emitted verbatim - %% included.
++        ("literal %% sign", (), "literal %% sign"),
++    ],
++)
++def test_percent_formatting_still_works(
++    template: str, args: object, expected: str
++) -> None:
++    sink = configured()
++    logging.getLogger("qa.r601").warning(template, *(args if isinstance(args, tuple) else (args,)))
++
++    assert last_line(sink)["event"] == expected
++
++
++def test_non_binary_args_are_not_rewritten() -> None:
++    """The filter must return the very same objects when nothing is binary."""
++    record = logging.LogRecord(
++        name="qa", level=logging.WARNING, pathname=__file__, lineno=1,
++        msg="value=%s", args=("plain",), exc_info=None,
++    )
++    original_msg, original_args = record.msg, record.args
++
++    assert BinaryPolicyFilter().filter(record) is True
++    assert record.msg is original_msg
++    assert record.args is original_args
++
++
++def test_filter_is_installed_on_the_handler_not_globally() -> None:
++    """Scoped: Python's logging machinery is not modified for anyone else."""
++    configured()
++    root = logging.getLogger()
++    assert len(root.handlers) == 1
++    handler = root.handlers[0]
++    assert any(isinstance(f, BinaryPolicyFilter) for f in handler.filters), handler.filters
++    # The root logger itself carries no filter of ours.
++    assert not any(isinstance(f, BinaryPolicyFilter) for f in root.filters)
++
++
++# --- exception information must survive -----------------------------------
++
++
++def test_stdlib_exception_info_survives_the_filter() -> None:
++    sink = configured()
++    try:
++        raise ValueError("ordinary failure")
++    except ValueError:
++        logging.getLogger("qa.r601").exception("operation_failed")
++
++    payload = last_line(sink)
++    assert payload["event"] == "operation_failed"
++    assert "Traceback" in str(payload["exception"])
++    assert "ValueError: ordinary failure" in str(payload["exception"])
++
++
++def test_traceback_keeps_its_frames_when_a_line_is_suppressed() -> None:
++    """Per-line sanitization: one unsafe line must not discard the frames.
++
++    Suppressing the whole field threw away the traceback structure, which is
++    the only reason to log it at all.
++    """
++    sink = configured()
++    try:
++        raise RuntimeError(f"password={SECRET}")
++    except RuntimeError:
++        get_logger("qa.r601").exception("operation_failed")
++
++    rendered = str(last_line(sink)["exception"])
++    assert SECRET not in sink.getvalue()
++    assert "Traceback" in rendered
++    assert "RuntimeError" in rendered
++
++
++def test_stdlib_traceback_keeps_frames_too() -> None:
++    sink = configured()
++    try:
++        raise RuntimeError(f"password={SECRET}")
++    except RuntimeError:
++        logging.getLogger("qa.r601").exception("operation_failed")
++
++    rendered = str(last_line(sink)["exception"])
++    assert SECRET not in sink.getvalue()
++    assert "Traceback" in rendered
++    assert "RuntimeError" in rendered
++
++
++def test_binary_in_msg_and_exception_together() -> None:
++    sink = configured()
++    try:
++        raise ValueError("ordinary failure")
++    except ValueError:
++        logging.getLogger("qa.r601").exception(SECRET.encode())
++
++    payload = last_line(sink)
++    assert SECRET not in sink.getvalue()
++    assert payload["event"] == f"<bytes len={len(SECRET)}>"
++    assert "Traceback" in str(payload["exception"])
++
++
++# --- structured fields and request context are unaffected -----------------
++
++
++def test_structured_fields_and_context_still_arrive() -> None:
++    import structlog
++
++    sink = configured()
++    structlog.contextvars.clear_contextvars()
++    structlog.contextvars.bind_contextvars(request_id="trace-me")
++    try:
++        get_logger("qa.r601").info("request_completed", status_code=200, duration_ms=1.5)
++    finally:
++        structlog.contextvars.clear_contextvars()
++
++    payload = last_line(sink)
++    assert payload["request_id"] == "trace-me"
++    assert payload["status_code"] == 200
++    assert payload["duration_ms"] == 1.5
++
++
++def test_stdlib_extra_fields_still_arrive() -> None:
++    sink = configured()
++    logging.getLogger("qa.r601").warning("diagnostic", extra={"status_code": 503})
++
++    assert last_line(sink)["status_code"] == 503

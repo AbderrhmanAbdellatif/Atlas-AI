@@ -1,0 +1,3 @@
+NAME               IMAGE                COMMAND                  SERVICE    CREATED         STATUS                                     PORTS
+aibot-api-1        aibot-api            "python -m app.main"     api        7 seconds ago   Up Less than a second (health: starting)   127.0.0.1:8000->8000/tcp
+aibot-postgres-1   postgres:16-alpine   "docker-entrypoint.s…"   postgres   7 seconds ago   Up 6 seconds (healthy)                     127.0.0.1:5432->5432/tcp
