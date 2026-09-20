@@ -123,6 +123,40 @@ def quantize_quote(value: Decimal) -> Decimal:
         return value.quantize(QUOTE_QUANTUM, rounding=ROUND_HALF_UP)
 
 
+def canonical_decimal_text(value: Decimal) -> str:
+    """One canonical spelling for a Decimal that takes part in an identity.
+
+    ``str(Decimal)`` is not it. Its exponent marker follows the context's
+    ``capitals`` flag, so the same ``Decimal("1E+3")`` renders as ``1E+3``
+    for one caller and ``1e+3`` for another, and a SHA-256 over that text
+    gave one configuration two different ``config_hash`` values (P3R-03).
+
+    The canonical form is plain fixed-point text of the normalised value,
+    produced inside the declared context:
+
+    * ``normalize()`` removes the exponent's freedom, so ``1E+3``,
+      ``1000`` and ``1000.00`` are one string - they are one number;
+    * ``format(..., "f")`` never emits an exponent, so no ``E``/``e`` and no
+      ``capitals`` dependency remains;
+    * zero is written ``0``, so ``0``, ``-0``, ``0.000`` and ``0E-12`` agree;
+    * genuinely different values still differ - ``10`` and ``10.5`` are
+      ``"10"`` and ``"10.5"``.
+
+    Non-finite input is rejected rather than spelled: ``NaN`` and infinities
+    are not configuration values, and hashing their names would hide that.
+    The argument is not mutated (``Decimal`` is immutable, and ``normalize``
+    returns a new object).
+    """
+    if not isinstance(value, Decimal):  # pragma: no cover - defensive
+        raise TypeError(f"expected Decimal, got {type(value).__name__}")
+    with deterministic():
+        if not value.is_finite():
+            raise ValueError(f"non-finite value {value} cannot take part in an identity")
+        if value.is_zero():
+            return "0"
+        return format(value.normalize(), "f")
+
+
 @dataclass(frozen=True, slots=True)
 class BacktestConfig:
     """Everything about the simulation that is not the data or the strategy."""
@@ -187,20 +221,24 @@ class BacktestConfig:
     # --- identity --------------------------------------------------------
 
     def canonical(self) -> dict[str, Any]:
-        """JSON-ready form, with decimals as exact text.
+        """JSON-ready form, with decimals in canonical text.
 
         Exact text rather than float: ``float(Decimal("0.1"))`` is not 0.1,
         and a config stored that way cannot be replayed to the same result.
+        Canonical rather than ``str()``: see :func:`canonical_decimal_text`
+        for why the obvious spelling is context-dependent.
         """
         return {
-            "initial_capital": str(self.initial_capital),
-            "fee_bps": str(self.fee_bps),
-            "slippage_bps": str(self.slippage_bps),
-            "min_order_quote": str(self.min_order_quote),
+            "initial_capital": canonical_decimal_text(self.initial_capital),
+            "fee_bps": canonical_decimal_text(self.fee_bps),
+            "slippage_bps": canonical_decimal_text(self.slippage_bps),
+            "min_order_quote": canonical_decimal_text(self.min_order_quote),
             "sizing": self.sizing.value,
-            "position_fraction": str(self.position_fraction),
+            "position_fraction": canonical_decimal_text(self.position_fraction),
             "fixed_quote_amount": (
-                None if self.fixed_quote_amount is None else str(self.fixed_quote_amount)
+                None
+                if self.fixed_quote_amount is None
+                else canonical_decimal_text(self.fixed_quote_amount)
             ),
             "quantity_precision": self.quantity_precision,
             "slippage_model": self.slippage_model.value,
@@ -232,5 +270,16 @@ def config_hash(config: BacktestConfig, strategy_identity: dict[str, Any]) -> st
     on dictionary insertion order or on how the JSON was formatted.
     """
     payload = {"config": config.canonical(), "strategy": strategy_identity}
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    # ``default=str`` would reintroduce the capitals dependency for any
+    # Decimal a strategy puts in its parameters, so Decimals are spelled
+    # canonically here too. Everything else still falls back to str().
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), default=_json_default
+    )
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _json_default(value: Any) -> str:
+    if isinstance(value, Decimal):
+        return canonical_decimal_text(value)
+    return str(value)

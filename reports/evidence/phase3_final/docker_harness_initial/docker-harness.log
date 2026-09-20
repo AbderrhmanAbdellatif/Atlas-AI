@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase3_final\run_docker_acceptance.py", line 98, in <module>
+    run('docker-remediation-evidence',compose+['cp','api:/tmp/qa/container-remediation.xml',str(OUT/'container-remediation.xml')])
+  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase3_final\run_docker_acceptance.py", line 42, in run
+    raise RuntimeError(name+' failed; inspect log')
+RuntimeError: docker-remediation-evidence failed; inspect log

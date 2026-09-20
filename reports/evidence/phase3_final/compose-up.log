@@ -1,0 +1,99 @@
+ Image atlas-qa-p2-05e6306d-api Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 589B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.87kB done
+#2 DONE 0.0s
+
+#3 [auth] library/python:pull token for registry-1.docker.io
+#3 DONE 0.0s
+
+#4 [internal] load metadata for docker.io/library/python:3.12-slim
+#4 DONE 1.0s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 161B done
+#5 DONE 0.0s
+
+#6 [ 1/12] FROM docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9
+#6 resolve docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 7.00kB 0.0s done
+#7 DONE 0.0s
+
+#8 [ 5/12] RUN pip install --no-cache-dir -r requirements.lock.txt
+#8 CACHED
+
+#9 [ 8/12] RUN pip install --no-cache-dir --no-deps .     && pip check
+#9 CACHED
+
+#10 [10/12] COPY alembic.ini ./
+#10 CACHED
+
+#11 [ 7/12] COPY app ./app
+#11 CACHED
+
+#12 [11/12] COPY scripts ./scripts
+#12 CACHED
+
+#13 [ 6/12] COPY pyproject.toml ./
+#13 CACHED
+
+#14 [ 3/12] RUN apt-get update     && apt-get install -y --no-install-recommends curl     && rm -rf /var/lib/apt/lists/*
+#14 CACHED
+
+#15 [ 2/12] WORKDIR /app
+#15 CACHED
+
+#16 [ 9/12] RUN useradd --create-home --uid 10001 atlas
+#16 CACHED
+
+#17 [ 4/12] COPY requirements.lock.txt ./
+#17 CACHED
+
+#18 [12/12] RUN chown -R atlas:atlas /app
+#18 CACHED
+
+#19 exporting to image
+#19 exporting layers done
+#19 exporting manifest sha256:bb260cb1234a169048f3031a8c4123bacb33996b22a732397155757c724b2221 0.0s done
+#19 exporting config sha256:bd4acc9fa659f778dc4404100a1365db6836237d43234c0a57488c4caa058217 0.0s done
+#19 exporting attestation manifest sha256:e8f2bb62c0b6f326220851a47cefe7acaba6dfbb3ad4f398ee1f51880c3bde41 0.0s done
+#19 exporting manifest list sha256:62c4dab8c1536a9c9332c30569797149c5c4af58b62513f81d84699ea6ff22dd 0.0s done
+#19 naming to docker.io/library/atlas-qa-p2-05e6306d-api:latest done
+#19 unpacking to docker.io/library/atlas-qa-p2-05e6306d-api:latest 0.0s done
+#19 DONE 0.2s
+
+#20 resolving provenance for metadata file
+#20 DONE 0.0s
+ Image atlas-qa-p2-05e6306d-api Built 
+ Network atlas-qa-p2-05e6306d_default Creating 
+ Volume atlas-qa-p2-05e6306d_atlas_data Creating 
+ Volume atlas-qa-p2-05e6306d_postgres_data Creating 
+ Volume atlas-qa-p2-05e6306d_postgres_data Creating 
+ Network atlas-qa-p2-05e6306d_default Creating 
+ Volume atlas-qa-p2-05e6306d_atlas_data Creating 
+ Volume atlas-qa-p2-05e6306d_postgres_data Created 
+ Volume atlas-qa-p2-05e6306d_postgres_data Created 
+ Volume atlas-qa-p2-05e6306d_atlas_data Created 
+ Volume atlas-qa-p2-05e6306d_atlas_data Created 
+ Network atlas-qa-p2-05e6306d_default Created 
+ Network atlas-qa-p2-05e6306d_default Created 
+ Container atlas-qa-p2-05e6306d-postgres-1 Creating 
+ Container atlas-qa-p2-05e6306d-postgres-1 Created 
+ Container atlas-qa-p2-05e6306d-api-1 Creating 
+ Container atlas-qa-p2-05e6306d-api-1 Created 
+ Container atlas-qa-p2-05e6306d-postgres-1 Starting 
+ Container atlas-qa-p2-05e6306d-postgres-1 Started 
+ Container atlas-qa-p2-05e6306d-postgres-1 Waiting 
+ Container atlas-qa-p2-05e6306d-postgres-1 Healthy 
+ Container atlas-qa-p2-05e6306d-api-1 Starting 
+ Container atlas-qa-p2-05e6306d-api-1 Started 
+ Container atlas-qa-p2-05e6306d-api-1 Waiting 
+ Container atlas-qa-p2-05e6306d-postgres-1 Waiting 
+ Container atlas-qa-p2-05e6306d-postgres-1 Healthy 
+ Container atlas-qa-p2-05e6306d-api-1 Healthy 

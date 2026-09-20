@@ -24,19 +24,19 @@ import hashlib
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from decimal import Decimal, localcontext
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.backtest.bars import Bar
+from app.backtest.config import deterministic
 from app.collectors.timeframes import (
     expected_open_times,
     is_aligned,
     timeframe_delta,
     to_milliseconds,
 )
-from app.database.base import DECIMAL_PRECISION
 from app.database.models import (
     DataQualityIssue,
     DataQualitySeverity,
@@ -137,8 +137,13 @@ def _canonical_decimal(value: Decimal) -> str:
     Float is never involved: it cannot hold 0.1, so a float rendering would
     make a dataset's identity platform-dependent.
     """
-    with localcontext() as context:
-        context.prec = DECIMAL_PRECISION + _FINGERPRINT_SCALE
+    # The declared context, not a partial copy of the caller's. Raising
+    # ``prec`` through ``localcontext()`` still inherits Emin, Emax, traps
+    # and flags, so a caller running under ``Emax=9`` made ``quantize``
+    # raise InvalidOperation on a perfectly valid stored price of 1e10 -
+    # valid data became unloadable because of a Python setting nobody
+    # recorded (P3R-02).
+    with deterministic():
         return format(value.quantize(_FINGERPRINT_QUANTUM), f".{_FINGERPRINT_SCALE}f")
 
 
@@ -339,6 +344,40 @@ def _warning_issue_kinds(
     return sorted({str(kind) for kind in rows})
 
 
+def exceeds_missing_tolerance(missing: int, expected: int, tolerance: Decimal) -> bool:
+    """Is ``missing / expected`` greater than ``tolerance``? Exactly.
+
+    Computed in **integer** arithmetic, with no division at all. The obvious
+    form - ``Decimal(missing) / Decimal(expected) > tolerance`` - divides in
+    whatever context the caller set, so one missing interval in three came
+    out as ``0.333333`` under ``prec=6`` and slipped past a tolerance of
+    ``0.3333333``: the same data and the same policy accepted under one
+    ambient precision and refused under another (P3R-01).
+
+    ``Decimal.as_integer_ratio()`` gives the tolerance's exact numerator and
+    denominator, so the comparison becomes ``missing * den > num * expected``
+    between Python ints - unbounded, exact, and unaffected by any decimal
+    context. A tolerance of 0 (the default) short-circuits: any gap at all
+    exceeds it.
+    """
+    if expected <= 0:  # pragma: no cover - callers pass a non-empty range
+        return False
+    if not tolerance.is_finite():
+        raise ValueError(f"max_missing_fraction {tolerance} is not a finite ratio")
+    numerator, denominator = tolerance.as_integer_ratio()
+    return missing * denominator > numerator * expected
+
+
+def _format_fraction(missing: int, expected: int) -> str:
+    """The missing fraction, for the error message only.
+
+    Deliberately separate from the verdict above: this rounds for a human,
+    and a number that rounds must never be the thing a policy compares.
+    """
+    with deterministic():
+        return f"{Decimal(missing) / Decimal(expected):.6f}"
+
+
 def require_simulation_window(
     bars: int, *, warmup_bars: int, policy: DataQualityPolicy | None = None
 ) -> None:
@@ -461,15 +500,16 @@ def load_dataset(
         )
     expected = expected_open_times(first, last, timeframe)
     missing = [moment for moment in expected if moment not in seen]
-    if missing:
-        fraction = Decimal(len(missing)) / Decimal(len(expected))
-        if fraction > policy.max_missing_fraction:
-            raise InvalidDatasetError(
-                "missing_intervals",
-                f"{len(missing)} of {len(expected)} intervals are missing "
-                f"({fraction:.6f} > {policy.max_missing_fraction}); "
-                f"first gap at {missing[0].isoformat()}. Gaps are never filled.",
-            )
+    if missing and exceeds_missing_tolerance(
+        len(missing), len(expected), policy.max_missing_fraction
+    ):
+        raise InvalidDatasetError(
+            "missing_intervals",
+            f"{len(missing)} of {len(expected)} intervals are missing "
+            f"({_format_fraction(len(missing), len(expected))} > "
+            f"{policy.max_missing_fraction}); "
+            f"first gap at {missing[0].isoformat()}. Gaps are never filled.",
+        )
 
     # --- recorded defects --------------------------------------------
     #

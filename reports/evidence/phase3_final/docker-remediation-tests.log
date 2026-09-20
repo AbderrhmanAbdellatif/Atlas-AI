@@ -1,0 +1,275 @@
+.........................FFFF........................................... [ 91%]
+.....FF                                                                  [100%]
+=================================== FAILURES ===================================
+______ test_fingerprint_and_service_independent_of_ambient_exponent_limit ______
+
+    def test_fingerprint_and_service_independent_of_ambient_exponent_limit():
+        bars=[bar(i,'10000000000.000000000000000001') for i in range(5)]
+        with Session() as session:
+            reference=experiment(session,NoTrade(),dataset=dataset(bars),persist=False)
+            with localcontext() as ctx:
+                ctx.prec=6;ctx.Emax=9;ctx.Emin=-9
+                before=state(ctx)
+>               actual=experiment(session,NoTrade(),dataset=dataset(bars),persist=False)
+                                                            ^^^^^^^^^^^^^
+
+/tmp/qa/test_remediation_acceptance.py:63: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/qa/test_phase3_review.py:39: in dataset
+    def dataset(bars):return Dataset(EX,SYMBOL,'1h',tuple(bars))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:11: in __init__
+    ???
+app/backtest/dataset.py:210: in __post_init__
+    fingerprint=fingerprint_bars(
+app/backtest/dataset.py:167: in fingerprint_bars
+    digest.update(_canonical_row(exchange, symbol, timeframe, bar).encode("utf-8"))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app/backtest/dataset.py:153: in _canonical_row
+    _canonical_decimal(bar.open),
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+value = Decimal('10000000000.000000000000000001')
+
+    def _canonical_decimal(value: Decimal) -> str:
+        """One price as fixed-point text at the stored scale.
+    
+        ``str(Decimal)`` was the obvious choice and the wrong one:
+        ``Decimal("100")`` and the same number read back from
+        ``NUMERIC(38, 18)`` - ``Decimal("100.000000000000000000")`` - are equal
+        but spell differently, so an in-memory dataset and the identical stored
+        one produced two fingerprints. Quantising first makes the identity
+        depend on the value, not on the round trip, which also means SQLite and
+        PostgreSQL agree on it.
+    
+        Float is never involved: it cannot hold 0.1, so a float rendering would
+        make a dataset's identity platform-dependent.
+        """
+        with localcontext() as context:
+            context.prec = DECIMAL_PRECISION + _FINGERPRINT_SCALE
+>           return format(value.quantize(_FINGERPRINT_QUANTUM), f".{_FINGERPRINT_SCALE}f")
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           decimal.InvalidOperation: [<class 'decimal.InvalidOperation'>]
+
+app/backtest/dataset.py:142: InvalidOperation
+----------------------------- Captured stdout call -----------------------------
+2026-09-20 12:24:19 [info     ] experiment_completed           bars=5 component=backtest event_type=experiment_completed experiment_id=f9abd2f1-7dd1-4033-a3e8-dd3d8172be05 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+___________ test_configuration_hash_independent_of_decimal_capitals ____________
+
+    def test_configuration_hash_independent_of_decimal_capitals():
+        data=dataset([bar(i) for i in range(5)])
+        cfg=config(initial_capital=D('1E+3'),min_order_quote=D('1E-8'))
+        with Session() as session:
+            with localcontext() as ctx:
+                ctx.capitals=1
+                reference=experiment(session,NoTrade(),dataset=data,config=cfg,persist=False)
+            with localcontext() as ctx:
+                ctx.capitals=0
+                actual=experiment(session,NoTrade(),dataset=data,config=cfg,persist=False)
+>           assert semantic(actual)==semantic(reference), (actual.config_hash,reference.config_hash)
+E           AssertionError: ('c66baf884ded65ce00346ba97fc8e1162a495fa74aad8870d85d2b1ab0557880', 'ef248aeb7b61237d86579ddb664184181f2068c91b9f22f8aea09eb1a3fb2de3')
+E           assert (<ExperimentS...2b1ab0557880') == (<ExperimentS...9eb1a3fb2de3')
+E             
+E             At index 4 diff: 'c66baf884ded65ce00346ba97fc8e1162a495fa74aad8870d85d2b1ab0557880' != 'ef248aeb7b61237d86579ddb664184181f2068c91b9f22f8aea09eb1a3fb2de3'
+E             Use -v to get more diff
+
+/tmp/qa/test_remediation_acceptance.py:77: AssertionError
+----------------------------- Captured stdout call -----------------------------
+2026-09-20 12:24:19 [info     ] experiment_completed           bars=5 component=backtest event_type=experiment_completed experiment_id=f4d7cd3e-3cd5-4b4e-9a94-88d464c28503 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 12:24:19 [info     ] experiment_completed           bars=5 component=backtest event_type=experiment_completed experiment_id=83e1604b-f641-4ee1-95f7-fae3f0dde2a0 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+______ test_gap_quality_verdict_is_independent_of_ambient_context[sqlite] ______
+
+db = Engine(sqlite://)
+
+    def test_gap_quality_verdict_is_independent_of_ambient_context(db):
+        seed(db,[bar(0),bar(2)])
+        results=[]
+        with Session(db) as session:
+            for precision in [6,9,28,60]:
+                with localcontext() as ctx:
+                    ctx.prec=precision
+                    out=experiment(session,NoTrade(),end=START+timedelta(hours=2),policy=DataQualityPolicy(max_missing_fraction=D('0.3333333')),persist=False)
+                    results.append((precision,out.status.value,out.invalid_reason))
+>       assert all(status=='invalid' and reason=='missing_intervals' for _,status,reason in results),results
+E       AssertionError: [(6, 'completed', None), (9, 'invalid', 'missing_intervals'), (28, 'invalid', 'missing_intervals'), (60, 'invalid', 'missing_intervals')]
+E       assert False
+E        +  where False = all(<generator object test_gap_quality_verdict_is_independent_of_ambient_context.<locals>.<genexpr> at 0x77e462471000>)
+
+/tmp/qa/test_remediation_acceptance.py:88: AssertionError
+----------------------------- Captured stdout call -----------------------------
+2026-09-20 12:24:19 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=185d3e35-4137-4b5b-9c56-cf0f9a52fa27 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 12:24:19 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=c4553600-5928-40b1-94ea-b13c2eb9cc55 reason=missing_intervals symbol=BTC/USDT timeframe=1h
+2026-09-20 12:24:19 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=a37e8475-73e2-4faa-a394-36d48f958a6e reason=missing_intervals symbol=BTC/USDT timeframe=1h
+2026-09-20 12:24:19 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=cac12c96-f8b1-4322-9dc9-4e8a7534a680 reason=missing_intervals symbol=BTC/USDT timeframe=1h
+_____ test_gap_quality_verdict_is_independent_of_ambient_context[postgres] _____
+
+db = Engine(postgresql+psycopg://atlas:***@postgres:5432/atlas_qa_edges)
+
+    def test_gap_quality_verdict_is_independent_of_ambient_context(db):
+        seed(db,[bar(0),bar(2)])
+        results=[]
+        with Session(db) as session:
+            for precision in [6,9,28,60]:
+                with localcontext() as ctx:
+                    ctx.prec=precision
+                    out=experiment(session,NoTrade(),end=START+timedelta(hours=2),policy=DataQualityPolicy(max_missing_fraction=D('0.3333333')),persist=False)
+                    results.append((precision,out.status.value,out.invalid_reason))
+>       assert all(status=='invalid' and reason=='missing_intervals' for _,status,reason in results),results
+E       AssertionError: [(6, 'completed', None), (9, 'invalid', 'missing_intervals'), (28, 'invalid', 'missing_intervals'), (60, 'invalid', 'missing_intervals')]
+E       assert False
+E        +  where False = all(<generator object test_gap_quality_verdict_is_independent_of_ambient_context.<locals>.<genexpr> at 0x77e4603def80>)
+
+/tmp/qa/test_remediation_acceptance.py:88: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+----------------------------- Captured stdout call -----------------------------
+2026-09-20 12:24:20 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=ee3f630a-cf0b-4646-b0d5-ab25b99e5cc1 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 12:24:20 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=89b09414-1efb-4c8c-a1c8-7daa824055f9 reason=missing_intervals symbol=BTC/USDT timeframe=1h
+2026-09-20 12:24:20 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=e0bb0214-5c32-4e2a-b931-c753345ce8a4 reason=missing_intervals symbol=BTC/USDT timeframe=1h
+2026-09-20 12:24:20 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=6f94d4de-7787-4015-a42d-8a83c92e4207 reason=missing_intervals symbol=BTC/USDT timeframe=1h
+_ test_valid_stored_prices_remain_loadable_under_another_decimal_context[sqlite] _
+
+db = Engine(sqlite://)
+
+    def test_valid_stored_prices_remain_loadable_under_another_decimal_context(db):
+        seed(db,[bar(i,'10000000000.000000000000000001') for i in range(5)])
+        with Session(db) as session:
+            reference=experiment(session,NoTrade());session.commit()
+            assert reference.completed
+            with localcontext() as context:
+                context.prec=6;context.Emin=-9;context.Emax=9
+>               actual=experiment(session,NoTrade())
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/tmp/qa/test_decimal_stored_path.py:14: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/qa/test_phase3_review.py:77: in experiment
+    return run_experiment(session,strategy or Scripted({0:Signal.ENTER,2:Signal.EXIT}),**params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app/backtest/service.py:184: in run_experiment
+    dataset = load_dataset(
+app/backtest/dataset.py:538: in load_dataset
+    return Dataset(
+<string>:11: in __init__
+    ???
+app/backtest/dataset.py:210: in __post_init__
+    fingerprint=fingerprint_bars(
+app/backtest/dataset.py:167: in fingerprint_bars
+    digest.update(_canonical_row(exchange, symbol, timeframe, bar).encode("utf-8"))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app/backtest/dataset.py:153: in _canonical_row
+    _canonical_decimal(bar.open),
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+value = Decimal('10000000000.000000000000000001')
+
+    def _canonical_decimal(value: Decimal) -> str:
+        """One price as fixed-point text at the stored scale.
+    
+        ``str(Decimal)`` was the obvious choice and the wrong one:
+        ``Decimal("100")`` and the same number read back from
+        ``NUMERIC(38, 18)`` - ``Decimal("100.000000000000000000")`` - are equal
+        but spell differently, so an in-memory dataset and the identical stored
+        one produced two fingerprints. Quantising first makes the identity
+        depend on the value, not on the round trip, which also means SQLite and
+        PostgreSQL agree on it.
+    
+        Float is never involved: it cannot hold 0.1, so a float rendering would
+        make a dataset's identity platform-dependent.
+        """
+        with localcontext() as context:
+            context.prec = DECIMAL_PRECISION + _FINGERPRINT_SCALE
+>           return format(value.quantize(_FINGERPRINT_QUANTUM), f".{_FINGERPRINT_SCALE}f")
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           decimal.InvalidOperation: [<class 'decimal.InvalidOperation'>]
+
+app/backtest/dataset.py:142: InvalidOperation
+----------------------------- Captured stdout call -----------------------------
+2026-09-20 12:24:49 [info     ] experiment_completed           bars=5 component=backtest event_type=experiment_completed experiment_id=a9d91b06-f4d5-4e75-b76d-d4206dbff15d strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 12:24:49 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=a9d91b06-f4d5-4e75-b76d-d4206dbff15d orders=0 status=completed strategy=no_trade trades=0
+_ test_valid_stored_prices_remain_loadable_under_another_decimal_context[postgres] _
+
+db = Engine(postgresql+psycopg://atlas:***@postgres:5432/atlas_qa_edges)
+
+    def test_valid_stored_prices_remain_loadable_under_another_decimal_context(db):
+        seed(db,[bar(i,'10000000000.000000000000000001') for i in range(5)])
+        with Session(db) as session:
+            reference=experiment(session,NoTrade());session.commit()
+            assert reference.completed
+            with localcontext() as context:
+                context.prec=6;context.Emin=-9;context.Emax=9
+>               actual=experiment(session,NoTrade())
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/tmp/qa/test_decimal_stored_path.py:14: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/qa/test_phase3_review.py:77: in experiment
+    return run_experiment(session,strategy or Scripted({0:Signal.ENTER,2:Signal.EXIT}),**params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app/backtest/service.py:184: in run_experiment
+    dataset = load_dataset(
+app/backtest/dataset.py:538: in load_dataset
+    return Dataset(
+<string>:11: in __init__
+    ???
+app/backtest/dataset.py:210: in __post_init__
+    fingerprint=fingerprint_bars(
+app/backtest/dataset.py:167: in fingerprint_bars
+    digest.update(_canonical_row(exchange, symbol, timeframe, bar).encode("utf-8"))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app/backtest/dataset.py:153: in _canonical_row
+    _canonical_decimal(bar.open),
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+value = Decimal('10000000000.000000000000000001')
+
+    def _canonical_decimal(value: Decimal) -> str:
+        """One price as fixed-point text at the stored scale.
+    
+        ``str(Decimal)`` was the obvious choice and the wrong one:
+        ``Decimal("100")`` and the same number read back from
+        ``NUMERIC(38, 18)`` - ``Decimal("100.000000000000000000")`` - are equal
+        but spell differently, so an in-memory dataset and the identical stored
+        one produced two fingerprints. Quantising first makes the identity
+        depend on the value, not on the round trip, which also means SQLite and
+        PostgreSQL agree on it.
+    
+        Float is never involved: it cannot hold 0.1, so a float rendering would
+        make a dataset's identity platform-dependent.
+        """
+        with localcontext() as context:
+            context.prec = DECIMAL_PRECISION + _FINGERPRINT_SCALE
+>           return format(value.quantize(_FINGERPRINT_QUANTUM), f".{_FINGERPRINT_SCALE}f")
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           decimal.InvalidOperation: [<class 'decimal.InvalidOperation'>]
+
+app/backtest/dataset.py:142: InvalidOperation
+---------------------------- Captured stderr setup -----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+----------------------------- Captured stdout call -----------------------------
+2026-09-20 12:24:49 [info     ] experiment_completed           bars=5 component=backtest event_type=experiment_completed experiment_id=539cbcee-f45e-468c-9e35-fc58016bceb0 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 12:24:49 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=539cbcee-f45e-468c-9e35-fc58016bceb0 orders=0 status=completed strategy=no_trade trades=0
+------------ generated xml file: /tmp/qa/container-remediation.xml -------------
+=========================== short test summary info ============================
+FAILED ::test_fingerprint_and_service_independent_of_ambient_exponent_limit
+FAILED ::test_configuration_hash_independent_of_decimal_capitals - AssertionE...
+FAILED ::test_gap_quality_verdict_is_independent_of_ambient_context[sqlite]
+FAILED ::test_gap_quality_verdict_is_independent_of_ambient_context[postgres]
+FAILED ::test_valid_stored_prices_remain_loadable_under_another_decimal_context[sqlite]
+FAILED ::test_valid_stored_prices_remain_loadable_under_another_decimal_context[postgres]
+6 failed, 73 passed in 31.85s

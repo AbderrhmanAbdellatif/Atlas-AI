@@ -68,12 +68,15 @@ class ExperimentOutcome:
 def config_from_settings(settings: Settings | None = None) -> BacktestConfig:
     """The configured defaults, so a run's assumptions come from the environment."""
     settings = settings or get_settings()
+    # The settings fields are already Decimals; round-tripping them through
+    # str() would spell them in the caller's ``capitals`` style for no
+    # reason. Decimal(Decimal) is exact and context-free.
     return BacktestConfig(
-        initial_capital=Decimal(str(settings.backtest_initial_capital)),
-        fee_bps=Decimal(str(settings.backtest_fee_bps)),
-        slippage_bps=Decimal(str(settings.backtest_slippage_bps)),
-        min_order_quote=Decimal(str(settings.backtest_min_order_quote)),
-        position_fraction=Decimal(str(settings.backtest_position_fraction)),
+        initial_capital=Decimal(settings.backtest_initial_capital),
+        fee_bps=Decimal(settings.backtest_fee_bps),
+        slippage_bps=Decimal(settings.backtest_slippage_bps),
+        min_order_quote=Decimal(settings.backtest_min_order_quote),
+        position_fraction=Decimal(settings.backtest_position_fraction),
         quantity_precision=settings.backtest_quantity_precision,
     )
 
@@ -81,7 +84,7 @@ def config_from_settings(settings: Settings | None = None) -> BacktestConfig:
 def policy_from_settings(settings: Settings | None = None) -> DataQualityPolicy:
     settings = settings or get_settings()
     return DataQualityPolicy(
-        max_missing_fraction=Decimal(str(settings.backtest_max_missing_fraction)),
+        max_missing_fraction=Decimal(settings.backtest_max_missing_fraction),
         freshness_tolerance_intervals=settings.freshness_tolerance_intervals,
     )
 

@@ -23,6 +23,8 @@ from app.backtest.config import (
     ARITHMETIC_PRECISION,
     DETERMINISTIC_CONTEXT,
     BacktestConfig,
+    canonical_decimal_text,
+    config_hash,
     deterministic,
     quantize_quote,
 )
@@ -31,6 +33,7 @@ from app.backtest.dataset import (
     Dataset,
     InsufficientDataError,
     InvalidDatasetError,
+    exceeds_missing_tolerance,
     load_dataset,
     require_simulation_window,
 )
@@ -690,3 +693,333 @@ def test_p3_04_requested_and_actual_bounds_are_recorded_separately(
     assert stored is not None
     assert stored.requested_start == requested_start
     assert stored.period_start == START
+
+
+# --- P3R-01..P3R-03: the remaining decimal-identity boundaries ----------
+#
+# P3-01 closed the arithmetic paths; these three are the identity and
+# policy paths that were still reading the caller's context: the gap
+# verdict's division, the fingerprint's partial context copy, and the
+# config hash's use of str(Decimal).
+
+#: Contexts chosen to break each defect specifically: a short precision
+#: (the gap ratio), tight exponent limits (the fingerprint quantise),
+#: lower-case exponents (the config hash), plus a rounding mode.
+HOSTILE = [
+    {"prec": 6},
+    {"prec": 9},
+    {"prec": 28},
+    {"prec": 60},
+    {"prec": 6, "Emax": 9, "Emin": -9},
+    {"capitals": 0},
+    {"capitals": 0, "prec": 1},
+    {"prec": 1, "rounding": ROUND_CEILING},
+]
+
+
+def _apply(context, settings: dict[str, object]) -> None:  # noqa: ANN001
+    for key, value in settings.items():
+        setattr(context, key, value)
+
+
+def _snapshot(context) -> tuple:  # noqa: ANN001 - a decimal Context
+    return (
+        context.prec,
+        context.rounding,
+        context.Emin,
+        context.Emax,
+        context.capitals,
+        context.clamp,
+        dict(context.flags),
+        dict(context.traps),
+    )
+
+
+@pytest.mark.parametrize("settings", HOSTILE, ids=lambda s: str(s))
+def test_p3r_01_the_gap_verdict_is_the_same_in_every_context(
+    db_session: Session, settings: dict[str, object]
+) -> None:
+    """One missing interval in three, against a tolerance of 0.3333333.
+
+    Under prec=6 the old division produced 0.333333, which is *below* the
+    tolerance, so a dataset the policy forbids was simulated instead of
+    refused - the verdict depended on a Python setting nobody recorded.
+    """
+    seed_candles(db_session, PRICES[:3], skip=(1,))
+    policy = DataQualityPolicy(max_missing_fraction=Decimal("0.3333333"))
+
+    def verdict():
+        return run_experiment(
+            db_session,
+            NoTrade(),
+            exchange=EXCHANGE,
+            symbol=SYMBOL,
+            timeframe=TIMEFRAME,
+            config=CONFIG,
+            policy=policy,
+            start=START,
+            end=START + 2 * timedelta(hours=1),
+            now=NOW,
+            persist=False,
+        )
+
+    reference = verdict()
+    with localcontext() as context:
+        _apply(context, settings)
+        before = _snapshot(context)
+        under_ambient = verdict()
+        assert _snapshot(context) == before  # the caller's context is untouched
+
+    assert reference.status is ExperimentStatus.INVALID
+    assert reference.invalid_reason == "missing_intervals"
+    assert under_ambient.status is reference.status
+    assert under_ambient.invalid_reason == reference.invalid_reason
+
+
+@pytest.mark.parametrize(
+    "missing,expected,tolerance,exceeds",
+    [
+        (1, 3, "0.3333333", True),    # 1/3 > 0.3333333 - the P3R-01 example
+        (1, 3, "0.34", False),
+        (1, 3, "0.3333333333333333333333333333333", True),
+        (0, 3, "0", False),           # no gap at all is never a breach
+        (1, 3, "0", True),            # the default: any gap breaches
+        (1, 1000000, "0.000001", False),  # exactly equal is not "greater"
+        (1, 999999, "0.000001", True),
+        (3, 3, "1", False),
+    ],
+)
+def test_p3r_01_the_tolerance_comparison_is_exact(
+    missing: int, expected: int, tolerance: str, exceeds: bool
+) -> None:
+    """Integer arithmetic: no division, so no context can change it."""
+    for precision in (1, 6, 9, 28, 60):
+        with localcontext() as context:
+            context.prec = precision
+            assert (
+                exceeds_missing_tolerance(missing, expected, Decimal(tolerance))
+                is exceeds
+            ), precision
+
+
+def test_p3r_01_a_non_finite_tolerance_is_refused() -> None:
+    with pytest.raises(ValueError, match="not a finite ratio"):
+        exceeds_missing_tolerance(1, 3, Decimal("NaN"))
+
+
+@pytest.mark.parametrize("settings", HOSTILE, ids=lambda s: str(s))
+def test_p3r_02_the_fingerprint_survives_any_ambient_context(
+    settings: dict[str, object],
+) -> None:
+    """A valid 1e10 price used to raise InvalidOperation under Emax=9.
+
+    The bars are built **once**, outside the hostile context: the helper's
+    high/low arithmetic would otherwise construct different data under a
+    short precision, which would test the helper rather than the
+    fingerprint.
+    """
+    prices = ("10000000000.000000000000000001",) * 5
+    data = dataset(prices)
+    reference = data.identity.fingerprint
+
+    with localcontext() as context:
+        _apply(context, settings)
+        before = _snapshot(context)
+        rebuilt = Dataset(
+            exchange=data.exchange,
+            symbol=data.symbol,
+            timeframe=data.timeframe,
+            bars=data.bars,
+        )
+        assert rebuilt.identity.fingerprint == reference
+        assert _snapshot(context) == before
+
+
+@pytest.mark.parametrize("settings", HOSTILE, ids=lambda s: str(s))
+def test_p3r_02_stored_data_stays_loadable_and_identical(
+    db_session: Session, settings: dict[str, object]
+) -> None:
+    """The stored-data path, not only an in-memory Dataset."""
+    seed_candles(db_session, ("10000000000.000000000000000001",) * 5)
+    # A closed range: five candles are not "the latest data" at NOW, and
+    # staleness is a different policy from the one under test here.
+    window = {"end": START + 4 * timedelta(hours=1), "now": NOW}
+
+    reference = load_dataset(db_session, EXCHANGE, SYMBOL, TIMEFRAME, **window)
+    with localcontext() as context:
+        _apply(context, settings)
+        before = _snapshot(context)
+        loaded = load_dataset(db_session, EXCHANGE, SYMBOL, TIMEFRAME, **window)
+        assert _snapshot(context) == before
+
+    assert loaded.identity.fingerprint == reference.identity.fingerprint
+    assert loaded.bars == reference.bars
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "0.000000000000000001",
+        "99999999999999999999.999999999999999999",
+        "10000000000.000000000000000001",
+        "0",
+        "1",
+    ],
+)
+def test_p3r_02_the_whole_documented_domain_is_accepted(value: str) -> None:
+    """Accept every valid Phase 2 value; reject only what the domain rejects."""
+    price = Decimal(value)
+    bars = (
+        Bar(
+            open_time=START,
+            close_time=START + timedelta(hours=1),
+            open=price,
+            high=price,
+            low=price,
+            close=price,
+            volume=Decimal(1),
+        ),
+        bar(1, "10"),
+    )
+    with localcontext() as context:
+        context.prec = 6
+        context.Emax = 9
+        context.Emin = -9
+        fingerprint = Dataset(
+            exchange=EXCHANGE, symbol=SYMBOL, timeframe=TIMEFRAME, bars=bars
+        ).identity.fingerprint
+    assert len(fingerprint) == 64
+
+
+@pytest.mark.parametrize("settings", HOSTILE, ids=lambda s: str(s))
+def test_p3r_03_the_config_hash_is_the_same_in_every_context(
+    settings: dict[str, object],
+) -> None:
+    """The exponent marker in str(Decimal) follows the context capitals flag."""
+    config = BacktestConfig(
+        initial_capital=Decimal("1E+3"),
+        fee_bps=Decimal("1E+1"),
+        slippage_bps=Decimal("5"),
+        min_order_quote=Decimal("1E-8"),
+    )
+    identity = {"name": "no_trade", "version": "1.0.0", "parameters": {}}
+
+    reference = config_hash(config, identity)
+    with localcontext() as context:
+        _apply(context, settings)
+        before = _snapshot(context)
+        assert config_hash(config, identity) == reference
+        assert _snapshot(context) == before
+
+
+@pytest.mark.parametrize(
+    "first,second,same",
+    [
+        ("1E+3", "1000", True),        # one number, two spellings
+        ("1000.00", "1000", True),
+        ("1000", "1000.5", False),     # genuinely different values still differ
+        ("0.00000001", "0.000000001", False),
+    ],
+)
+def test_p3r_03_the_canonical_form_follows_the_value_not_the_spelling(
+    first: str, second: str, same: bool
+) -> None:
+    identity = {"name": "s", "version": "1", "parameters": {}}
+
+    def hashed(capital: str) -> str:
+        return config_hash(
+            BacktestConfig(
+                initial_capital=Decimal(capital),
+                fee_bps=Decimal(0),
+                slippage_bps=Decimal(0),
+                min_order_quote=Decimal(0),
+            ),
+            identity,
+        )
+
+    assert (hashed(first) == hashed(second)) is same
+
+
+@pytest.mark.parametrize(
+    "first,second",
+    [("0", "-0"), ("0E-12", "0"), ("0.000", "0")],
+)
+def test_p3r_03_every_spelling_of_zero_is_one_string(first: str, second: str) -> None:
+    assert canonical_decimal_text(Decimal(first)) == canonical_decimal_text(
+        Decimal(second)
+    ) == "0"
+
+
+def test_p3r_03_a_decimal_strategy_parameter_is_canonical_too() -> None:
+    """The hash covers the strategy identity, not only the config."""
+    config = BacktestConfig(initial_capital=Decimal(1000))
+    identity = {"name": "s", "version": "1", "parameters": {"threshold": Decimal("1E+2")}}
+    other = {"name": "s", "version": "1", "parameters": {"threshold": Decimal("100")}}
+
+    with localcontext() as context:
+        context.capitals = 0
+        lower = config_hash(config, identity)
+    assert lower == config_hash(config, identity) == config_hash(config, other)
+
+
+@pytest.mark.parametrize("value", ["NaN", "Infinity", "-Infinity"])
+def test_p3r_03_canonical_text_rejects_a_non_finite_value(value: str) -> None:
+    with pytest.raises(ValueError, match="non-finite"):
+        canonical_decimal_text(Decimal(value))
+
+
+def test_p3r_03_canonical_text_does_not_mutate_its_input() -> None:
+    value = Decimal("1000.00")
+    before = value.as_tuple()
+    assert canonical_decimal_text(value) == "1000"
+    assert value.as_tuple() == before
+
+
+@pytest.mark.parametrize("settings", HOSTILE, ids=lambda s: str(s))
+def test_p3r_03_a_stored_metric_payload_is_spelled_the_same_way(
+    settings: dict[str, object],
+) -> None:
+    result = run_backtest(dataset(PRICES), BuyAndHold(), CONFIG)
+    reference = compute_metrics(result, timeframe=TIMEFRAME).as_dict()
+
+    with localcontext() as context:
+        _apply(context, settings)
+        payload = compute_metrics(result, timeframe=TIMEFRAME).as_dict()
+
+    assert payload == reference
+    # And the text still round-trips to the same number.
+    assert Decimal(str(payload["total_return"])) == compute_metrics(
+        result, timeframe=TIMEFRAME
+    ).total_return
+
+
+@pytest.mark.parametrize("settings", HOSTILE, ids=lambda s: str(s))
+def test_p3r_the_whole_experiment_identity_is_context_independent(
+    db_session: Session, settings: dict[str, object]
+) -> None:
+    """Fingerprint, config hash, status and metrics together."""
+    seed_candles(db_session)
+
+    def run():
+        return run_experiment(
+            db_session,
+            MovingAverageCrossover(fast=2, slow=4),
+            exchange=EXCHANGE,
+            symbol=SYMBOL,
+            timeframe=TIMEFRAME,
+            config=CONFIG,
+            now=NOW,
+            persist=False,
+        )
+
+    reference = run()
+    with localcontext() as context:
+        _apply(context, settings)
+        before = _snapshot(context)
+        other = run()
+        assert _snapshot(context) == before
+
+    assert other.dataset_fingerprint == reference.dataset_fingerprint
+    assert other.config_hash == reference.config_hash
+    assert other.status is reference.status
+    assert other.metrics == reference.metrics

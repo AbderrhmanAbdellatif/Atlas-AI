@@ -183,6 +183,27 @@ The documented final rounding is unchanged, because every quantisation
 names its own rounding explicitly: ROUND_HALF_UP for quote amounts and
 metrics, ROUND_DOWN (floor) for quantities.
 
+Arithmetic was only half of it. Three further paths derived an **identity or
+a policy verdict** from a Decimal and still read the caller's context:
+
+* **The gap verdict** divided `missing / expected` and compared the result,
+  so one missing interval in three came out as `0.333333` under `prec=6` and
+  slipped past a tolerance of `0.3333333` (P3R-01). It is now an **exact
+  integer comparison** - `missing * den > num * expected`, with `(num, den)`
+  from `Decimal.as_integer_ratio()` - so no context can reach it. The
+  percentage in the error message is computed separately, inside the
+  declared context, because a number that rounds must never be the thing a
+  policy compares.
+* **The dataset fingerprint** quantised inside `localcontext()`, inheriting
+  `Emax`, `Emin` and traps, so a valid stored price of 1e10 raised
+  `InvalidOperation` under a caller's `Emax=9` and made valid data
+  unloadable (P3R-02). It uses the complete declared context.
+* **The config hash** spelled its decimals with `str()`, whose exponent
+  marker follows the context's `capitals` flag, so one configuration had two
+  `config_hash` values (P3R-03). All Decimals entering an identity now go
+  through `canonical_decimal_text()`: normalised, plain fixed-point, zero
+  written `0`. The stored metrics payload uses the same spelling.
+
 ---
 
 ## 4. Data-quality policy for a backtest
@@ -366,6 +387,12 @@ search.
     REJECTED issue does not by itself invalidate a range. Recorded here
     because it is a boundary of the P3-04 fix, not a claim that it is right
     for every future issue kind.
+13. **`ExactDecimal`/`SignedExactDecimal` still bind values through
+    `localcontext()`** (Phase 1/2 code, accepted, and out of scope here).
+    Reading is unaffected - the P3R-02 fix covers every Phase 3 path - but
+    *writing* a candle while the caller has set an extreme `Emax` would
+    raise from the type itself. Stated as a known boundary rather than
+    changed, because it is accepted Phase 2 behaviour.
 
 ---
 
@@ -374,7 +401,8 @@ search.
 | Round | Commit | Outcome |
 |---|---|---|
 | Phase 3 submission | `56ed4a5` | **FAIL** — four reproducible defects |
-| Phase 3 remediation | this commit | P3-01..P3-04 fixed, 73 independent QA cases pass |
+| Phase 3 remediation | `fc2c734` | **FAIL** — P3-02/03/04 accepted; P3-01 incomplete in three identity paths |
+| Final determinism remediation | this commit | P3R-01..P3R-03 fixed, 150 independent QA cases pass |
 
 * **P3-01 (High)** — strategy decisions and metrics changed with the
   caller's ambient `Decimal` context. Fixed by one complete declared context
@@ -389,6 +417,13 @@ search.
 * **P3-04 (High)** — a REJECTED quality issue at the first or last
   *requested* interval fell outside a range derived from the surviving
   rows. Fixed by querying the requested range, closed on both ends.
+
+* **P3R-01 (High)** — the gap-tolerance verdict depended on ambient
+  precision. Now exact integer arithmetic.
+* **P3R-02 (Medium)** — the dataset fingerprint inherited the caller's
+  exponent limits and traps. Now the complete declared context.
+* **P3R-03 (Medium)** — the config hash inherited `capitals` through
+  `str(Decimal)`. Now one canonical decimal spelling.
 
 One non-defect cleanup found while reproducing: an **empty** `freqtrade/`
 scaffold directory left over from the Phase 0 layout made

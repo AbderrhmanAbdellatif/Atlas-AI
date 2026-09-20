@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="0" skipped="0" tests="1" time="2.180" timestamp="2026-09-20T15:21:13.669410+03:00" hostname="Taha"><testcase classname="" name="" time="0.000"><error message="collection failure">ImportError while importing test module 'C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase3_final\test_decimal_stored_path.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\evidence\phase3_final\test_decimal_stored_path.py:4: in &lt;module&gt;
+    from app.strategies.baselines import NoTrade
+app\strategies\__init__.py:9: in &lt;module&gt;
+    from app.strategies.base import Signal, Strategy, describe
+app\strategies\base.py:31: in &lt;module&gt;
+    from app.backtest.bars import BarHistory, PositionView
+app\backtest\__init__.py:24: in &lt;module&gt;
+    from app.backtest.engine import (
+app\backtest\engine.py:35: in &lt;module&gt;
+    from app.backtest.execution import (
+app\backtest\execution.py:31: in &lt;module&gt;
+    from app.strategies.base import Signal
+E   ImportError: cannot import name 'Signal' from partially initialized module 'app.strategies.base' (most likely due to a circular import) (C:\Users\ABDULRAHMAN\AiBot\reports\phase3_final_snapshot\app\strategies\base.py)</error></testcase></testsuite></testsuites>

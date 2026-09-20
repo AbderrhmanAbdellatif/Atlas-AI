@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from app.backtest.config import deterministic
+from app.backtest.config import canonical_decimal_text, deterministic
 from app.backtest.engine import BacktestResult, EquityPoint, TradeRecord
 from app.collectors.timeframes import timeframe_delta
 
@@ -134,10 +134,18 @@ class Metrics:
     orders_not_filled: int
 
     def as_dict(self) -> dict[str, Any]:
-        """JSON-ready, decimals as exact text so a stored metric replays."""
+        """JSON-ready, decimals as canonical exact text so a metric replays.
+
+        Canonical rather than ``str()``: the exponent marker in
+        ``str(Decimal("0E-12"))`` follows the caller's ``capitals`` flag, so
+        two runs of the same experiment could store metric text that differs
+        without any number differing (the P3R-03 class of defect). The value
+        is unchanged - ``Decimal(text) == value`` - only its spelling is
+        fixed.
+        """
 
         def text(value: Decimal | None) -> str | None:
-            return None if value is None else str(value)
+            return None if value is None else canonical_decimal_text(value)
 
         return {
             "total_return": text(self.total_return),

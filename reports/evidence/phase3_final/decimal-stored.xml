@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="2.082" timestamp="2026-09-20T15:22:39.728512+03:00" hostname="Taha"><testcase classname="" name="test_valid_stored_prices_remain_loadable_under_another_decimal_context[sqlite]" time="0.150"><failure message="decimal.InvalidOperation: [&lt;class 'decimal.InvalidOperation'&gt;]">db = Engine(sqlite://)
+
+    def test_valid_stored_prices_remain_loadable_under_another_decimal_context(db):
+        seed(db,[bar(i,'10000000000.000000000000000001') for i in range(5)])
+        with Session(db) as session:
+            reference=experiment(session,NoTrade());session.commit()
+            assert reference.completed
+            with localcontext() as context:
+                context.prec=6;context.Emin=-9;context.Emax=9
+&gt;               actual=experiment(session,NoTrade())
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\evidence\phase3_final\test_decimal_stored_path.py:14: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\evidence\phase3_final\test_phase3_review.py:77: in experiment
+    return run_experiment(session,strategy or Scripted({0:Signal.ENTER,2:Signal.EXIT}),**params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\backtest\service.py:184: in run_experiment
+    dataset = load_dataset(
+app\backtest\dataset.py:538: in load_dataset
+    return Dataset(
+&lt;string&gt;:11: in __init__
+    ???
+app\backtest\dataset.py:210: in __post_init__
+    fingerprint=fingerprint_bars(
+app\backtest\dataset.py:167: in fingerprint_bars
+    digest.update(_canonical_row(exchange, symbol, timeframe, bar).encode("utf-8"))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\backtest\dataset.py:153: in _canonical_row
+    _canonical_decimal(bar.open),
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+value = Decimal('10000000000.000000000000000001')
+
+    def _canonical_decimal(value: Decimal) -&gt; str:
+        """One price as fixed-point text at the stored scale.
+    
+        ``str(Decimal)`` was the obvious choice and the wrong one:
+        ``Decimal("100")`` and the same number read back from
+        ``NUMERIC(38, 18)`` - ``Decimal("100.000000000000000000")`` - are equal
+        but spell differently, so an in-memory dataset and the identical stored
+        one produced two fingerprints. Quantising first makes the identity
+        depend on the value, not on the round trip, which also means SQLite and
+        PostgreSQL agree on it.
+    
+        Float is never involved: it cannot hold 0.1, so a float rendering would
+        make a dataset's identity platform-dependent.
+        """
+        with localcontext() as context:
+            context.prec = DECIMAL_PRECISION + _FINGERPRINT_SCALE
+&gt;           return format(value.quantize(_FINGERPRINT_QUANTUM), f".{_FINGERPRINT_SCALE}f")
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           decimal.InvalidOperation: [&lt;class 'decimal.InvalidOperation'&gt;]
+
+app\backtest\dataset.py:142: InvalidOperation</failure></testcase><testcase classname="" name="test_valid_stored_prices_remain_loadable_under_another_decimal_context[postgres]" time="0.911"><failure message="decimal.InvalidOperation: [&lt;class 'decimal.InvalidOperation'&gt;]">db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:53055/atlas_phase2_test)
+
+    def test_valid_stored_prices_remain_loadable_under_another_decimal_context(db):
+        seed(db,[bar(i,'10000000000.000000000000000001') for i in range(5)])
+        with Session(db) as session:
+            reference=experiment(session,NoTrade());session.commit()
+            assert reference.completed
+            with localcontext() as context:
+                context.prec=6;context.Emin=-9;context.Emax=9
+&gt;               actual=experiment(session,NoTrade())
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\evidence\phase3_final\test_decimal_stored_path.py:14: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\evidence\phase3_final\test_phase3_review.py:77: in experiment
+    return run_experiment(session,strategy or Scripted({0:Signal.ENTER,2:Signal.EXIT}),**params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\backtest\service.py:184: in run_experiment
+    dataset = load_dataset(
+app\backtest\dataset.py:538: in load_dataset
+    return Dataset(
+&lt;string&gt;:11: in __init__
+    ???
+app\backtest\dataset.py:210: in __post_init__
+    fingerprint=fingerprint_bars(
+app\backtest\dataset.py:167: in fingerprint_bars
+    digest.update(_canonical_row(exchange, symbol, timeframe, bar).encode("utf-8"))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\backtest\dataset.py:153: in _canonical_row
+    _canonical_decimal(bar.open),
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+value = Decimal('10000000000.000000000000000001')
+
+    def _canonical_decimal(value: Decimal) -&gt; str:
+        """One price as fixed-point text at the stored scale.
+    
+        ``str(Decimal)`` was the obvious choice and the wrong one:
+        ``Decimal("100")`` and the same number read back from
+        ``NUMERIC(38, 18)`` - ``Decimal("100.000000000000000000")`` - are equal
+        but spell differently, so an in-memory dataset and the identical stored
+        one produced two fingerprints. Quantising first makes the identity
+        depend on the value, not on the round trip, which also means SQLite and
+        PostgreSQL agree on it.
+    
+        Float is never involved: it cannot hold 0.1, so a float rendering would
+        make a dataset's identity platform-dependent.
+        """
+        with localcontext() as context:
+            context.prec = DECIMAL_PRECISION + _FINGERPRINT_SCALE
+&gt;           return format(value.quantize(_FINGERPRINT_QUANTUM), f".{_FINGERPRINT_SCALE}f")
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           decimal.InvalidOperation: [&lt;class 'decimal.InvalidOperation'&gt;]
+
+app\backtest\dataset.py:142: InvalidOperation</failure></testcase></testsuite></testsuites>
