@@ -1,0 +1,36 @@
+# A deliberately trivial workflow, added as a diagnostic.
+#
+# Run 35492602927 returned `startup_failure` with `path: "BuildFailed"`,
+# `name: ""`, zero jobs and zero check runs, while the authenticated API
+# reported `actions.enabled: true`, `allowed_actions: all` and
+# `workflows.total_count: 0`. So Actions is enabled and unrestricted, and
+# GitHub never managed to load a workflow definition at all.
+#
+# Two independent validators clear ci.yml: a schema check against GitHub's
+# documented constraints, and actionlint 1.7.12 (exit 0, no findings). That
+# leaves two possibilities which no local check can separate:
+#
+#   A. something in ci.yml that GitHub's own parser rejects and actionlint
+#      does not model;
+#   B. a repository- or account-level condition that prevents any workflow
+#      from being built.
+#
+# This file discriminates between them. It uses no services, no matrix, no
+# expressions and no third-party actions - if *this* also returns
+# startup_failure, the cause is (B) and is not in our workflow; if it runs
+# and ci.yml still fails, the cause is (A) and is inside ci.yml.
+#
+# Delete it once the question is settled.
+
+name: probe
+
+on:
+  push:
+    branches: ["main", "fix/**"]
+  workflow_dispatch:
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "workflow build succeeded"

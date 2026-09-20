@@ -116,7 +116,10 @@ class ExactDecimal(TypeDecorator[Decimal]):
         * magnitudes needing more than 20 integer digits are **rejected**;
         * negative values are **rejected**: every column using this type
           holds a price or a volume, and the SQLite encoding below only
-          orders non-negative values correctly.
+          orders non-negative values correctly;
+        * a *signed* zero is accepted and canonicalised to ``+0`` by
+          :meth:`validate`, because ``Decimal("-0") == 0`` is true and a
+          number equal to zero is not a negative value.
         """
         if value is None:
             return None
@@ -137,7 +140,18 @@ class ExactDecimal(TypeDecorator[Decimal]):
 
     @staticmethod
     def validate(value: Decimal) -> Decimal:
-        """The shared domain check. Raises ValueError with the reason."""
+        """The shared domain check. Raises ValueError with the reason.
+
+        Returns the **canonical** form of an accepted value: identical for
+        non-zero values, and sign-stripped for a zero. ``Decimal("-0")`` is
+        equal to zero, so it is not caught by the negative check below, but
+        ``format()`` still writes its minus sign - and in the zero-padded
+        text encoding a ``-`` sorts before every digit, so the stored value
+        compared *below* zero on SQLite and tripped ``CHECK (volume >= 0)``
+        while PostgreSQL accepted the same candle (P2F-01). Canonicalising
+        here, rather than in the SQLite branch, keeps the two engines
+        agreeing on one value and covers callers that validate directly.
+        """
         if not value.is_finite():
             raise ValueError(
                 f"non-finite value {value} is not a price; "
@@ -165,6 +179,13 @@ class ExactDecimal(TypeDecorator[Decimal]):
                 f"value {value} needs {integer_digits} integer digits; "
                 f"NUMERIC({DECIMAL_PRECISION}, {DECIMAL_SCALE}) holds {_INTEGER_DIGITS}"
             )
+        if value.is_zero():
+            # ``copy_abs`` drops the sign and keeps the exponent, so
+            # Decimal("-0.0") becomes Decimal("0.0") - same number, same
+            # scale, no minus sign to leak into the text encoding. The
+            # domain checks above already ran, so an over-scaled zero such
+            # as Decimal("-0E-30") is still rejected rather than smoothed.
+            return value.copy_abs()
         return value
 
     def process_result_value(self, value: Any, dialect: Dialect) -> Decimal | None:

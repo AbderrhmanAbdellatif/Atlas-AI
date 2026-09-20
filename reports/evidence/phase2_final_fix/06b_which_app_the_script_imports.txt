@@ -1,0 +1,4 @@
+sys.path[0] = C:\Users\ABDULRAHMAN\AiBot\reports\phase2_final_snapshot
+app.database.base resolved to: C:\Users\ABDULRAHMAN\AiBot\reports\phase2_final_snapshot\app\database\base.py
+is the working tree? False
+validate(Decimal("-0")) -> Decimal('-0')

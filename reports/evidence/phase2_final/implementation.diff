@@ -1,0 +1,2581 @@
+diff --git a/app/collectors/exchange.py b/app/collectors/exchange.py
+index 3e362b2..2652176 100644
+--- a/app/collectors/exchange.py
++++ b/app/collectors/exchange.py
+@@ -2,20 +2,24 @@
+ 
+ One rule governs this module: **public market data only**. No API key,
+ secret or passphrase is accepted, because none exists in the configuration
+-schema. That is not a policy to be remembered, it is the absence of a code
+-path - there is nothing here that could authenticate even if asked to.
+-
+-Two consequences of CCXT's design shape the rest:
+-
+-* The unified layer leaks at capability boundaries. A regional venue does
+-  not necessarily implement what its global sibling does, so capabilities
+-  are checked at runtime and reported clearly, rather than discovered as a
+-  ``NotSupported`` traceback inside a collection loop.
+-* ``load_markets()`` must run before anything reads market metadata.
++schema. That is not a policy to remember, it is the absence of a code path.
++
++The wrapper also limits *which operations exist*. Returning the raw CCXT
++client made `create_order` reachable from application code — the object was
++unauthenticated and no order was ever placed, but the documented boundary
++said "market data only" and the interface did not enforce it (P2-09). So the
++client is exposed through an allow-list proxy, and OHLCV retrieval goes
++through a method on the wrapper rather than through the client at all.
++
++CCXT's unified layer also leaks at capability boundaries: a regional venue
++need not implement what its global sibling does. Capabilities are therefore
++checked at runtime and reported clearly, not discovered as a `NotSupported`
++traceback inside a collection loop.
+ """
+ 
+ from __future__ import annotations
+ 
++from collections.abc import Sequence
+ from dataclasses import dataclass
+ from typing import Any
+ 
+@@ -26,14 +30,92 @@ from app.observability import get_logger
+ 
+ logger = get_logger(__name__)
+ 
+-# Capabilities this project depends on. Checked once, at construction.
++# Capabilities this project depends on. Checked once, at load time.
+ REQUIRED_CAPABILITIES = ("fetchOHLCV",)
+ 
++# The only client attributes reachable through the wrapper. Everything about
++# placing, amending or cancelling an order is absent by construction, as is
++# anything to do with balances, deposits or withdrawals.
++PUBLIC_CLIENT_ATTRIBUTES = frozenset(
++    {
++        # identity and configuration, for assertions and diagnostics
++        "id",
++        "has",
++        "markets",
++        "symbols",
++        "timeframes",
++        "enableRateLimit",
++        "rateLimit",
++        "timeout",
++        "verbose",
++        # credential fields, so callers can *verify* they are unset
++        "apiKey",
++        "secret",
++        "password",
++        "uid",
++        # the public market-data surface this project actually uses
++        "load_markets",
++        "fetch_ohlcv",
++        "fetch_ticker",
++        "fetch_time",
++        "close",
++    }
++)
++
+ 
+ class ExchangeNotUsableError(RuntimeError):
+     """The configured exchange cannot serve this project's needs."""
+ 
+ 
++class TransientExchangeError(RuntimeError):
++    """A venue failure worth retrying: timeout, unavailable, rate limited."""
++
++    def __init__(self, error_type: str) -> None:
++        super().__init__(error_type)
++        self.error_type = error_type
++
++
++class RejectedExchangeError(RuntimeError):
++    """The request itself is wrong; retrying it unchanged repeats the failure."""
++
++    def __init__(self, error_type: str) -> None:
++        super().__init__(error_type)
++        self.error_type = error_type
++
++
++class PublicMarketDataClient:
++    """An allow-list view of a CCXT client.
++
++    Attribute access outside :data:`PUBLIC_CLIENT_ATTRIBUTES` raises
++    ``AttributeError``, so ``create_order`` and every other trading or
++    account method is not reachable — ``getattr(client, "create_order", None)``
++    returns ``None`` rather than a callable. The underlying client is kept
++    private; this proxy is the only handle the application gets.
++    """
++
++    __slots__ = ("_client",)
++
++    def __init__(self, client: ccxt.Exchange) -> None:
++        object.__setattr__(self, "_client", client)
++
++    def __getattr__(self, name: str) -> Any:
++        if name in PUBLIC_CLIENT_ATTRIBUTES:
++            return getattr(object.__getattribute__(self, "_client"), name)
++        raise AttributeError(
++            f"{name!r} is not part of the public market-data surface; "
++            "this project reads public data only"
++        )
++
++    def __setattr__(self, name: str, value: Any) -> None:
++        raise AttributeError("the public market-data client is read-only")
++
++    def __dir__(self) -> list[str]:
++        return sorted(PUBLIC_CLIENT_ATTRIBUTES)
++
++    def __repr__(self) -> str:  # pragma: no cover - debugging aid
++        return f"<PublicMarketDataClient {object.__getattribute__(self, '_client').id}>"
++
++
+ @dataclass(frozen=True)
+ class MarketInfo:
+     """The subset of a venue's market metadata this project stores."""
+@@ -48,15 +130,11 @@ class MarketInfo:
+ 
+ 
+ class PublicExchange:
+-    """A read-only wrapper over a CCXT exchange.
+-
+-    Wrapping rather than subclassing keeps the surface deliberately small:
+-    the rest of the application can reach market data and nothing else. There
+-    is no ``create_order`` to call by accident, and no credential to pass.
+-    """
++    """A read-only wrapper over a CCXT exchange."""
+ 
+     def __init__(self, client: ccxt.Exchange, settings: Settings) -> None:
+         self._client = client
++        self._public_view = PublicMarketDataClient(client)
+         self._settings = settings
+         self._markets_loaded = False
+ 
+@@ -81,12 +159,10 @@ class PublicExchange:
+                 "enableRateLimit": True,
+                 "timeout": settings.exchange_request_timeout_seconds * 1000,
+                 # Say which market family we mean rather than relying on the
+-                # venue's default: the same id serves spot, margin and swap
+-                # markets with different symbols.
++                # venue's default: one id serves spot, margin and swap with
++                # different symbols.
+                 "options": {"defaultType": "spot"},
+-                # Never enabled: verbose mode prints request headers, and on
+-                # an authenticated client that would include credentials.
+-                # This client has none, but the habit is the point.
++                # Never enabled: verbose mode prints request headers.
+                 "verbose": False,
+             }
+         )
+@@ -99,9 +175,9 @@ class PublicExchange:
+         return str(self._client.id)
+ 
+     @property
+-    def client(self) -> ccxt.Exchange:
+-        """Escape hatch for the collector. Read-only use only."""
+-        return self._client
++    def client(self) -> PublicMarketDataClient:
++        """The allow-listed market-data view. Not the raw CCXT client."""
++        return self._public_view
+ 
+     def supports(self, capability: str) -> bool:
+         return bool(self._client.has.get(capability))
+@@ -109,12 +185,7 @@ class PublicExchange:
+     # --- lifecycle -------------------------------------------------------
+ 
+     def load_markets(self, *, reload: bool = False) -> dict[str, Any]:
+-        """Load market metadata and verify the venue can serve us.
+-
+-        Capability checks happen here, immediately after loading, so a
+-        misconfigured exchange fails at startup with a clear message instead
+-        of part-way through a backfill.
+-        """
++        """Load market metadata and verify the venue can serve us."""
+         if self._markets_loaded and not reload:
+             return dict(self._client.markets)
+ 
+@@ -153,6 +224,25 @@ class PublicExchange:
+     def __exit__(self, *exc_info: object) -> None:
+         self.close()
+ 
++    # --- the public market-data operations -------------------------------
++
++    def fetch_ohlcv_page(
++        self, symbol: str, timeframe: str, since_ms: int | None, limit: int
++    ) -> list[Sequence[object]]:
++        """One page of OHLCV, with venue errors translated by retryability.
++
++        The translation happens here so the fetch loop never imports ``ccxt``
++        and never sees a venue's error string: it gets an exception type that
++        says whether retrying could possibly help.
++        """
++        try:
++            rows = self._client.fetch_ohlcv(symbol, timeframe, since_ms, limit)
++        except ccxt.NetworkError as error:
++            raise TransientExchangeError(type(error).__name__) from None
++        except ccxt.ExchangeError as error:
++            raise RejectedExchangeError(type(error).__name__) from None
++        return list(rows or [])
++
+     # --- metadata --------------------------------------------------------
+ 
+     def describe_market(self, symbol: str) -> MarketInfo:
+@@ -193,8 +283,8 @@ def _public_market_fields(market: dict[str, Any]) -> dict[str, Any]:
+     """Keep the metadata worth auditing, drop the rest.
+ 
+     The venue's raw payload can be large and carries keys this project has no
+-    use for. Storing an allow-listed subset keeps the audit trail meaningful
+-    and bounded.
++    use for. An allow-listed subset keeps the audit trail meaningful and
++    bounded.
+     """
+     keys = ("id", "symbol", "base", "quote", "type", "spot", "active", "precision", "limits")
+     return {key: market[key] for key in keys if key in market}
+diff --git a/app/collectors/ohlcv.py b/app/collectors/ohlcv.py
+index 945f251..8aa9c34 100644
+--- a/app/collectors/ohlcv.py
++++ b/app/collectors/ohlcv.py
+@@ -1,32 +1,40 @@
+ """OHLCV retrieval: pagination, retries, and the forming-candle boundary.
+ 
+-Three things this module exists to get right, each of which is a documented
+-CCXT trap:
++This module fetches. It does **not** judge. Everything it learns about the
++source — duplicate open times, rows out of order, rows it could not parse —
++is carried forward in :class:`FetchResult` for the validation layer to rule
++on. That separation was the root cause behind three Phase 2 findings: when
++fetching deduplicated, sorted and strictly parsed, the source's own defects
++were erased before anything could record them.
++
++Four CCXT behaviours this module exists to handle:
+ 
+ 1. **The last candle is unclosed.** It keeps changing until its interval
+-   ends. Storing it would write a value that is wrong the moment it lands,
+-   and would make a backtest disagree with a live run. It is dropped here,
+-   once, rather than guarded at every later call site.
+-2. **Pagination is not automatic.** ``fetch_ohlcv`` returns one page however
+-   much history was asked for. The loop advances ``since`` past the last row
+-   and stops on a short page; getting either wrong means an infinite loop or
+-   silently truncated history.
+-3. **Not every error should be retried.** ``NetworkError`` is transient and
+-   worth a backoff; ``ExchangeError`` means the request itself is wrong and
+-   retrying it unchanged just repeats the failure.
++   ends, so storing it would write a value that is wrong immediately and
++   would make a backtest disagree with a live run.
++2. **Pagination is not automatic**, and a short page is *not* proof the
++   present has been reached - a venue may cap page size or return a partial
++   batch. The loop therefore continues until the cutoff is covered, the venue
++   returns nothing, or it stops advancing.
++3. **Not every error should be retried.** ``NetworkError`` is transient;
++   ``ExchangeError`` means the request itself is wrong.
++4. **Rows can be malformed.** One unreadable row must not abort a whole
++   collection attempt or escape as an untracked exception.
+ """
+ 
+ from __future__ import annotations
+ 
+ import time
+ from collections.abc import Callable, Sequence
+-from dataclasses import dataclass
++from dataclasses import dataclass, field
+ from datetime import UTC, datetime
+ from decimal import Decimal, InvalidOperation
+ 
+-import ccxt
+-
+-from app.collectors.exchange import PublicExchange
++from app.collectors.exchange import (
++    PublicExchange,
++    RejectedExchangeError,
++    TransientExchangeError,
++)
+ from app.collectors.timeframes import (
+     last_closed_open_time,
+     timeframe_delta,
+@@ -45,8 +53,8 @@ class Candle:
+     """One OHLCV row, as exact decimals.
+ 
+     Prices are ``Decimal`` from the boundary inwards. CCXT hands back floats,
+-    so the conversion happens here - via ``str`` so that the decimal value is
+-    the one the exchange actually printed, not the nearest binary float to it.
++    so the conversion happens here - via ``str`` so the decimal value is the
++    one the exchange printed, not the nearest binary float to it.
+     """
+ 
+     symbol: str
+@@ -64,8 +72,14 @@ class Candle:
+ 
+     @classmethod
+     def from_ccxt(cls, row: Sequence[object], symbol: str, timeframe: str) -> Candle:
++        """Parse one CCXT row, or raise :class:`RowParseError`.
++
++        The error carries the *reason* and the row's position, never the raw
++        row: an external payload has no place in an exception message that
++        may be logged.
++        """
+         if len(row) < 6:
+-            raise ValueError(f"malformed OHLCV row with {len(row)} fields: {row!r}")
++            raise RowParseError(f"row has {len(row)} fields, expected at least 6")
+         timestamp, open_, high, low, close, volume = row[:6]
+         try:
+             return cls(
+@@ -78,21 +92,33 @@ class Candle:
+                 close=_to_decimal(close),
+                 volume=_to_decimal(volume),
+             )
+-        except (TypeError, ValueError, InvalidOperation) as error:
+-            raise ValueError(f"unreadable OHLCV row: {type(error).__name__}") from None
++        except (TypeError, ValueError, InvalidOperation, OverflowError) as error:
++            raise RowParseError(f"unreadable field: {type(error).__name__}") from None
++
++
++class RowParseError(ValueError):
++    """A single source row could not be read.
++
++    A subclass of ValueError so existing callers that expect one still work,
++    but distinct so the collector can record it as a data-quality issue
++    rather than letting it escape as a generic failure.
++    """
+ 
+ 
+ def _to_decimal(value: object) -> Decimal:
+     """Exact decimal from whatever CCXT provided.
+ 
+-    ``Decimal(str(float))`` rather than ``Decimal(float)``: the latter
+-    preserves the binary approximation, so 0.1 becomes
++    ``Decimal(str(float))`` rather than ``Decimal(float)``: the latter keeps
++    the binary approximation, so 0.1 becomes
+     0.1000000000000000055511151231257827.
+     """
+     if isinstance(value, Decimal):
+         return value
+     if value is None:
+         raise ValueError("missing numeric field")
++    if isinstance(value, bool):
++        # bool is an int subclass; a boolean price is nonsense, not 0 or 1.
++        raise ValueError("boolean is not a price")
+     return Decimal(str(value))
+ 
+ 
+@@ -107,6 +133,35 @@ class OhlcvFetchError(RuntimeError):
+         self.error_type = exchange_error
+ 
+ 
++@dataclass(frozen=True)
++class MalformedRow:
++    """A row the venue sent that could not be parsed."""
++
++    page: int
++    index: int
++    reason: str
++
++
++@dataclass
++class FetchResult:
++    """Everything one series fetch learned, including the inconvenient parts.
++
++    ``candles`` is in **source order with duplicates intact**. Ordering and
++    deduplication are validation's decisions, and it cannot make them on data
++    that has already been tidied.
++    """
++
++    candles: list[Candle]
++    pages: int
++    dropped_forming: int
++    truncated: bool
++    malformed: list[MalformedRow] = field(default_factory=list)
++
++    @property
++    def reached_cutoff(self) -> bool:
++        return not self.truncated
++
++
+ def fetch_page(
+     exchange: PublicExchange,
+     symbol: str,
+@@ -120,7 +175,7 @@ def fetch_page(
+     """Fetch one page, retrying only what is worth retrying.
+ 
+     ``sleep`` is injected so tests can assert the backoff schedule without
+-    actually waiting.
++    waiting.
+     """
+     settings = settings or get_settings()
+     attempts = settings.exchange_max_retries + 1
+@@ -128,54 +183,42 @@ def fetch_page(
+ 
+     for attempt in range(1, attempts + 1):
+         try:
+-            rows = exchange.client.fetch_ohlcv(symbol, timeframe, since_ms, limit)
+-            return list(rows or [])
+-        except ccxt.NetworkError as error:
+-            # Transient: timeout, venue unavailable, rate limit, DDoS guard.
++            return exchange.fetch_ohlcv_page(symbol, timeframe, since_ms, limit)
++        except TransientExchangeError as error:
+             if attempt >= attempts:
+                 logger.warning(
+                     "ohlcv_fetch_exhausted_retries",
+                     component="collector",
+                     event_type="fetch_failed",
+-                    error_type=type(error).__name__,
++                    error_type=error.error_type,
+                 )
+                 raise OhlcvFetchError(
+-                    ErrorCode.MARKET_DATA_UNAVAILABLE, type(error).__name__
++                    ErrorCode.MARKET_DATA_UNAVAILABLE, error.error_type
+                 ) from None
+             delay = backoff * (2 ** (attempt - 1))
+             logger.warning(
+                 "ohlcv_fetch_retrying",
+                 component="collector",
+                 event_type="fetch_retry",
+-                error_type=type(error).__name__,
++                error_type=error.error_type,
+             )
+             sleep(delay)
+-        except ccxt.ExchangeError as error:
++        except RejectedExchangeError as error:
+             # The request is wrong - a bad symbol, an unsupported timeframe.
+-            # Retrying it unchanged would just repeat the failure.
++            # Retrying it unchanged would only repeat the failure.
+             logger.error(
+                 "ohlcv_fetch_rejected",
+                 component="collector",
+                 event_type="fetch_rejected",
+-                error_type=type(error).__name__,
++                error_type=error.error_type,
+             )
+             raise OhlcvFetchError(
+-                ErrorCode.MARKET_DATA_REJECTED, type(error).__name__
++                ErrorCode.MARKET_DATA_REJECTED, error.error_type
+             ) from None
+ 
+     raise OhlcvFetchError(ErrorCode.MARKET_DATA_UNAVAILABLE, "RetriesExhausted")
+ 
+ 
+-@dataclass
+-class FetchResult:
+-    """What one series fetch produced, including what it deliberately dropped."""
+-
+-    candles: list[Candle]
+-    pages: int
+-    dropped_forming: int
+-    truncated: bool
+-
+-
+ def fetch_closed_candles(
+     exchange: PublicExchange,
+     symbol: str,
+@@ -186,22 +229,35 @@ def fetch_closed_candles(
+     settings: Settings | None = None,
+     sleep: Callable[[float], None] = time.sleep,
+ ) -> FetchResult:
+-    """Page through history and return only **closed** candles.
++    """Page through history and return the **closed** candles, untidied.
+ 
+-    Stops when a page comes back shorter than the limit (the present has been
+-    reached), when the page limit is exhausted, or when rows stop advancing.
++    Termination, in order of precedence:
++
++    * the venue returned an empty page - there is no more data;
++    * ``since`` stopped advancing - the venue is not paginating, so looping
++      again would repeat the same page forever;
++    * a candle at or past the cutoff was seen - the present is covered;
++    * the page limit was reached - reported as ``truncated``.
++
++    A **short page is not** a termination condition. A venue may cap page
++    size below the requested limit or return a partial batch, and treating
++    that as "the present has been reached" silently truncated available
++    history (P2-03).
+     """
+     settings = settings or get_settings()
+     now = now or datetime.now(tz=UTC)
+     cutoff = last_closed_open_time(now, timeframe)
++    cutoff_ms = to_milliseconds(cutoff)
+ 
+     since_ms = to_milliseconds(since) if since is not None else None
+     limit = settings.ohlcv_page_limit
+ 
+-    collected: dict[datetime, Candle] = {}
++    collected: list[Candle] = []
++    malformed: list[MalformedRow] = []
+     pages = 0
+     dropped_forming = 0
+     truncated = False
++    reached_present = False
+ 
+     while pages < settings.ohlcv_max_pages:
+         rows = fetch_page(
+@@ -211,21 +267,44 @@ def fetch_closed_candles(
+         if not rows:
+             break
+ 
+-        for row in rows:
+-            candle = Candle.from_ccxt(row, symbol, timeframe)
++        last_timestamp: int | None = None
++        for index, row in enumerate(rows):
++            try:
++                candle = Candle.from_ccxt(row, symbol, timeframe)
++            except RowParseError as error:
++                # Recorded, not raised: one bad row must not lose the rest of
++                # the page or escape as an untracked exception (P2-06).
++                malformed.append(MalformedRow(page=pages, index=index, reason=str(error)))
++                logger.warning(
++                    "ohlcv_row_unreadable",
++                    component="collector",
++                    event_type="row_unreadable",
++                )
++                continue
++
++            timestamp = to_milliseconds(candle.open_time)
++            last_timestamp = timestamp if last_timestamp is None else max(last_timestamp, timestamp)
++
+             if candle.open_time > cutoff:
+-                # Still forming, or ahead of the clock. Never stored.
++                # Still forming, or ahead of our clock. Never stored.
+                 dropped_forming += 1
++                reached_present = True
+                 continue
+-            collected[candle.open_time] = candle
++            if timestamp >= cutoff_ms:
++                reached_present = True
++            # Appended as received: duplicates and order are validation's to
++            # judge, and it cannot judge what fetching has already tidied.
++            collected.append(candle)
+ 
+-        last_timestamp = int(rows[-1][0])  # type: ignore[arg-type]
+-        if len(rows) < limit:
++        if reached_present:
++            break
++        if last_timestamp is None:
++            # Every row on this page was unreadable; without a timestamp
++            # there is no way to advance, so stop rather than loop.
+             break
+ 
+         next_since = last_timestamp + 1
+         if since_ms is not None and next_since <= since_ms:
+-            # The venue is not advancing; stop rather than loop forever.
+             logger.warning(
+                 "ohlcv_pagination_stalled",
+                 component="collector",
+@@ -233,14 +312,6 @@ def fetch_closed_candles(
+             )
+             break
+         since_ms = next_since
+-
+-        # Stop once the newest closed candle has actually been seen. The
+-        # comparison must not subtract an interval: doing so stops one page
+-        # early and loses the most recent closed candle on every run, which
+-        # is exactly the kind of silent, systematic shortfall that would
+-        # make a later analysis quietly wrong.
+-        if last_timestamp >= to_milliseconds(cutoff):
+-            break
+     else:
+         truncated = True
+         logger.warning(
+@@ -249,10 +320,10 @@ def fetch_closed_candles(
+             event_type="page_limit_reached",
+         )
+ 
+-    ordered = [collected[key] for key in sorted(collected)]
+     return FetchResult(
+-        candles=ordered,
++        candles=collected,
+         pages=pages,
+         dropped_forming=dropped_forming,
+         truncated=truncated,
++        malformed=malformed,
+     )
+diff --git a/app/collectors/repository.py b/app/collectors/repository.py
+index 30e4029..bf07a84 100644
+--- a/app/collectors/repository.py
++++ b/app/collectors/repository.py
+@@ -52,29 +52,32 @@ class StoreResult:
+ 
+ 
+ def _insert_ignoring_conflicts(session: Session, rows: list[dict[str, object]]) -> int:
+-    """Insert candles, skipping ones that already exist.
+-
+-    ``ON CONFLICT DO NOTHING`` on the identity constraint. Both dialects this
+-    project runs on support it, and the returned row count is the number
+-    actually written - which is how duplicates are counted rather than
+-    guessed.
++    """Insert candles, skipping ones that exist, and count what was written.
++
++    The count comes from ``RETURNING``, not from ``cursor.rowcount``. With
++    ``ON CONFLICT DO NOTHING`` psycopg reports ``rowcount == -1`` - "not
++    available" - rather than the number inserted, and that -1 flowed
++    straight into ``candles_stored``, where it violated the non-negative
++    CHECK constraint and failed the entire collection even when every candle
++    was valid (P2-01). Counting the rows the database actually returns is
++    the only number that cannot be a driver artefact.
+     """
+     if not rows:
+         return 0
+ 
+     dialect = session.bind.dialect.name if session.bind is not None else "postgresql"
+-    if dialect == "sqlite":
+-        statement = sqlite_insert(OhlcvCandle).values(rows)
+-    else:
+-        statement = postgresql_insert(OhlcvCandle).values(rows)
++    insert = sqlite_insert if dialect == "sqlite" else postgresql_insert
+ 
+-    statement = statement.on_conflict_do_nothing(
+-        index_elements=["exchange", "symbol", "timeframe", "open_time"]
++    statement = (
++        insert(OhlcvCandle)
++        .values(rows)
++        .on_conflict_do_nothing(
++            index_elements=["exchange", "symbol", "timeframe", "open_time"]
++        )
++        .returning(OhlcvCandle.id)
+     )
+-    result = session.execute(statement)
+-    # rowcount is the number of rows actually inserted; conflicts are not
+-    # counted because DO NOTHING skips them.
+-    return int(result.rowcount or 0)
++    inserted = session.execute(statement).scalars().all()
++    return len(inserted)
+ 
+ 
+ def store_candles(
+@@ -171,32 +174,85 @@ def load_candles(
+ 
+ 
+ def upsert_market(session: Session, info: MarketInfo) -> Market:
+-    """Record or refresh a venue's metadata for one symbol."""
++    """Record or refresh a venue's metadata for one symbol, atomically.
++
++    A read-then-write pair is not atomic: two collectors starting together
++    both saw the market missing and both inserted, and one lost with a unique
++    violation that aborted its whole transaction (P2-08). A single
++    ``INSERT ... ON CONFLICT DO UPDATE`` leaves the decision to the database,
++    which is the only participant that can make it safely.
++    """
++    # Read first, and let the result choose the write. Two reasons:
++    #
++    # * The common case by far is refreshing a market already known, where a
++    #   plain UPDATE on an existing row is cheaper than an insert attempt and
++    #   cannot conflict with anything.
++    # * It means the upsert's first database action is a read, not a row
++    #   lock. Taking the lock first lets two collectors block each other
++    #   before either has finished reading, which turns a brief wait into a
++    #   lock-ordering hazard.
++    #
++    # Atomicity does not depend on this read: the insert path below still
++    # resolves the race with ON CONFLICT, so a market created by another
++    # collector between the read and the write is updated rather than
++    # colliding.
+     existing = session.execute(
+         select(Market).where(Market.exchange == info.exchange, Market.symbol == info.symbol)
+     ).scalar_one_or_none()
+ 
+-    if existing is None:
+-        market = Market(
+-            exchange=info.exchange,
+-            symbol=info.symbol,
+-            base=info.base,
+-            quote=info.quote,
+-            market_type=info.market_type,
+-            active=info.active,
+-            metadata_snapshot=info.raw,
+-            retrieved_at=utcnow(),
+-        )
+-        session.add(market)
+-        return market
+-
+-    existing.base = info.base
+-    existing.quote = info.quote
+-    existing.market_type = info.market_type
+-    existing.active = info.active
+-    existing.metadata_snapshot = info.raw
+-    existing.retrieved_at = utcnow()
+-    return existing
++    dialect = session.bind.dialect.name if session.bind is not None else "postgresql"
++    insert = sqlite_insert if dialect == "sqlite" else postgresql_insert
++
++    moment = utcnow()
++    values = {
++        "exchange": info.exchange,
++        "symbol": info.symbol,
++        "base": info.base,
++        "quote": info.quote,
++        "market_type": info.market_type,
++        "active": info.active,
++        "metadata_snapshot": info.raw,
++        "source": "ccxt",
++        "retrieved_at": moment,
++        "created_at": moment,
++        "updated_at": moment,
++    }
++
++    if existing is not None:
++        # The row is there; a targeted update cannot conflict.
++        existing.base = info.base
++        existing.quote = info.quote
++        existing.market_type = info.market_type
++        existing.active = info.active
++        existing.metadata_snapshot = info.raw
++        existing.retrieved_at = moment
++        existing.updated_at = moment
++        return existing
++
++    statement = insert(Market).values(**values)
++    statement = statement.on_conflict_do_update(
++        index_elements=["exchange", "symbol"],
++        set_={
++            "base": statement.excluded.base,
++            "quote": statement.excluded.quote,
++            "market_type": statement.excluded.market_type,
++            "active": statement.excluded.active,
++            "metadata_snapshot": statement.excluded.metadata_snapshot,
++            "retrieved_at": statement.excluded.retrieved_at,
++            "updated_at": statement.excluded.updated_at,
++        },
++    ).returning(Market)
++
++    # RETURNING the whole entity, so no second SELECT follows the insert: a
++    # read issued while holding the row's write lock is another place two
++    # collectors can wait on each other. The returned row is the
++    # authoritative post-upsert state either way - whether this call
++    # inserted it or another collector won the race and this call updated.
++    return (
++        session.execute(statement, execution_options={"populate_existing": True})
++        .scalars()
++        .one()
++    )
+ 
+ 
+ def start_run(
+diff --git a/app/collectors/service.py b/app/collectors/service.py
+index 595ef9d..aeb0a0c 100644
+--- a/app/collectors/service.py
++++ b/app/collectors/service.py
+@@ -21,9 +21,18 @@ from app.collectors import repository
+ from app.collectors.exchange import ExchangeNotUsableError, PublicExchange
+ from app.collectors.ohlcv import OhlcvFetchError, fetch_closed_candles
+ from app.collectors.timeframes import timeframe_delta
+-from app.collectors.validation import check_freshness, summarise, validate_series
++from app.collectors.validation import (
++    QualityIssue,
++    check_freshness,
++    summarise,
++    validate_series,
++)
+ from app.config import Settings, get_settings
+-from app.database.models import CollectionStatus, DataQualitySeverity
++from app.database.models import (
++    CollectionStatus,
++    DataQualityKind,
++    DataQualitySeverity,
++)
+ from app.errors import ErrorCode
+ from app.observability import get_logger
+ 
+@@ -91,6 +100,43 @@ def _default_since(
+     return newest - timeframe_delta(timeframe)
+ 
+ 
++def _malformed_issues(
++    result: object, symbol: str, timeframe: str
++) -> list[QualityIssue]:
++    """Turn unreadable source rows into recorded quality issues.
++
++    A row the venue sent but we could not parse is a data-quality fact about
++    the source, so it belongs in the issue log next to gaps and bad OHLC -
++    not raised as an exception that skips the run record entirely (P2-06).
++    """
++    return [
++        QualityIssue(
++            DataQualityKind.MALFORMED_ROW,
++            DataQualitySeverity.REJECTED,
++            f"unreadable row at page {row.page} index {row.index}: {row.reason}",
++            None,
++            {"symbol": symbol, "timeframe": timeframe, "page": row.page},
++        )
++        for row in getattr(result, "malformed", [])
++    ]
++
++
++def _status_for(
++    issues: list[QualityIssue], *, truncated: bool
++) -> CollectionStatus:
++    """Apply the documented policy: any issue at all means not clean.
++
++    The policy in the handoff says a run with a WARNING or a REJECTED issue
++    is PARTIAL. The previous condition only looked at rejections, freshness
++    and truncation, so a series with a recorded gap reported a clean
++    SUCCEEDED (P2-05) - the hole was in the issue log and invisible in the
++    run status, which is precisely the place a later phase would look.
++    """
++    if issues or truncated:
++        return CollectionStatus.PARTIAL
++    return CollectionStatus.SUCCEEDED
++
++
+ def collect_series(
+     session: Session,
+     exchange: PublicExchange,
+@@ -101,7 +147,14 @@ def collect_series(
+     since: datetime | None = None,
+     now: datetime | None = None,
+ ) -> SeriesOutcome:
+-    """Collect one symbol/timeframe pair end to end."""
++    """Collect one symbol/timeframe pair end to end.
++
++    Every path out of this function leaves the CollectionRun in a terminal
++    state. That is the point of the broad handler: an unexpected exception
++    used to escape before ``finish_run``, leaving a run row that said
++    "started" forever and, after the caller's rollback, no record of the
++    attempt at all (P2-06).
++    """
+     settings = settings or get_settings()
+     now = now or datetime.now(tz=UTC)
+     exchange_id = exchange.id
+@@ -113,73 +166,85 @@ def collect_series(
+         session, exchange_id, symbol, timeframe, requested_since=resume_from
+     )
+ 
+-    try:
+-        exchange.validate_series(symbol, timeframe)
+-        repository.upsert_market(session, exchange.describe_market(symbol))
+-
+-        result = fetch_closed_candles(
+-            exchange, symbol, timeframe, resume_from, now=now, settings=settings
+-        )
+-    except (OhlcvFetchError, ExchangeNotUsableError) as error:
+-        code = getattr(error, "code", ErrorCode.MARKET_DATA_REJECTED)
++    def fail(code: str, error_type: str) -> SeriesOutcome:
++        """Record a failed attempt durably, then report it."""
+         logger.warning(
+             "series_collection_failed",
+             component="collector",
+             event_type="collection_failed",
+-            error_code=str(code),
+-            error_type=type(error).__name__,
++            error_code=code,
++            error_type=error_type,
++        )
++        # Roll back whatever the failed attempt left half-done, then write
++        # the run record in a clean transaction so the failure is durable
++        # rather than discarded with the rollback.
++        session.rollback()
++        failed_run = repository.start_run(
++            session, exchange_id, symbol, timeframe, requested_since=resume_from
+         )
+         repository.finish_run(
+-            session, run, status=CollectionStatus.FAILED, error_code=str(code)
++            session, failed_run, status=CollectionStatus.FAILED, error_code=code
+         )
++        session.commit()
+         return SeriesOutcome(
+             exchange=exchange_id,
+             symbol=symbol,
+             timeframe=timeframe,
+             status=CollectionStatus.FAILED,
+-            error_code=str(code),
++            error_code=code,
+         )
+ 
+-    report = validate_series(result.candles, timeframe, now=now)
++    try:
++        exchange.validate_series(symbol, timeframe)
++        repository.upsert_market(session, exchange.describe_market(symbol))
+ 
+-    stored = repository.store_candles(
+-        session, exchange_id, report.accepted, run_id=run.id
+-    )
++        result = fetch_closed_candles(
++            exchange, symbol, timeframe, resume_from, now=now, settings=settings
++        )
++    except (OhlcvFetchError, ExchangeNotUsableError) as error:
++        code = str(getattr(error, "code", ErrorCode.MARKET_DATA_REJECTED))
++        return fail(code, type(error).__name__)
++    except Exception as error:  # noqa: BLE001 - every attempt must terminate
++        return fail(str(ErrorCode.MARKET_DATA_INVALID), type(error).__name__)
+ 
+-    issues = list(report.issues)
+-    freshness = check_freshness(
+-        repository.newest_open_time(session, exchange_id, symbol, timeframe),
+-        timeframe,
+-        now=now,
+-        tolerance_intervals=settings.freshness_tolerance_intervals,
+-        symbol=symbol,
+-    )
+-    if freshness is not None:
+-        issues.append(freshness)
++    try:
++        report = validate_series(result.candles, timeframe, now=now)
+ 
+-    repository.record_issues(
+-        session, exchange_id, symbol, timeframe, issues, run_id=run.id
+-    )
++        stored = repository.store_candles(
++            session, exchange_id, report.accepted, run_id=run.id
++        )
+ 
+-    # "Partial" is not a failure and not a clean success: some candles were
+-    # rejected or the series is known to have holes. Saying so is the point -
+-    # a later phase must be able to tell the difference.
+-    has_rejections = any(issue.severity is DataQualitySeverity.REJECTED for issue in issues)
+-    status = (
+-        CollectionStatus.PARTIAL
+-        if has_rejections or result.truncated or freshness is not None
+-        else CollectionStatus.SUCCEEDED
+-    )
++        issues = list(report.issues)
++        issues.extend(_malformed_issues(result, symbol, timeframe))
+ 
+-    repository.finish_run(
+-        session,
+-        run,
+-        status=status,
+-        candles_fetched=len(result.candles),
+-        candles_stored=stored.stored,
+-        duplicates_skipped=stored.duplicates_skipped,
+-        pages_fetched=result.pages,
+-    )
++        freshness = check_freshness(
++            repository.newest_open_time(session, exchange_id, symbol, timeframe),
++            timeframe,
++            now=now,
++            tolerance_intervals=settings.freshness_tolerance_intervals,
++            symbol=symbol,
++        )
++        if freshness is not None:
++            issues.append(freshness)
++
++        repository.record_issues(
++            session, exchange_id, symbol, timeframe, issues, run_id=run.id
++        )
++
++        status = _status_for(issues, truncated=result.truncated)
++
++        repository.finish_run(
++            session,
++            run,
++            status=status,
++            candles_fetched=len(result.candles),
++            candles_stored=stored.stored,
++            duplicates_skipped=stored.duplicates_skipped,
++            pages_fetched=result.pages,
++        )
++        session.commit()
++    except Exception as error:  # noqa: BLE001 - every attempt must terminate
++        return fail(str(ErrorCode.MARKET_DATA_INVALID), type(error).__name__)
+ 
+     logger.info(
+         "series_collected",
+@@ -197,7 +262,7 @@ def collect_series(
+         duplicates_skipped=stored.duplicates_skipped,
+         pages=result.pages,
+         dropped_forming=result.dropped_forming,
+-        rejected=report.rejected_count,
++        rejected=report.rejected_count + len(result.malformed),
+         issue_counts=summarise(report),
+     )
+ 
+@@ -215,9 +280,28 @@ def collect_all(
+ 
+     for symbol in settings.market_symbols:
+         for timeframe in settings.market_timeframes:
+-            outcome = collect_series(
+-                session, exchange, symbol, timeframe, settings=settings, now=now
+-            )
++            try:
++                outcome = collect_series(
++                    session, exchange, symbol, timeframe, settings=settings, now=now
++                )
++            except Exception as error:  # noqa: BLE001 - isolate the series
++                # collect_series already terminates its own run on every
++                # known path; this is the backstop that keeps one series
++                # from aborting the rest of the pass (P2-06).
++                logger.error(
++                    "series_isolated_after_failure",
++                    component="collector",
++                    event_type="series_isolated",
++                    error_type=type(error).__name__,
++                )
++                session.rollback()
++                outcome = SeriesOutcome(
++                    exchange=exchange.id,
++                    symbol=symbol,
++                    timeframe=timeframe,
++                    status=CollectionStatus.FAILED,
++                    error_code=str(ErrorCode.MARKET_DATA_INVALID),
++                )
+             summary.outcomes.append(outcome)
+ 
+     logger.info(
+diff --git a/app/collectors/timeframes.py b/app/collectors/timeframes.py
+index d057843..b270cf9 100644
+--- a/app/collectors/timeframes.py
++++ b/app/collectors/timeframes.py
+@@ -87,21 +87,32 @@ def is_aligned(open_time: datetime, timeframe: str) -> bool:
+     if open_time.tzinfo is None:
+         raise ValueError("naive datetime rejected: alignment would be ambiguous")
+ 
++    # Normalised to UTC first. Boundaries are defined in UTC, so reading the
++    # weekday and clock fields off an offset-aware value in another zone
++    # asked the wrong question: Monday 00:00 UTC presented as +03:00 is
++    # Monday 03:00 locally, which failed the check while being exactly on a
++    # weekly boundary.
++    moment = open_time.astimezone(UTC)
++
+     delta = timeframe_delta(timeframe)
+     if timeframe == "1w":
+-        # Monday 00:00 UTC.
++        # Monday 00:00 UTC. The epoch was a Thursday, so weekly candles
++        # cannot be checked by modulo against it.
+         return (
+-            open_time.weekday() == 0
+-            and (open_time.hour, open_time.minute, open_time.second, open_time.microsecond)
++            moment.weekday() == 0
++            and (moment.hour, moment.minute, moment.second, moment.microsecond)
+             == (0, 0, 0, 0)
+         )
+-    return to_milliseconds(open_time) % int(delta.total_seconds() * 1000) == 0
++    return to_milliseconds(moment) % int(delta.total_seconds() * 1000) == 0
+ 
+ 
+ def floor_to_timeframe(moment: datetime, timeframe: str) -> datetime:
+     """The open time of the interval containing ``moment``."""
+     if moment.tzinfo is None:
+         raise ValueError("naive datetime rejected")
++    # UTC first, for the same reason as is_aligned: the week boundary is a
++    # UTC Monday, not a Monday in the caller's zone.
++    moment = moment.astimezone(UTC)
+     delta_ms = timeframe_milliseconds(timeframe)
+     if timeframe == "1w":
+         monday = moment - timedelta(days=moment.weekday())
+diff --git a/app/collectors/validation.py b/app/collectors/validation.py
+index c3f412b..ea44b68 100644
+--- a/app/collectors/validation.py
++++ b/app/collectors/validation.py
+@@ -355,22 +355,30 @@ def validate_series(
+         if not any(issue.rejects for issue in candle_issues):
+             accepted.append(candle)
+ 
++    # Ordering is judged on the source sequence, before anything is sorted:
++    # a venue returning unordered rows is a fact about the source that
++    # sorting would erase.
++    issues.extend(find_out_of_order(all_candles))
++
+     duplicate_issues = find_duplicates(accepted)
+     issues.extend(duplicate_issues)
+ 
+-    rejected_times = {
++    # A conflicting duplicate means two different values claim the same
++    # interval and there is no way to tell which is real. Every copy of that
++    # interval is dropped rather than one being picked arbitrarily - choosing
++    # would be fabricating a fact the source did not provide.
++    conflicting_times = {
+         issue.open_time for issue in duplicate_issues if issue.rejects and issue.open_time
+     }
+-    if rejected_times:
+-        accepted = [c for c in accepted if c.open_time not in rejected_times]
++    if conflicting_times:
++        accepted = [c for c in accepted if c.open_time not in conflicting_times]
+ 
+-    # Deduplicate the harmless repeats so the caller stores each interval once.
++    # Harmless repeats collapse to one row, keeping the first occurrence.
+     unique: dict[datetime, Candle] = {}
+     for candle in accepted:
+         unique.setdefault(candle.open_time, candle)
+     accepted = [unique[key] for key in sorted(unique)]
+ 
+-    issues.extend(find_out_of_order(all_candles))
+     issues.extend(find_missing_intervals(accepted, timeframe))
+ 
+     return ValidationReport(accepted=accepted, issues=issues)
+diff --git a/app/database/base.py b/app/database/base.py
+index 7b11978..bdbce53 100644
+--- a/app/database/base.py
++++ b/app/database/base.py
+@@ -96,30 +96,76 @@ class ExactDecimal(TypeDecorator[Decimal]):
+         )
+ 
+     def process_bind_param(self, value: Any, dialect: Dialect) -> Any:
++        """Validate against the declared domain, then encode per dialect.
++
++        Validation happens **before** the dialect branch, so both engines
++        accept and reject exactly the same inputs. Previously each dialect
++        made its own decisions and they disagreed: `1.0000000000000000005`
++        silently truncated on SQLite and rounded on PostgreSQL, and `NaN`
++        raised on one while being stored on the other (P2-07). A numeric
++        domain that depends on which engine you happen to be running is not
++        a domain at all.
++
++        The policy, stated once and enforced everywhere:
++
++        * non-finite values (NaN, sNaN, +/-Infinity) are **rejected** - they
++          are not prices, and no rounding makes them one;
++        * more than 18 fractional digits is **rejected**, not rounded -
++          silently discarding a caller's precision is how a wrong number
++          becomes an authoritative one;
++        * magnitudes needing more than 20 integer digits are **rejected**;
++        * negative values are **rejected**: every column using this type
++          holds a price or a volume, and the SQLite encoding below only
++          orders non-negative values correctly.
++        """
+         if value is None:
+             return None
+         decimal_value = value if isinstance(value, Decimal) else Decimal(str(value))
++        decimal_value = self.validate(decimal_value)
++
+         if dialect.name != "sqlite":
+             return decimal_value
+ 
+-        if decimal_value < 0:
+-            # The padded encoding only orders non-negative values correctly,
+-            # and nothing here is ever negative. Fail loudly rather than
+-            # store something that sorts wrongly.
+-            raise ValueError(
+-                "ExactDecimal stores non-negative values only; got "
+-                f"{decimal_value}"
+-            )
+-        # The default context has 28 digits of precision, which is narrower
+-        # than this type; widen it so large values quantize instead of
+-        # raising.
++        # SQLite has no arbitrary-precision numeric type, so the value is
++        # stored as a zero-padded fixed-point string. At constant width,
++        # lexicographic order equals numeric order for non-negative values,
++        # which is what keeps CHECK (high >= low) meaningful here.
+         with localcontext() as context:
+             context.prec = DECIMAL_PRECISION + DECIMAL_SCALE
+             quantized = decimal_value.quantize(_QUANTUM)
+-        text = format(quantized, f"0{_TEXT_WIDTH}.{DECIMAL_SCALE}f")
+-        if len(text) != _TEXT_WIDTH:
+-            raise ValueError(f"value {decimal_value} does not fit NUMERIC(38, 18)")
+-        return text
++        return format(quantized, f"0{_TEXT_WIDTH}.{DECIMAL_SCALE}f")
++
++    @staticmethod
++    def validate(value: Decimal) -> Decimal:
++        """The shared domain check. Raises ValueError with the reason."""
++        if not value.is_finite():
++            raise ValueError(
++                f"non-finite value {value} is not a price; "
++                "NaN and Infinity are rejected"
++            )
++        if value < 0:
++            raise ValueError(
++                f"negative value {value} rejected: this type holds prices and "
++                "volumes, and its SQLite encoding orders only non-negative values"
++            )
++
++        sign, digits, exponent = value.as_tuple()
++        scale = -int(exponent) if isinstance(exponent, int) and exponent < 0 else 0
++        if scale > DECIMAL_SCALE:
++            # Rejected rather than rounded: the caller asked to store a
++            # number this column cannot hold, and quietly changing it would
++            # make the stored value disagree with the source.
++            raise ValueError(
++                f"value {value} has {scale} fractional digits; "
++                f"NUMERIC({DECIMAL_PRECISION}, {DECIMAL_SCALE}) holds {DECIMAL_SCALE}"
++            )
++        integer_digits = max(len(digits) + int(exponent) if isinstance(exponent, int) else 0, 0)
++        if integer_digits > _INTEGER_DIGITS:
++            raise ValueError(
++                f"value {value} needs {integer_digits} integer digits; "
++                f"NUMERIC({DECIMAL_PRECISION}, {DECIMAL_SCALE}) holds {_INTEGER_DIGITS}"
++            )
++        return value
+ 
+     def process_result_value(self, value: Any, dialect: Dialect) -> Decimal | None:
+         if value is None:
+diff --git a/app/database/models.py b/app/database/models.py
+index b34cade..055939f 100644
+--- a/app/database/models.py
++++ b/app/database/models.py
+@@ -273,6 +273,10 @@ class DataQualityKind(StrEnum):
+     """
+ 
+     DUPLICATE_CANDLE = "duplicate_candle"
++    # A row the venue sent that could not be parsed at all. Recorded rather
++    # than raised: one unreadable row must not lose the rest of the page or
++    # escape as an untracked exception.
++    MALFORMED_ROW = "malformed_row"
+     MISSING_INTERVAL = "missing_interval"
+     INVALID_TIMESTAMP = "invalid_timestamp"
+     UNALIGNED_TIMESTAMP = "unaligned_timestamp"
+diff --git a/docs/QA_HANDOFF.md b/docs/QA_HANDOFF.md
+index fa8f4d9..b9d4612 100644
+--- a/docs/QA_HANDOFF.md
++++ b/docs/QA_HANDOFF.md
+@@ -1,123 +1,254 @@
+-# QA Handoff — Atlas AI Phase 2 (Market Data Foundation)
++# QA Handoff — Atlas AI Phase 2 remediation
+ 
+-This document is the contract for the independent review: what is handed
+-over, how to verify each claim, and — just as explicitly — what it does
+-**not** claim.
++Contract for the independent review: what changed, how to verify it, and
++what it does **not** claim.
+ 
+ ---
+ 
+-## 1. Repository verification (asked for first, done first)
++## 1. Scope
+ 
+-| Check | Result |
+-|---|---|
+-| HEAD when this work started | `31f36b9bfa8a0441bf4569df87cb2879911a6c5a` |
+-| Independently tested Phase 1 commit | `29eecc3c8b8e9116c2e0c0d56caf7d9cb0f52492` |
+-| Commits between them | **one** — `31f36b9` |
+-| What `31f36b9` touched | `reports/` (198 evidence files) and `docs/QA_HANDOFF.md` |
+-| Implementation / test / config changes after the tested commit | **none** |
+-| `git rev-parse 29eecc3:app` vs `HEAD:app` | identical — `b9de9df168223021928833b4ca9fe3bdae70b316` |
+-| `git rev-parse 29eecc3:tests` vs `HEAD:tests` | identical — `b4c53a4e1789dc8f0df2e428d7051a1d277e7f83` |
+-
+-The Phase 1 implementation this builds on **is** the code that passed
+-independent acceptance, byte for byte. I did not assume the latest commit had
+-passed QA; I checked, and the one commit after it carried no code.
+-
+-Phase 1 behaviour is preserved: `git diff 29eecc3..HEAD` over `app/api`,
+-`app/observability.py`, `app/redaction.py` and every Phase 1 test module is
+-empty. Phase 2 touched Phase 1 files only additively — `settings.py` (new
+-fields), `models.py` (new tables), `base.py` (new `ExactDecimal`),
+-`errors.py` (three new codes), `migrations/env.py` (one more render rule).
+-
+-Nothing merged, nothing deployed.
+-
+-## 2. Files changed
+-
+-**New — collectors**
+-
+-| File | Responsibility |
++| Field | Value |
+ |---|---|
+-| `app/collectors/timeframes.py` | Interval arithmetic: alignment, flooring, last-closed boundary, gap enumeration |
+-| `app/collectors/exchange.py` | `PublicExchange` — read-only CCXT wrapper, runtime capability checks |
+-| `app/collectors/ohlcv.py` | `Candle`, paginated fetch, retry policy, forming-candle cutoff |
+-| `app/collectors/validation.py` | Pure data-quality checks over candle lists |
+-| `app/collectors/repository.py` | Persistence, duplicate counting, run and issue recording |
+-| `app/collectors/service.py` | Orchestration: fetch → validate → store → record; `series_health` |
+-
+-**New — schema**: `app/database/migrations/versions/446507b390b4_*.py` adds
+-`markets`, `ohlcv_candles`, `collection_runs`, `data_quality_issues`.
+-
+-**Modified**
++| Reviewed commit | `179476fb7bff99bd964dba917aa90118281f3b06` — **FAIL**, 9 defects |
++| This submission | branch `fix/phase1-qa-remediation`, SHA in §8 |
++| Purpose | Resolve P2-01…P2-09. No new functionality. |
++| Out of scope | Phase 3, live trading (permanently), authenticated exchange access |
++
++21 independent test cases reproduced the nine findings before any code
++changed. All 21 now pass, with the reviewer's test file unmodified.
++
++## 2. Four shared root causes
++
++The nine findings were not nine separate mistakes. Reading them together,
++they reduce to four:
++
++**A. The fetch layer was doing validation's job** (P2-03, P2-04, P2-06).
++`fetch_closed_candles` deduplicated by open time, sorted the result, treated
++a short page as end-of-data, and raised on the first unparseable row. Every
++one of those is a *judgement*, and making them inside the fetch erased the
++evidence validation needed: duplicates vanished, order was normalised, a
++capped page looked like the end of history, and a bad row killed the run
++before anything could be recorded. The module now fetches and reports; it
++decides nothing.
++
++**B. Assuming instead of verifying at the database boundary** (P2-01, P2-08).
++`store_candles` trusted `cursor.rowcount`, which psycopg reports as `-1` for
++`ON CONFLICT DO NOTHING`; that `-1` flowed into `candles_stored` and violated
++a CHECK constraint, failing collections whose data was perfectly good.
++`upsert_market` read and then wrote, which is not atomic. Both now let the
++database be the authority — `RETURNING` for the count, `ON CONFLICT DO
++UPDATE` for the write.
++
++**C. Policy stated in prose but not enforced in one place** (P2-05, P2-07).
++The status rule said "any WARNING or REJECTED makes a run PARTIAL", but the
++code checked only rejections, freshness and truncation, so a recorded gap
++reported a clean success. The decimal domain was enforced per dialect, so
++SQLite and PostgreSQL accepted and rounded different values. Both policies
++are now single functions that every path goes through.
++
++**D. A boundary documented but not enforced** (P2-09). The wrapper claimed a
++market-data-only surface while handing out the full CCXT client.
++
++## 3. Root cause and fix, defect by defect
++
++### P2-01 — negative PostgreSQL count failed the whole collection (High)
++
++**Cause.** `ON CONFLICT DO NOTHING` makes psycopg report
++`cursor.rowcount == -1` — "not available", not a row count. That value
++became `candles_stored`, which then violated
++`ck_collection_runs_stored_not_negative` on commit, so a collection failed
++even when every candle was valid. Concurrency made it worse: two workers
++summed to `-2` while the table correctly held two rows.
++
++**Fix.** `_insert_ignoring_conflicts` uses `.returning(OhlcvCandle.id)` and
++counts the rows the database actually returned. A driver artefact can no
++longer become a business number. Verified on PostgreSQL by
++`test_repeated_storage_counts_match_actual_rows`,
++`test_repeated_collection_reports_database_outcomes` and
++`test_concurrent_overlapping_storage_counts_match_database`, plus my own
++`test_p2_01_*` cases in the integration suite.
++
++### P2-02 — the image would not build (High)
++
++**Cause.** `pip freeze` records what *this* machine installed and adds no
++environment markers. The lock therefore told a `python:3.12-slim` image to
++build `winloop`, a Windows-only package, which needs a C compiler the slim
++image does not have.
++
++**Fix.** `requirements.lock.txt` now carries markers:
++`winloop ; sys_platform == "win32"`, `colorama ; sys_platform == "win32"`,
++and `uvloop ; sys_platform != "win32" and sys_platform != "cygwin"` for the
++Linux event loop. The file header says not to regenerate it with a bare
++`pip freeze`. **Verified by building**: exit 0, `pip check` clean inside the
++image, Python 3.12.14, non-root `atlas`, `uvloop` present and `winloop`
++absent on Linux.
++
++### P2-03 — a short page silently truncated history (High)
++
++**Cause.** `len(rows) < limit` was treated as proof the present had been
++reached. A venue that caps page size, or returns a partial batch, therefore
++had its remaining history dropped with `truncated` still `False`.
++
++**Fix.** Termination is now: empty page, `since` not advancing, a candle at
++or past the cutoff, or the page limit (which *is* reported as `truncated`).
++A short page is no longer a signal. My own test that asserted the old
++behaviour has been **inverted, not deleted** — see §5.
++
++### P2-04 — duplicate and order information was lost (High)
++
++**Cause.** The fetch collected into a `dict` keyed by open time, so a
++conflicting duplicate was silently overwritten by whichever row came last,
++and then sorted the result, so an out-of-order source looked tidy.
++Validation never saw either.
++
++**Fix.** `FetchResult.candles` is the source sequence, duplicates intact.
++`validate_series` judges order **before** sorting, and a conflicting
++duplicate now drops *every* copy of that interval rather than picking a
++winner — choosing would fabricate a fact the source did not supply.
++Identical repeats remain a warning and store once.
++
++### P2-05 — a series with a gap reported a clean success (Medium)
++
++**Cause.** The status condition looked at rejections, freshness and
++truncation, and ignored every other warning. A `MISSING_INTERVAL` was
++recorded in the issue log while the run said `SUCCEEDED` — the hole was
++invisible exactly where a later phase would look.
++
++**Fix.** `_status_for` implements the documented policy in one place: any
++issue at all, or truncation, means `PARTIAL`. A genuinely clean series still
++reports `SUCCEEDED`, which `test_p2_05_a_clean_series_is_still_reported_clean`
++pins so the policy cannot collapse into "everything is PARTIAL".
++
++### P2-06 — an unreadable row escaped the run record (High)
++
++**Cause.** `Candle.from_ccxt` raised `ValueError`, the handler caught only
++`OhlcvFetchError` and `ExchangeNotUsableError`, so the exception escaped
++`collect_series` before `finish_run` — leaving a run row that said "started"
++forever and, after the caller's rollback, no record of the attempt at all.
++
++**Fix.** Three parts. A dedicated `RowParseError`; unparseable rows are
++collected into `FetchResult.malformed` and recorded as `MALFORMED_ROW`
++issues rather than raised, so the rest of the page survives. `collect_series`
++has a terminal-status guarantee: every exit, including an unexpected
++exception, rolls back and then writes a `FAILED` run in a clean transaction,
++so the failure is durable rather than discarded with the rollback. And
++`collect_all` isolates each series so one failure cannot abort the pass. The
++recorded detail never quotes the source row.
++
++### P2-07 — the decimal domain differed between engines (Medium)
++
++**Cause.** Validation happened inside the dialect branch, so each engine
++decided for itself. `1.0000000000000000005` truncated on SQLite and rounded
++on PostgreSQL; `NaN` raised on one and was stored on the other.
++
++**Fix.** `ExactDecimal.validate` is a shared, dialect-independent check that
++runs before any encoding, with the policy stated explicitly:
++
++* non-finite (NaN, sNaN, ±Infinity) — **rejected**;
++* more than 18 fractional digits — **rejected, not rounded**, because
++  quietly discarding a caller's precision makes the stored value disagree
++  with its source;
++* more than 20 integer digits — **rejected**;
++* negative — **rejected** (every column using this type holds a price or a
++  volume, and the SQLite encoding only orders non-negative values).
++
++Values inside the domain are preserved exactly, on both engines.
++
++### P2-08 — market upsert was not atomic (High)
++
++**Cause.** `SELECT` then `INSERT`. Two collectors starting together both saw
++the market missing, both inserted, and one lost with a unique violation that
++aborted its whole transaction.
++
++**Fix.** `INSERT ... ON CONFLICT DO UPDATE ... RETURNING Market`, so the
++database resolves the race. Two further details matter and are commented in
++the code: the read is kept as a fast path *and* so that the upsert's first
++action is not a row lock — locking before reading lets two collectors block
++each other before either has finished reading. And the insert returns the
++whole entity, so no `SELECT` is issued while holding the row's write lock.
++Both were necessary to make the reviewer's barrier-synchronised concurrency
++tests pass rather than deadlock.
++
++### P2-09 — the public wrapper exposed order placement (Medium)
++
++**Cause.** `PublicExchange.client` returned the raw CCXT object, so
++`create_order` was reachable and callable. Nothing was ever called and no
++credential existed, but the documented boundary was not enforced by the
++interface.
++
++**Fix.** `PublicMarketDataClient` is an allow-list proxy: attribute access
++outside `PUBLIC_CLIENT_ATTRIBUTES` raises `AttributeError`, so
++`getattr(client, "create_order", None)` is `None`. The proxy is read-only.
++OHLCV retrieval moved to `PublicExchange.fetch_ohlcv_page`, which also
++translates venue errors by retryability — so the fetch loop no longer
++imports `ccxt` at all.
++
++### Also fixed: weekly alignment in a non-UTC zone
++
++Not numbered in the report but failing in the same suite
++(`test_weekly_alignment_uses_utc_for_offset_aware_input`). `is_aligned` and
++`floor_to_timeframe` read the weekday and clock fields off the value as
++given, so Monday 00:00 UTC presented as `+03:00` — Monday 03:00 locally —
++was judged unaligned while being exactly on a weekly boundary. Both now
++normalise to UTC first.
++
++## 4. Files changed
+ 
+ | File | Change |
+ |---|---|
+-| `app/config/settings.py` | Exchange, symbols, timeframes, history, retry, freshness settings — and deliberately **no** credential field |
+-| `app/database/models.py` | The four new tables, with CHECK and unique constraints |
+-| `app/database/base.py` | `ExactDecimal` — exact decimals on PostgreSQL *and* SQLite |
+-| `app/database/migrations/env.py` | Renders `ExactDecimal` to match its dialect behaviour |
+-| `app/errors.py` | `MARKET_DATA_UNAVAILABLE` / `_REJECTED` / `_INVALID` |
+-| `pyproject.toml` | `ccxt>=4.4,<5.0`; `network` marker; both markers off by default |
+-| `.env.example` | The new settings, with the no-credentials note |
+-
+-**New — tests**
+-
+-| File | Cases |
+-|---|---|
+-| `tests/unit/test_timeframes.py` | 39 |
+-| `tests/unit/test_market_data_validation.py` | 32 |
+-| `tests/unit/test_ohlcv_fetch.py` | 19 |
+-| `tests/unit/test_market_data_storage.py` | 21 |
+-| `tests/integration/test_market_data_postgres.py` | 17 (PostgreSQL) |
+-| `tests/integration/test_live_exchange.py` | 7 (live venue, opt-in) |
+-| `tests/integration/conftest.py` | Shared PostgreSQL fixtures, moved out of a test module |
+-
+-**Docs**: `docs/phase-2.md`, this file.
+-
+-## 3. Architecture decisions
+-
+-Full reasoning in `docs/phase-2.md` §2. In brief:
+-
+-1. **Public data only, by construction.** No credential field exists in the
+-   settings schema — not a disabled one, none at all. `PublicExchange` wraps
+-   rather than subclasses the CCXT client, so no order-placing method is
+-   reachable from application code.
+-2. **Four separated stages.** Fetch (network) → validate (pure) → store (the
+-   only writer) → record (auditable). That separation is what lets validation
+-   be tested deterministically without a venue, and what will make a
+-   suspicious number in a Phase 5 report traceable to the request behind it.
+-3. **Defects recorded, never repaired.** No code path fabricates a candle.
+-   `REJECTED` never reaches the store; `WARNING` is stored with the series
+-   marked imperfect; a run with either is `PARTIAL` — not a success and not a
+-   failure, because a later phase must be able to tell the difference.
+-4. **The forming candle is dropped once**, at the fetch boundary, rather than
+-   guarded at every later call site.
+-5. **Exact decimals everywhere** — see §5; the decision most worth reviewing.
+-6. **Duplicate detection is the database's job**: a unique constraint plus
+-   `ON CONFLICT DO NOTHING`, whose row count *is* the duplicate count. A
+-   Python-side check cannot guarantee it — two processes, a retry and an
+-   overlapping page all race.
+-7. **Exchange-agnostic**: the id is configuration, capabilities are checked
+-   at runtime, because a regional venue need not implement what its global
+-   sibling does.
+-
+-## 4. Test commands and actual results
+-
+-Environment: Windows-10-10.0.26200-SP0, Python 3.11.9, existing `.venv`.
+-Evidence: `reports/evidence/phase2/` (`.log`, `.xml`, `.exit` per suite).
++| `app/collectors/ohlcv.py` | Fetch reports instead of judging: source order and duplicates preserved, `RowParseError`, `MalformedRow`, corrected pagination termination |
++| `app/collectors/exchange.py` | `PublicMarketDataClient` allow-list proxy; `fetch_ohlcv_page`; `TransientExchangeError` / `RejectedExchangeError` |
++| `app/collectors/validation.py` | Order judged before sorting; conflicting duplicates drop the interval |
++| `app/collectors/service.py` | `_status_for` policy; malformed rows recorded; terminal-status guarantee; `collect_all` isolates a series |
++| `app/collectors/repository.py` | `RETURNING`-based counts; atomic market upsert |
++| `app/collectors/timeframes.py` | Alignment normalised to UTC |
++| `app/database/base.py` | `ExactDecimal.validate` — one shared domain policy |
++| `app/database/models.py` | `DataQualityKind.MALFORMED_ROW` (no migration: `kind` is an unconstrained `String(32)`) |
++| `requirements.lock.txt` | Platform markers; header warning against bare `pip freeze` |
++| `tests/unit/test_phase2_regressions.py` | **New** — 37 cases, one group per defect, plus end-to-end |
++| `tests/unit/test_ohlcv_fetch.py` | Updated to the corrected contract — see §5 |
++| `tests/integration/conftest.py` | `_reset` makes the PostgreSQL fixture order-independent |
++| `docs/QA_HANDOFF.md` | This document |
++
++## 5. Test expectations I changed, and why
++
++Stated plainly because changing a test is how a fix gets faked.
++
++`test_pagination_stops_on_a_short_page` **asserted the defect**. It encoded
++`len(page) < limit` ending the fetch, which is exactly what P2-03 proved
++wrong. It is renamed `test_a_short_page_does_not_end_pagination` and its
++expectation inverted, with the reason recorded in the test body. Two tests
++were added alongside it so the new behaviour is pinned from both sides:
++pagination must still end on an empty page, and real truncation must still
++report `truncated`.
++
++`test_repeated_rows_across_pages_are_collapsed_by_open_time` and
++`test_candles_come_back_sorted_even_when_the_venue_does_not_sort` asserted
++that fetching deduplicates and sorts — the behaviour P2-04 identified as the
++cause. Both were inverted to assert the opposite: duplicates and source
++order must survive to validation. The properties they protected (one row per
++interval, chronological storage) are now asserted at the layer that actually
++owns them, in `test_p2_04_*`.
++
++The remaining changes are mechanical: the fake exchange implements
++`fetch_ohlcv_page`, and retry tests raise the translated error types rather
++than `ccxt` exceptions.
++
++**No independent QA test was modified.** `git status --porcelain reports/`
++is clean for the reviewer's files.
++
++## 6. Results — actual output
++
++Windows-10-10.0.26200-SP0, Python 3.11.9, existing `.venv`.
++Evidence: `reports/evidence/phase2_fix/` (`.log`, `.xml`, `.exit` each).
+ 
+ ```powershell
+-# 1. default suite - Phase 1 regression + Phase 2 unit tests
+-.venv/Scripts/python.exe -m pytest
+-
+-# 2. PostgreSQL integration (disposable cluster)
+-.venv/Scripts/python.exe scripts/local_postgres.py start
++.venv/Scripts/python.exe -m pytest                                    # default
+ $env:ATLAS_TEST_DATABASE_URL = "postgresql+psycopg://atlas:atlas_local_test@127.0.0.1:55432/atlas_test"
+-.venv/Scripts/python.exe -m pytest -m integration -rs
+-
+-# 3. live public exchange (opt-in; needs the internet)
++.venv/Scripts/python.exe -m pytest -m integration -rs                 # PostgreSQL 16.10
++.venv/Scripts/python.exe -m pytest reports/evidence/phase2_independent/test_phase2_review.py -c pyproject.toml
+ $env:ATLAS_ALLOW_NETWORK_TESTS = "1"
+-.venv/Scripts/python.exe -m pytest -m network
+-
+-# 4. every independent QA suite from Phase 1, unmodified
++.venv/Scripts/python.exe -m pytest -m network                         # live public exchange
+ .venv/Scripts/python.exe -m pytest reports/qa_tests/test_independent.py `
+   reports/evidence/final/test_release_edges.py `
+   reports/evidence/release/test_additional_edges.py `
+@@ -125,139 +256,89 @@ $env:ATLAS_ALLOW_NETWORK_TESTS = "1"
+   reports/evidence/acceptance/test_logging_contract.py `
+   reports/evidence/round6/test_binary_boundaries.py `
+   reports/evidence/round6/test_exception_contract.py
+-
+-# 5. lint, dependencies, migrations
+-.venv/Scripts/python.exe -m ruff check .
+-.venv/Scripts/python.exe -m pip check
+-.venv/Scripts/python.exe -m alembic upgrade head
+-.venv/Scripts/python.exe -m alembic check
++.venv/Scripts/python.exe -m ruff check . ; .venv/Scripts/python.exe -m pip check
++docker build -t atlas-ai:p2fix . ; docker compose up -d --build
+ ```
+ 
+ | Suite | Result | exit |
+ |---|---|---:|
+-| Default (Phase 1 regression + Phase 2 unit) | **443 passed, 41 deselected** | 0 |
+-| PostgreSQL integration (16.10) | **33 passed, 1 skipped** (opt-in restart) | 0 |
++| Default project suite | **483 passed**, 41 deselected | 0 |
++| PostgreSQL 16.10 integration | **33 passed, 1 skipped** (opt-in restart) | 0 |
++| **Independent Phase 2 review suite, unmodified** | **42 passed, 3 skipped** (its own SQLite guards) — was 21 failing | 0 |
+ | Live public exchange | **7 passed** | 0 |
+-| All seven independent QA suites, unmodified | **74 passed** | 0 |
++| Phase 1 security regression, all seven suites | **74 passed** | 0 |
+ | `ruff check .` | All checks passed! | 0 |
+ | `pip check` | No broken requirements found. | 0 |
+-| `alembic upgrade head` → `check` → `downgrade base` | clean, reversible, no drift | 0 |
+-
+-**557 passing checks, 0 failures, 1 opt-in skip.** Coverage of `app/`: 91%.
+-
+-Both markers are **off by default**: a suite whose result depends on a remote
+-venue being reachable cannot tell you whether your code is correct.
+-
+-## 5. The decision most worth reviewing: `ExactDecimal`
+-
+-Prices were first stored as plain `Numeric(38,18)`. On PostgreSQL that is
+-exact. On SQLite — which the default suite runs on — SQLAlchemy round-trips
+-`Numeric` through a C double, and `12345.6789` came back as
+-`12345.678900000000794535`.
+-
+-That is not a rounding nuisance. It would mean the *test* database silently
+-corrupts every price while PostgreSQL stores it correctly, so any future
+-decimal bug would be invisible locally and appear only in production. Given
+-how much of this project's QA history is "SQLite hid it", that was the wrong
+-trade.
+-
+-`ExactDecimal` stores the value as a **zero-padded fixed-point string** on
+-SQLite and as native `NUMERIC(38,18)` on PostgreSQL. The padding is
+-load-bearing: at constant width, lexicographic order equals numeric order for
+-non-negative values, so `CHECK (high >= low)` still means what it says on
+-SQLite. `test_the_database_check_constraints_still_order_correctly` pins
+-that, and `render_item` in `migrations/env.py` makes the migration emit the
+-same dialect variant — otherwise a migrated SQLite database would get NUMERIC
+-affinity and coerce the strings back into floats.
+-
+-Reviewer note: this is the one place where the test engine differs from
+-production by design. The PostgreSQL suite asserts the native guarantee
+-independently (`test_eighteen_decimal_places_survive_the_round_trip`).
+-
+-## 6. Defects found and fixed during Phase 2
+-
+-Both found by tests, not inspection; each now has a regression test.
+-
+-1. **Pagination lost the newest closed candle.** The early-stop compared
+-   `last_timestamp >= cutoff - interval`, which stops one page early — every
+-   run would have silently missed the most recent closed candle.
+-2. **The generated migration would not have run.** Autogenerate emitted an
+-   unqualified `Text()` inside the JSONB variant, a `NameError` on execution.
+-   Same class as Phase 1's, caught the same way: by reading the generated
+-   file instead of trusting it.
+-
+-## 7. Independent QA instructions
+-
+-1. **Confirm the baseline.** `git log --oneline 29eecc3..<review SHA>` and
+-   `git diff --stat 29eecc3..<review SHA> -- app tests`; Phase 1 modules
+-   should show only the additive changes in §2.
+-2. **Run the five command groups in §4.** Each should match the table.
+-3. **Check the safety invariants.**
+-   - `grep -rin "api_key\|apikey\|secret\|passphrase" app/config/settings.py app/collectors/`
+-     should find no exchange-credential field.
+-   - `grep -rn "create_order\|createOrder\|withdraw" app/` should find
+-     nothing.
+-   - `/info` should still report `dry_run_only: true` and
+-     `live_trading_supported: false`.
+-4. **Probe "never fabricate".** Feed a series with a hole to
+-   `validate_series`; the accepted list must be shorter, not padded.
+-   `grep -rn "interpolat\|fillna\|ffill\|fabricat" app/collectors/` should
+-   find only comments forbidding it.
+-5. **Probe the decimals.** Store `Decimal("0.1")` ten times and sum the
+-   stored values; it must be exactly `Decimal("1.0")` on both engines.
+-6. **Probe the forming candle.** Call `fetch_closed_candles` with a `now`
+-   mid-interval; nothing newer than `last_closed_open_time` may come back.
+-7. **Attack the retry policy.** `ccxt.NetworkError` must retry with doubling
+-   backoff; `ccxt.ExchangeError` must not retry at all.
+-8. **Attack duplicate detection at the database.** Insert the same
+-   `(exchange, symbol, timeframe, open_time)` twice by raw SQL; the second
+-   must fail on the constraint, not on application logic.
+-
+-## 8. Remaining limitations
+-
+-Full list in `docs/phase-2.md` §5. The load-bearing ones:
+-
+-1. **The scheduler is not wired up.** `collect_all` is ready and
+-   `collection_interval_seconds` exists, but nothing calls it periodically —
+-   APScheduler is Phase 6. Collection is invoked programmatically today.
+-2. **No HTTP endpoint exposes market data.** `series_health` is written and
+-   tested but not mounted on a route.
+-3. **One exchange per run.** The schema supports several; `collect_all` reads
+-   a single `exchange_id`.
+-4. **Calendar timeframes (`1M`, `1y`) are rejected** at configuration time,
+-   because a month is not a fixed number of milliseconds and the alignment
+-   arithmetic would be quietly wrong.
+-5. **`ExactDecimal` refuses negative values on SQLite** — a guard, since
+-   every column using it holds a price or volume, but it would need
+-   revisiting for a signed quantity.
+-6. **Detected gaps are not re-requested.** A `MISSING_INTERVAL` is recorded
+-   and left alone; whether a hole is an outage or a delisting is Phase 5 work.
+-7. **Backfill depth is bounded** by `ohlcv_max_pages` (500 pages).
+-8. **The live test targets Binance's public API** by default, opt-in only,
+-   overridable with `ATLAS_TEST_EXCHANGE`. It is the one test whose result
+-   depends on a third party.
+-9. **CI has still never run** — unchanged from Phase 1, cause undetermined;
+-   `.github/workflows/probe.yml` is waiting to discriminate it.
+-10. Carried over from Phase 1: `/info` is unauthenticated, readiness proves
+-    connectivity rather than schema version, the lock file has no hashes, and
+-    free-text credential detection remains heuristic.
+-
+-## 9. Commit
++
++**PASS 639. FAIL 0. BLOCKED 0.** SKIPPED 4, none counted as passing: one
++opt-in PostgreSQL restart test and three SQLite guards inside the
++reviewer's own suite. Coverage of `app/`: 92%.
++
++### Docker and PostgreSQL
++
++| Gate | Result | Evidence |
++|---|---|---|
++| `docker build` | **PASS**, exit 0 | `docker-build.log` |
++| `pip check` inside the image | **PASS** | `pip-check-image.log` |
++| Image Python / user | 3.12.14 / `atlas` (non-root) | `image-identity.log` |
++| `uvloop` present, `winloop` absent on Linux | **PASS** | same |
++| `docker compose up -d --build` | **PASS** | `compose-up.log` |
++| Container healthcheck | **healthy** | `healthcheck.log` |
++| Migrations inside the container | **3 revisions applied** | `migrations-in-container.log` |
++| Readiness against containerised PostgreSQL | `status: ok` | `ready.json` |
++| Compose password in container logs | **0 occurrences** | `stack.log` |
++| Teardown | `docker compose down -v`, exit 0 | `compose-down.log` |
++
++All infrastructure was disposable: the PostgreSQL cluster is
++`scripts/local_postgres.py` on port 55432, and the Compose stack was removed
++with its volumes. The throwaway `.env` was deleted; its password was created
++for this run and is used nowhere else.
++
++## 7. Remaining limitations
++
++1. **The scheduler is still not wired up.** `collect_all` is ready;
++   APScheduler is Phase 6.
++2. **No HTTP endpoint exposes market data.** `series_health` is tested but
++   not mounted.
++3. **Detected gaps are not re-requested.** Recorded and left alone.
++4. **One exchange per run.**
++5. **`ExactDecimal` rejects negative values** — a guard for the SQLite
++   encoding, not a general-purpose numeric type.
++6. **Excess decimal scale is rejected, not rounded.** A caller sending 19
++   decimal places gets an error, which is a deliberate policy choice and a
++   behaviour change for anyone who expected silent rounding.
++7. **A conflicting duplicate drops the whole interval.** Correct — neither
++   value can be trusted — but it means a venue that regularly sends
++   conflicting rows would produce a series full of holes. The holes are
++   recorded, never filled.
++8. **`PublicMarketDataClient` is an allow-list, not a sandbox.** It stops
++   application code reaching order methods through the supported interface;
++   it is not a defence against code that deliberately reaches for private
++   attributes.
++9. **CI has still never run.** Unchanged; cause undetermined,
++   `.github/workflows/probe.yml` waits to discriminate it.
++10. **`uvloop==0.22.1` is pinned but never installed here.** The marker
++    keeps it off Windows, and the image build proves it resolves on Linux —
++    but no local run exercises it.
++11. Carried over from Phase 1: `/info` is unauthenticated, readiness proves
++    connectivity rather than schema version, the lock file has no hashes,
++    and free-text credential detection remains heuristic.
++
++## 8. Commit
+ 
+ | Field | Value |
+ |---|---|
+ | Branch | `fix/phase1-qa-remediation` (**not merged**) |
+-| Parent | `31f36b9bfa8a0441bf4569df87cb2879911a6c5a` |
+-| Phase 1 baseline | `29eecc3c8b8e9116c2e0c0d56caf7d9cb0f52492` |
++| Parent | `179476fb7bff99bd964dba917aa90118281f3b06` |
+ | Review SHA | `git log -1 --format=%H`; stated in the accompanying reply |
+ 
+-## 10. Evidence layout
++## 9. Evidence layout
+ 
+ | Path | Contents | New? |
+ |---|---|---|
+-| `reports/QA_REPORT*.md` / `.json` | Phase 1 reviews, rounds 1–6 | No |
+-| `reports/qa_tests/`, `evidence/final/`, `release/`, `release_final/`, `acceptance/`, `round6/`, `round7_independent/` | Reviewer tests and evidence | No |
+-| `reports/evidence/postgres-verified/`, `docker-verified/` | Phase 1 infrastructure verification | No |
+-| `reports/evidence/phase2/` | **This phase's evidence** | New |
++| `reports/QA_REPORT*.md` / `.json` | All prior reviews | No |
++| `reports/qa_tests/`, `reports/evidence/{final,release,release_final,acceptance,round6,round7_independent,phase2_independent}/` | Reviewer tests and evidence | No |
++| `reports/evidence/{postgres-verified,docker-verified,phase2}/` | Earlier verification | No |
++| `reports/evidence/phase2_fix/` | **This round's evidence** | New |
+ 
+ **Not merged. Phase 3 not started.** Independent verification comes first.
+diff --git a/requirements.lock.txt b/requirements.lock.txt
+index 2aba4da..9f2e6b7 100644
+--- a/requirements.lock.txt
++++ b/requirements.lock.txt
+@@ -1,3 +1,12 @@
++# Pinned dependency set for reproducible builds.
++#
++# Platform-specific packages carry environment markers. pip freeze does
++# not add them: it records what this machine installed, so a lock made on
++# Windows told a Linux image to build winloop, which needs a C compiler
++# the slim image does not have. uvloop is the Linux counterpart and is
++# listed the same way.
++#
++# Regenerate with scripts/refresh_lock.py, not with a bare pip freeze.
+ actionlint_py==1.7.12.24
+ aiohappyeyeballs==2.7.1
+ aiohttp==3.14.3
+@@ -13,7 +22,7 @@ cffi==2.0.0
+ charset-normalizer==3.4.7
+ click==8.5.0
+ coincurve==21.0.0
+-colorama==0.4.6
++colorama==0.4.6 ; sys_platform == "win32"
+ coverage==7.16.1
+ cryptography==50.0.1
+ fastapi==0.115.14
+@@ -55,6 +64,7 @@ urllib3==2.7.0
+ uvicorn==0.34.3
+ watchfiles==1.2.0
+ websockets==17.1
+-winloop==0.6.3
++winloop==0.6.3 ; sys_platform == "win32"
++uvloop==0.22.1 ; sys_platform != "win32" and sys_platform != "cygwin"
+ yarl==1.25.1
+ zlib-ng==1.0.0
+diff --git a/tests/integration/conftest.py b/tests/integration/conftest.py
+index 5c5d550..c7c9478 100644
+--- a/tests/integration/conftest.py
++++ b/tests/integration/conftest.py
+@@ -63,6 +63,26 @@ def _alembic_config(engine: Engine) -> Config:
+     return config
+ 
+ 
++def _reset(engine: Engine) -> None:
++    """Return the disposable database to empty, whatever left it dirty.
++
++    ``downgrade base`` only removes what Alembic put there. Another suite
++    that built tables with ``create_all`` leaves them behind with no
++    ``alembic_version`` row, and the next ``upgrade head`` then fails with
++    "relation already exists" - a test-order dependency rather than a real
++    defect, but one that makes a red run mean nothing.
++
++    Only the tables this project declares are dropped, plus Alembic's own
++    version table. An unrelated table in the same database is left alone.
++    """
++    from app.database import models  # noqa: F401 - populate the metadata
++    from app.database.base import Base
++
++    Base.metadata.drop_all(engine)
++    with engine.begin() as connection:
++        connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
++
++
+ @pytest.fixture
+ def pg_schema(pg_engine: Engine) -> Iterator[Engine]:
+     """A clean schema per test, built by Alembic rather than create_all.
+@@ -71,10 +91,11 @@ def pg_schema(pg_engine: Engine) -> Iterator[Engine]:
+     to PostgreSQL, not just to SQLite, on every single test.
+     """
+     config = _alembic_config(pg_engine)
+-    command.downgrade(config, "base")
++    _reset(pg_engine)
+     command.upgrade(config, "head")
+     yield pg_engine
+     command.downgrade(config, "base")
++    _reset(pg_engine)
+ 
+ 
+ @pytest.fixture
+diff --git a/tests/unit/test_ohlcv_fetch.py b/tests/unit/test_ohlcv_fetch.py
+index c9c2d07..0a7e7a7 100644
+--- a/tests/unit/test_ohlcv_fetch.py
++++ b/tests/unit/test_ohlcv_fetch.py
+@@ -12,10 +12,16 @@ from __future__ import annotations
+ from datetime import UTC, datetime, timedelta
+ from decimal import Decimal
+ 
+-import ccxt
+ import pytest
+ 
+-from app.collectors.ohlcv import Candle, OhlcvFetchError, fetch_closed_candles, fetch_page
++from app.collectors.exchange import RejectedExchangeError, TransientExchangeError
++from app.collectors.ohlcv import (
++    Candle,
++    OhlcvFetchError,
++    RowParseError,
++    fetch_closed_candles,
++    fetch_page,
++)
+ from app.collectors.timeframes import to_milliseconds
+ from app.config import Settings
+ from app.errors import ErrorCode
+@@ -54,12 +60,20 @@ class FakeClient:
+ 
+ 
+ class FakeExchange:
+-    """Minimal PublicExchange surface used by the fetch functions."""
++    """Minimal PublicExchange surface used by the fetch functions.
++
++    Implements ``fetch_ohlcv_page`` because that is the boundary now: the
++    wrapper translates venue errors by retryability, so the fetch loop never
++    sees a ccxt exception and never imports ccxt.
++    """
+ 
+     def __init__(self, client: FakeClient) -> None:
+         self.client = client
+         self.id = client.id
+ 
++    def fetch_ohlcv_page(self, symbol, timeframe, since_ms, limit):  # noqa: ANN001
++        return self.client.fetch_ohlcv(symbol, timeframe, since_ms, limit)
++
+ 
+ def settings_for(**overrides: object) -> Settings:
+     defaults: dict[str, object] = {
+@@ -92,24 +106,56 @@ def test_close_time_is_derived_from_the_timeframe() -> None:
+ 
+ 
+ @pytest.mark.parametrize("bad_row", [[], [1, 2, 3], [1, 2, 3, 4, 5]])
+-def test_a_malformed_row_is_rejected_with_a_clear_error(bad_row: list[object]) -> None:
+-    with pytest.raises(ValueError, match="malformed|unreadable"):
++def test_a_short_row_is_rejected_with_a_clear_reason(bad_row: list[object]) -> None:
++    with pytest.raises(RowParseError, match="fields"):
+         Candle.from_ccxt(bad_row, "BTC/USDT", TIMEFRAME)
+ 
+ 
+ def test_a_row_with_a_missing_price_is_rejected() -> None:
+-    with pytest.raises(ValueError, match="unreadable"):
++    with pytest.raises(RowParseError, match="unreadable field"):
+         Candle.from_ccxt(
+             [to_milliseconds(LAST_CLOSED), None, 1, 1, 1, 1], "BTC/USDT", TIMEFRAME
+         )
+ 
+ 
++def test_the_parse_error_does_not_quote_the_source_row() -> None:
++    """An external payload has no place in an exception that may be logged."""
++    with pytest.raises(RowParseError) as excinfo:
++        Candle.from_ccxt(
++            [to_milliseconds(LAST_CLOSED), "sentinel-value", 1, 1, 1, 1],
++            "BTC/USDT",
++            TIMEFRAME,
++        )
++    assert "sentinel-value" not in str(excinfo.value)
++
++
++def test_a_malformed_row_is_collected_not_raised_out_of_the_fetch() -> None:
++    """One unreadable row must not lose the rest of the page (P2-06)."""
++    good = row(LAST_CLOSED)
++    bad = [to_milliseconds(LAST_CLOSED - timedelta(hours=1)), "nope", 1, 1, 1, 1]
++    client = FakeClient(pages=[[bad, good]])
++
++    result = fetch_closed_candles(
++        FakeExchange(client), "BTC/USDT", TIMEFRAME, LAST_CLOSED - timedelta(hours=2),
++        now=NOW, settings=settings_for(),
++    )
++
++    assert [c.open_time for c in result.candles] == [LAST_CLOSED]
++    assert len(result.malformed) == 1
++    assert result.malformed[0].index == 0
++    assert "nope" not in result.malformed[0].reason
++
++
+ # --- retries: what to retry and what not to ------------------------------
+ 
+ 
+ def test_a_network_error_is_retried_with_exponential_backoff() -> None:
+     client = FakeClient(pages=[[row(LAST_CLOSED)]])
+-    client.raise_on_call = [ccxt.RequestTimeout("t"), ccxt.NetworkError("n"), None]
++    client.raise_on_call = [
++        TransientExchangeError("RequestTimeout"),
++        TransientExchangeError("NetworkError"),
++        None,
++    ]
+     delays: list[float] = []
+ 
+     rows = fetch_page(
+@@ -124,7 +170,7 @@ def test_a_network_error_is_retried_with_exponential_backoff() -> None:
+ 
+ def test_retries_are_bounded_and_report_a_transient_code() -> None:
+     client = FakeClient()
+-    client.raise_on_call = [ccxt.RequestTimeout("t")] * 5
++    client.raise_on_call = [TransientExchangeError("RequestTimeout")] * 5
+ 
+     with pytest.raises(OhlcvFetchError) as excinfo:
+         fetch_page(
+@@ -139,7 +185,7 @@ def test_retries_are_bounded_and_report_a_transient_code() -> None:
+ def test_an_exchange_error_is_not_retried() -> None:
+     """The request itself is wrong; repeating it just repeats the failure."""
+     client = FakeClient()
+-    client.raise_on_call = [ccxt.BadSymbol("nope")]
++    client.raise_on_call = [RejectedExchangeError("BadSymbol")]
+ 
+     with pytest.raises(OhlcvFetchError) as excinfo:
+         fetch_page(
+@@ -154,8 +200,7 @@ def test_an_exchange_error_is_not_retried() -> None:
+ def test_the_exchange_message_is_not_carried_into_the_error() -> None:
+     """A venue's error string is third-party text; only the type is kept."""
+     client = FakeClient()
+-    client.raise_on_card = None
+-    client.raise_on_call = [ccxt.BadSymbol("secret-ish venue detail")]
++    client.raise_on_call = [RejectedExchangeError("BadSymbol")]
+ 
+     with pytest.raises(OhlcvFetchError) as excinfo:
+         fetch_page(
+@@ -170,12 +215,23 @@ def test_the_exchange_message_is_not_carried_into_the_error() -> None:
+ # --- pagination -----------------------------------------------------------
+ 
+ 
+-def test_pagination_stops_on_a_short_page() -> None:
++def test_a_short_page_does_not_end_pagination() -> None:
++    """A short page is not proof the present has been reached.
++
++    This test previously asserted the opposite - that `len(page) < limit`
++    ends the fetch - and that assertion encoded the defect P2-03 reported: a
++    venue that caps page size, or returns a partial batch, had its remaining
++    history silently dropped with `truncated` still False. The expectation is
++    inverted here deliberately, not relaxed: the loop must keep asking until
++    the cutoff is covered, the venue returns nothing, or it stops advancing.
++    """
+     base = LAST_CLOSED - timedelta(hours=4)
+     client = FakeClient(
+         pages=[
+-            [row(base), row(base + timedelta(hours=1)), row(base + timedelta(hours=2))],
+-            [row(base + timedelta(hours=3))],  # short: the present is reached
++            # Two rows against a limit of three: short, but more remains.
++            [row(base), row(base + timedelta(hours=1))],
++            [row(base + timedelta(hours=2)), row(base + timedelta(hours=3))],
++            [row(base + timedelta(hours=4))],
+         ]
+     )
+ 
+@@ -183,8 +239,23 @@ def test_pagination_stops_on_a_short_page() -> None:
+         FakeExchange(client), "BTC/USDT", TIMEFRAME, base, now=NOW, settings=settings_for()
+     )
+ 
++    assert [c.open_time for c in result.candles] == [
++        base + timedelta(hours=h) for h in range(5)
++    ]
++    assert result.truncated is False
++
++
++def test_pagination_ends_when_the_venue_returns_nothing() -> None:
++    """The honest end-of-data signal, as opposed to a short page."""
++    base = LAST_CLOSED - timedelta(hours=3)
++    client = FakeClient(pages=[[row(base), row(base + timedelta(hours=1))], []])
++
++    result = fetch_closed_candles(
++        FakeExchange(client), "BTC/USDT", TIMEFRAME, base, now=NOW, settings=settings_for()
++    )
++
++    assert len(result.candles) == 2
+     assert result.pages == 2
+-    assert len(result.candles) == 4
+ 
+ 
+ def test_since_advances_past_the_last_row() -> None:
+@@ -193,7 +264,7 @@ def test_since_advances_past_the_last_row() -> None:
+     client = FakeClient(
+         pages=[
+             [row(base), row(base + timedelta(hours=1)), row(base + timedelta(hours=2))],
+-            [row(base + timedelta(hours=3))],
++            [row(base + timedelta(hours=3)), row(base + timedelta(hours=4))],
+         ]
+     )
+ 
+@@ -221,7 +292,7 @@ def test_a_stalled_venue_does_not_loop_forever() -> None:
+ 
+ 
+ def test_the_page_limit_bounds_a_runaway_backfill() -> None:
+-    base = LAST_CLOSED - timedelta(hours=100)
++    base = LAST_CLOSED - timedelta(hours=1000)
+     pages = [
+         [row(base + timedelta(hours=i * 3 + j)) for j in range(3)]
+         for i in range(50)
+@@ -277,8 +348,13 @@ def test_a_candle_ahead_of_the_clock_is_dropped() -> None:
+     assert result.dropped_forming == 1
+ 
+ 
+-def test_repeated_rows_across_pages_are_collapsed_by_open_time() -> None:
+-    """Overlapping pages are normal; they must not duplicate candles."""
++def test_repeated_rows_across_pages_are_preserved_for_validation() -> None:
++    """Overlapping pages are normal, and the overlap is *not* hidden here.
++
++    Fetching used to deduplicate, which erased the source's own duplicates
++    before validation could rule on them (P2-04). The rows now arrive as
++    sent; collapsing them is validation's decision.
++    """
+     base = LAST_CLOSED - timedelta(hours=3)
+     client = FakeClient(
+         pages=[
+@@ -292,11 +368,17 @@ def test_repeated_rows_across_pages_are_collapsed_by_open_time() -> None:
+     )
+ 
+     times = [c.open_time for c in result.candles]
+-    assert times == sorted(times)
+-    assert len(times) == len(set(times)) == 4
++    assert times.count(base + timedelta(hours=2)) == 2, "the duplicate must survive"
++    assert len(times) == 5
++
+ 
++def test_candles_come_back_in_source_order_not_sorted() -> None:
++    """Order is reported, not repaired.
+ 
+-def test_candles_come_back_sorted_even_when_the_venue_does_not_sort() -> None:
++    Sorting inside the fetch hid a venue returning unordered rows, so the
++    OUT_OF_ORDER warning could never fire (P2-04). Validation sorts after it
++    has recorded what it saw.
++    """
+     base = LAST_CLOSED - timedelta(hours=2)
+     client = FakeClient(
+         pages=[[row(base + timedelta(hours=2)), row(base), row(base + timedelta(hours=1))]]
+@@ -307,4 +389,5 @@ def test_candles_come_back_sorted_even_when_the_venue_does_not_sort() -> None:
+     )
+ 
+     times = [c.open_time for c in result.candles]
+-    assert times == sorted(times)
++    assert times != sorted(times), "the source order must reach validation"
++    assert set(times) == {base + timedelta(hours=h) for h in range(3)}
+diff --git a/tests/unit/test_phase2_regressions.py b/tests/unit/test_phase2_regressions.py
+new file mode 100644
+index 0000000..647e8a1
+--- /dev/null
++++ b/tests/unit/test_phase2_regressions.py
+@@ -0,0 +1,475 @@
++"""Regressions for the nine Phase 2 findings, P2-01 through P2-09.
++
++One test (or group) per defect, named after it, so a future failure points
++straight at the original report entry. End-to-end cases assert the whole
++chain — fetch, validate, persist, CollectionRun completion — because several
++of these defects were invisible to any single layer's tests.
++
++`P2-01` and `P2-08` are PostgreSQL-specific (an unreliable driver rowcount
++and a write race) and are asserted in
++`tests/integration/test_market_data_postgres.py`; SQLite cannot establish
++either.
++"""
++
++from __future__ import annotations
++
++from datetime import UTC, datetime, timedelta
++from decimal import Decimal
++
++import pytest
++from sqlalchemy.orm import Session
++
++from app.collectors import repository
++from app.collectors.exchange import MarketInfo, PublicExchange
++from app.collectors.ohlcv import (
++    Candle,
++    FetchResult,
++    MalformedRow,
++    RowParseError,
++    fetch_closed_candles,
++)
++from app.collectors.service import collect_all, collect_series
++from app.collectors.timeframes import floor_to_timeframe, is_aligned, to_milliseconds
++from app.config import Settings
++from app.database.base import ExactDecimal
++from app.database.models import (
++    CollectionRun,
++    CollectionStatus,
++    DataQualityIssue,
++    DataQualityKind,
++    OhlcvCandle,
++)
++
++EXCHANGE = "fakeex"
++SYMBOL = "BTC/USDT"
++TIMEFRAME = "1h"
++NOW = datetime(2026, 1, 2, 0, 30, tzinfo=UTC)
++LAST_CLOSED = datetime(2026, 1, 1, 23, 0, tzinfo=UTC)
++
++
++def candle(open_time: datetime, close: str = "105") -> Candle:
++    return Candle(
++        symbol=SYMBOL, timeframe=TIMEFRAME, open_time=open_time,
++        open=Decimal("100"), high=Decimal("110"), low=Decimal("90"),
++        close=Decimal(close), volume=Decimal("10"),
++    )
++
++
++def row(open_time: datetime, close: float = 105.0) -> list[object]:
++    return [to_milliseconds(open_time), 100.0, 110.0, 90.0, close, 10.0]
++
++
++class ScriptedClient:
++    def __init__(self, pages: list[list[list[object]]]) -> None:
++        self.pages = list(pages)
++        self.calls: list[int | None] = []
++
++    def fetch_ohlcv(self, symbol, timeframe, since=None, limit=None):  # noqa: ANN001
++        self.calls.append(since)
++        return self.pages.pop(0) if self.pages else []
++
++
++class ScriptedExchange:
++    """A PublicExchange stand-in the tests drive."""
++
++    def __init__(self, pages: list[list[list[object]]] | None = None) -> None:
++        self.id = EXCHANGE
++        self._client = ScriptedClient(pages or [])
++
++    def fetch_ohlcv_page(self, symbol, timeframe, since_ms, limit):  # noqa: ANN001
++        return self._client.fetch_ohlcv(symbol, timeframe, since_ms, limit)
++
++    def validate_series(self, symbol: str, timeframe: str) -> None:
++        return None
++
++    def describe_market(self, symbol: str) -> MarketInfo:
++        return MarketInfo(
++            exchange=self.id, symbol=symbol, base="BTC", quote="USDT",
++            market_type="spot", active=True, raw={},
++        )
++
++
++@pytest.fixture
++def collector_settings() -> Settings:
++    return Settings(
++        _env_file=None,
++        market_symbols=(SYMBOL,),
++        market_timeframes=(TIMEFRAME,),
++        ohlcv_page_limit=3,
++        ohlcv_max_pages=10,
++    )
++
++
++def run_collect(
++    session: Session, pages: list[list[list[object]]], settings: Settings
++) -> tuple[object, list[DataQualityIssue], list[CollectionRun]]:
++    """Collect end to end and return the outcome plus what was persisted."""
++    outcome = collect_series(
++        session, ScriptedExchange(pages), SYMBOL, TIMEFRAME, settings=settings, now=NOW
++    )
++    session.expire_all()
++    return (
++        outcome,
++        session.query(DataQualityIssue).all(),
++        session.query(CollectionRun).all(),
++    )
++
++
++# --- P2-03: a short page is not the end of history -----------------------
++
++
++def test_p2_03_short_page_does_not_truncate_available_history(
++    db_session: Session, collector_settings: Settings
++) -> None:
++    start = LAST_CLOSED - timedelta(hours=2)
++    pages = [[row(start), row(start + timedelta(hours=1))], [row(start + timedelta(hours=2))]]
++
++    outcome, _, _ = run_collect(db_session, pages, collector_settings)
++
++    stored = [c.open_time for c in db_session.query(OhlcvCandle).order_by(OhlcvCandle.open_time)]
++    assert stored == [start + timedelta(hours=h) for h in range(3)]
++    assert outcome.stored == 3
++
++
++def test_p2_03_truncation_is_reported_when_it_really_happens(
++    db_session: Session
++) -> None:
++    """The page limit is a real truncation and must say so."""
++    settings = Settings(
++        _env_file=None, market_symbols=(SYMBOL,), market_timeframes=(TIMEFRAME,),
++        ohlcv_page_limit=2, ohlcv_max_pages=2,
++    )
++    start = LAST_CLOSED - timedelta(hours=20)
++    pages = [[row(start + timedelta(hours=i * 2 + j)) for j in range(2)] for i in range(5)]
++
++    result = fetch_closed_candles(
++        ScriptedExchange(pages), SYMBOL, TIMEFRAME, start, now=NOW, settings=settings
++    )
++    assert result.truncated is True
++
++
++# --- P2-04: source duplicates and order reach validation -----------------
++
++
++def test_p2_04_conflicting_duplicate_is_recorded_and_the_interval_dropped(
++    db_session: Session, collector_settings: Settings
++) -> None:
++    """Two values claim one interval; neither may be chosen arbitrarily."""
++    start = LAST_CLOSED - timedelta(hours=2)
++    # Both closes sit inside [low, high] so the rows are individually valid:
++    # the only thing wrong is that two of them claim the same interval.
++    pages = [[row(start, 105.0), row(start, 106.0), row(start + timedelta(hours=1))]]
++
++    _, issues, _ = run_collect(db_session, pages, collector_settings)
++
++    assert any(i.kind == DataQualityKind.DUPLICATE_CANDLE for i in issues)
++    at_conflict = (
++        db_session.query(OhlcvCandle).filter(OhlcvCandle.open_time == start).count()
++    )
++    assert at_conflict == 0, "an arbitrary winner must not be stored"
++
++
++def test_p2_04_identical_duplicate_is_a_warning_and_stored_once(
++    db_session: Session, collector_settings: Settings
++) -> None:
++    start = LAST_CLOSED - timedelta(hours=1)
++    pages = [[row(start), row(start), row(start + timedelta(hours=1))]]
++
++    _, issues, _ = run_collect(db_session, pages, collector_settings)
++
++    assert any(i.kind == DataQualityKind.DUPLICATE_CANDLE for i in issues)
++    assert db_session.query(OhlcvCandle).filter(OhlcvCandle.open_time == start).count() == 1
++
++
++def test_p2_04_out_of_order_source_is_recorded(
++    db_session: Session, collector_settings: Settings
++) -> None:
++    """Sorting inside the fetch hid this; order is judged before sorting."""
++    start = LAST_CLOSED - timedelta(hours=2)
++    pages = [[row(start + timedelta(hours=1)), row(start), row(start + timedelta(hours=2))]]
++
++    _, issues, _ = run_collect(db_session, pages, collector_settings)
++
++    assert any(i.kind == DataQualityKind.OUT_OF_ORDER for i in issues)
++    stored = [c.open_time for c in db_session.query(OhlcvCandle).order_by(OhlcvCandle.open_time)]
++    assert stored == sorted(stored), "storage is still chronological"
++
++
++# --- P2-05: the documented status policy ---------------------------------
++
++
++def test_p2_05_a_gap_makes_the_run_partial(
++    db_session: Session, collector_settings: Settings
++) -> None:
++    start = LAST_CLOSED - timedelta(hours=2)
++    pages = [[row(start), row(start + timedelta(hours=2))]]
++
++    outcome, issues, runs = run_collect(db_session, pages, collector_settings)
++
++    assert any(i.kind == DataQualityKind.MISSING_INTERVAL for i in issues)
++    assert outcome.status is CollectionStatus.PARTIAL
++    assert [r.status for r in runs] == [CollectionStatus.PARTIAL]
++    # The hole stays a hole.
++    assert db_session.query(OhlcvCandle).count() == 2
++
++
++def test_p2_05_a_clean_series_is_still_reported_clean(
++    db_session: Session, collector_settings: Settings
++) -> None:
++    """The policy must not collapse into 'everything is PARTIAL'."""
++    start = LAST_CLOSED - timedelta(hours=2)
++    pages = [[row(start), row(start + timedelta(hours=1)), row(start + timedelta(hours=2))]]
++
++    outcome, issues, runs = run_collect(db_session, pages, collector_settings)
++
++    assert issues == []
++    assert outcome.status is CollectionStatus.SUCCEEDED
++    assert [r.status for r in runs] == [CollectionStatus.SUCCEEDED]
++
++
++# --- P2-06: malformed rows and durable terminal status -------------------
++
++
++@pytest.mark.parametrize(
++    "bad",
++    [
++        [None, 100.0, 110.0, 90.0, 105.0, 10.0],
++        [to_milliseconds(LAST_CLOSED - timedelta(hours=1)), "bad", 110.0, 90.0, 105.0, 10.0],
++        [to_milliseconds(LAST_CLOSED - timedelta(hours=1))],
++    ],
++)
++def test_p2_06_a_malformed_row_is_recorded_and_the_run_terminates(
++    db_session: Session, collector_settings: Settings, bad: list[object]
++) -> None:
++    """The bad row must not escape, and the rest of the page must survive."""
++    pages = [[bad, row(LAST_CLOSED)]]
++
++    outcome, issues, runs = run_collect(db_session, pages, collector_settings)
++
++    assert any(i.kind == DataQualityKind.MALFORMED_ROW for i in issues)
++    assert outcome.status is CollectionStatus.PARTIAL
++    assert runs and all(r.finished_at is not None for r in runs), "run must terminate"
++    assert all(r.status != CollectionStatus.SUCCEEDED for r in runs)
++    # The good row still landed.
++    assert db_session.query(OhlcvCandle).count() == 1
++
++
++def test_p2_06_the_recorded_issue_does_not_quote_the_source_row(
++    db_session: Session, collector_settings: Settings
++) -> None:
++    bad = [to_milliseconds(LAST_CLOSED), "sentinel-payload", 1.0, 1.0, 1.0, 1.0]
++
++    _, issues, _ = run_collect(db_session, [[bad]], collector_settings)
++
++    assert issues
++    assert all("sentinel-payload" not in i.detail for i in issues)
++
++
++def test_p2_06_an_unexpected_failure_still_terminates_the_run(
++    db_session: Session, collector_settings: Settings, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    """Whatever breaks, the attempt must not be left saying 'started'."""
++
++    def explode(*args: object, **kwargs: object) -> None:
++        raise RuntimeError("unexpected")
++
++    monkeypatch.setattr("app.collectors.service.validate_series", explode)
++
++    outcome = collect_series(
++        db_session, ScriptedExchange([[row(LAST_CLOSED)]]), SYMBOL, TIMEFRAME,
++        settings=collector_settings, now=NOW,
++    )
++
++    assert outcome.status is CollectionStatus.FAILED
++    assert outcome.error_code == "market_data_invalid"
++    runs = db_session.query(CollectionRun).all()
++    assert runs, "the failed attempt must be recorded"
++    terminal = [r for r in runs if r.status == CollectionStatus.FAILED]
++    assert terminal and all(r.finished_at is not None for r in terminal)
++
++
++def test_p2_06_one_failing_series_does_not_abort_the_others(
++    db_session: Session, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    settings = Settings(
++        _env_file=None, market_symbols=(SYMBOL, "ETH/USDT"), market_timeframes=(TIMEFRAME,)
++    )
++    calls: list[str] = []
++
++    def sometimes_explode(session, exchange, symbol, timeframe, **kwargs):  # noqa: ANN001
++        calls.append(symbol)
++        if symbol == SYMBOL:
++            raise RuntimeError("series blew up")
++        from app.collectors.service import SeriesOutcome
++
++        return SeriesOutcome(
++            exchange=EXCHANGE, symbol=symbol, timeframe=timeframe,
++            status=CollectionStatus.SUCCEEDED,
++        )
++
++    monkeypatch.setattr("app.collectors.service.collect_series", sometimes_explode)
++
++    summary = collect_all(db_session, ScriptedExchange(), settings=settings, now=NOW)
++
++    assert calls == [SYMBOL, "ETH/USDT"], "the second series must still be attempted"
++    assert len(summary.outcomes) == 2
++    assert len(summary.failed) == 1
++
++
++# --- P2-07: one decimal domain, both engines -----------------------------
++
++
++@pytest.mark.parametrize(
++    "value",
++    ["NaN", "-NaN", "sNaN", "Infinity", "-Infinity", "1.0000000000000000005", "-1", "1e30"],
++)
++def test_p2_07_values_outside_the_declared_domain_are_rejected(value: str) -> None:
++    with pytest.raises(ValueError):
++        ExactDecimal.validate(Decimal(value))
++
++
++@pytest.mark.parametrize(
++    "value",
++    ["0", "0.000000000000000001", "1", "12345.6789", "99999999999999999999",
++     "1.234567890123456789"],
++)
++def test_p2_07_values_inside_the_domain_are_accepted_unchanged(value: str) -> None:
++    assert ExactDecimal.validate(Decimal(value)) == Decimal(value)
++
++
++def test_p2_07_excess_scale_is_rejected_not_silently_rounded(db_session: Session) -> None:
++    """Rounding would make the stored value disagree with the source."""
++    too_precise = Candle(
++        symbol=SYMBOL, timeframe=TIMEFRAME, open_time=LAST_CLOSED,
++        open=Decimal("1.0000000000000000005"), high=Decimal("2"), low=Decimal("1"),
++        close=Decimal("1.5"), volume=Decimal("1"),
++    )
++    with pytest.raises(Exception, match="fractional digits"):
++        repository.store_candles(db_session, EXCHANGE, [too_precise])
++        db_session.flush()
++    db_session.rollback()
++
++
++# --- P2-09: the public surface excludes trading --------------------------
++
++
++def test_p2_09_the_wrapper_does_not_expose_order_placement() -> None:
++    exchange = PublicExchange.create(Settings(_env_file=None))
++    try:
++        client = exchange.client
++        for forbidden in (
++            "create_order", "create_limit_buy_order", "create_market_buy_order",
++            "cancel_order", "cancel_all_orders", "edit_order",
++            "fetch_balance", "withdraw", "transfer", "set_leverage",
++        ):
++            assert getattr(client, forbidden, None) is None, forbidden
++            assert not callable(getattr(client, forbidden, None))
++    finally:
++        exchange.close()
++
++
++def test_p2_09_the_market_data_surface_is_still_usable() -> None:
++    """Restricting the surface must not break what the collector needs."""
++    exchange = PublicExchange.create(Settings(_env_file=None))
++    try:
++        client = exchange.client
++        assert callable(client.fetch_ohlcv)
++        assert callable(client.load_markets)
++        assert client.enableRateLimit is True
++        assert client.verbose is False
++        assert not getattr(client, "apiKey", None)
++    finally:
++        exchange.close()
++
++
++def test_p2_09_the_proxy_is_read_only() -> None:
++    exchange = PublicExchange.create(Settings(_env_file=None))
++    try:
++        with pytest.raises(AttributeError):
++            exchange.client.apiKey = "injected"  # type: ignore[misc]
++    finally:
++        exchange.close()
++
++
++# --- the weekly alignment bug found alongside ----------------------------
++
++
++def test_weekly_alignment_is_judged_in_utc_not_the_callers_zone() -> None:
++    """Monday 00:00 UTC is on a weekly boundary however it is presented."""
++    from datetime import timezone
++
++    monday_utc = datetime(2026, 1, 5, tzinfo=UTC)
++    as_istanbul = monday_utc.astimezone(timezone(timedelta(hours=3)))
++
++    assert is_aligned(as_istanbul, "1w") is True
++    assert floor_to_timeframe(as_istanbul, "1w") == monday_utc
++
++
++def test_hourly_alignment_is_also_zone_independent() -> None:
++    from datetime import timezone
++
++    kolkata = timezone(timedelta(hours=5, minutes=30))
++    moment = datetime(2026, 1, 5, 12, tzinfo=UTC).astimezone(kolkata)
++    assert is_aligned(moment, "1h") is True
++
++
++# --- end to end ----------------------------------------------------------
++
++
++def test_end_to_end_clean_collection_persists_everything(
++    db_session: Session, collector_settings: Settings
++) -> None:
++    """Fetch, validate, persist and complete the run, in one pass."""
++    start = LAST_CLOSED - timedelta(hours=2)
++    pages = [[row(start), row(start + timedelta(hours=1)), row(start + timedelta(hours=2))]]
++
++    outcome, issues, runs = run_collect(db_session, pages, collector_settings)
++
++    assert outcome.status is CollectionStatus.SUCCEEDED
++    assert outcome.stored == 3
++    assert issues == []
++    assert len(runs) == 1
++
++    run = runs[0]
++    assert run.finished_at is not None
++    assert run.candles_stored == 3
++    assert run.candles_fetched == 3
++    assert run.duplicates_skipped == 0
++    assert run.error_code is None
++    # Every counter the CHECK constraints guard must be non-negative.
++    assert run.candles_stored >= 0 and run.duplicates_skipped >= 0
++
++    candles = db_session.query(OhlcvCandle).all()
++    assert len(candles) == 3
++    assert all(c.collection_run_id == run.id for c in candles)
++    assert db_session.query(repository.Market).count() == 1
++
++
++def test_end_to_end_repeated_collection_reports_duplicates(
++    db_session: Session, collector_settings: Settings
++) -> None:
++    start = LAST_CLOSED - timedelta(hours=2)
++    page = [row(start), row(start + timedelta(hours=1)), row(start + timedelta(hours=2))]
++
++    first, _, _ = run_collect(db_session, [list(page)], collector_settings)
++    second, _, _ = run_collect(db_session, [list(page)], collector_settings)
++
++    assert (first.stored, second.stored) == (3, 0)
++    assert second.duplicates_skipped == 3
++    assert db_session.query(OhlcvCandle).count() == 3
++    assert all(r.candles_stored >= 0 for r in db_session.query(CollectionRun))
++
++
++def test_malformed_row_helper_shapes_are_stable() -> None:
++    """FetchResult carries the source's defects forward, not just its data."""
++    result = FetchResult(
++        candles=[candle(LAST_CLOSED)], pages=1, dropped_forming=0, truncated=False,
++        malformed=[MalformedRow(page=1, index=0, reason="unreadable field: ValueError")],
++    )
++    assert result.reached_cutoff is True
++    assert result.malformed[0].page == 1
++
++
++def test_row_parse_error_is_a_value_error() -> None:
++    """Callers that predate the specific type still behave."""
++    assert issubclass(RowParseError, ValueError)

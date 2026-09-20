@@ -300,3 +300,117 @@ def test_candles_survive_engine_disposal(pg_schema: Engine) -> None:
     with factory() as session:
         stored = session.execute(select(OhlcvCandle)).scalar_one()
         assert stored.open == Decimal("100")
+
+
+# --- P2F-01: signed zero, on the server that has a real NUMERIC ----------
+#
+# SQLite rejected a ``Decimal("-0")`` volume because of its text encoding
+# while PostgreSQL accepted it, so the two engines disagreed about the same
+# valid candle. These tests hold the PostgreSQL half of that agreement: the
+# server stores the canonical zero, its own comparisons agree with SQLite's,
+# and the collection service completes the run here too.
+
+
+def test_p2f_01_a_signed_zero_volume_is_stored_as_numeric_zero(pg_session: Session) -> None:
+    repository.store_candles(pg_session, EXCHANGE, [candle(volume=Decimal("-0"))])
+    pg_session.commit()
+    pg_session.expire_all()
+
+    stored = pg_session.execute(select(OhlcvCandle)).scalar_one()
+    assert stored.volume == Decimal("0")
+    assert stored.volume.as_tuple().sign == 0
+    # The server's own rendering, not SQLAlchemy's: no minus sign survives.
+    rendered = pg_session.execute(text("SELECT volume::text FROM ohlcv_candles")).scalar_one()
+    assert not rendered.startswith("-")
+
+
+def test_p2f_01_signed_and_unsigned_zero_compare_identically_on_the_server(
+    pg_session: Session,
+) -> None:
+    repository.store_candles(
+        pg_session,
+        EXCHANGE,
+        [
+            candle(OPEN_TIME, volume=Decimal("-0")),
+            candle(OPEN_TIME - timedelta(hours=1), volume=Decimal("0")),
+            candle(OPEN_TIME - timedelta(hours=2), volume=Decimal("0.000000000000000000")),
+        ],
+    )
+    pg_session.commit()
+
+    equal_to_zero = pg_session.execute(
+        select(OhlcvCandle).where(OhlcvCandle.volume == Decimal("0"))
+    ).scalars().all()
+    non_negative = pg_session.execute(
+        select(OhlcvCandle).where(OhlcvCandle.volume >= Decimal("0"))
+    ).scalars().all()
+    below_zero = pg_session.execute(
+        select(OhlcvCandle).where(OhlcvCandle.volume < Decimal("0"))
+    ).scalars().all()
+
+    assert (len(equal_to_zero), len(non_negative), len(below_zero)) == (3, 3, 0)
+
+
+def test_p2f_01_a_negative_non_zero_volume_is_still_refused(pg_session: Session) -> None:
+    """Canonicalising the sign of a zero must not open the door to -1."""
+    with pytest.raises(Exception, match="negative value"):
+        repository.store_candles(pg_session, EXCHANGE, [candle(volume=Decimal("-1"))])
+        pg_session.flush()
+    pg_session.rollback()
+
+
+def test_p2f_01_the_collection_service_stores_a_zero_volume_candle(
+    pg_session: Session,
+) -> None:
+    """The same end-to-end path the SQLite suite asserts, on PostgreSQL."""
+    from app.collectors.service import collect_series
+    from app.collectors.timeframes import to_milliseconds
+    from app.config import Settings
+    from app.database.models import CollectionStatus
+
+    start = OPEN_TIME - timedelta(hours=2)
+    page = [
+        [to_milliseconds(start + timedelta(hours=i)), 100.0, 110.0, 90.0, 105.0, "-0"]
+        for i in range(3)
+    ]
+
+    class ScriptedExchange:
+        id = EXCHANGE
+
+        def __init__(self) -> None:
+            self._pages = [page]
+
+        def fetch_ohlcv_page(self, symbol, timeframe, since_ms, limit):  # noqa: ANN001
+            return self._pages.pop(0) if self._pages else []
+
+        def validate_series(self, symbol: str, timeframe: str) -> None:
+            return None
+
+        def describe_market(self, symbol: str) -> MarketInfo:
+            return MarketInfo(
+                exchange=self.id, symbol=symbol, base="BTC", quote="USDT",
+                market_type="spot", active=True, raw={},
+            )
+
+    outcome = collect_series(
+        pg_session,
+        ScriptedExchange(),
+        SYMBOL,
+        TIMEFRAME,
+        settings=Settings(
+            _env_file=None,
+            market_symbols=(SYMBOL,),
+            market_timeframes=(TIMEFRAME,),
+            ohlcv_page_limit=3,
+            ohlcv_max_pages=10,
+        ),
+        now=OPEN_TIME + timedelta(hours=1, minutes=30),
+    )
+    pg_session.commit()
+
+    assert outcome.status is CollectionStatus.SUCCEEDED
+    assert (outcome.fetched, outcome.stored, outcome.rejected) == (3, 3, 0)
+    zeros = pg_session.execute(
+        select(OhlcvCandle).where(OhlcvCandle.volume == Decimal("0"))
+    ).scalars().all()
+    assert len(zeros) == 3

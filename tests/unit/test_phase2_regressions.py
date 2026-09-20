@@ -473,3 +473,146 @@ def test_malformed_row_helper_shapes_are_stable() -> None:
 def test_row_parse_error_is_a_value_error() -> None:
     """Callers that predate the specific type still behave."""
     assert issubclass(RowParseError, ValueError)
+
+
+# --- P2F-01: a signed zero is a zero, on both engines --------------------
+#
+# ``Decimal("-0") == 0`` is true, so the negative check in
+# ``ExactDecimal.validate`` never saw it, but ``format()`` still wrote the
+# minus sign into the zero-padded SQLite text - and a "-" sorts before every
+# digit, so the stored value compared *below* zero, tripped
+# ``CHECK (volume >= 0)`` and lost an otherwise valid candle, while
+# PostgreSQL stored the same candle happily. The canonicalisation lives in
+# ``validate`` so both engines see one value; these tests pin all three
+# layers: the type, the database comparison, and the collection service.
+
+
+@pytest.mark.parametrize("value", ["-0", "-0.0", "-0.000000000000000000", "0", "0.0"])
+def test_p2f_01_every_accepted_zero_is_canonicalised_to_positive_zero(value: str) -> None:
+    canonical = ExactDecimal.validate(Decimal(value))
+    assert canonical == 0
+    assert canonical.as_tuple().sign == 0
+    assert canonical.is_signed() is False
+
+
+@pytest.mark.parametrize("value", ["-0", "-0.0"])
+def test_p2f_01_a_signed_zero_keeps_its_scale_when_canonicalised(value: str) -> None:
+    """Only the sign is dropped; the value and its scale are untouched."""
+    original = Decimal(value)
+    canonical = ExactDecimal.validate(original)
+    assert canonical.as_tuple().exponent == original.as_tuple().exponent
+
+
+@pytest.mark.parametrize(
+    "value", ["-0.000000000000000001", "-1", "-0.5", "-99999999999999999999"]
+)
+def test_p2f_01_negative_non_zero_values_are_still_rejected(value: str) -> None:
+    with pytest.raises(ValueError, match="negative value"):
+        ExactDecimal.validate(Decimal(value))
+
+
+@pytest.mark.parametrize("value", ["-0E-30", "0E-30"])
+def test_p2f_01_an_over_scaled_zero_is_still_rejected_not_smoothed(value: str) -> None:
+    """Canonicalising the sign must not widen the declared scale."""
+    with pytest.raises(ValueError, match="fractional digits"):
+        ExactDecimal.validate(Decimal(value))
+
+
+@pytest.mark.parametrize("value", ["NaN", "-NaN", "Infinity", "-Infinity"])
+def test_p2f_01_non_finite_values_are_still_rejected(value: str) -> None:
+    with pytest.raises(ValueError, match="non-finite"):
+        ExactDecimal.validate(Decimal(value))
+
+
+@pytest.mark.parametrize("value", ["1", "0.000000000000000001", "12345.6789"])
+def test_p2f_01_valid_non_zero_values_are_returned_unchanged(value: str) -> None:
+    original = Decimal(value)
+    canonical = ExactDecimal.validate(original)
+    assert canonical == original
+    assert canonical.as_tuple() == original.as_tuple()
+
+
+def zero_volume_candle(open_time: datetime, volume: str = "-0") -> Candle:
+    return Candle(
+        symbol=SYMBOL, timeframe=TIMEFRAME, open_time=open_time,
+        open=Decimal("100"), high=Decimal("110"), low=Decimal("90"),
+        close=Decimal("105"), volume=Decimal(volume),
+    )
+
+
+def test_p2f_01_a_signed_zero_volume_candle_persists_and_reads_back_as_zero(
+    db_session: Session,
+) -> None:
+    stored = repository.store_candles(db_session, EXCHANGE, [zero_volume_candle(LAST_CLOSED)])
+    db_session.commit()
+    assert stored.stored == 1
+
+    db_session.expire_all()
+    persisted = db_session.query(OhlcvCandle).one()
+    assert persisted.volume == Decimal("0")
+    assert persisted.volume >= 0
+    assert persisted.volume.as_tuple().sign == 0
+
+
+def test_p2f_01_signed_and_unsigned_zero_compare_identically_in_the_database(
+    db_session: Session,
+) -> None:
+    """The comparison must happen in SQL, not in Python, to mean anything."""
+    repository.store_candles(
+        db_session,
+        EXCHANGE,
+        [
+            zero_volume_candle(LAST_CLOSED, "-0"),
+            zero_volume_candle(LAST_CLOSED - timedelta(hours=1), "0"),
+            zero_volume_candle(LAST_CLOSED - timedelta(hours=2), "0.000000000000000000"),
+        ],
+    )
+    db_session.commit()
+
+    equal_to_zero = db_session.query(OhlcvCandle).filter(OhlcvCandle.volume == Decimal("0"))
+    non_negative = db_session.query(OhlcvCandle).filter(OhlcvCandle.volume >= Decimal("0"))
+    below_zero = db_session.query(OhlcvCandle).filter(OhlcvCandle.volume < Decimal("0"))
+
+    assert equal_to_zero.count() == 3
+    assert non_negative.count() == 3
+    assert below_zero.count() == 0
+
+
+def test_p2f_01_a_signed_zero_volume_orders_below_a_positive_volume(
+    db_session: Session,
+) -> None:
+    """Ordering, not just equality: the text encoding must still sort."""
+    repository.store_candles(
+        db_session,
+        EXCHANGE,
+        [
+            zero_volume_candle(LAST_CLOSED, "-0"),
+            zero_volume_candle(LAST_CLOSED - timedelta(hours=1), "0.000000000000000001"),
+        ],
+    )
+    db_session.commit()
+
+    volumes = [
+        c.volume
+        for c in db_session.query(OhlcvCandle).order_by(OhlcvCandle.volume).all()
+    ]
+    assert volumes == [Decimal("0"), Decimal("0.000000000000000001")]
+
+
+def test_p2f_01_the_collection_service_stores_a_zero_volume_candle(
+    db_session: Session, collector_settings: Settings
+) -> None:
+    """The whole path: fetch, validate, persist, complete the run."""
+    start = LAST_CLOSED - timedelta(hours=2)
+    page = [
+        [to_milliseconds(start + timedelta(hours=i)), 100.0, 110.0, 90.0, 105.0, "-0"]
+        for i in range(3)
+    ]
+
+    outcome, issues, runs = run_collect(db_session, [page], collector_settings)
+
+    assert outcome.status is CollectionStatus.SUCCEEDED
+    assert (outcome.fetched, outcome.stored, outcome.rejected) == (3, 3, 0)
+    assert issues == []
+    assert [r.status for r in runs] == [CollectionStatus.SUCCEEDED]
+    assert db_session.query(OhlcvCandle).filter(OhlcvCandle.volume == Decimal("0")).count() == 3
