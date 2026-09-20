@@ -391,7 +391,8 @@ Unchanged from the previous round except where noted:
 |---|---|
 | Branch | `fix/phase1-qa-remediation` (**not merged**) |
 | Parent | `b386577a74ad1535a9b4258e32e8ac3e034fe64d` |
-| Review SHA | `__COMMIT_SHA__` |
+| Code, tests and evidence | `ae46fa255635a51a07804d5e3ab965f6c3e692a0` |
+| Branch tip (this line) | one commit above it, recording this SHA; its own SHA is in the accompanying reply |
 
 ## 11. Evidence layout
 
