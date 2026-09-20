@@ -1,0 +1,25 @@
+{
+  "commit": "179476fb7bff99bd964dba917aa90118281f3b06",
+  "project": "atlas-qa-p2-e022c5a9",
+  "image": "atlas-qa-p2-e022c5a9:179476f",
+  "postgres_port": 64203,
+  "api_port": 64204,
+  "checks": [
+    {
+      "name": "docker-build",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "build",
+        "--progress=plain",
+        "-t",
+        "atlas-qa-p2-e022c5a9:179476f",
+        "."
+      ],
+      "exit_code": 1,
+      "duration_seconds": 61.36,
+      "status": "FAIL"
+    }
+  ],
+  "acceptance": "INCOMPLETE",
+  "error_type": "RuntimeError"
+}

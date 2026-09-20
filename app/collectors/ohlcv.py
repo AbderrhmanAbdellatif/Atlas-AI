@@ -1,32 +1,40 @@
 """OHLCV retrieval: pagination, retries, and the forming-candle boundary.
 
-Three things this module exists to get right, each of which is a documented
-CCXT trap:
+This module fetches. It does **not** judge. Everything it learns about the
+source — duplicate open times, rows out of order, rows it could not parse —
+is carried forward in :class:`FetchResult` for the validation layer to rule
+on. That separation was the root cause behind three Phase 2 findings: when
+fetching deduplicated, sorted and strictly parsed, the source's own defects
+were erased before anything could record them.
+
+Four CCXT behaviours this module exists to handle:
 
 1. **The last candle is unclosed.** It keeps changing until its interval
-   ends. Storing it would write a value that is wrong the moment it lands,
-   and would make a backtest disagree with a live run. It is dropped here,
-   once, rather than guarded at every later call site.
-2. **Pagination is not automatic.** ``fetch_ohlcv`` returns one page however
-   much history was asked for. The loop advances ``since`` past the last row
-   and stops on a short page; getting either wrong means an infinite loop or
-   silently truncated history.
-3. **Not every error should be retried.** ``NetworkError`` is transient and
-   worth a backoff; ``ExchangeError`` means the request itself is wrong and
-   retrying it unchanged just repeats the failure.
+   ends, so storing it would write a value that is wrong immediately and
+   would make a backtest disagree with a live run.
+2. **Pagination is not automatic**, and a short page is *not* proof the
+   present has been reached - a venue may cap page size or return a partial
+   batch. The loop therefore continues until the cutoff is covered, the venue
+   returns nothing, or it stops advancing.
+3. **Not every error should be retried.** ``NetworkError`` is transient;
+   ``ExchangeError`` means the request itself is wrong.
+4. **Rows can be malformed.** One unreadable row must not abort a whole
+   collection attempt or escape as an untracked exception.
 """
 
 from __future__ import annotations
 
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
-import ccxt
-
-from app.collectors.exchange import PublicExchange
+from app.collectors.exchange import (
+    PublicExchange,
+    RejectedExchangeError,
+    TransientExchangeError,
+)
 from app.collectors.timeframes import (
     last_closed_open_time,
     timeframe_delta,
@@ -45,8 +53,8 @@ class Candle:
     """One OHLCV row, as exact decimals.
 
     Prices are ``Decimal`` from the boundary inwards. CCXT hands back floats,
-    so the conversion happens here - via ``str`` so that the decimal value is
-    the one the exchange actually printed, not the nearest binary float to it.
+    so the conversion happens here - via ``str`` so the decimal value is the
+    one the exchange printed, not the nearest binary float to it.
     """
 
     symbol: str
@@ -64,8 +72,14 @@ class Candle:
 
     @classmethod
     def from_ccxt(cls, row: Sequence[object], symbol: str, timeframe: str) -> Candle:
+        """Parse one CCXT row, or raise :class:`RowParseError`.
+
+        The error carries the *reason* and the row's position, never the raw
+        row: an external payload has no place in an exception message that
+        may be logged.
+        """
         if len(row) < 6:
-            raise ValueError(f"malformed OHLCV row with {len(row)} fields: {row!r}")
+            raise RowParseError(f"row has {len(row)} fields, expected at least 6")
         timestamp, open_, high, low, close, volume = row[:6]
         try:
             return cls(
@@ -78,21 +92,33 @@ class Candle:
                 close=_to_decimal(close),
                 volume=_to_decimal(volume),
             )
-        except (TypeError, ValueError, InvalidOperation) as error:
-            raise ValueError(f"unreadable OHLCV row: {type(error).__name__}") from None
+        except (TypeError, ValueError, InvalidOperation, OverflowError) as error:
+            raise RowParseError(f"unreadable field: {type(error).__name__}") from None
+
+
+class RowParseError(ValueError):
+    """A single source row could not be read.
+
+    A subclass of ValueError so existing callers that expect one still work,
+    but distinct so the collector can record it as a data-quality issue
+    rather than letting it escape as a generic failure.
+    """
 
 
 def _to_decimal(value: object) -> Decimal:
     """Exact decimal from whatever CCXT provided.
 
-    ``Decimal(str(float))`` rather than ``Decimal(float)``: the latter
-    preserves the binary approximation, so 0.1 becomes
+    ``Decimal(str(float))`` rather than ``Decimal(float)``: the latter keeps
+    the binary approximation, so 0.1 becomes
     0.1000000000000000055511151231257827.
     """
     if isinstance(value, Decimal):
         return value
     if value is None:
         raise ValueError("missing numeric field")
+    if isinstance(value, bool):
+        # bool is an int subclass; a boolean price is nonsense, not 0 or 1.
+        raise ValueError("boolean is not a price")
     return Decimal(str(value))
 
 
@@ -105,6 +131,35 @@ class OhlcvFetchError(RuntimeError):
         super().__init__(f"{code}: {exchange_error}")
         self.code = code
         self.error_type = exchange_error
+
+
+@dataclass(frozen=True)
+class MalformedRow:
+    """A row the venue sent that could not be parsed."""
+
+    page: int
+    index: int
+    reason: str
+
+
+@dataclass
+class FetchResult:
+    """Everything one series fetch learned, including the inconvenient parts.
+
+    ``candles`` is in **source order with duplicates intact**. Ordering and
+    deduplication are validation's decisions, and it cannot make them on data
+    that has already been tidied.
+    """
+
+    candles: list[Candle]
+    pages: int
+    dropped_forming: int
+    truncated: bool
+    malformed: list[MalformedRow] = field(default_factory=list)
+
+    @property
+    def reached_cutoff(self) -> bool:
+        return not self.truncated
 
 
 def fetch_page(
@@ -120,7 +175,7 @@ def fetch_page(
     """Fetch one page, retrying only what is worth retrying.
 
     ``sleep`` is injected so tests can assert the backoff schedule without
-    actually waiting.
+    waiting.
     """
     settings = settings or get_settings()
     attempts = settings.exchange_max_retries + 1
@@ -128,52 +183,40 @@ def fetch_page(
 
     for attempt in range(1, attempts + 1):
         try:
-            rows = exchange.client.fetch_ohlcv(symbol, timeframe, since_ms, limit)
-            return list(rows or [])
-        except ccxt.NetworkError as error:
-            # Transient: timeout, venue unavailable, rate limit, DDoS guard.
+            return exchange.fetch_ohlcv_page(symbol, timeframe, since_ms, limit)
+        except TransientExchangeError as error:
             if attempt >= attempts:
                 logger.warning(
                     "ohlcv_fetch_exhausted_retries",
                     component="collector",
                     event_type="fetch_failed",
-                    error_type=type(error).__name__,
+                    error_type=error.error_type,
                 )
                 raise OhlcvFetchError(
-                    ErrorCode.MARKET_DATA_UNAVAILABLE, type(error).__name__
+                    ErrorCode.MARKET_DATA_UNAVAILABLE, error.error_type
                 ) from None
             delay = backoff * (2 ** (attempt - 1))
             logger.warning(
                 "ohlcv_fetch_retrying",
                 component="collector",
                 event_type="fetch_retry",
-                error_type=type(error).__name__,
+                error_type=error.error_type,
             )
             sleep(delay)
-        except ccxt.ExchangeError as error:
+        except RejectedExchangeError as error:
             # The request is wrong - a bad symbol, an unsupported timeframe.
-            # Retrying it unchanged would just repeat the failure.
+            # Retrying it unchanged would only repeat the failure.
             logger.error(
                 "ohlcv_fetch_rejected",
                 component="collector",
                 event_type="fetch_rejected",
-                error_type=type(error).__name__,
+                error_type=error.error_type,
             )
             raise OhlcvFetchError(
-                ErrorCode.MARKET_DATA_REJECTED, type(error).__name__
+                ErrorCode.MARKET_DATA_REJECTED, error.error_type
             ) from None
 
     raise OhlcvFetchError(ErrorCode.MARKET_DATA_UNAVAILABLE, "RetriesExhausted")
-
-
-@dataclass
-class FetchResult:
-    """What one series fetch produced, including what it deliberately dropped."""
-
-    candles: list[Candle]
-    pages: int
-    dropped_forming: int
-    truncated: bool
 
 
 def fetch_closed_candles(
@@ -186,22 +229,35 @@ def fetch_closed_candles(
     settings: Settings | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> FetchResult:
-    """Page through history and return only **closed** candles.
+    """Page through history and return the **closed** candles, untidied.
 
-    Stops when a page comes back shorter than the limit (the present has been
-    reached), when the page limit is exhausted, or when rows stop advancing.
+    Termination, in order of precedence:
+
+    * the venue returned an empty page - there is no more data;
+    * ``since`` stopped advancing - the venue is not paginating, so looping
+      again would repeat the same page forever;
+    * a candle at or past the cutoff was seen - the present is covered;
+    * the page limit was reached - reported as ``truncated``.
+
+    A **short page is not** a termination condition. A venue may cap page
+    size below the requested limit or return a partial batch, and treating
+    that as "the present has been reached" silently truncated available
+    history (P2-03).
     """
     settings = settings or get_settings()
     now = now or datetime.now(tz=UTC)
     cutoff = last_closed_open_time(now, timeframe)
+    cutoff_ms = to_milliseconds(cutoff)
 
     since_ms = to_milliseconds(since) if since is not None else None
     limit = settings.ohlcv_page_limit
 
-    collected: dict[datetime, Candle] = {}
+    collected: list[Candle] = []
+    malformed: list[MalformedRow] = []
     pages = 0
     dropped_forming = 0
     truncated = False
+    reached_present = False
 
     while pages < settings.ohlcv_max_pages:
         rows = fetch_page(
@@ -211,21 +267,44 @@ def fetch_closed_candles(
         if not rows:
             break
 
-        for row in rows:
-            candle = Candle.from_ccxt(row, symbol, timeframe)
-            if candle.open_time > cutoff:
-                # Still forming, or ahead of the clock. Never stored.
-                dropped_forming += 1
+        last_timestamp: int | None = None
+        for index, row in enumerate(rows):
+            try:
+                candle = Candle.from_ccxt(row, symbol, timeframe)
+            except RowParseError as error:
+                # Recorded, not raised: one bad row must not lose the rest of
+                # the page or escape as an untracked exception (P2-06).
+                malformed.append(MalformedRow(page=pages, index=index, reason=str(error)))
+                logger.warning(
+                    "ohlcv_row_unreadable",
+                    component="collector",
+                    event_type="row_unreadable",
+                )
                 continue
-            collected[candle.open_time] = candle
 
-        last_timestamp = int(rows[-1][0])  # type: ignore[arg-type]
-        if len(rows) < limit:
+            timestamp = to_milliseconds(candle.open_time)
+            last_timestamp = timestamp if last_timestamp is None else max(last_timestamp, timestamp)
+
+            if candle.open_time > cutoff:
+                # Still forming, or ahead of our clock. Never stored.
+                dropped_forming += 1
+                reached_present = True
+                continue
+            if timestamp >= cutoff_ms:
+                reached_present = True
+            # Appended as received: duplicates and order are validation's to
+            # judge, and it cannot judge what fetching has already tidied.
+            collected.append(candle)
+
+        if reached_present:
+            break
+        if last_timestamp is None:
+            # Every row on this page was unreadable; without a timestamp
+            # there is no way to advance, so stop rather than loop.
             break
 
         next_since = last_timestamp + 1
         if since_ms is not None and next_since <= since_ms:
-            # The venue is not advancing; stop rather than loop forever.
             logger.warning(
                 "ohlcv_pagination_stalled",
                 component="collector",
@@ -233,14 +312,6 @@ def fetch_closed_candles(
             )
             break
         since_ms = next_since
-
-        # Stop once the newest closed candle has actually been seen. The
-        # comparison must not subtract an interval: doing so stops one page
-        # early and loses the most recent closed candle on every run, which
-        # is exactly the kind of silent, systematic shortfall that would
-        # make a later analysis quietly wrong.
-        if last_timestamp >= to_milliseconds(cutoff):
-            break
     else:
         truncated = True
         logger.warning(
@@ -249,10 +320,10 @@ def fetch_closed_candles(
             event_type="page_limit_reached",
         )
 
-    ordered = [collected[key] for key in sorted(collected)]
     return FetchResult(
-        candles=ordered,
+        candles=collected,
         pages=pages,
         dropped_forming=dropped_forming,
         truncated=truncated,
+        malformed=malformed,
     )

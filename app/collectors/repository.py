@@ -52,29 +52,32 @@ class StoreResult:
 
 
 def _insert_ignoring_conflicts(session: Session, rows: list[dict[str, object]]) -> int:
-    """Insert candles, skipping ones that already exist.
+    """Insert candles, skipping ones that exist, and count what was written.
 
-    ``ON CONFLICT DO NOTHING`` on the identity constraint. Both dialects this
-    project runs on support it, and the returned row count is the number
-    actually written - which is how duplicates are counted rather than
-    guessed.
+    The count comes from ``RETURNING``, not from ``cursor.rowcount``. With
+    ``ON CONFLICT DO NOTHING`` psycopg reports ``rowcount == -1`` - "not
+    available" - rather than the number inserted, and that -1 flowed
+    straight into ``candles_stored``, where it violated the non-negative
+    CHECK constraint and failed the entire collection even when every candle
+    was valid (P2-01). Counting the rows the database actually returns is
+    the only number that cannot be a driver artefact.
     """
     if not rows:
         return 0
 
     dialect = session.bind.dialect.name if session.bind is not None else "postgresql"
-    if dialect == "sqlite":
-        statement = sqlite_insert(OhlcvCandle).values(rows)
-    else:
-        statement = postgresql_insert(OhlcvCandle).values(rows)
+    insert = sqlite_insert if dialect == "sqlite" else postgresql_insert
 
-    statement = statement.on_conflict_do_nothing(
-        index_elements=["exchange", "symbol", "timeframe", "open_time"]
+    statement = (
+        insert(OhlcvCandle)
+        .values(rows)
+        .on_conflict_do_nothing(
+            index_elements=["exchange", "symbol", "timeframe", "open_time"]
+        )
+        .returning(OhlcvCandle.id)
     )
-    result = session.execute(statement)
-    # rowcount is the number of rows actually inserted; conflicts are not
-    # counted because DO NOTHING skips them.
-    return int(result.rowcount or 0)
+    inserted = session.execute(statement).scalars().all()
+    return len(inserted)
 
 
 def store_candles(
@@ -171,32 +174,85 @@ def load_candles(
 
 
 def upsert_market(session: Session, info: MarketInfo) -> Market:
-    """Record or refresh a venue's metadata for one symbol."""
+    """Record or refresh a venue's metadata for one symbol, atomically.
+
+    A read-then-write pair is not atomic: two collectors starting together
+    both saw the market missing and both inserted, and one lost with a unique
+    violation that aborted its whole transaction (P2-08). A single
+    ``INSERT ... ON CONFLICT DO UPDATE`` leaves the decision to the database,
+    which is the only participant that can make it safely.
+    """
+    # Read first, and let the result choose the write. Two reasons:
+    #
+    # * The common case by far is refreshing a market already known, where a
+    #   plain UPDATE on an existing row is cheaper than an insert attempt and
+    #   cannot conflict with anything.
+    # * It means the upsert's first database action is a read, not a row
+    #   lock. Taking the lock first lets two collectors block each other
+    #   before either has finished reading, which turns a brief wait into a
+    #   lock-ordering hazard.
+    #
+    # Atomicity does not depend on this read: the insert path below still
+    # resolves the race with ON CONFLICT, so a market created by another
+    # collector between the read and the write is updated rather than
+    # colliding.
     existing = session.execute(
         select(Market).where(Market.exchange == info.exchange, Market.symbol == info.symbol)
     ).scalar_one_or_none()
 
-    if existing is None:
-        market = Market(
-            exchange=info.exchange,
-            symbol=info.symbol,
-            base=info.base,
-            quote=info.quote,
-            market_type=info.market_type,
-            active=info.active,
-            metadata_snapshot=info.raw,
-            retrieved_at=utcnow(),
-        )
-        session.add(market)
-        return market
+    dialect = session.bind.dialect.name if session.bind is not None else "postgresql"
+    insert = sqlite_insert if dialect == "sqlite" else postgresql_insert
 
-    existing.base = info.base
-    existing.quote = info.quote
-    existing.market_type = info.market_type
-    existing.active = info.active
-    existing.metadata_snapshot = info.raw
-    existing.retrieved_at = utcnow()
-    return existing
+    moment = utcnow()
+    values = {
+        "exchange": info.exchange,
+        "symbol": info.symbol,
+        "base": info.base,
+        "quote": info.quote,
+        "market_type": info.market_type,
+        "active": info.active,
+        "metadata_snapshot": info.raw,
+        "source": "ccxt",
+        "retrieved_at": moment,
+        "created_at": moment,
+        "updated_at": moment,
+    }
+
+    if existing is not None:
+        # The row is there; a targeted update cannot conflict.
+        existing.base = info.base
+        existing.quote = info.quote
+        existing.market_type = info.market_type
+        existing.active = info.active
+        existing.metadata_snapshot = info.raw
+        existing.retrieved_at = moment
+        existing.updated_at = moment
+        return existing
+
+    statement = insert(Market).values(**values)
+    statement = statement.on_conflict_do_update(
+        index_elements=["exchange", "symbol"],
+        set_={
+            "base": statement.excluded.base,
+            "quote": statement.excluded.quote,
+            "market_type": statement.excluded.market_type,
+            "active": statement.excluded.active,
+            "metadata_snapshot": statement.excluded.metadata_snapshot,
+            "retrieved_at": statement.excluded.retrieved_at,
+            "updated_at": statement.excluded.updated_at,
+        },
+    ).returning(Market)
+
+    # RETURNING the whole entity, so no second SELECT follows the insert: a
+    # read issued while holding the row's write lock is another place two
+    # collectors can wait on each other. The returned row is the
+    # authoritative post-upsert state either way - whether this call
+    # inserted it or another collector won the race and this call updated.
+    return (
+        session.execute(statement, execution_options={"populate_existing": True})
+        .scalars()
+        .one()
+    )
 
 
 def start_run(

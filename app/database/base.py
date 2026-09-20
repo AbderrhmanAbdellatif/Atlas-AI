@@ -96,30 +96,76 @@ class ExactDecimal(TypeDecorator[Decimal]):
         )
 
     def process_bind_param(self, value: Any, dialect: Dialect) -> Any:
+        """Validate against the declared domain, then encode per dialect.
+
+        Validation happens **before** the dialect branch, so both engines
+        accept and reject exactly the same inputs. Previously each dialect
+        made its own decisions and they disagreed: `1.0000000000000000005`
+        silently truncated on SQLite and rounded on PostgreSQL, and `NaN`
+        raised on one while being stored on the other (P2-07). A numeric
+        domain that depends on which engine you happen to be running is not
+        a domain at all.
+
+        The policy, stated once and enforced everywhere:
+
+        * non-finite values (NaN, sNaN, +/-Infinity) are **rejected** - they
+          are not prices, and no rounding makes them one;
+        * more than 18 fractional digits is **rejected**, not rounded -
+          silently discarding a caller's precision is how a wrong number
+          becomes an authoritative one;
+        * magnitudes needing more than 20 integer digits are **rejected**;
+        * negative values are **rejected**: every column using this type
+          holds a price or a volume, and the SQLite encoding below only
+          orders non-negative values correctly.
+        """
         if value is None:
             return None
         decimal_value = value if isinstance(value, Decimal) else Decimal(str(value))
+        decimal_value = self.validate(decimal_value)
+
         if dialect.name != "sqlite":
             return decimal_value
 
-        if decimal_value < 0:
-            # The padded encoding only orders non-negative values correctly,
-            # and nothing here is ever negative. Fail loudly rather than
-            # store something that sorts wrongly.
-            raise ValueError(
-                "ExactDecimal stores non-negative values only; got "
-                f"{decimal_value}"
-            )
-        # The default context has 28 digits of precision, which is narrower
-        # than this type; widen it so large values quantize instead of
-        # raising.
+        # SQLite has no arbitrary-precision numeric type, so the value is
+        # stored as a zero-padded fixed-point string. At constant width,
+        # lexicographic order equals numeric order for non-negative values,
+        # which is what keeps CHECK (high >= low) meaningful here.
         with localcontext() as context:
             context.prec = DECIMAL_PRECISION + DECIMAL_SCALE
             quantized = decimal_value.quantize(_QUANTUM)
-        text = format(quantized, f"0{_TEXT_WIDTH}.{DECIMAL_SCALE}f")
-        if len(text) != _TEXT_WIDTH:
-            raise ValueError(f"value {decimal_value} does not fit NUMERIC(38, 18)")
-        return text
+        return format(quantized, f"0{_TEXT_WIDTH}.{DECIMAL_SCALE}f")
+
+    @staticmethod
+    def validate(value: Decimal) -> Decimal:
+        """The shared domain check. Raises ValueError with the reason."""
+        if not value.is_finite():
+            raise ValueError(
+                f"non-finite value {value} is not a price; "
+                "NaN and Infinity are rejected"
+            )
+        if value < 0:
+            raise ValueError(
+                f"negative value {value} rejected: this type holds prices and "
+                "volumes, and its SQLite encoding orders only non-negative values"
+            )
+
+        sign, digits, exponent = value.as_tuple()
+        scale = -int(exponent) if isinstance(exponent, int) and exponent < 0 else 0
+        if scale > DECIMAL_SCALE:
+            # Rejected rather than rounded: the caller asked to store a
+            # number this column cannot hold, and quietly changing it would
+            # make the stored value disagree with the source.
+            raise ValueError(
+                f"value {value} has {scale} fractional digits; "
+                f"NUMERIC({DECIMAL_PRECISION}, {DECIMAL_SCALE}) holds {DECIMAL_SCALE}"
+            )
+        integer_digits = max(len(digits) + int(exponent) if isinstance(exponent, int) else 0, 0)
+        if integer_digits > _INTEGER_DIGITS:
+            raise ValueError(
+                f"value {value} needs {integer_digits} integer digits; "
+                f"NUMERIC({DECIMAL_PRECISION}, {DECIMAL_SCALE}) holds {_INTEGER_DIGITS}"
+            )
+        return value
 
     def process_result_value(self, value: Any, dialect: Dialect) -> Decimal | None:
         if value is None:

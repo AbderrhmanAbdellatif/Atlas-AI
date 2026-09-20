@@ -355,22 +355,30 @@ def validate_series(
         if not any(issue.rejects for issue in candle_issues):
             accepted.append(candle)
 
+    # Ordering is judged on the source sequence, before anything is sorted:
+    # a venue returning unordered rows is a fact about the source that
+    # sorting would erase.
+    issues.extend(find_out_of_order(all_candles))
+
     duplicate_issues = find_duplicates(accepted)
     issues.extend(duplicate_issues)
 
-    rejected_times = {
+    # A conflicting duplicate means two different values claim the same
+    # interval and there is no way to tell which is real. Every copy of that
+    # interval is dropped rather than one being picked arbitrarily - choosing
+    # would be fabricating a fact the source did not provide.
+    conflicting_times = {
         issue.open_time for issue in duplicate_issues if issue.rejects and issue.open_time
     }
-    if rejected_times:
-        accepted = [c for c in accepted if c.open_time not in rejected_times]
+    if conflicting_times:
+        accepted = [c for c in accepted if c.open_time not in conflicting_times]
 
-    # Deduplicate the harmless repeats so the caller stores each interval once.
+    # Harmless repeats collapse to one row, keeping the first occurrence.
     unique: dict[datetime, Candle] = {}
     for candle in accepted:
         unique.setdefault(candle.open_time, candle)
     accepted = [unique[key] for key in sorted(unique)]
 
-    issues.extend(find_out_of_order(all_candles))
     issues.extend(find_missing_intervals(accepted, timeframe))
 
     return ValidationReport(accepted=accepted, issues=issues)

@@ -12,10 +12,16 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-import ccxt
 import pytest
 
-from app.collectors.ohlcv import Candle, OhlcvFetchError, fetch_closed_candles, fetch_page
+from app.collectors.exchange import RejectedExchangeError, TransientExchangeError
+from app.collectors.ohlcv import (
+    Candle,
+    OhlcvFetchError,
+    RowParseError,
+    fetch_closed_candles,
+    fetch_page,
+)
 from app.collectors.timeframes import to_milliseconds
 from app.config import Settings
 from app.errors import ErrorCode
@@ -54,11 +60,19 @@ class FakeClient:
 
 
 class FakeExchange:
-    """Minimal PublicExchange surface used by the fetch functions."""
+    """Minimal PublicExchange surface used by the fetch functions.
+
+    Implements ``fetch_ohlcv_page`` because that is the boundary now: the
+    wrapper translates venue errors by retryability, so the fetch loop never
+    sees a ccxt exception and never imports ccxt.
+    """
 
     def __init__(self, client: FakeClient) -> None:
         self.client = client
         self.id = client.id
+
+    def fetch_ohlcv_page(self, symbol, timeframe, since_ms, limit):  # noqa: ANN001
+        return self.client.fetch_ohlcv(symbol, timeframe, since_ms, limit)
 
 
 def settings_for(**overrides: object) -> Settings:
@@ -92,16 +106,44 @@ def test_close_time_is_derived_from_the_timeframe() -> None:
 
 
 @pytest.mark.parametrize("bad_row", [[], [1, 2, 3], [1, 2, 3, 4, 5]])
-def test_a_malformed_row_is_rejected_with_a_clear_error(bad_row: list[object]) -> None:
-    with pytest.raises(ValueError, match="malformed|unreadable"):
+def test_a_short_row_is_rejected_with_a_clear_reason(bad_row: list[object]) -> None:
+    with pytest.raises(RowParseError, match="fields"):
         Candle.from_ccxt(bad_row, "BTC/USDT", TIMEFRAME)
 
 
 def test_a_row_with_a_missing_price_is_rejected() -> None:
-    with pytest.raises(ValueError, match="unreadable"):
+    with pytest.raises(RowParseError, match="unreadable field"):
         Candle.from_ccxt(
             [to_milliseconds(LAST_CLOSED), None, 1, 1, 1, 1], "BTC/USDT", TIMEFRAME
         )
+
+
+def test_the_parse_error_does_not_quote_the_source_row() -> None:
+    """An external payload has no place in an exception that may be logged."""
+    with pytest.raises(RowParseError) as excinfo:
+        Candle.from_ccxt(
+            [to_milliseconds(LAST_CLOSED), "sentinel-value", 1, 1, 1, 1],
+            "BTC/USDT",
+            TIMEFRAME,
+        )
+    assert "sentinel-value" not in str(excinfo.value)
+
+
+def test_a_malformed_row_is_collected_not_raised_out_of_the_fetch() -> None:
+    """One unreadable row must not lose the rest of the page (P2-06)."""
+    good = row(LAST_CLOSED)
+    bad = [to_milliseconds(LAST_CLOSED - timedelta(hours=1)), "nope", 1, 1, 1, 1]
+    client = FakeClient(pages=[[bad, good]])
+
+    result = fetch_closed_candles(
+        FakeExchange(client), "BTC/USDT", TIMEFRAME, LAST_CLOSED - timedelta(hours=2),
+        now=NOW, settings=settings_for(),
+    )
+
+    assert [c.open_time for c in result.candles] == [LAST_CLOSED]
+    assert len(result.malformed) == 1
+    assert result.malformed[0].index == 0
+    assert "nope" not in result.malformed[0].reason
 
 
 # --- retries: what to retry and what not to ------------------------------
@@ -109,7 +151,11 @@ def test_a_row_with_a_missing_price_is_rejected() -> None:
 
 def test_a_network_error_is_retried_with_exponential_backoff() -> None:
     client = FakeClient(pages=[[row(LAST_CLOSED)]])
-    client.raise_on_call = [ccxt.RequestTimeout("t"), ccxt.NetworkError("n"), None]
+    client.raise_on_call = [
+        TransientExchangeError("RequestTimeout"),
+        TransientExchangeError("NetworkError"),
+        None,
+    ]
     delays: list[float] = []
 
     rows = fetch_page(
@@ -124,7 +170,7 @@ def test_a_network_error_is_retried_with_exponential_backoff() -> None:
 
 def test_retries_are_bounded_and_report_a_transient_code() -> None:
     client = FakeClient()
-    client.raise_on_call = [ccxt.RequestTimeout("t")] * 5
+    client.raise_on_call = [TransientExchangeError("RequestTimeout")] * 5
 
     with pytest.raises(OhlcvFetchError) as excinfo:
         fetch_page(
@@ -139,7 +185,7 @@ def test_retries_are_bounded_and_report_a_transient_code() -> None:
 def test_an_exchange_error_is_not_retried() -> None:
     """The request itself is wrong; repeating it just repeats the failure."""
     client = FakeClient()
-    client.raise_on_call = [ccxt.BadSymbol("nope")]
+    client.raise_on_call = [RejectedExchangeError("BadSymbol")]
 
     with pytest.raises(OhlcvFetchError) as excinfo:
         fetch_page(
@@ -154,8 +200,7 @@ def test_an_exchange_error_is_not_retried() -> None:
 def test_the_exchange_message_is_not_carried_into_the_error() -> None:
     """A venue's error string is third-party text; only the type is kept."""
     client = FakeClient()
-    client.raise_on_card = None
-    client.raise_on_call = [ccxt.BadSymbol("secret-ish venue detail")]
+    client.raise_on_call = [RejectedExchangeError("BadSymbol")]
 
     with pytest.raises(OhlcvFetchError) as excinfo:
         fetch_page(
@@ -170,12 +215,23 @@ def test_the_exchange_message_is_not_carried_into_the_error() -> None:
 # --- pagination -----------------------------------------------------------
 
 
-def test_pagination_stops_on_a_short_page() -> None:
+def test_a_short_page_does_not_end_pagination() -> None:
+    """A short page is not proof the present has been reached.
+
+    This test previously asserted the opposite - that `len(page) < limit`
+    ends the fetch - and that assertion encoded the defect P2-03 reported: a
+    venue that caps page size, or returns a partial batch, had its remaining
+    history silently dropped with `truncated` still False. The expectation is
+    inverted here deliberately, not relaxed: the loop must keep asking until
+    the cutoff is covered, the venue returns nothing, or it stops advancing.
+    """
     base = LAST_CLOSED - timedelta(hours=4)
     client = FakeClient(
         pages=[
-            [row(base), row(base + timedelta(hours=1)), row(base + timedelta(hours=2))],
-            [row(base + timedelta(hours=3))],  # short: the present is reached
+            # Two rows against a limit of three: short, but more remains.
+            [row(base), row(base + timedelta(hours=1))],
+            [row(base + timedelta(hours=2)), row(base + timedelta(hours=3))],
+            [row(base + timedelta(hours=4))],
         ]
     )
 
@@ -183,8 +239,23 @@ def test_pagination_stops_on_a_short_page() -> None:
         FakeExchange(client), "BTC/USDT", TIMEFRAME, base, now=NOW, settings=settings_for()
     )
 
+    assert [c.open_time for c in result.candles] == [
+        base + timedelta(hours=h) for h in range(5)
+    ]
+    assert result.truncated is False
+
+
+def test_pagination_ends_when_the_venue_returns_nothing() -> None:
+    """The honest end-of-data signal, as opposed to a short page."""
+    base = LAST_CLOSED - timedelta(hours=3)
+    client = FakeClient(pages=[[row(base), row(base + timedelta(hours=1))], []])
+
+    result = fetch_closed_candles(
+        FakeExchange(client), "BTC/USDT", TIMEFRAME, base, now=NOW, settings=settings_for()
+    )
+
+    assert len(result.candles) == 2
     assert result.pages == 2
-    assert len(result.candles) == 4
 
 
 def test_since_advances_past_the_last_row() -> None:
@@ -193,7 +264,7 @@ def test_since_advances_past_the_last_row() -> None:
     client = FakeClient(
         pages=[
             [row(base), row(base + timedelta(hours=1)), row(base + timedelta(hours=2))],
-            [row(base + timedelta(hours=3))],
+            [row(base + timedelta(hours=3)), row(base + timedelta(hours=4))],
         ]
     )
 
@@ -221,7 +292,7 @@ def test_a_stalled_venue_does_not_loop_forever() -> None:
 
 
 def test_the_page_limit_bounds_a_runaway_backfill() -> None:
-    base = LAST_CLOSED - timedelta(hours=100)
+    base = LAST_CLOSED - timedelta(hours=1000)
     pages = [
         [row(base + timedelta(hours=i * 3 + j)) for j in range(3)]
         for i in range(50)
@@ -277,8 +348,13 @@ def test_a_candle_ahead_of_the_clock_is_dropped() -> None:
     assert result.dropped_forming == 1
 
 
-def test_repeated_rows_across_pages_are_collapsed_by_open_time() -> None:
-    """Overlapping pages are normal; they must not duplicate candles."""
+def test_repeated_rows_across_pages_are_preserved_for_validation() -> None:
+    """Overlapping pages are normal, and the overlap is *not* hidden here.
+
+    Fetching used to deduplicate, which erased the source's own duplicates
+    before validation could rule on them (P2-04). The rows now arrive as
+    sent; collapsing them is validation's decision.
+    """
     base = LAST_CLOSED - timedelta(hours=3)
     client = FakeClient(
         pages=[
@@ -292,11 +368,17 @@ def test_repeated_rows_across_pages_are_collapsed_by_open_time() -> None:
     )
 
     times = [c.open_time for c in result.candles]
-    assert times == sorted(times)
-    assert len(times) == len(set(times)) == 4
+    assert times.count(base + timedelta(hours=2)) == 2, "the duplicate must survive"
+    assert len(times) == 5
 
 
-def test_candles_come_back_sorted_even_when_the_venue_does_not_sort() -> None:
+def test_candles_come_back_in_source_order_not_sorted() -> None:
+    """Order is reported, not repaired.
+
+    Sorting inside the fetch hid a venue returning unordered rows, so the
+    OUT_OF_ORDER warning could never fire (P2-04). Validation sorts after it
+    has recorded what it saw.
+    """
     base = LAST_CLOSED - timedelta(hours=2)
     client = FakeClient(
         pages=[[row(base + timedelta(hours=2)), row(base), row(base + timedelta(hours=1))]]
@@ -307,4 +389,5 @@ def test_candles_come_back_sorted_even_when_the_venue_does_not_sort() -> None:
     )
 
     times = [c.open_time for c in result.candles]
-    assert times == sorted(times)
+    assert times != sorted(times), "the source order must reach validation"
+    assert set(times) == {base + timedelta(hours=h) for h in range(3)}

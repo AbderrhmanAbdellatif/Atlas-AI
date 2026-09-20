@@ -63,6 +63,26 @@ def _alembic_config(engine: Engine) -> Config:
     return config
 
 
+def _reset(engine: Engine) -> None:
+    """Return the disposable database to empty, whatever left it dirty.
+
+    ``downgrade base`` only removes what Alembic put there. Another suite
+    that built tables with ``create_all`` leaves them behind with no
+    ``alembic_version`` row, and the next ``upgrade head`` then fails with
+    "relation already exists" - a test-order dependency rather than a real
+    defect, but one that makes a red run mean nothing.
+
+    Only the tables this project declares are dropped, plus Alembic's own
+    version table. An unrelated table in the same database is left alone.
+    """
+    from app.database import models  # noqa: F401 - populate the metadata
+    from app.database.base import Base
+
+    Base.metadata.drop_all(engine)
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
+
+
 @pytest.fixture
 def pg_schema(pg_engine: Engine) -> Iterator[Engine]:
     """A clean schema per test, built by Alembic rather than create_all.
@@ -71,10 +91,11 @@ def pg_schema(pg_engine: Engine) -> Iterator[Engine]:
     to PostgreSQL, not just to SQLite, on every single test.
     """
     config = _alembic_config(pg_engine)
-    command.downgrade(config, "base")
+    _reset(pg_engine)
     command.upgrade(config, "head")
     yield pg_engine
     command.downgrade(config, "base")
+    _reset(pg_engine)
 
 
 @pytest.fixture

@@ -1,0 +1,118 @@
+ Image aibot-api Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 495B 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.87kB 0.0s done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.12-slim
+#3 ...
+
+#4 [auth] library/python:pull token for registry-1.docker.io
+#4 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.12-slim
+#3 DONE 1.6s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 148B done
+#5 DONE 0.0s
+
+#6 [ 1/12] FROM docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9
+#6 resolve docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9 0.0s done
+#6 DONE 0.1s
+
+#7 [internal] load build context
+#7 transferring context: 30.73kB 0.0s done
+#7 DONE 0.1s
+
+#8 [ 5/12] RUN pip install --no-cache-dir -r requirements.lock.txt
+#8 CACHED
+
+#9 [ 2/12] WORKDIR /app
+#9 CACHED
+
+#10 [ 3/12] RUN apt-get update     && apt-get install -y --no-install-recommends curl     && rm -rf /var/lib/apt/lists/*
+#10 CACHED
+
+#11 [ 4/12] COPY requirements.lock.txt ./
+#11 CACHED
+
+#12 [ 6/12] COPY pyproject.toml ./
+#12 CACHED
+
+#13 [ 7/12] COPY app ./app
+#13 DONE 0.1s
+
+#14 [ 8/12] RUN pip install --no-cache-dir --no-deps .     && pip check
+#14 2.475 Processing /app
+#14 2.480   Installing build dependencies: started
+#14 6.569   Installing build dependencies: finished with status 'done'
+#14 6.570   Getting requirements to build wheel: started
+#14 7.413   Getting requirements to build wheel: finished with status 'done'
+#14 7.415   Preparing metadata (pyproject.toml): started
+#14 8.256   Preparing metadata (pyproject.toml): finished with status 'done'
+#14 8.262 Building wheels for collected packages: atlas-ai
+#14 8.264   Building wheel for atlas-ai (pyproject.toml): started
+#14 9.202   Building wheel for atlas-ai (pyproject.toml): finished with status 'done'
+#14 9.203   Created wheel for atlas-ai: filename=atlas_ai-0.1.0-py3-none-any.whl size=65167 sha256=155db0b1a9cf85bd18efe789c4937324d6afe298416daeedc5066df53db8854c
+#14 9.203   Stored in directory: /tmp/pip-ephem-wheel-cache-gwwh95_0/wheels/54/1b/b7/aa63e25c8f14f4f2ae7b04e6097bdecb770e455c5c1ee0a600
+#14 9.208 Successfully built atlas-ai
+#14 9.209 Installing collected packages: atlas-ai
+#14 9.292 Successfully installed atlas-ai-0.1.0
+#14 9.293 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#14 10.87 No broken requirements found.
+#14 DONE 11.0s
+
+#15 [ 9/12] RUN useradd --create-home --uid 10001 atlas
+#15 DONE 0.4s
+
+#16 [10/12] COPY alembic.ini ./
+#16 DONE 0.1s
+
+#17 [11/12] COPY scripts ./scripts
+#17 DONE 0.0s
+
+#18 [12/12] RUN chown -R atlas:atlas /app
+#18 DONE 0.6s
+
+#19 exporting to image
+#19 exporting layers
+#19 exporting layers 0.4s done
+#19 exporting manifest sha256:190ac42950a114fcecd78bbc9778bf13da83beb8c74c03c9ec1f28eafbfba14a 0.0s done
+#19 exporting config sha256:3b222406c9e876b149f889b51b0cf796803a1cb936d529d9021493553a0f6d67 0.0s done
+#19 exporting attestation manifest sha256:b6ca539c5bc1d8609088823023b0b48ac4644c5664a65e116ccb2129c14e32cf 0.0s done
+#19 exporting manifest list sha256:d869792f6c7017cce2396fc39c66a2e639dc073c7d3b87ddc3f51236ffdbc494
+#19 exporting manifest list sha256:d869792f6c7017cce2396fc39c66a2e639dc073c7d3b87ddc3f51236ffdbc494 0.0s done
+#19 naming to docker.io/library/aibot-api:latest done
+#19 unpacking to docker.io/library/aibot-api:latest
+#19 unpacking to docker.io/library/aibot-api:latest 0.2s done
+#19 DONE 0.8s
+
+#20 resolving provenance for metadata file
+#20 DONE 0.0s
+ Image aibot-api Built 
+ Network aibot_default Creating 
+ Volume aibot_atlas_data Creating 
+ Volume aibot_atlas_data Creating 
+ Network aibot_default Creating 
+ Volume aibot_postgres_data Creating 
+ Volume aibot_postgres_data Creating 
+ Volume aibot_atlas_data Created 
+ Volume aibot_atlas_data Created 
+ Volume aibot_postgres_data Created 
+ Volume aibot_postgres_data Created 
+ Network aibot_default Created 
+ Network aibot_default Created 
+ Container aibot-postgres-1 Creating 
+ Container aibot-postgres-1 Created 
+ Container aibot-api-1 Creating 
+ Container aibot-api-1 Created 
+ Container aibot-postgres-1 Starting 
+ Container aibot-postgres-1 Started 
+ Container aibot-postgres-1 Waiting 
+ Container aibot-postgres-1 Healthy 
+ Container aibot-api-1 Starting 
+ Container aibot-api-1 Started 

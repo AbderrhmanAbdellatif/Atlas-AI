@@ -273,6 +273,10 @@ class DataQualityKind(StrEnum):
     """
 
     DUPLICATE_CANDLE = "duplicate_candle"
+    # A row the venue sent that could not be parsed at all. Recorded rather
+    # than raised: one unreadable row must not lose the rest of the page or
+    # escape as an untracked exception.
+    MALFORMED_ROW = "malformed_row"
     MISSING_INTERVAL = "missing_interval"
     INVALID_TIMESTAMP = "invalid_timestamp"
     UNALIGNED_TIMESTAMP = "unaligned_timestamp"

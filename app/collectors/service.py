@@ -21,9 +21,18 @@ from app.collectors import repository
 from app.collectors.exchange import ExchangeNotUsableError, PublicExchange
 from app.collectors.ohlcv import OhlcvFetchError, fetch_closed_candles
 from app.collectors.timeframes import timeframe_delta
-from app.collectors.validation import check_freshness, summarise, validate_series
+from app.collectors.validation import (
+    QualityIssue,
+    check_freshness,
+    summarise,
+    validate_series,
+)
 from app.config import Settings, get_settings
-from app.database.models import CollectionStatus, DataQualitySeverity
+from app.database.models import (
+    CollectionStatus,
+    DataQualityKind,
+    DataQualitySeverity,
+)
 from app.errors import ErrorCode
 from app.observability import get_logger
 
@@ -91,6 +100,43 @@ def _default_since(
     return newest - timeframe_delta(timeframe)
 
 
+def _malformed_issues(
+    result: object, symbol: str, timeframe: str
+) -> list[QualityIssue]:
+    """Turn unreadable source rows into recorded quality issues.
+
+    A row the venue sent but we could not parse is a data-quality fact about
+    the source, so it belongs in the issue log next to gaps and bad OHLC -
+    not raised as an exception that skips the run record entirely (P2-06).
+    """
+    return [
+        QualityIssue(
+            DataQualityKind.MALFORMED_ROW,
+            DataQualitySeverity.REJECTED,
+            f"unreadable row at page {row.page} index {row.index}: {row.reason}",
+            None,
+            {"symbol": symbol, "timeframe": timeframe, "page": row.page},
+        )
+        for row in getattr(result, "malformed", [])
+    ]
+
+
+def _status_for(
+    issues: list[QualityIssue], *, truncated: bool
+) -> CollectionStatus:
+    """Apply the documented policy: any issue at all means not clean.
+
+    The policy in the handoff says a run with a WARNING or a REJECTED issue
+    is PARTIAL. The previous condition only looked at rejections, freshness
+    and truncation, so a series with a recorded gap reported a clean
+    SUCCEEDED (P2-05) - the hole was in the issue log and invisible in the
+    run status, which is precisely the place a later phase would look.
+    """
+    if issues or truncated:
+        return CollectionStatus.PARTIAL
+    return CollectionStatus.SUCCEEDED
+
+
 def collect_series(
     session: Session,
     exchange: PublicExchange,
@@ -101,7 +147,14 @@ def collect_series(
     since: datetime | None = None,
     now: datetime | None = None,
 ) -> SeriesOutcome:
-    """Collect one symbol/timeframe pair end to end."""
+    """Collect one symbol/timeframe pair end to end.
+
+    Every path out of this function leaves the CollectionRun in a terminal
+    state. That is the point of the broad handler: an unexpected exception
+    used to escape before ``finish_run``, leaving a run row that said
+    "started" forever and, after the caller's rollback, no record of the
+    attempt at all (P2-06).
+    """
     settings = settings or get_settings()
     now = now or datetime.now(tz=UTC)
     exchange_id = exchange.id
@@ -113,6 +166,34 @@ def collect_series(
         session, exchange_id, symbol, timeframe, requested_since=resume_from
     )
 
+    def fail(code: str, error_type: str) -> SeriesOutcome:
+        """Record a failed attempt durably, then report it."""
+        logger.warning(
+            "series_collection_failed",
+            component="collector",
+            event_type="collection_failed",
+            error_code=code,
+            error_type=error_type,
+        )
+        # Roll back whatever the failed attempt left half-done, then write
+        # the run record in a clean transaction so the failure is durable
+        # rather than discarded with the rollback.
+        session.rollback()
+        failed_run = repository.start_run(
+            session, exchange_id, symbol, timeframe, requested_since=resume_from
+        )
+        repository.finish_run(
+            session, failed_run, status=CollectionStatus.FAILED, error_code=code
+        )
+        session.commit()
+        return SeriesOutcome(
+            exchange=exchange_id,
+            symbol=symbol,
+            timeframe=timeframe,
+            status=CollectionStatus.FAILED,
+            error_code=code,
+        )
+
     try:
         exchange.validate_series(symbol, timeframe)
         repository.upsert_market(session, exchange.describe_market(symbol))
@@ -121,65 +202,49 @@ def collect_series(
             exchange, symbol, timeframe, resume_from, now=now, settings=settings
         )
     except (OhlcvFetchError, ExchangeNotUsableError) as error:
-        code = getattr(error, "code", ErrorCode.MARKET_DATA_REJECTED)
-        logger.warning(
-            "series_collection_failed",
-            component="collector",
-            event_type="collection_failed",
-            error_code=str(code),
-            error_type=type(error).__name__,
+        code = str(getattr(error, "code", ErrorCode.MARKET_DATA_REJECTED))
+        return fail(code, type(error).__name__)
+    except Exception as error:  # noqa: BLE001 - every attempt must terminate
+        return fail(str(ErrorCode.MARKET_DATA_INVALID), type(error).__name__)
+
+    try:
+        report = validate_series(result.candles, timeframe, now=now)
+
+        stored = repository.store_candles(
+            session, exchange_id, report.accepted, run_id=run.id
         )
-        repository.finish_run(
-            session, run, status=CollectionStatus.FAILED, error_code=str(code)
-        )
-        return SeriesOutcome(
-            exchange=exchange_id,
+
+        issues = list(report.issues)
+        issues.extend(_malformed_issues(result, symbol, timeframe))
+
+        freshness = check_freshness(
+            repository.newest_open_time(session, exchange_id, symbol, timeframe),
+            timeframe,
+            now=now,
+            tolerance_intervals=settings.freshness_tolerance_intervals,
             symbol=symbol,
-            timeframe=timeframe,
-            status=CollectionStatus.FAILED,
-            error_code=str(code),
+        )
+        if freshness is not None:
+            issues.append(freshness)
+
+        repository.record_issues(
+            session, exchange_id, symbol, timeframe, issues, run_id=run.id
         )
 
-    report = validate_series(result.candles, timeframe, now=now)
+        status = _status_for(issues, truncated=result.truncated)
 
-    stored = repository.store_candles(
-        session, exchange_id, report.accepted, run_id=run.id
-    )
-
-    issues = list(report.issues)
-    freshness = check_freshness(
-        repository.newest_open_time(session, exchange_id, symbol, timeframe),
-        timeframe,
-        now=now,
-        tolerance_intervals=settings.freshness_tolerance_intervals,
-        symbol=symbol,
-    )
-    if freshness is not None:
-        issues.append(freshness)
-
-    repository.record_issues(
-        session, exchange_id, symbol, timeframe, issues, run_id=run.id
-    )
-
-    # "Partial" is not a failure and not a clean success: some candles were
-    # rejected or the series is known to have holes. Saying so is the point -
-    # a later phase must be able to tell the difference.
-    has_rejections = any(issue.severity is DataQualitySeverity.REJECTED for issue in issues)
-    status = (
-        CollectionStatus.PARTIAL
-        if has_rejections or result.truncated or freshness is not None
-        else CollectionStatus.SUCCEEDED
-    )
-
-    repository.finish_run(
-        session,
-        run,
-        status=status,
-        candles_fetched=len(result.candles),
-        candles_stored=stored.stored,
-        duplicates_skipped=stored.duplicates_skipped,
-        pages_fetched=result.pages,
-    )
+        repository.finish_run(
+            session,
+            run,
+            status=status,
+            candles_fetched=len(result.candles),
+            candles_stored=stored.stored,
+            duplicates_skipped=stored.duplicates_skipped,
+            pages_fetched=result.pages,
+        )
+        session.commit()
+    except Exception as error:  # noqa: BLE001 - every attempt must terminate
+        return fail(str(ErrorCode.MARKET_DATA_INVALID), type(error).__name__)
 
     logger.info(
         "series_collected",
@@ -197,7 +262,7 @@ def collect_series(
         duplicates_skipped=stored.duplicates_skipped,
         pages=result.pages,
         dropped_forming=result.dropped_forming,
-        rejected=report.rejected_count,
+        rejected=report.rejected_count + len(result.malformed),
         issue_counts=summarise(report),
     )
 
@@ -215,9 +280,28 @@ def collect_all(
 
     for symbol in settings.market_symbols:
         for timeframe in settings.market_timeframes:
-            outcome = collect_series(
-                session, exchange, symbol, timeframe, settings=settings, now=now
-            )
+            try:
+                outcome = collect_series(
+                    session, exchange, symbol, timeframe, settings=settings, now=now
+                )
+            except Exception as error:  # noqa: BLE001 - isolate the series
+                # collect_series already terminates its own run on every
+                # known path; this is the backstop that keeps one series
+                # from aborting the rest of the pass (P2-06).
+                logger.error(
+                    "series_isolated_after_failure",
+                    component="collector",
+                    event_type="series_isolated",
+                    error_type=type(error).__name__,
+                )
+                session.rollback()
+                outcome = SeriesOutcome(
+                    exchange=exchange.id,
+                    symbol=symbol,
+                    timeframe=timeframe,
+                    status=CollectionStatus.FAILED,
+                    error_code=str(ErrorCode.MARKET_DATA_INVALID),
+                )
             summary.outcomes.append(outcome)
 
     logger.info(

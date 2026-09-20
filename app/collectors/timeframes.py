@@ -87,21 +87,32 @@ def is_aligned(open_time: datetime, timeframe: str) -> bool:
     if open_time.tzinfo is None:
         raise ValueError("naive datetime rejected: alignment would be ambiguous")
 
+    # Normalised to UTC first. Boundaries are defined in UTC, so reading the
+    # weekday and clock fields off an offset-aware value in another zone
+    # asked the wrong question: Monday 00:00 UTC presented as +03:00 is
+    # Monday 03:00 locally, which failed the check while being exactly on a
+    # weekly boundary.
+    moment = open_time.astimezone(UTC)
+
     delta = timeframe_delta(timeframe)
     if timeframe == "1w":
-        # Monday 00:00 UTC.
+        # Monday 00:00 UTC. The epoch was a Thursday, so weekly candles
+        # cannot be checked by modulo against it.
         return (
-            open_time.weekday() == 0
-            and (open_time.hour, open_time.minute, open_time.second, open_time.microsecond)
+            moment.weekday() == 0
+            and (moment.hour, moment.minute, moment.second, moment.microsecond)
             == (0, 0, 0, 0)
         )
-    return to_milliseconds(open_time) % int(delta.total_seconds() * 1000) == 0
+    return to_milliseconds(moment) % int(delta.total_seconds() * 1000) == 0
 
 
 def floor_to_timeframe(moment: datetime, timeframe: str) -> datetime:
     """The open time of the interval containing ``moment``."""
     if moment.tzinfo is None:
         raise ValueError("naive datetime rejected")
+    # UTC first, for the same reason as is_aligned: the week boundary is a
+    # UTC Monday, not a Monday in the caller's zone.
+    moment = moment.astimezone(UTC)
     delta_ms = timeframe_milliseconds(timeframe)
     if timeframe == "1w":
         monday = moment - timedelta(days=moment.weekday())
