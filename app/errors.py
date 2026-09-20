@@ -27,6 +27,10 @@ class ErrorCode(StrEnum):
     DATABASE_CONFIG_INVALID = "database_config_invalid"
     MIGRATION_FAILED = "migration_failed"
     INTERNAL_ERROR = "internal_error"
+    # Phase 2: market-data collection. Split by whether a retry could help.
+    MARKET_DATA_UNAVAILABLE = "market_data_unavailable"   # transient: network
+    MARKET_DATA_REJECTED = "market_data_rejected"         # the request is wrong
+    MARKET_DATA_INVALID = "market_data_invalid"           # the response is unusable
 
 
 # Exception class names that mean "the configuration itself is wrong" rather

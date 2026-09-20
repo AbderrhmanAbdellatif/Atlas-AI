@@ -16,12 +16,10 @@ recovery after the server drops a connection.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 
 import pytest
 from alembic import command
-from alembic.config import Config
 from sqlalchemy import Engine, create_engine, inspect, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 from sqlalchemy.orm import Session, sessionmaker
@@ -29,65 +27,9 @@ from sqlalchemy.pool import NullPool
 
 from app.database.base import Base
 from app.database.models import EventSeverity, SystemEvent
-from tests.unit.test_migrations import PROJECT_ROOT
+from tests.integration.conftest import _alembic_config, database_url
 
 pytestmark = pytest.mark.integration
-
-DATABASE_URL_ENV = "ATLAS_TEST_DATABASE_URL"
-
-
-def _database_url() -> str:
-    url = os.getenv(DATABASE_URL_ENV)
-    if not url:
-        pytest.skip(
-            f"{DATABASE_URL_ENV} is not set; start PostgreSQL and point this "
-            "variable at a disposable test database"
-        )
-    if not url.startswith("postgresql"):
-        pytest.fail(f"{DATABASE_URL_ENV} must be a PostgreSQL URL, got {url.split('://')[0]}")
-    return url
-
-
-@pytest.fixture(scope="module")
-def pg_engine() -> Iterator[Engine]:
-    engine = create_engine(_database_url(), pool_pre_ping=True)
-    try:
-        with engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
-    except Exception as exc:  # pragma: no cover - environment dependent
-        engine.dispose()
-        pytest.skip(f"PostgreSQL is not reachable: {type(exc).__name__}")
-    yield engine
-    engine.dispose()
-
-
-@pytest.fixture
-def pg_schema(pg_engine: Engine) -> Iterator[Engine]:
-    """A clean schema per test, created through Alembic, not create_all.
-
-    Using the migrations here is the point: it proves the migration chain
-    applies to PostgreSQL, not just to SQLite.
-    """
-    config = Config(str(PROJECT_ROOT / "alembic.ini"))
-    config.set_main_option("script_location", str(PROJECT_ROOT / "app" / "database" / "migrations"))
-    config.set_main_option(
-        "sqlalchemy.url", pg_engine.url.render_as_string(hide_password=False)
-    )
-
-    command.downgrade(config, "base")
-    command.upgrade(config, "head")
-    yield pg_engine
-    command.downgrade(config, "base")
-
-
-@pytest.fixture
-def pg_session(pg_schema: Engine) -> Iterator[Session]:
-    factory = sessionmaker(bind=pg_schema, expire_on_commit=False)
-    session = factory()
-    yield session
-    session.rollback()
-    session.close()
-
 
 # --- migrations -----------------------------------------------------------
 
@@ -110,9 +52,7 @@ def test_migrations_match_the_models_on_postgresql(pg_schema: Engine) -> None:
 
 
 def test_downgrade_removes_the_schema_on_postgresql(pg_engine: Engine) -> None:
-    config = Config(str(PROJECT_ROOT / "alembic.ini"))
-    config.set_main_option("script_location", str(PROJECT_ROOT / "app" / "database" / "migrations"))
-    config.set_main_option("sqlalchemy.url", pg_engine.url.render_as_string(hide_password=False))
+    config = _alembic_config(pg_engine)
     command.upgrade(config, "head")
     command.downgrade(config, "base")
     assert "system_events" not in inspect(pg_engine).get_table_names()
@@ -245,7 +185,7 @@ def test_pool_recovers_after_the_server_closes_a_connection(pg_schema: Engine) -
     which would make this test pass without proving anything - a limitation
     the QA review flagged in the previous version of this test.
     """
-    admin = create_engine(_database_url(), poolclass=NullPool)
+    admin = create_engine(database_url(), poolclass=NullPool)
     try:
         with pg_schema.connect() as pooled:
             backend_pid = pooled.execute(text("SELECT pg_backend_pid()")).scalar_one()
@@ -317,7 +257,6 @@ def test_server_restart_preserves_committed_rows(pg_schema: Engine) -> None:
     left to destabilise the suite. The same property is verified
     standalone; see reports/evidence/postgres-verified/.
     """
-    import os
     import shutil
     import subprocess
     import time

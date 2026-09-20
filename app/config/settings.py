@@ -59,6 +59,72 @@ class Settings(BaseSettings):
     # of holding the probe open.
     database_connect_timeout_seconds: int = Field(default=10, ge=1, le=120)
 
+    # --- market data collection (Phase 2) --------------------------------
+    # Public endpoints only. There is deliberately no field for an exchange
+    # API key, secret or passphrase anywhere in this schema: the collector
+    # reads public market data and nothing else, so there is no credential
+    # to leak or misuse.
+    #
+    # The exchange id is configuration, never a constant in the code. A
+    # regional venue does not necessarily expose the same public endpoints
+    # as its global sibling, so the collector checks capabilities at runtime
+    # rather than assuming.
+    exchange_id: str = "binance"
+    # A small, explicit set of spot markets to start with.
+    market_symbols: tuple[str, ...] = ("BTC/USDT", "ETH/USDT")
+    market_timeframes: tuple[str, ...] = ("1h",)
+
+    # How far back a backfill reaches on first run.
+    history_days: int = Field(default=30, ge=1, le=3650)
+    # Rows per request. The exchange caps this; CCXT does not paginate for us.
+    ohlcv_page_limit: int = Field(default=1000, ge=1, le=5000)
+    # Guard against an unbounded backfill loop if an exchange keeps returning
+    # full pages: at 1000 rows a page this is millions of candles.
+    ohlcv_max_pages: int = Field(default=500, ge=1, le=10_000)
+
+    exchange_request_timeout_seconds: int = Field(default=30, ge=1, le=300)
+    exchange_max_retries: int = Field(default=4, ge=0, le=10)
+    exchange_retry_backoff_seconds: float = Field(default=1.0, ge=0.0, le=60.0)
+
+    # Data is stale when the newest stored candle is older than this many
+    # timeframe intervals. 2 allows for the forming candle plus one late
+    # arrival before the state is reported as stale.
+    freshness_tolerance_intervals: int = Field(default=2, ge=1, le=100)
+
+    collection_interval_seconds: int = Field(default=900, ge=10, le=86_400)
+
+    @field_validator("market_symbols", "market_timeframes", mode="before")
+    @classmethod
+    def _split_csv(cls, value: object) -> object:
+        """Accept a comma-separated string from the environment."""
+        if isinstance(value, str):
+            return tuple(item.strip() for item in value.split(",") if item.strip())
+        return value
+
+    @field_validator("market_symbols")
+    @classmethod
+    def _validate_symbols(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if not value:
+            raise ValueError("at least one market symbol is required")
+        for symbol in value:
+            if "/" not in symbol:
+                raise ValueError(
+                    f"{symbol!r} is not a unified CCXT symbol; expected BASE/QUOTE"
+                )
+        return value
+
+    @field_validator("market_timeframes")
+    @classmethod
+    def _validate_timeframes(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        from app.collectors.timeframes import is_supported_timeframe
+
+        if not value:
+            raise ValueError("at least one timeframe is required")
+        for timeframe in value:
+            if not is_supported_timeframe(timeframe):
+                raise ValueError(f"unsupported timeframe {timeframe!r}")
+        return value
+
     # --- llm provider (adapter is added in Phase 4) ----------------------
     llm_provider: str = "disabled"
     llm_model: str = ""

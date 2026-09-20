@@ -17,12 +17,12 @@
   },
   "services": {
     "exit_code": 0,
-    "stdout": "",
+    "stdout": "{\r\n    \"Name\":  \"com.docker.service\",\r\n    \"Status\":  1\r\n}",
     "stderr": ""
   },
   "wsl": {
     "exit_code": 0,
-    "stdout": "",
+    "stdout": "docker-desktop",
     "stderr": ""
   }
 }

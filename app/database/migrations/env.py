@@ -62,6 +62,15 @@ def render_item(type_: str, obj: object, autogen_context: object) -> str | bool:
     """
     if type_ == "type" and type(obj).__name__ == "UtcDateTime":
         return "sa.DateTime(timezone=True)"
+    if type_ == "type" and type(obj).__name__ == "ExactDecimal":
+        # Must mirror ExactDecimal.load_dialect_impl exactly. Rendering a
+        # bare Numeric would give the SQLite column NUMERIC affinity, and
+        # SQLite would then coerce the zero-padded decimal strings back into
+        # floats - silently undoing the whole point of the type.
+        return (
+            'sa.Numeric(precision=38, scale=18)'
+            '.with_variant(sa.String(39), "sqlite")'
+        )
     return False
 
 
