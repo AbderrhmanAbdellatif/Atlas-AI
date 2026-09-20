@@ -7,6 +7,7 @@ accidental log/report interpolation prints ``**********`` instead of the value.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
@@ -124,6 +125,24 @@ class Settings(BaseSettings):
             if not is_supported_timeframe(timeframe):
                 raise ValueError(f"unsupported timeframe {timeframe!r}")
         return value
+
+    # --- backtesting (Phase 3) -------------------------------------------
+    # Simulation parameters, in the environment rather than in the code, so
+    # every experiment can record the assumptions it ran under. Fees and
+    # slippage are in basis points (1 bp = 0.01%): an explicit unit, because
+    # "fee = 0.001" is read as both a tenth of a percent and a tenth of a
+    # basis point by different people, and the two differ by 100x.
+    backtest_initial_capital: Decimal = Field(default=Decimal(10_000), gt=0, le=Decimal(10**12))
+    backtest_fee_bps: Decimal = Field(default=Decimal(10), ge=0, lt=Decimal(10_000))
+    backtest_slippage_bps: Decimal = Field(default=Decimal(5), ge=0, lt=Decimal(10_000))
+    # The smallest notional a venue would accept. Below it an order is not
+    # placed, and the refusal is recorded rather than the fill invented.
+    backtest_min_order_quote: Decimal = Field(default=Decimal(10), ge=0)
+    backtest_position_fraction: Decimal = Field(default=Decimal(1), gt=0, le=1)
+    backtest_quantity_precision: int = Field(default=8, ge=0, le=18)
+    # Fraction of expected intervals a backtest tolerates missing. Zero:
+    # a gap is a hole in the price path, and it is never filled in.
+    backtest_max_missing_fraction: Decimal = Field(default=Decimal(0), ge=0, le=1)
 
     # --- llm provider (adapter is added in Phase 4) ----------------------
     llm_provider: str = "disabled"

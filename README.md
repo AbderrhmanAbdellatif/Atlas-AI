@@ -15,7 +15,7 @@ Autonomous cryptocurrency **market research and paper-trading** system.
 |-------|-------|-------|
 | 1 | Foundation: config, database, migrations, logging, health checks, tests, Docker | **Implemented, independently accepted** at `29eecc3` |
 | 2 | Public market-data collector + validation | **Implemented, tested** (SQLite, PostgreSQL 16.10, live public exchange) |
-| 3 | Freqtrade integration, baseline strategy, backtest | Not started |
+| 3 | Deterministic backtesting, strategy contract, baselines, experiments | **Implemented, tested** (SQLite, PostgreSQL 16.10, Docker) |
 | 4 | LLM research agent, browser research, hypotheses | Not started |
 | 5 | Experiment tracking and evaluation | Not started |
 | 6 | Telegram reporting, scheduling, deployment | Not started |
@@ -74,8 +74,11 @@ Two databases, deliberately separate:
 - **Research database** (PostgreSQL, this repo): market data, research
   findings, hypotheses, strategies, experiments, audit trail. Schema is
   managed exclusively by Alembic migrations.
-- **Simulation database** (Freqtrade's own, Phase 3): simulated trades and
-  positions. Never mixed with research data.
+- **Simulation results** (this repo, Phase 3): `experiments`,
+  `simulated_orders` and `simulated_trades` - insert-only tables in the
+  research database. Phase 3 chose an Atlas-native simulator over Freqtrade
+  (docs/phase-3.md §1), so there is no second database; if a Freqtrade
+  adapter is added later it keeps its own store behind that seam.
 
 ```bash
 alembic upgrade head                      # apply migrations

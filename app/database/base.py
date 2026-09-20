@@ -196,6 +196,86 @@ class ExactDecimal(TypeDecorator[Decimal]):
         return Decimal(str(value))
 
 
+# A signed amount needs 21 integer digits once it is offset (below), plus the
+# point and 18 fractional digits.
+_SIGNED_OFFSET = Decimal(10) ** _INTEGER_DIGITS
+_SIGNED_TEXT_WIDTH = (_INTEGER_DIGITS + 1) + 1 + DECIMAL_SCALE
+
+
+class SignedExactDecimal(ExactDecimal):
+    """An exact decimal that may be negative - a profit and loss, not a price.
+
+    :class:`ExactDecimal` rejects negatives on purpose: it holds prices and
+    volumes, and its zero-padded SQLite text only orders non-negative values
+    (a ``-`` sorts before every digit, which is what P2F-01 was about). A
+    realised PnL genuinely is signed, and storing it as a magnitude with the
+    direction in another column would invite exactly the kind of "which sign
+    convention is this?" bug that silently flips a backtest's conclusion.
+
+    So the sign is kept and the ordering is fixed instead: on SQLite the
+    value is stored **offset by 10^20**, zero-padded to a constant width. The
+    stored string is therefore always non-negative, lexicographic order still
+    equals numeric order across the whole signed range, and ``ORDER BY
+    pnl_quote`` means what it says on both engines. PostgreSQL stores the
+    real signed ``NUMERIC(38, 18)`` and needs none of this.
+    """
+
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect: Dialect) -> Any:
+        if dialect.name == "sqlite":
+            return dialect.type_descriptor(String(_SIGNED_TEXT_WIDTH))
+        return dialect.type_descriptor(
+            Numeric(DECIMAL_PRECISION, DECIMAL_SCALE, asdecimal=True)
+        )
+
+    def process_bind_param(self, value: Any, dialect: Dialect) -> Any:
+        if value is None:
+            return None
+        decimal_value = value if isinstance(value, Decimal) else Decimal(str(value))
+        decimal_value = self.validate_signed(decimal_value)
+        if dialect.name != "sqlite":
+            return decimal_value
+        with localcontext() as context:
+            context.prec = DECIMAL_PRECISION + DECIMAL_SCALE
+            quantized = decimal_value.quantize(_QUANTUM)
+            shifted = quantized + _SIGNED_OFFSET
+        return format(shifted, f"0{_SIGNED_TEXT_WIDTH}.{DECIMAL_SCALE}f")
+
+    @staticmethod
+    def validate_signed(value: Decimal) -> Decimal:
+        """The same domain as ExactDecimal, minus the sign restriction."""
+        if not value.is_finite():
+            raise ValueError(
+                f"non-finite value {value} is not an amount; NaN and Infinity are rejected"
+            )
+        _sign, digits, exponent = value.as_tuple()
+        scale = -int(exponent) if isinstance(exponent, int) and exponent < 0 else 0
+        if scale > DECIMAL_SCALE:
+            raise ValueError(
+                f"value {value} has {scale} fractional digits; "
+                f"NUMERIC({DECIMAL_PRECISION}, {DECIMAL_SCALE}) holds {DECIMAL_SCALE}"
+            )
+        integer_digits = max(len(digits) + int(exponent) if isinstance(exponent, int) else 0, 0)
+        if integer_digits > _INTEGER_DIGITS:
+            raise ValueError(
+                f"value {value} needs {integer_digits} integer digits; "
+                f"NUMERIC({DECIMAL_PRECISION}, {DECIMAL_SCALE}) holds {_INTEGER_DIGITS}"
+            )
+        # Signed zero, canonicalised for the same reason as in ExactDecimal:
+        # one number must have one stored form.
+        return value.copy_abs() if value.is_zero() else value
+
+    def process_result_value(self, value: Any, dialect: Dialect) -> Decimal | None:
+        if value is None:
+            return None
+        if isinstance(value, Decimal):
+            return value
+        with localcontext() as context:
+            context.prec = DECIMAL_PRECISION + DECIMAL_SCALE
+            return Decimal(str(value)) - _SIGNED_OFFSET
+
+
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 

@@ -97,11 +97,12 @@ Three separations that are deliberate and load-bearing:
 | `app/observability` | Structured logging, redaction | 1 ✅ |
 | `app/database` | Engine/session lifecycle, models, Alembic migrations | 1 ✅ |
 | `app/api` | FastAPI app, health/readiness, request context | 1 ✅ |
-| `app/collectors` | Public OHLCV/ticker collection, retry, rate limits, freshness | 2 |
+| `app/collectors` | Public OHLCV/ticker collection, retry, rate limits, freshness | 2 ✅ |
+| `app/backtest` | Datasets, look-ahead boundary, deterministic simulator, experiments | 3 ✅ |
 | `app/browser` | Playwright access to public pages (no login, no forms) | 4 |
 | `app/research` | LLM adapter, research reports, hypothesis generation | 4 |
-| `app/strategies` | Proposal schema, versioning, approval, deterministic compilation | 3–5 |
-| `app/evaluation` | Metrics, out-of-sample splits, baseline comparison, experiments | 5 |
+| `app/strategies` | Strategy contract + baselines (3); proposal schema, versioning, approval (4-5) | 3 ✅ |
+| `app/evaluation` | Metrics, out-of-sample splits, baseline comparison, experiments | 3 ✅ |
 | `app/reporting` | Arabic Telegram report, read-only commands | 6 |
 | `app/scheduler` | APScheduler jobs, graceful shutdown | 6 |
 
@@ -117,4 +118,29 @@ Three separations that are deliberate and load-bearing:
 4. **Freqtrade "paper trading with public market data"** — Freqtrade's dry-run
    mode normally still authenticates for some exchange calls. Phase 3 must
    verify which public-only configuration works, and document the result
-   rather than assume it.
+   rather than assume it. **Resolved in Phase 3 (see §8).**
+
+## 8. Amendment, Phase 3: the backtesting engine
+
+The diagram in §1 shows "Freqtrade simulator (own DB, dry-run)" as the
+execution box. Phase 3 replaced it with an **Atlas-native deterministic
+simulator** (`app/backtest`), for the reasons set out in full in
+docs/phase-3.md §1. The short version:
+
+* Freqtrade is a live trading bot. Installing it puts `create_order`,
+  `cancel_order` and exchange authentication in the image, which contradicts
+  the hard invariant that this system has no code path capable of executing
+  a real financial transaction. Safety by configuration flag is weaker than
+  safety by absence of the code.
+* It computes in float via pandas; Atlas stores exact `NUMERIC(38, 18)`
+  decimals, and Phase 2 spent three QA rounds on precisely that contract.
+* It owns its own data files and database, so the dataset fingerprint and
+  the data-quality policy would stop applying to what the backtest read.
+
+What this changes in the diagram: the simulator box is `app/backtest`, and
+there is no second database - experiments live in the research database, in
+insert-only tables. The option is not closed: `BacktestEngine` is a Protocol
+and every result records its `engine_id`, so a Freqtrade adapter can be added
+later as a second implementation for cross-checking, isolated behind that
+seam. The "Simulation database (Freqtrade's own)" line in the README is
+superseded accordingly.

@@ -122,6 +122,30 @@ SAFE_DIAGNOSTIC_FIELDS: frozenset[str] = frozenset(
         # audit trail
         "component",
         "event_type",
+        # --- Phase 3: backtesting ---------------------------------------
+        # Added deliberately, one name at a time, with the reason each one
+        # cannot carry a secret or user data:
+        #   experiment_id - a UUID this system generated;
+        #   strategy      - a class constant from app/strategies;
+        #   symbol,
+        #   timeframe     - validated configuration values, same category as
+        #                   "database" and "host" above;
+        #   status,
+        #   reason        - members of ExperimentStatus / a fixed set of
+        #                   dataset-policy reasons, never free text;
+        #   bars, trades,
+        #   orders        - integer counts.
+        # A free-text field (an exception message, a detail string) is still
+        # not on this list and still must not be logged.
+        "experiment_id",
+        "strategy",
+        "symbol",
+        "timeframe",
+        "status",
+        "reason",
+        "bars",
+        "trades",
+        "orders",
     }
 )
 

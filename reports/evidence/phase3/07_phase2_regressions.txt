@@ -1,0 +1,12 @@
+$ pytest tests/unit/test_phase2_regressions.py tests/unit/test_market_data_*.py tests/unit/test_ohlcv_fetch.py tests/unit/test_timeframes.py
+........................................................................ [ 41%]
+........................................................................ [ 82%]
+...............................                                          [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\starlette\testclient.py:37
+  C:\Users\ABDULRAHMAN\AiBot\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+175 passed, 1 warning in 6.78s
+EXIT=0

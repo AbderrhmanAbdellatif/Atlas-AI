@@ -1,0 +1,14 @@
+{
+  "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "tested_module": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\app\\database\\base.py",
+  "packages": {
+    "SQLAlchemy": "2.0.54",
+    "psycopg": "3.3.6",
+    "ccxt": "4.5.81",
+    "pytest": "8.4.2",
+    "ruff": "0.16.8",
+    "structlog": "25.5.0"
+  },
+  "commit": "3941250cf2ec178d3a2c8798797ee4a48256ce87"
+}
