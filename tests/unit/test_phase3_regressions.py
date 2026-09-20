@@ -11,8 +11,20 @@ requested-range quality query against the server - are in
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
-from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_FLOOR, Decimal, getcontext, localcontext
+from decimal import (
+    ROUND_CEILING,
+    ROUND_DOWN,
+    ROUND_FLOOR,
+    ROUND_HALF_EVEN,
+    Decimal,
+    Inexact,
+    InvalidOperation,
+    Rounded,
+    getcontext,
+    localcontext,
+)
 
 import pytest
 from sqlalchemy import update
@@ -1023,3 +1035,312 @@ def test_p3r_the_whole_experiment_identity_is_context_independent(
     assert other.config_hash == reference.config_hash
     assert other.status is reference.status
     assert other.metrics == reference.metrics
+
+
+# --- P3A-01: canonicalisation must never round -------------------------
+#
+# The P3R-03 fix spelled identities with ``normalize()``, which is
+# arithmetic: at 60 digits it rounded an accepted ``min_order_quote`` of
+# 10 + 10^-60 down to 10. Two configurations that make the simulator decide
+# differently collapsed to one config_hash, and a stored configuration
+# replayed FILLED where the original was SKIPPED_MIN_NOTIONAL.
+#
+# The canonical form is now derived from ``as_tuple()`` with no Decimal
+# arithmetic at all, so these tests are about *losslessness* first and
+# context-independence second.
+
+#: 10 + 10^-60: 62 significant digits, accepted by BacktestConfig and by
+#: Settings, and far beyond any precision a context would carry.
+JUST_ABOVE_TEN = Decimal("10." + "0" * 59 + "1")
+#: 1 + 10^-100, for the same reason one order of magnitude further out.
+JUST_ABOVE_ONE = Decimal("1." + "0" * 99 + "1")
+
+#: Contexts hostile in every way the brief lists.
+CANONICAL_CONTEXTS = [
+    {"prec": 1},
+    {"prec": 6},
+    {"prec": 28},
+    {"prec": 60},
+    {"prec": 6, "Emax": 9, "Emin": -9},
+    {"prec": 1, "Emax": 0, "Emin": 0, "clamp": 1},
+    {"rounding": ROUND_HALF_EVEN},
+    {"rounding": ROUND_FLOOR},
+    {"rounding": ROUND_CEILING},
+    {"capitals": 0},
+    {"traps": True},
+]
+
+
+def _hostile(context, settings: dict[str, object]) -> None:  # noqa: ANN001
+    for key, value in settings.items():
+        if key != "traps":
+            setattr(context, key, value)
+    if settings.get("traps"):
+        for trap in (Inexact, Rounded, InvalidOperation):
+            context.traps[trap] = True
+    # A flag that is already raised must not be cleared by our code either.
+    context.flags[Rounded] = True
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "10",
+        "10.0",
+        "1E+1",
+        "0",
+        "-0",
+        "0.0",
+        "-0.0",
+        "0E-12",
+        "0.00000001",
+        "1E-8",
+        "1E-30",
+        "-1000.50",
+        "99999999999999999999.999999999999999999",
+        "10." + "0" * 59 + "1",
+        "1." + "0" * 99 + "1",
+    ],
+)
+def test_p3a_01_canonical_text_round_trips_to_the_same_number(value: str) -> None:
+    """Lossless, which is the whole property the defect broke."""
+    original = Decimal(value)
+    assert Decimal(canonical_decimal_text(original)) == original
+
+
+@pytest.mark.parametrize(
+    "equivalent",
+    [
+        ("10", "10.0", "1E+1", "10.00"),
+        ("0", "-0", "0.0", "-0.0", "0E-12"),
+        ("0.00000001", "1E-8", "0.000000010"),
+        ("1000", "1E+3", "1000.000"),
+    ],
+)
+def test_p3a_01_equivalent_spellings_canonicalise_identically(
+    equivalent: tuple[str, ...]
+) -> None:
+    forms = {canonical_decimal_text(Decimal(value)) for value in equivalent}
+    assert len(forms) == 1, forms
+
+
+@pytest.mark.parametrize(
+    "first,second",
+    [
+        ("10", "10." + "0" * 59 + "1"),   # the P3A-01 example
+        ("1", "1." + "0" * 99 + "1"),
+        ("10", "10.5"),
+        ("1E-8", "1E-9"),
+        ("0.000000010000000001", "0.00000001"),
+        ("-1", "1"),
+    ],
+)
+def test_p3a_01_distinct_values_stay_distinct(first: str, second: str) -> None:
+    assert canonical_decimal_text(Decimal(first)) != canonical_decimal_text(
+        Decimal(second)
+    )
+
+
+@pytest.mark.parametrize("value", ["0", "-0", "0.0", "-0.0", "0E-12", "-0E+5"])
+def test_p3a_01_every_signed_zero_is_one_string(value: str) -> None:
+    """Zero has no sign as a number, so it has none in the canonical form."""
+    assert canonical_decimal_text(Decimal(value)) == "0"
+
+
+def test_p3a_01_the_canonical_form_is_never_scientific() -> None:
+    """An exponent marker is what made the previous spelling context-bound."""
+    for value in ("1E+3", "1E-8", "1E-30", "1E+20"):
+        text = canonical_decimal_text(Decimal(value))
+        assert "E" not in text and "e" not in text, text
+
+
+@pytest.mark.parametrize("settings", CANONICAL_CONTEXTS, ids=lambda s: str(s))
+def test_p3a_01_canonicalisation_ignores_the_ambient_context(
+    settings: dict[str, object]
+) -> None:
+    values = [
+        Decimal("10"),
+        JUST_ABOVE_TEN,
+        Decimal("1E-8"),
+        Decimal("-0"),
+        Decimal("99999999999999999999.999999999999999999"),
+    ]
+    reference = [canonical_decimal_text(value) for value in values]
+
+    with localcontext() as context:
+        _hostile(context, settings)
+        before = _snapshot(context)
+        assert [canonical_decimal_text(value) for value in values] == reference
+        # No flag raised, no trap fired, nothing about the caller changed.
+        assert _snapshot(context) == before
+
+
+@pytest.mark.parametrize("settings", CANONICAL_CONTEXTS, ids=lambda s: str(s))
+def test_p3a_01_the_config_hash_ignores_the_ambient_context(
+    settings: dict[str, object]
+) -> None:
+    config = BacktestConfig(
+        initial_capital=Decimal("10"),
+        fee_bps=Decimal("-0"),
+        slippage_bps=Decimal("1E+1"),
+        min_order_quote=JUST_ABOVE_TEN,
+    )
+    identity = {
+        "name": "qa",
+        "version": "1",
+        "parameters": {"threshold": JUST_ABOVE_ONE, "nested": [Decimal("-0")]},
+    }
+    reference = config_hash(config, identity)
+
+    with localcontext() as context:
+        _hostile(context, settings)
+        before = _snapshot(context)
+        assert config_hash(config, identity) == reference
+        assert _snapshot(context) == before
+
+
+def test_p3a_01_a_nested_decimal_parameter_is_canonical_too() -> None:
+    """Strategy parameters reach the hash through the same serializer."""
+    config = BacktestConfig(initial_capital=Decimal(1000))
+    def hashed(first: Decimal, second: Decimal) -> str:
+        return config_hash(
+            config,
+            {
+                "name": "s",
+                "version": "1",
+                "parameters": {"a": first, "b": [second]},
+            },
+        )
+
+    equal = hashed(Decimal("1E+3"), Decimal("0.0"))
+    same = hashed(Decimal("1000.00"), Decimal("-0"))
+    different = hashed(JUST_ABOVE_ONE, Decimal("0"))
+    assert equal == same
+    assert equal != different
+
+
+def test_p3a_01_a_stored_config_reconstructs_the_exact_value() -> None:
+    config = BacktestConfig(
+        initial_capital=Decimal("10"),
+        fee_bps=Decimal(0),
+        slippage_bps=Decimal(0),
+        min_order_quote=JUST_ABOVE_TEN,
+        quantity_precision=0,
+    )
+    stored = config.canonical()
+
+    assert Decimal(stored["min_order_quote"]) == JUST_ABOVE_TEN
+    assert BacktestConfig.from_canonical(stored) == config
+    assert BacktestConfig.from_canonical(stored).min_order_quote == JUST_ABOVE_TEN
+
+
+def test_p3a_01_two_thresholds_that_decide_differently_hash_differently() -> None:
+    """The behavioural half: the identity must follow the decision."""
+    at_ten = BacktestConfig(
+        initial_capital=Decimal("10"),
+        fee_bps=Decimal(0),
+        slippage_bps=Decimal(0),
+        min_order_quote=Decimal("10"),
+        quantity_precision=0,
+    )
+    above_ten = replace(at_ten, min_order_quote=JUST_ABOVE_TEN)
+    identity = {"name": "s", "version": "1", "parameters": {}}
+
+    assert above_ten.min_order_quote > at_ten.min_order_quote
+    assert at_ten.canonical() != above_ten.canonical()
+    assert config_hash(at_ten, identity) != config_hash(above_ten, identity)
+
+
+class _EnterAtFirstBar:
+    """Enters once, so the minimum-notional rule is what decides the fill."""
+
+    name, version, warmup_bars = "enter_once", "1.0.0", 0
+
+    def parameters(self) -> dict[str, object]:
+        return {}
+
+    def decide(self, history, position):  # noqa: ANN001, ANN202
+        from app.strategies.base import Signal
+
+        return Signal.ENTER if history.cursor == 0 else Signal.HOLD
+
+
+def test_p3a_01_the_threshold_changes_the_order_decision() -> None:
+    """A notional of exactly 10 fills at a threshold of 10, and not above it."""
+    data = dataset(("10", "10", "10"))
+    at_ten = BacktestConfig(
+        initial_capital=Decimal("10"),
+        fee_bps=Decimal(0),
+        slippage_bps=Decimal(0),
+        min_order_quote=Decimal("10"),
+        quantity_precision=0,
+    )
+    above_ten = replace(at_ten, min_order_quote=JUST_ABOVE_TEN)
+
+    filled = run_backtest(data, _EnterAtFirstBar(), at_ten)
+    skipped = run_backtest(data, _EnterAtFirstBar(), above_ten)
+
+    assert filled.orders[0].status is OrderStatus.FILLED
+    assert skipped.orders[0].status is OrderStatus.SKIPPED_MIN_NOTIONAL
+
+
+def test_p3a_01_a_persisted_configuration_replays_the_same_decision(
+    db_session: Session,
+) -> None:
+    """The end-to-end property: store, reload, replay, same order status."""
+    from app.backtest import repository
+
+    seed_candles(db_session, ("10", "10", "10"))
+    above_ten = BacktestConfig(
+        initial_capital=Decimal("10"),
+        fee_bps=Decimal(0),
+        slippage_bps=Decimal(0),
+        min_order_quote=JUST_ABOVE_TEN,
+        quantity_precision=0,
+    )
+    window = {"start": START, "end": START + 2 * timedelta(hours=1), "now": NOW}
+
+    first = run_experiment(
+        db_session,
+        _EnterAtFirstBar(),
+        exchange=EXCHANGE,
+        symbol=SYMBOL,
+        timeframe=TIMEFRAME,
+        config=above_ten,
+        **window,
+    )
+    db_session.commit()
+
+    stored = repository.load_experiment(db_session, first.experiment_id)
+    assert stored is not None
+    restored = BacktestConfig.from_canonical(dict(stored.config))
+    assert restored.min_order_quote == JUST_ABOVE_TEN
+
+    replay = run_experiment(
+        db_session,
+        _EnterAtFirstBar(),
+        exchange=EXCHANGE,
+        symbol=SYMBOL,
+        timeframe=TIMEFRAME,
+        config=restored,
+        **window,
+    )
+    db_session.commit()
+
+    assert first.result is not None and replay.result is not None
+    assert first.result.orders[0].status is OrderStatus.SKIPPED_MIN_NOTIONAL
+    assert replay.result.orders[0].status is first.result.orders[0].status
+    assert replay.config_hash == first.config_hash
+
+
+def test_p3a_01_canonical_text_still_refuses_a_non_finite_value() -> None:
+    for value in ("NaN", "Infinity", "-Infinity"):
+        with pytest.raises(ValueError, match="non-finite"):
+            canonical_decimal_text(Decimal(value))
+
+
+def test_p3a_01_canonical_text_does_not_mutate_its_input() -> None:
+    value = Decimal("10.00")
+    before = value.as_tuple()
+    assert canonical_decimal_text(value) == "10"
+    assert value.as_tuple() == before

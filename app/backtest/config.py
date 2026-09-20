@@ -126,35 +126,86 @@ def quantize_quote(value: Decimal) -> Decimal:
 def canonical_decimal_text(value: Decimal) -> str:
     """One canonical spelling for a Decimal that takes part in an identity.
 
-    ``str(Decimal)`` is not it. Its exponent marker follows the context's
+    Two spellings had to be ruled out before this one.
+
+    ``str(Decimal)`` is not it: its exponent marker follows the context's
     ``capitals`` flag, so the same ``Decimal("1E+3")`` renders as ``1E+3``
     for one caller and ``1e+3`` for another, and a SHA-256 over that text
-    gave one configuration two different ``config_hash`` values (P3R-03).
+    gave one configuration two identities (P3R-03).
 
-    The canonical form is plain fixed-point text of the normalised value,
-    produced inside the declared context:
+    ``normalize()`` was not it either, and that mistake was worse. It is
+    *arithmetic*: it rounds to the context's precision first. At 60 digits an
+    accepted ``min_order_quote`` of ``10 + 10^-60`` - 62 significant digits,
+    and a value the configuration model accepts - became ``10``. Two
+    configurations that make the simulator decide differently collapsed to
+    one ``config_hash``, and a stored configuration replayed as FILLED where
+    the original was SKIPPED_MIN_NOTIONAL (P3A-01). Canonicalisation must
+    never change the number it is describing.
 
-    * ``normalize()`` removes the exponent's freedom, so ``1E+3``,
-      ``1000`` and ``1000.00`` are one string - they are one number;
-    * ``format(..., "f")`` never emits an exponent, so no ``E``/``e`` and no
-      ``capitals`` dependency remains;
-    * zero is written ``0``, so ``0``, ``-0``, ``0.000`` and ``0E-12`` agree;
-    * genuinely different values still differ - ``10`` and ``10.5`` are
-      ``"10"`` and ``"10.5"``.
+    So this function performs **no Decimal arithmetic at all**. It reads the
+    value's own exact representation with ``as_tuple()`` - which is a
+    property of the object, not of any context - and rewrites it as text:
+
+    ``sign``
+        ``"-"`` for a negative **non-zero** value; nothing otherwise.
+    ``coefficient digits``
+        taken verbatim from the tuple.
+    ``trailing zeros``
+        removed by raising the exponent, digit by digit. This is exact by
+        construction: dropping a trailing zero and adding one to the
+        exponent is the same number, so ``10``, ``10.0`` and ``1E+1`` become
+        one string while nothing is rounded away.
+    ``leading zeros``
+        none, except the single ``0`` before the point for ``|value| < 1``
+        (``1E-8`` and ``0.00000001`` both give ``"0.00000001"``).
+    ``signed zero``
+        every spelling of zero - ``0``, ``-0``, ``0.0``, ``-0.0``, ``0E-12``
+        - is ``"0"``. Zero has no sign as a number, and the sign is the
+        only thing that could have differed.
+    ``notation``
+        always fixed-point, never scientific: an exponent marker is what
+        made the previous spelling context-dependent, so there is none to
+        get wrong. A value whose exponent is enormous therefore produces a
+        proportionally long string; §10 of docs/phase-3.md records that.
+
+    The result is exact, JSON-safe, identical on 3.11 and 3.12 (``as_tuple``
+    and string slicing are specified behaviour, not implementation detail),
+    and ``Decimal(canonical_decimal_text(v)) == v`` for every accepted value.
+    Nothing here reads or writes the ambient context, so no flag or trap can
+    change the output and none is raised as a side effect.
 
     Non-finite input is rejected rather than spelled: ``NaN`` and infinities
     are not configuration values, and hashing their names would hide that.
-    The argument is not mutated (``Decimal`` is immutable, and ``normalize``
-    returns a new object).
     """
     if not isinstance(value, Decimal):  # pragma: no cover - defensive
         raise TypeError(f"expected Decimal, got {type(value).__name__}")
-    with deterministic():
-        if not value.is_finite():
-            raise ValueError(f"non-finite value {value} cannot take part in an identity")
-        if value.is_zero():
-            return "0"
-        return format(value.normalize(), "f")
+    # is_finite/as_tuple inspect the value itself; neither consults a context.
+    if not value.is_finite():
+        raise ValueError(f"non-finite value {value} cannot take part in an identity")
+
+    sign, digits, exponent = value.as_tuple()
+    assert isinstance(exponent, int)  # guaranteed for a finite Decimal
+
+    if not any(digits):
+        # Zero in any spelling. No sign, no scale: one number, one string.
+        return "0"
+
+    # Drop trailing zeros exactly: "d0 * 10^e" is "d * 10^(e+1)".
+    coefficient = list(digits)
+    while len(coefficient) > 1 and coefficient[-1] == 0:
+        coefficient.pop()
+        exponent += 1
+    text = "".join(str(digit) for digit in coefficient)
+
+    if exponent >= 0:
+        rendered = text + "0" * exponent
+    elif len(text) > -exponent:
+        point = len(text) + exponent
+        rendered = f"{text[:point]}.{text[point:]}"
+    else:
+        rendered = f"0.{'0' * (-exponent - len(text))}{text}"
+
+    return f"-{rendered}" if sign else rendered
 
 
 @dataclass(frozen=True, slots=True)

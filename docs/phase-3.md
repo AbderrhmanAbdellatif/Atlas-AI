@@ -201,8 +201,35 @@ a policy verdict** from a Decimal and still read the caller's context:
 * **The config hash** spelled its decimals with `str()`, whose exponent
   marker follows the context's `capitals` flag, so one configuration had two
   `config_hash` values (P3R-03). All Decimals entering an identity now go
-  through `canonical_decimal_text()`: normalised, plain fixed-point, zero
-  written `0`. The stored metrics payload uses the same spelling.
+  through `canonical_decimal_text()`. The stored metrics payload uses the
+  same spelling.
+
+### Canonical decimal text
+
+`canonical_decimal_text()` performs **no Decimal arithmetic**. The first
+attempt at it used `normalize()`, which is arithmetic: it rounds to the
+context's precision first, and at 60 digits an accepted `min_order_quote` of
+`10 + 10^-60` became `10`. Two configurations that make the simulator decide
+differently collapsed to one `config_hash`, and a stored configuration
+replayed as FILLED where the original was SKIPPED_MIN_NOTIONAL (P3A-01).
+Canonicalisation must never change the number it describes.
+
+The form is built from `Decimal.as_tuple()` - a property of the value, not
+of any context - by string manipulation only:
+
+| Element | Rule |
+|---|---|
+| sign | `-` only for a negative **non-zero** value |
+| coefficient | the tuple's digits, verbatim |
+| trailing zeros | dropped by raising the exponent one per digit (exact: `d0 × 10^e` is `d × 10^(e+1)`), so `10`, `10.0` and `1E+1` are one string |
+| leading zeros | none, except the single `0` before the point when `|value| < 1` |
+| signed zero | every spelling of zero is `"0"` - zero has no sign as a number |
+| notation | always fixed-point, never scientific: there is no exponent marker to inherit a `capitals` flag |
+
+The result is lossless (`Decimal(canonical_decimal_text(v)) == v` for every
+accepted value), identical on Python 3.11 and 3.12, JSON-safe, and reads and
+writes nothing in the ambient context - so no flag is raised and no trap can
+fire as a side effect.
 
 ---
 
@@ -387,7 +414,14 @@ search.
     REJECTED issue does not by itself invalidate a range. Recorded here
     because it is a boundary of the P3-04 fix, not a claim that it is right
     for every future issue kind.
-13. **`ExactDecimal`/`SignedExactDecimal` still bind values through
+13. **The canonical form is fixed-point, so its length follows the
+    exponent.** A configuration value such as `Decimal("1E+100000")` would
+    render as a 100 001-character string. The fields that drive the
+    simulation are bounded by `Settings` (capital, fees, position fraction);
+    `min_order_quote` has only a non-negative bound, deliberately, because
+    the reviewer's accepted value depends on it. Recorded rather than capped:
+    inventing a precision limit here is exactly what P3A-01 punished.
+14. **`ExactDecimal`/`SignedExactDecimal` still bind values through
     `localcontext()`** (Phase 1/2 code, accepted, and out of scope here).
     Reading is unaffected - the P3R-02 fix covers every Phase 3 path - but
     *writing* a candle while the caller has set an extreme `Emax` would
@@ -402,7 +436,8 @@ search.
 |---|---|---|
 | Phase 3 submission | `56ed4a5` | **FAIL** — four reproducible defects |
 | Phase 3 remediation | `fc2c734` | **FAIL** — P3-02/03/04 accepted; P3-01 incomplete in three identity paths |
-| Final determinism remediation | this commit | P3R-01..P3R-03 fixed, 150 independent QA cases pass |
+| Final determinism remediation | `3cf97a4` | P3R-01..P3R-03 fixed; **FAIL** - the new canonicaliser rounded (P3A-01) |
+| P3A-01 remediation | this commit | canonicalisation is lossless; 247 independent QA cases pass |
 
 * **P3-01 (High)** — strategy decisions and metrics changed with the
   caller's ambient `Decimal` context. Fixed by one complete declared context
@@ -424,6 +459,10 @@ search.
   exponent limits and traps. Now the complete declared context.
 * **P3R-03 (Medium)** — the config hash inherited `capitals` through
   `str(Decimal)`. Now one canonical decimal spelling.
+* **P3A-01 (High)** — that spelling used `normalize()`, which rounds, so an
+  accepted 62-digit threshold was silently stored as `10`: colliding config
+  hashes and a replay that changed the simulator's decision. The canonical
+  form is now derived from `as_tuple()` with no arithmetic at all.
 
 One non-defect cleanup found while reproducing: an **empty** `freqtrade/`
 scaffold directory left over from the Phase 0 layout made
