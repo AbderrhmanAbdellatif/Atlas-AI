@@ -25,6 +25,7 @@ from app.config import Settings
 from app.redaction import (
     REDACTED,
     is_sensitive_key,
+    normalize_binary,
     redact_value,
     sanitize_text,
     to_safe_json_value,
@@ -35,6 +36,35 @@ _configured = False
 # Keys carrying data that is verbose rather than secret, and is dropped from
 # the final event rather than redacted.
 _INTERNAL_KEYS = ("_record", "_from_structlog")
+
+
+# Keys holding live objects that later processors need intact, and which
+# must therefore not be walked by the binary policy.
+_OPAQUE_KEYS = ("exc_info", "_record", "_from_structlog")
+
+
+def enforce_binary_policy(
+    _logger: Any, _method: str, event_dict: structlog.types.EventDict
+) -> structlog.types.EventDict:
+    """Reduce every binary value to a description, before anything decodes it.
+
+    This is the **first** processor in the chain. Order is the whole point:
+    a decoding stage ahead of the policy turns bytes into text that the
+    policy can no longer recognise as binary, and the content then flows on
+    to the sink. That was AC-01, and it is why
+    ``structlog.processors.UnicodeDecoder`` is no longer installed - its
+    entire purpose (decode bytes to str) contradicts the policy (never
+    render byte content).
+
+    ``exc_info`` and structlog's own bookkeeping keys are skipped: they hold
+    live objects that ``format_exc_info`` and ``remove_processors_meta``
+    consume later.
+    """
+    for key in list(event_dict):
+        if key in _OPAQUE_KEYS:
+            continue
+        event_dict[key] = normalize_binary(event_dict[key])
+    return event_dict
 
 
 def redact_event(
@@ -103,12 +133,16 @@ def configure_logging(
     # Processors shared by structlog loggers and stdlib records, so a line
     # from uvicorn is shaped exactly like a line from app code.
     shared_processors: list[structlog.types.Processor] = [
+        # First, before any stage can decode or stringify a value.
+        enforce_binary_policy,
         structlog.contextvars.merge_contextvars,
         structlog.stdlib.add_log_level,
         structlog.stdlib.add_logger_name,
         structlog.processors.TimeStamper(fmt="iso", utc=True),
         structlog.processors.StackInfoRenderer(),
-        structlog.processors.UnicodeDecoder(),
+        # No UnicodeDecoder: decoding bytes to str is exactly what the
+        # binary policy forbids, and it ran before the policy could see
+        # them (AC-01). Binary values are described, never decoded.
     ]
 
     # `default` is a belt-and-braces guard: normalize_for_serialization

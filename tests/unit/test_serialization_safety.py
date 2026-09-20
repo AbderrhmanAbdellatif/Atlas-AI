@@ -337,3 +337,163 @@ def test_the_application_never_logs_a_raw_exception_message() -> None:
             if "logger." in code and ("str(exc" in code or "{exc}" in code):
                 offenders.append(f"{path.name}:{number}")
     assert not offenders, f"raw exception messages reach the log at: {offenders}"
+
+
+# --- AC-01: the binary policy must run before anything decodes -----------
+#
+# The defect was one of *ordering*, not of the policy itself:
+# `UnicodeDecoder` sat in the shared processors, which run before the type
+# policy, so top-level bytes arrived at the policy already decoded to str -
+# and a str carrying a bare credential is exactly what no sanitizer can
+# recognise. So these tests assert the ordering invariant as well as the
+# observable behaviour.
+
+
+AC01_CHANNELS = ["event", "field", "stdlib-extra"]
+
+
+@pytest.mark.parametrize("channel", AC01_CHANNELS)
+def test_top_level_bytes_are_never_decoded(channel: str) -> None:
+    """A bare credential in bytes, through each channel that reaches a
+    processor chain."""
+    sink = io.StringIO()
+    configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=sink)
+    payload = SECRET.encode()
+
+    if channel == "event":
+        get_logger("qa.ac01").warning(payload)
+    elif channel == "field":
+        get_logger("qa.ac01").warning("diagnostic", details=payload)
+    else:
+        logging.getLogger("qa.ac01.stdlib").warning("diagnostic", extra={"details": payload})
+
+    output = sink.getvalue()
+    assert output.strip(), "an unemitted record is not a pass"
+    assert SECRET not in output, output
+    assert f"<bytes len={len(payload)}>" in output
+    json.loads(output.splitlines()[-1])
+
+
+def test_unicode_decoder_is_not_installed() -> None:
+    """Pins the fix: that processor exists to decode bytes to str, which is
+    precisely what the binary policy forbids."""
+    import structlog
+
+    from app.observability import configure_logging as configure
+
+    configure(Settings(_env_file=None, log_format="json"), force=True, stream=io.StringIO())
+    names = [
+        getattr(processor, "__name__", type(processor).__name__)
+        for processor in structlog.get_config()["processors"]
+    ]
+    assert "UnicodeDecoder" not in names, names
+
+
+# Processors that may legitimately run before the binary policy because
+# they neither read nor transform a value: a level filter only inspects the
+# log level and either drops the event or passes it through unchanged.
+VALUE_NEUTRAL_PROCESSORS = {"filter_by_level"}
+
+
+def test_the_binary_policy_precedes_every_value_touching_processor() -> None:
+    """The ordering invariant itself, which is what AC-01 actually broke.
+
+    Anything that can stringify, decode or render a value must come *after*
+    the policy; otherwise the policy sees text where bytes were and cannot
+    apply. Asserting "the policy is first" would be wrong - a level filter
+    ahead of it is harmless - so the invariant is expressed as a relative
+    position against everything that is not value-neutral.
+    """
+    import structlog
+
+    from app.observability import configure_logging as configure
+
+    configure(Settings(_env_file=None, log_format="json"), force=True, stream=io.StringIO())
+    names = [
+        getattr(processor, "__name__", type(processor).__name__)
+        for processor in structlog.get_config()["processors"]
+    ]
+    assert "enforce_binary_policy" in names, names
+    position = names.index("enforce_binary_policy")
+
+    preceding = set(names[:position])
+    assert preceding <= VALUE_NEUTRAL_PROCESSORS, (
+        f"these run before the binary policy and may transform a value: "
+        f"{sorted(preceding - VALUE_NEUTRAL_PROCESSORS)}"
+    )
+
+
+def test_binary_policy_leaves_exc_info_intact() -> None:
+    """The policy runs before format_exc_info, so it must not disturb the
+    live exception triple that stage consumes."""
+    sink = io.StringIO()
+    configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=sink)
+    try:
+        raise RuntimeError("boom")
+    except RuntimeError:
+        get_logger("qa.ac01").exception("operation_failed", blob=SECRET.encode())
+
+    line = last_line(sink)
+    assert SECRET not in sink.getvalue()
+    assert "RuntimeError: boom" in str(line["exception"]), "the traceback must survive"
+    assert line["blob"] == f"<bytes len={len(SECRET)}>"
+
+
+def test_normalize_binary_preserves_container_types() -> None:
+    """It runs first, on a live event dict, so it must not rewrite shapes."""
+    from app.redaction import normalize_binary
+
+    assert normalize_binary((1, b"x", 3)) == (1, "<bytes len=1>", 3)
+    assert normalize_binary([b"x"]) == ["<bytes len=1>"]
+    assert normalize_binary({"k": {"n": b"xy"}}) == {"k": {"n": "<bytes len=2>"}}
+    assert isinstance(normalize_binary(frozenset({b"x"})), frozenset)
+
+
+def test_normalize_binary_leaves_unknown_objects_alone() -> None:
+    """Unlike to_safe_json_value, it must not collapse objects: a later
+    stage still needs them."""
+    from app.redaction import normalize_binary
+
+    sentinel = object()
+    assert normalize_binary(sentinel) is sentinel
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        SECRET.encode(),
+        bytearray(SECRET.encode()),
+        memoryview(SECRET.encode()),
+        SECRET.encode("utf-16-le"),
+        json.dumps({"password": SECRET}).encode(),
+    ],
+)
+def test_no_binary_encoding_survives_any_channel(payload: object) -> None:
+    sink = io.StringIO()
+    configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=sink)
+    get_logger("qa.ac01").warning("diagnostic", details={"nested": [payload]})
+    assert SECRET not in sink.getvalue()
+    json.loads(sink.getvalue().splitlines()[-1])
+
+
+def test_mixed_payload_keeps_context_while_describing_binaries() -> None:
+    """The AC-01 contract's own mixed case: binaries described, harmless
+    context retained."""
+    sink = io.StringIO()
+    configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=sink)
+    get_logger("qa.ac01").warning(
+        "diagnostic",
+        details={
+            "symbol": "BTC/USDT",
+            "count": 42,
+            "ok": True,
+            "empty": None,
+            "items": [bytearray(SECRET.encode()), memoryview(SECRET.encode())],
+        },
+    )
+    output = sink.getvalue()
+    assert SECRET not in output
+    line = last_line(sink)
+    assert line["details"]["symbol"] == "BTC/USDT"
+    assert line["details"]["count"] == 42
+    assert all(item.startswith("<bytes len=") for item in line["details"]["items"])

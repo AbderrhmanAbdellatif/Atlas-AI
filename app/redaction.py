@@ -482,6 +482,33 @@ def _normalize_bytes(value: bytes | bytearray | memoryview) -> str:
     return f"<bytes len={len(bytes(value))}>"
 
 
+def normalize_binary(value: Any, *, _depth: int = 0) -> Any:
+    """Replace every binary value with its description, changing nothing else.
+
+    Deliberately narrower than :func:`to_safe_json_value`: it must be safe to
+    run as the *first* processor in the logging pipeline, where the event
+    still holds live objects such as an ``exc_info`` triple that later stages
+    need intact. So containers keep their type and unknown objects are left
+    alone - only bytes-like values are touched.
+
+    It runs first because any decoding stage ahead of the policy defeats it:
+    that was AC-01.
+    """
+    if _depth > 12:
+        return value
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return _normalize_bytes(value)
+    if isinstance(value, Mapping):
+        return {key: normalize_binary(item, _depth=_depth + 1) for key, item in value.items()}
+    if isinstance(value, list):
+        return [normalize_binary(item, _depth=_depth + 1) for item in value]
+    if isinstance(value, tuple):
+        return tuple(normalize_binary(item, _depth=_depth + 1) for item in value)
+    if isinstance(value, (set, frozenset)):
+        return type(value)(normalize_binary(item, _depth=_depth + 1) for item in value)
+    return value
+
+
 def to_safe_json_value(value: Any, *, _depth: int = 0) -> Any:
     """Convert any value into something a JSON serializer renders verbatim.
 
