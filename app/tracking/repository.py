@@ -24,6 +24,7 @@ from typing import Any
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
+from app.backtest.config import canonical_utc_text
 from app.database.models import (
     Experiment,
     ExperimentStatus,
@@ -50,7 +51,7 @@ def _canonical(value: Any) -> Any:
     if value is None:
         return None
     if isinstance(value, datetime):
-        return value.isoformat()
+        return canonical_utc_text(value)
     if isinstance(value, frozenset | set):
         return sorted(str(item) for item in value)
     if isinstance(value, tuple | list):

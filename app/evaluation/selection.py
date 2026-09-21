@@ -39,7 +39,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.backtest.config import canonical_decimal_text
+from app.backtest.config import canonical_decimal_text, canonical_utc_text
 from app.config import Settings, get_settings
 from app.database.models import (
     AnalysisReport,
@@ -51,7 +51,7 @@ from app.database.models import (
 from app.evaluation.aggregate import Aggregate, ComparabilityKey
 from app.evaluation.trusted import (
     enforce_held_out_budget,
-    verify_candidate,
+    reconstruct_decision,
     verify_reference,
 )
 from app.observability import get_logger
@@ -432,7 +432,7 @@ class Ranking:
 
     def as_dict(self) -> dict[str, Any]:
         return {
-            "as_of": self.as_of.isoformat(),
+            "as_of": canonical_utc_text(self.as_of),
             "criterion": self.criterion,
             "comparability_key": self.comparability_key.as_dict(),
             "candidates_compared": self.candidates_compared,
@@ -627,7 +627,7 @@ def rank_candidates(
     )
 
     identity = {
-        "as_of": as_of.isoformat(),
+        "as_of": canonical_utc_text(as_of),
         "criterion": criterion,
         "comparability_key": comparability_key.as_dict(),
         "order": [
@@ -708,9 +708,16 @@ def record_decision(
         specification_version=candidate.specification_version,
         specification_hash=candidate.specification_hash,
     )
-    # 2. Recompute the candidate's evidence from the record and require
-    #    agreement; this also establishes the roles and hashes below.
-    trusted = verify_candidate(session, candidate)
+    # 2. Rebuild the candidate *and the ranking* from persisted rows. The
+    #    ranking's metadata is the decision's audit trail, so it is recomputed
+    #    rather than copied: criterion, comparison count, as_of and
+    #    selection_hash all come from the reconstruction (P5F-03), and the
+    #    chosen candidate must be one the rebuilt ranking contains.
+    reconstruction = reconstruct_decision(
+        session, ranking=ranking, candidate=candidate, settings=settings
+    )
+    trusted = reconstruction.evidence
+    ranking = reconstruction.ranking
     # 3. The budget follows the evidence, not the caller's flag.
     enforce_held_out_budget(
         session,

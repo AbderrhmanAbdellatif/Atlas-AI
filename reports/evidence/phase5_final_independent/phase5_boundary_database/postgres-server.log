@@ -1,0 +1,26 @@
+2026-09-21 23:12:26.426 +03 [6412] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-21 23:12:26.428 +03 [6412] LOG:  listening on IPv4 address "127.0.0.1", port 58910
+2026-09-21 23:12:26.502 +03 [17760] LOG:  database system was shut down at 2026-09-21 23:12:21 +03
+2026-09-21 23:12:26.540 +03 [6412] LOG:  database system is ready to accept connections
+2026-09-21 23:12:58.685 +03 [38184] ERROR:  new row for relation "selection_decisions" violates check constraint "ck_selection_decisions_approver_matches_decided_by"
+2026-09-21 23:12:58.685 +03 [38184] DETAIL:  Failing row contains (1, 90691e23-6a54-4740-b2d2-8688ca5a251d, 648742b0-4b4c-4bd9-a7a2-e9fa62354de1, 1, 4635c621-1d66-40c4-8e51-fbc4e998ed27, 1, 969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75, held, system, qa-person, null, qa_evidence, null, null, {"validation": {"excluded_evaluation_ids": [], "excluded_experim..., 1, 0, {"engine": "atlas-native-v1", "symbol": "BTC/USDT", "fee_bps": "..., validation_compounded_excess_return, 2027-01-01 03:00:00+03, 2026-09-21 23:12:58.683945+03, fad17bf36775e547bbfc3b5f1c4afb42f21a6acb90b667d2b2f127e2221b019c).
+2026-09-21 23:12:58.685 +03 [38184] STATEMENT:  INSERT INTO selection_decisions (decision_id, hypothesis_id, hypothesis_version, specification_id, specification_version, specification_hash, decision, decided_by, approver_id, approved_at, reason_code, reason_note, report_id, evidence, candidates_compared, test_consultations, comparability_key, ranking_criterion, as_of, decided_at, selection_hash) VALUES ($1::VARCHAR, $2::VARCHAR, $3::INTEGER, $4::VARCHAR, $5::INTEGER, $6::VARCHAR, $7::VARCHAR, $8::VARCHAR, $9::VARCHAR, $10::TIMESTAMP WITH TIME ZONE, $11::VARCHAR, $12::VARCHAR, $13::VARCHAR, $14::JSONB, $15::INTEGER, $16::INTEGER, $17::JSONB, $18::VARCHAR, $19::TIMESTAMP WITH TIME ZONE, $20::TIMESTAMP WITH TIME ZONE, $21::VARCHAR) RETURNING selection_decisions.id
+2026-09-21 23:13:00.217 +03 [25384] ERROR:  table analysis_reports is append-only: experiment records are immutable, record a new experiment instead
+2026-09-21 23:13:00.217 +03 [25384] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-21 23:13:00.217 +03 [25384] STATEMENT:  UPDATE analysis_reports SET report_hash='edited'
+2026-09-21 23:13:01.261 +03 [27644] ERROR:  table analysis_reports is append-only: experiment records are immutable, record a new experiment instead
+2026-09-21 23:13:01.261 +03 [27644] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-21 23:13:01.261 +03 [27644] STATEMENT:  DELETE FROM analysis_reports
+2026-09-21 23:13:02.305 +03 [14356] ERROR:  table selection_decisions is append-only: experiment records are immutable, record a new experiment instead
+2026-09-21 23:13:02.305 +03 [14356] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-21 23:13:02.305 +03 [14356] STATEMENT:  UPDATE selection_decisions SET reason_code='edited'
+2026-09-21 23:13:03.301 +03 [18420] ERROR:  table selection_decisions is append-only: experiment records are immutable, record a new experiment instead
+2026-09-21 23:13:03.301 +03 [18420] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-21 23:13:03.301 +03 [18420] STATEMENT:  DELETE FROM selection_decisions
+2026-09-21 23:13:09.554 +03 [6412] LOG:  received fast shutdown request
+2026-09-21 23:13:09.556 +03 [6412] LOG:  aborting any active transactions
+2026-09-21 23:13:09.563 +03 [6412] LOG:  background worker "logical replication launcher" (PID 24308) exited with exit code 1
+2026-09-21 23:13:09.564 +03 [19444] LOG:  shutting down
+2026-09-21 23:13:09.565 +03 [19444] LOG:  checkpoint starting: shutdown immediate
+2026-09-21 23:13:12.820 +03 [19444] LOG:  checkpoint complete: wrote 1846 buffers (11.3%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.305 s, sync=2.241 s, total=3.256 s; sync files=2339, longest=0.007 s, average=0.001 s; distance=19864 kB, estimate=19864 kB; lsn=0/28DE360, redo lsn=0/28DE360
+2026-09-21 23:13:13.806 +03 [6412] LOG:  database system is shut down

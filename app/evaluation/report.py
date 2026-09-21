@@ -29,11 +29,12 @@ import hashlib
 import json
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.backtest.config import canonical_utc_text
 from app.config import Settings
 from app.database.models import AnalysisReport, ReportKind
 from app.evaluation.aggregate import AGGREGATOR_VERSION, Aggregate
@@ -51,8 +52,8 @@ from app.evaluation.trusted import (
     TrustedEvidenceError,
     TrustReason,
     enforce_held_out_budget,
-    load_evidence,
-    verify_aggregate_payload,
+    provenance_gaps,
+    reconstruct_report,
 )
 from app.observability import get_logger
 from app.tracking.provenance import ProvenanceChain
@@ -96,7 +97,7 @@ def utc_text(value: datetime) -> str:
     therefore a different identity. An instant is an instant; the offset is
     presentation, and presentation must not enter a hash.
     """
-    return value.astimezone(UTC).isoformat()
+    return canonical_utc_text(value)
 
 
 def canonical_json(payload: dict[str, Any]) -> str:
@@ -249,6 +250,10 @@ def build_payload(
                 covered_experiments.add(str(chain.subject["experiment_id"]))
             if chain.subject.get("evaluation_id"):
                 covered_evaluations.add(str(chain.subject["evaluation_id"]))
+        # Every section that carries evidence, not just the aggregates
+        # argument. A ranking-only report's evidence arrives through its
+        # candidates, so a chain covering some other result satisfied a gate
+        # that was looking at an empty list (P5F-04).
         cited_experiments = {
             value
             for aggregate in aggregates
@@ -259,10 +264,15 @@ def build_payload(
             for aggregate in aggregates
             for value in aggregate.included_evaluation_ids
         }
-        uncovered = (cited_experiments - covered_experiments) and (
+        if ranking is not None:
+            cited_experiments.update(ranking.cited_experiment_ids)
+            cited_evaluations.update(ranking.cited_evaluation_ids)
+        # Either kind of uncovered citation is a gap. ``and`` here meant a
+        # report escaped the check whenever one of the two sets happened to be
+        # fully covered, which for a ranking-only report was always.
+        if (cited_experiments - covered_experiments) or (
             cited_evaluations - covered_evaluations
-        )
-        if uncovered:
+        ):
             raise IncompleteProvenanceError(("cited_evidence_not_covered",))
 
     cited_experiments: set[str] = set()
@@ -344,23 +354,39 @@ def persist_report(
     specification_hash: str | None = None,
     settings: Settings | None = None,
 ) -> AnalysisReport:
-    """Append one report row, verified against the record.
+    """Append one report row, rebuilt from the record rather than trusted.
 
-    This is the boundary P5-01 and P5-02 were missing. In order:
+    This is the authoritative write boundary for reports. In order:
 
     1. **revalidate the body** (P5-09) - the dictionary may have been mutated
        since it was built, so the float check and the canonical encoding run
        again here, on the bytes about to be stored, and the hash is recomputed
        from them rather than taken on trust;
-    2. **recompute every aggregate in the payload** from the rows its own
-       accounting cites (P5-02) - a metric of 999 with genuine citations is
-       refused, and so is an evaluation vouching for an experiment it does
-       not cite;
-    3. **derive the roles** of that evidence and enforce the held-out budget
-       on what the evidence *is* (P5-01) - there is no flag to forget and no
-       caller-supplied hash to redirect the check;
-    4. **require the citation columns to agree** with the canonical payload,
-       so the indexed columns and the hashed content cannot tell two stories.
+    2. **rebuild the whole report** from persisted rows (:func:`trusted.reconstruct_report`) -
+       every aggregate is recomputed from the rows its own accounting cites,
+       the ranking section is recomputed from trusted candidates so its
+       criterion value, order, ``candidates_compared`` and ``selection_hash``
+       are derived rather than read, and the evidence's roles are widened by
+       the evaluations the record attaches to the cited experiments, whether
+       or not they were cited (P5F-01, P5F-02);
+    3. **rebuild the citations** from the evidence the sections actually used
+       and refuse any disagreement, so the payload cannot cite one set of rows
+       while resting on another (P5F-02);
+    4. **revalidate ``as_of``** against the latest instant those rows cover,
+       because the bound checked when the payload was built says nothing about
+       the dictionary being written now (P5F-07);
+    5. **re-resolve provenance** against the database as it is, and require
+       every cited row to be covered by a chain that still resolves - a
+       reading taken at build time is not a fact at write time (P5F-04);
+    6. **enforce the held-out budget** on the derived roles, re-reading the
+       ledger inside this transaction (P5-01);
+    7. **require the citation columns to agree** with the canonical payload, so
+       the indexed columns and the hashed content cannot tell two stories.
+
+    What is stored is the caller's body only because every section of it was
+    required to *equal* the reconstruction. Where they disagree the write is
+    refused rather than silently corrected: a report is a claim, and quietly
+    rewriting a claim would hide that it was ever made.
 
     ``uses_test_evidence`` survives as an explicit declaration - an explicit
     spend is still a spend - but it is no longer how the check is triggered.
@@ -374,33 +400,55 @@ def persist_report(
     cited_experiments = tuple(citations.get("experiment_ids", []) or [])
     cited_evaluations = tuple(citations.get("evaluation_ids", []) or [])
 
-    # 2. Recompute every aggregate the *payload* carries. The payload is the
-    #    artefact, so the payload is what gets verified; the caller's objects
-    #    are not consulted.
-    trusted_roles: set[str] = set()
-    trusted_hashes: set[str] = set()
-    stored_aggregates = body.get("aggregates") or []
-    for entry in stored_aggregates:
-        if not isinstance(entry, dict):
-            raise TrustedEvidenceError(
-                TrustReason.METRICS_NOT_REPRODUCIBLE, "an aggregate is not a mapping"
-            )
-        evidence = verify_aggregate_payload(session, entry)
-        trusted_roles |= set(evidence.roles)
-        trusted_hashes |= set(evidence.specification_hashes)
-    if not stored_aggregates and (cited_experiments or cited_evaluations):
-        # A report with no aggregate section - a ranking, say - still cites
-        # rows. Load them so the budget rests on the record rather than on
-        # the payload's word.
-        evidence = load_evidence(
-            session,
-            experiment_ids=cited_experiments,
-            evaluation_ids=cited_evaluations,
-        )
-        trusted_roles |= set(evidence.roles)
-        trusted_hashes |= set(evidence.specification_hashes)
+    # 2. Rebuild the whole report from persisted rows: every aggregate, the
+    #    ranking section, the citations and the evidence's roles. Verifying
+    #    one section and trusting the next is what P5F-01 and P5F-02 were.
+    trusted = reconstruct_report(session, body)
+    trusted_roles = set(trusted.evidence.roles)
+    trusted_hashes = set(trusted.evidence.specification_hashes)
 
-    # 3. The budget follows the evidence.
+    # 3. The citations a report makes must be the evidence it used. Rebuilt
+    #    from the sections rather than compared field by field, so a citation
+    #    naming another run cannot ride along beside genuine numbers (P5F-02).
+    for name, actual, rebuilt in (
+        ("experiment_ids", sorted(cited_experiments), trusted.citations["experiment_ids"]),
+        ("evaluation_ids", sorted(cited_evaluations), trusted.citations["evaluation_ids"]),
+    ):
+        if actual != rebuilt:
+            raise TrustedEvidenceError(
+                TrustReason.CITATIONS_DISAGREE,
+                f"the payload's cited {name} are not the rows its verified "
+                "evidence rests on",
+            )
+
+    # 4. The as_of bound, recomputed from the rows themselves. The value the
+    #    payload was built with proves nothing about the dictionary being
+    #    written now (P5F-07).
+    if trusted.latest_evidence_at is not None and payload.as_of < trusted.latest_evidence_at:
+        raise ReportError(
+            SelectionReason.AS_OF_PRECEDES_EVIDENCE.value,
+            f"as_of {utc_text(payload.as_of)} precedes evidence ending "
+            f"{utc_text(trusted.latest_evidence_at)}",
+        )
+    stated_as_of = body.get("as_of")
+    if stated_as_of != utc_text(payload.as_of):
+        raise ReportError(
+            "as_of_disagrees",
+            "the payload's as_of is not the instant the report is filed under",
+        )
+
+    # 5. Provenance, resolved again from the database as it is now. A chain
+    #    that was complete when it was read may not be complete now (P5F-04).
+    gaps = provenance_gaps(
+        session,
+        body,
+        experiment_ids=tuple(trusted.citations["experiment_ids"]),
+        evaluation_ids=tuple(trusted.citations["evaluation_ids"]),
+    )
+    if gaps:
+        raise IncompleteProvenanceError(gaps)
+
+    # 6. The budget follows the evidence.
     enforce_held_out_budget(
         session,
         TrustedEvidence(
@@ -428,7 +476,7 @@ def persist_report(
             purpose="report_generation",
         )
 
-    # 4. The indexed columns must say what the hashed payload says.
+    # 7. The indexed columns must say what the hashed payload says.
     for name, override, actual in (
         ("cited_experiment_ids", cited_experiment_ids, cited_experiments),
         ("cited_evaluation_ids", cited_evaluation_ids, cited_evaluations),

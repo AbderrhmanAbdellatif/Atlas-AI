@@ -1,0 +1,920 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF........                           [100%]
+================================== FAILURES ===================================
+_ test_ranking_metrics_are_recomputed_at_report_persistence[sqlite-ranking_only] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3F913A710>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='e5249c54-a105-4d2a-85b2-083157f04723')], ...})
+mode = 'ranking_only'
+
+    @pytest.mark.parametrize('mode',['ranking_only','ranking_plus_aggregate'])
+    def test_ranking_metrics_are_recomputed_at_report_persistence(case,mode):
+        s,h=case;c=candidate(s,h);p=report_for(c,mode=='ranking_plus_aggregate')
+        entry=p.body['ranking']['ranked'][0]
+        entry['criterion_value']='999'
+        entry['validation']['statistics']['compounded_excess_return']='999'
+>       with pytest.raises(REFUSALS):persist_report(s,p)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:43: Failed
+---------------------------- Captured stdout setup ----------------------------
+{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-21T20:20:25.686113Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-21T20:20:25.695927Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-21T20:20:25.699466Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "864f444d-53a0-45e5-8eca-d2636e79dab7", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-21T20:20:25.716981Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "864f444d-53a0-45e5-8eca-d2636e79dab7", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-21T20:20:25.777589Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-21T20:20:25.782929Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "864f444d-53a0-45e5-8eca-d2636e79dab7", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-21T20:20:25.783924Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "e5249c54-a105-4d2a-85b2-083157f04723", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-21T20:20:25.792446Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "e5249c54-a105-4d2a-85b2-083157f04723", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-21T20:20:25.797449Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-21T20:20:25.799977Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "e5249c54-a105-4d2a-85b2-083157f04723", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-21T20:20:25.800976Z"}
+----------------------------- Captured log setup ------------------------------
+INFO     app.research.repository:repository.py:178 {'component': 'research', 'event_type': 'hypothesis_recorded', 'status': 'draft', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'event': 'hypothesis_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-21T20:20:25.686113Z'}
+INFO     app.research.repository:repository.py:368 {'component': 'research', 'event_type': 'specification_recorded', 'status': 'accepted', 'timeframe': '1h', 'event': 'specification_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-21T20:20:25.695927Z'}
+INFO     app.research.repository:repository.py:268 {'component': 'research', 'event_type': 'hypothesis_transitioned', 'status': 'validated', 'reason': 'validated', 'event': 'hypothesis_transitioned', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-21T20:20:25.699466Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '864f444d-53a0-45e5-8eca-d2636e79dab7', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-21T20:20:25.716981Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '864f444d-53a0-45e5-8eca-d2636e79dab7', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 0, 'trades': 0, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-21T20:20:25.777589Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-21T20:20:25.782929Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '864f444d-53a0-45e5-8eca-d2636e79dab7', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-21T20:20:25.783924Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': 'e5249c54-a105-4d2a-85b2-083157f04723', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-21T20:20:25.792446Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': 'e5249c54-a105-4d2a-85b2-083157f04723', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-21T20:20:25.797449Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-21T20:20:25.799977Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': 'e5249c54-a105-4d2a-85b2-083157f04723', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-21T20:20:25.800976Z'}
+---------------------------- Captured stdout call -----------------------------
+{"component": "evaluation", "event_type": "analysis_report_recorded", "report_kind": "selection_ranking", "report_hash": "2692efe138d82c089ef0b08f7a888ef08f1a2133a4bbc70e4d8f35626fa1926a", "event": "analysis_report_recorded", "level": "info", "logger": "app.evaluation.report", "timestamp": "2026-09-21T20:20:25.820498Z"}
+------------------------------ Captured log call ------------------------------
+INFO     app.evaluation.report:report.py:460 {'component': 'evaluation', 'event_type': 'analysis_report_recorded', 'report_kind': 'selection_ranking', 'report_hash': '2692efe138d82c089ef0b08f7a888ef08f1a2133a4bbc70e4d8f35626fa1926a', 'event': 'analysis_report_recorded', 'level': 'info', 'logger': 'app.evaluation.report', 'timestamp': '2026-09-21T20:20:25.820498Z'}
+_ test_ranking_metrics_are_recomputed_at_report_persistence[sqlite-ranking_plus_aggregate] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3F92D7F50>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='6491de49-8e58-4363-a8ec-0a2eab643a37')], ...})
+mode = 'ranking_plus_aggregate'
+
+    @pytest.mark.parametrize('mode',['ranking_only','ranking_plus_aggregate'])
+    def test_ranking_metrics_are_recomputed_at_report_persistence(case,mode):
+        s,h=case;c=candidate(s,h);p=report_for(c,mode=='ranking_plus_aggregate')
+        entry=p.body['ranking']['ranked'][0]
+        entry['criterion_value']='999'
+        entry['validation']['statistics']['compounded_excess_return']='999'
+>       with pytest.raises(REFUSALS):persist_report(s,p)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:43: Failed
+---------------------------- Captured stdout setup ----------------------------
+{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-21T20:20:26.278478Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-21T20:20:26.284491Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-21T20:20:26.287009Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "0e51f03d-82a2-489c-9727-92f821521c34", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-21T20:20:26.299739Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "0e51f03d-82a2-489c-9727-92f821521c34", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-21T20:20:26.302753Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-21T20:20:26.309281Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "0e51f03d-82a2-489c-9727-92f821521c34", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-21T20:20:26.310282Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "6491de49-8e58-4363-a8ec-0a2eab643a37", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-21T20:20:26.319283Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "6491de49-8e58-4363-a8ec-0a2eab643a37", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-21T20:20:26.324279Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-21T20:20:26.326815Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "6491de49-8e58-4363-a8ec-0a2eab643a37", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-21T20:20:26.326815Z"}
+----------------------------- Captured log setup ------------------------------
+INFO     app.research.repository:repository.py:178 {'component': 'research', 'event_type': 'hypothesis_recorded', 'status': 'draft', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'event': 'hypothesis_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-21T20:20:26.278478Z'}
+INFO     app.research.repository:repository.py:368 {'component': 'research', 'event_type': 'specification_recorded', 'status': 'accepted', 'timeframe': '1h', 'event': 'specification_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-21T20:20:26.284491Z'}
+INFO     app.research.repository:repository.py:268 {'component': 'research', 'event_type': 'hypothesis_transitioned', 'status': 'validated', 'reason': 'validated', 'event': 'hypothesis_transitioned', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-21T20:20:26.287009Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '0e51f03d-82a2-489c-9727-92f821521c34', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-21T20:20:26.299739Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '0e51f03d-82a2-489c-9727-92f821521c34', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 0, 'trades': 0, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-21T20:20:26.302753Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-21T20:20:26.309281Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '0e51f03d-82a2-489c-9727-92f821521c34', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-21T20:20:26.310282Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '6491de49-8e58-4363-a8ec-0a2eab643a37', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-21T20:20:26.319283Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '6491de49-8e58-4363-a8ec-0a2eab643a37', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-21T20:20:26.324279Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-21T20:20:26.326815Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '6491de49-8e58-4363-a8ec-0a2eab643a37', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-21T20:20:26.326815Z'}
+---------------------------- Captured stdout call -----------------------------
+{"component": "evaluation", "event_type": "analysis_report_recorded", "report_kind": "selection_ranking", "report_hash": "eae3585955a46a3f10407afc46122e4f460e3a61b6b8609996c43759c402cf81", "event": "analysis_report_recorded", "level": "info", "logger": "app.evaluation.report", "timestamp": "2026-09-21T20:20:26.345600Z"}
+------------------------------ Captured log call ------------------------------
+INFO     app.evaluation.report:report.py:460 {'component': 'evaluation', 'event_type': 'analysis_report_recorded', 'report_kind': 'selection_ranking', 'report_hash': 'eae3585955a46a3f10407afc46122e4f460e3a61b6b8609996c43759c402cf81', 'event': 'analysis_report_recorded', 'level': 'info', 'logger': 'app.evaluation.report', 'timestamp': '2026-09-21T20:20:26.345600Z'}
+_ test_ranking_metrics_are_recomputed_at_report_persistence[postgres-ranking_only] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3F916E9D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='12dd0802-9f12-4052-81a4-8ddde3684854')], ...})
+mode = 'ranking_only'
+
+    @pytest.mark.parametrize('mode',['ranking_only','ranking_plus_aggregate'])
+    def test_ranking_metrics_are_recomputed_at_report_persistence(case,mode):
+        s,h=case;c=candidate(s,h);p=report_for(c,mode=='ranking_plus_aggregate')
+        entry=p.body['ranking']['ranked'][0]
+        entry['criterion_value']='999'
+        entry['validation']['statistics']['compounded_excess_return']='999'
+>       with pytest.raises(REFUSALS):persist_report(s,p)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:43: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_ranking_metrics_are_recomputed_at_report_persistence[postgres-ranking_plus_aggregate] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3F9FAD1D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='022eb780-8cd6-45be-9116-0d9039906e69')], ...})
+mode = 'ranking_plus_aggregate'
+
+    @pytest.mark.parametrize('mode',['ranking_only','ranking_plus_aggregate'])
+    def test_ranking_metrics_are_recomputed_at_report_persistence(case,mode):
+        s,h=case;c=candidate(s,h);p=report_for(c,mode=='ranking_plus_aggregate')
+        entry=p.body['ranking']['ranked'][0]
+        entry['criterion_value']='999'
+        entry['validation']['statistics']['compounded_excess_return']='999'
+>       with pytest.raises(REFUSALS):persist_report(s,p)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:43: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[sqlite-experiment_ids] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA053990>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='eddcf01c-9337-4837-8979-aea0b8ca3db3')], ...})
+field = 'experiment_ids'
+
+    @pytest.mark.parametrize('field',['experiment_ids','evaluation_ids'])
+    def test_top_level_citations_cannot_disagree_with_verified_inner_aggregate(case,field):
+        s,h=case;c=candidate(s,h);p=payload(c.validation);ex,ev=pairs(s,h,'development')[0]
+        p.body['citations'][field]=[ex.experiment_id if field=='experiment_ids' else ev.evaluation_id]
+>       with pytest.raises(REFUSALS):persist_report(s,p)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:51: Failed
+_ test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[sqlite-evaluation_ids] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA118B50>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='a2fe3308-dac1-47d9-a0d7-04646f2839d3')], ...})
+field = 'evaluation_ids'
+
+    @pytest.mark.parametrize('field',['experiment_ids','evaluation_ids'])
+    def test_top_level_citations_cannot_disagree_with_verified_inner_aggregate(case,field):
+        s,h=case;c=candidate(s,h);p=payload(c.validation);ex,ev=pairs(s,h,'development')[0]
+        p.body['citations'][field]=[ex.experiment_id if field=='experiment_ids' else ev.evaluation_id]
+>       with pytest.raises(REFUSALS):persist_report(s,p)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:51: Failed
+_ test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[postgres-experiment_ids] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA1EF750>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='9d2cc906-6b7c-42fa-b93e-b46277b42b9e')], ...})
+field = 'experiment_ids'
+
+    @pytest.mark.parametrize('field',['experiment_ids','evaluation_ids'])
+    def test_top_level_citations_cannot_disagree_with_verified_inner_aggregate(case,field):
+        s,h=case;c=candidate(s,h);p=payload(c.validation);ex,ev=pairs(s,h,'development')[0]
+        p.body['citations'][field]=[ex.experiment_id if field=='experiment_ids' else ev.evaluation_id]
+>       with pytest.raises(REFUSALS):persist_report(s,p)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:51: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[postgres-evaluation_ids] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA2F6BD0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='3203d0cb-4ecb-4e39-b655-3a165ddfb024')], ...})
+field = 'evaluation_ids'
+
+    @pytest.mark.parametrize('field',['experiment_ids','evaluation_ids'])
+    def test_top_level_citations_cannot_disagree_with_verified_inner_aggregate(case,field):
+        s,h=case;c=candidate(s,h);p=payload(c.validation);ex,ev=pairs(s,h,'development')[0]
+        p.body['citations'][field]=[ex.experiment_id if field=='experiment_ids' else ev.evaluation_id]
+>       with pytest.raises(REFUSALS):persist_report(s,p)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:51: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[sqlite-bare_experiment] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA324550>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='0fc9ac2f-6827-456c-9221-f0d221c208fa')], ...})
+door = 'bare_experiment'
+
+    @pytest.mark.parametrize('door',['bare_experiment','ranking_with_clean_aggregate'])
+    def test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section(case,door):
+        s,h=case;c=candidate(s,h);held_out(s,h);s.commit()
+        ex,ev=pairs(s,h,'test')[0]
+        assert consultation_budget(s,h['specification_hash']).used==1
+        if door=='bare_experiment':
+            # Every supplied metric and experiment ID is genuine. Only the caller's
+            # citation list omits the reverse evaluation link that the DB contains.
+            p=payload(aggregate_runs([(ex,None)]))
+        else:
+            p=report_for(c,aggregates=True)
+            t=aggregate_runs([(ex,ev)])
+            p.body['ranking']['ranked'][0]['validation']=t.as_dict()
+            p.body['ranking']['ranked'][0]['criterion_value']=str(t.compounded_excess_return)
+            p.body['citations']['experiment_ids']=sorted(set(p.body['citations']['experiment_ids']+[ex.experiment_id]))
+            p.body['citations']['evaluation_ids']=sorted(set(p.body['citations']['evaluation_ids']+[ev.evaluation_id]))
+>       with pytest.raises(REFUSALS):persist_report(s,p,uses_test_evidence=False,specification_hash='f'*64)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:71: Failed
+_ test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[sqlite-ranking_with_clean_aggregate] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA4B09D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='70e9d7d7-d6e2-4037-b3de-92f2249c763c')], ...})
+door = 'ranking_with_clean_aggregate'
+
+    @pytest.mark.parametrize('door',['bare_experiment','ranking_with_clean_aggregate'])
+    def test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section(case,door):
+        s,h=case;c=candidate(s,h);held_out(s,h);s.commit()
+        ex,ev=pairs(s,h,'test')[0]
+        assert consultation_budget(s,h['specification_hash']).used==1
+        if door=='bare_experiment':
+            # Every supplied metric and experiment ID is genuine. Only the caller's
+            # citation list omits the reverse evaluation link that the DB contains.
+            p=payload(aggregate_runs([(ex,None)]))
+        else:
+            p=report_for(c,aggregates=True)
+            t=aggregate_runs([(ex,ev)])
+            p.body['ranking']['ranked'][0]['validation']=t.as_dict()
+            p.body['ranking']['ranked'][0]['criterion_value']=str(t.compounded_excess_return)
+            p.body['citations']['experiment_ids']=sorted(set(p.body['citations']['experiment_ids']+[ex.experiment_id]))
+            p.body['citations']['evaluation_ids']=sorted(set(p.body['citations']['evaluation_ids']+[ev.evaluation_id]))
+>       with pytest.raises(REFUSALS):persist_report(s,p,uses_test_evidence=False,specification_hash='f'*64)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:71: Failed
+_ test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[postgres-bare_experiment] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA227890>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='88ef1de6-adbd-4ac8-9b33-c70319beec05')], ...})
+door = 'bare_experiment'
+
+    @pytest.mark.parametrize('door',['bare_experiment','ranking_with_clean_aggregate'])
+    def test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section(case,door):
+        s,h=case;c=candidate(s,h);held_out(s,h);s.commit()
+        ex,ev=pairs(s,h,'test')[0]
+        assert consultation_budget(s,h['specification_hash']).used==1
+        if door=='bare_experiment':
+            # Every supplied metric and experiment ID is genuine. Only the caller's
+            # citation list omits the reverse evaluation link that the DB contains.
+            p=payload(aggregate_runs([(ex,None)]))
+        else:
+            p=report_for(c,aggregates=True)
+            t=aggregate_runs([(ex,ev)])
+            p.body['ranking']['ranked'][0]['validation']=t.as_dict()
+            p.body['ranking']['ranked'][0]['criterion_value']=str(t.compounded_excess_return)
+            p.body['citations']['experiment_ids']=sorted(set(p.body['citations']['experiment_ids']+[ex.experiment_id]))
+            p.body['citations']['evaluation_ids']=sorted(set(p.body['citations']['evaluation_ids']+[ev.evaluation_id]))
+>       with pytest.raises(REFUSALS):persist_report(s,p,uses_test_evidence=False,specification_hash='f'*64)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:71: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[postgres-ranking_with_clean_aggregate] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3F93CF250>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='81f5388f-8472-4395-bc16-9ca16b79b095')], ...})
+door = 'ranking_with_clean_aggregate'
+
+    @pytest.mark.parametrize('door',['bare_experiment','ranking_with_clean_aggregate'])
+    def test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section(case,door):
+        s,h=case;c=candidate(s,h);held_out(s,h);s.commit()
+        ex,ev=pairs(s,h,'test')[0]
+        assert consultation_budget(s,h['specification_hash']).used==1
+        if door=='bare_experiment':
+            # Every supplied metric and experiment ID is genuine. Only the caller's
+            # citation list omits the reverse evaluation link that the DB contains.
+            p=payload(aggregate_runs([(ex,None)]))
+        else:
+            p=report_for(c,aggregates=True)
+            t=aggregate_runs([(ex,ev)])
+            p.body['ranking']['ranked'][0]['validation']=t.as_dict()
+            p.body['ranking']['ranked'][0]['criterion_value']=str(t.compounded_excess_return)
+            p.body['citations']['experiment_ids']=sorted(set(p.body['citations']['experiment_ids']+[ex.experiment_id]))
+            p.body['citations']['evaluation_ids']=sorted(set(p.body['citations']['evaluation_ids']+[ev.evaluation_id]))
+>       with pytest.raises(REFUSALS):persist_report(s,p,uses_test_evidence=False,specification_hash='f'*64)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:71: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_decision_does_not_trust_unverified_ranking_metadata[sqlite-criterion] __
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA1C01D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='8af2c8c3-11c0-429b-b403-5198be16eb14')], ...})
+field = 'criterion'
+
+    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])
+    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):
+        s,h=case;c=candidate(s,h);r=ranking(c)
+        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}
+>       with pytest.raises(REFUSALS):
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:79: Failed
+___ test_decision_does_not_trust_unverified_ranking_metadata[sqlite-count] ____
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3F9A8EF90>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='0cbbcabe-2c73-46b6-8517-fe96263b6dc3')], ...})
+field = 'count'
+
+    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])
+    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):
+        s,h=case;c=candidate(s,h);r=ranking(c)
+        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}
+>       with pytest.raises(REFUSALS):
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:79: Failed
+_ test_decision_does_not_trust_unverified_ranking_metadata[sqlite-selection_hash] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA57F990>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='da3281dc-27b9-4086-8fcb-3df48d466c77')], ...})
+field = 'selection_hash'
+
+    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])
+    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):
+        s,h=case;c=candidate(s,h);r=ranking(c)
+        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}
+>       with pytest.raises(REFUSALS):
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:79: Failed
+___ test_decision_does_not_trust_unverified_ranking_metadata[sqlite-as_of] ____
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA62C890>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='5d0211fb-6680-4191-b3f3-e6e687567586')], ...})
+field = 'as_of'
+
+    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])
+    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):
+        s,h=case;c=candidate(s,h);r=ranking(c)
+        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}
+>       with pytest.raises(REFUSALS):
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:79: Failed
+_ test_decision_does_not_trust_unverified_ranking_metadata[postgres-criterion] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA64AB50>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='88b2b0a5-f621-4699-b48d-227da7cb7873')], ...})
+field = 'criterion'
+
+    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])
+    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):
+        s,h=case;c=candidate(s,h);r=ranking(c)
+        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}
+>       with pytest.raises(REFUSALS):
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:79: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+__ test_decision_does_not_trust_unverified_ranking_metadata[postgres-count] ___
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FB79EBD0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='f66a9c04-b2dc-4487-9c1f-95115966aa8c')], ...})
+field = 'count'
+
+    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])
+    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):
+        s,h=case;c=candidate(s,h);r=ranking(c)
+        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}
+>       with pytest.raises(REFUSALS):
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:79: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_decision_does_not_trust_unverified_ranking_metadata[postgres-selection_hash] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FB729710>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='12df2df7-cf98-4294-b742-2ce9bf3b7317')], ...})
+field = 'selection_hash'
+
+    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])
+    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):
+        s,h=case;c=candidate(s,h);r=ranking(c)
+        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}
+>       with pytest.raises(REFUSALS):
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:79: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+__ test_decision_does_not_trust_unverified_ranking_metadata[postgres-as_of] ___
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA2C9350>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='f95fd316-24e6-40b4-ba45-d5abe58c314c')], ...})
+field = 'as_of'
+
+    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])
+    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):
+        s,h=case;c=candidate(s,h);r=ranking(c)
+        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}
+>       with pytest.raises(REFUSALS):
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:79: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_decision_cannot_use_development_in_validation_slot_after_valid_ranking[sqlite] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA1FE810>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='eb89bc8a-53c7-4552-8595-37909fbc5fd9')], ...})
+
+    def test_decision_cannot_use_development_in_validation_slot_after_valid_ranking(case):
+        s,h=case;c=candidate(s,h);r=ranking(c)
+        bad=replace(c,validation=aggregate_runs(pairs(s,h,'development')))
+>       with pytest.raises(REFUSALS):
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:87: Failed
+_ test_decision_cannot_use_development_in_validation_slot_after_valid_ranking[postgres] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA2C8AD0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='3ef69d9f-845b-4b0f-8fa9-8a1b704ac9ff')], ...})
+
+    def test_decision_cannot_use_development_in_validation_slot_after_valid_ranking(case):
+        s,h=case;c=candidate(s,h);r=ranking(c)
+        bad=replace(c,validation=aggregate_runs(pairs(s,h,'development')))
+>       with pytest.raises(REFUSALS):
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:87: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_reference_checks_compare_hypothesis_version_relationship_not_only_id[sqlite] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3F9ECB550>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='7d867acd-0f93-4f98-bf4f-3ec7108deb93')], ...})
+
+    def test_reference_checks_compare_hypothesis_version_relationship_not_only_id(case):
+        s,h=case;c=candidate(s,h)
+        assert h['hypothesis'].hypothesis_id==c.hypothesis_id
+        assert h['hypothesis'].version!=c.hypothesis_version
+>       with pytest.raises(REFUSALS):decision(s,replace(c,hypothesis_version=h['hypothesis'].version))
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:95: Failed
+_ test_reference_checks_compare_hypothesis_version_relationship_not_only_id[postgres] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FB9F9150>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='0deb1d6d-4500-42c3-8d1a-5fd0d761e62f')], ...})
+
+    def test_reference_checks_compare_hypothesis_version_relationship_not_only_id(case):
+        s,h=case;c=candidate(s,h)
+        assert h['hypothesis'].hypothesis_id==c.hypothesis_id
+        assert h['hypothesis'].version!=c.hypothesis_version
+>       with pytest.raises(REFUSALS):decision(s,replace(c,hypothesis_version=h['hypothesis'].version))
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:95: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[sqlite-ranking_only] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FBA6FB10>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='bc5cc0a9-b245-401c-96e0-1875b69228cd')], ...})
+door = 'ranking_only'
+
+    @pytest.mark.parametrize('door',['ranking_only','aggregate'])
+    def test_as_of_is_revalidated_against_sources_when_payload_changes_before_save(case,door):
+        s,h=case;c=candidate(s,h)
+        p=report_for(c) if door=='ranking_only' else payload(c.validation)
+        before=c.validation.windows[0].period_start-timedelta(days=1)
+        p.body['as_of']=before.isoformat();p=replace(p,as_of=before)
+>       with pytest.raises(REFUSALS):persist_report(s,p)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:104: Failed
+_ test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[sqlite-aggregate] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FBC27150>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='7f64d690-6758-400c-86ad-09f9228c6138')], ...})
+door = 'aggregate'
+
+    @pytest.mark.parametrize('door',['ranking_only','aggregate'])
+    def test_as_of_is_revalidated_against_sources_when_payload_changes_before_save(case,door):
+        s,h=case;c=candidate(s,h)
+        p=report_for(c) if door=='ranking_only' else payload(c.validation)
+        before=c.validation.windows[0].period_start-timedelta(days=1)
+        p.body['as_of']=before.isoformat();p=replace(p,as_of=before)
+>       with pytest.raises(REFUSALS):persist_report(s,p)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:104: Failed
+_ test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[postgres-ranking_only] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FBB68710>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='aae128ed-06ef-4f95-9988-3a7fd77ddbb6')], ...})
+door = 'ranking_only'
+
+    @pytest.mark.parametrize('door',['ranking_only','aggregate'])
+    def test_as_of_is_revalidated_against_sources_when_payload_changes_before_save(case,door):
+        s,h=case;c=candidate(s,h)
+        p=report_for(c) if door=='ranking_only' else payload(c.validation)
+        before=c.validation.windows[0].period_start-timedelta(days=1)
+        p.body['as_of']=before.isoformat();p=replace(p,as_of=before)
+>       with pytest.raises(REFUSALS):persist_report(s,p)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:104: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[postgres-aggregate] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FBBD5D10>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='4457d330-0333-4dfe-af2d-66f63cdffaa0')], ...})
+door = 'aggregate'
+
+    @pytest.mark.parametrize('door',['ranking_only','aggregate'])
+    def test_as_of_is_revalidated_against_sources_when_payload_changes_before_save(case,door):
+        s,h=case;c=candidate(s,h)
+        p=report_for(c) if door=='ranking_only' else payload(c.validation)
+        before=c.validation.windows[0].period_start-timedelta(days=1)
+        p.body['as_of']=before.isoformat();p=replace(p,as_of=before)
+>       with pytest.raises(REFUSALS):persist_report(s,p)
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:104: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity[sqlite] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FBC6BB90>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='3826d3bd-9615-4416-8f00-646fb1c8c71d')], ...})
+
+    def test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity(case):
+        s,h=case;c=candidate(s,h)
+        def make(t):
+            return build_payload(kind=ReportKind.SELECTION_RANKING,as_of=t,filters={},ranking=ranking(c,as_of=t))
+        utc=make(AS_OF);offset=make(AS_OF.astimezone(timezone(timedelta(hours=3))))
+>       assert canonical_json(utc.body)==canonical_json(offset.body)
+E       assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E         
+E         Skipping 482 identical leading characters in diff, use -v to show
+E         Skipping 169 identical trailing characters in diff, use -v to show
+E         - 27-01-01T03:00:00+03:00","candidates_compared":1,"cited_evaluation_ids":["a50278f9-6dc3-4df0-a8af-5825721774fc"],"cited_experiment_ids":["3826d3bd-9615-4416-8f00-646fb1c8c71d"],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","engine":"atlas-native-v1","exchange":"testex","fee_...
+E         
+E         ...Full output truncated (4 lines hidden), use '-vv' to show
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:112: AssertionError
+_ test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity[postgres] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA0C8710>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='493c6284-721a-4101-86f9-563d6bd255ca')], ...})
+
+    def test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity(case):
+        s,h=case;c=candidate(s,h)
+        def make(t):
+            return build_payload(kind=ReportKind.SELECTION_RANKING,as_of=t,filters={},ranking=ranking(c,as_of=t))
+        utc=make(AS_OF);offset=make(AS_OF.astimezone(timezone(timedelta(hours=3))))
+>       assert canonical_json(utc.body)==canonical_json(offset.body)
+E       assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E         
+E         Skipping 482 identical leading characters in diff, use -v to show
+E         Skipping 169 identical trailing characters in diff, use -v to show
+E         - 27-01-01T03:00:00+03:00","candidates_compared":1,"cited_evaluation_ids":["8a71c204-fb5a-4995-bb8b-34c2baf09787"],"cited_experiment_ids":["493c6284-721a-4101-86f9-563d6bd255ca"],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","engine":"atlas-native-v1","exchange":"testex","fee_...
+E         
+E         ...Full output truncated (4 lines hidden), use '-vv' to show
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:112: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_complete_provenance_rechecked_at_persistence_after_link_is_lost[sqlite] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3F9F2AB50>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='0248eb90-d2f3-4cb5-98c0-4efbbf611281')], ...})
+
+    def test_complete_provenance_rechecked_at_persistence_after_link_is_lost(case):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        p=payload(c.validation,provenance=[chain],require_complete_provenance=True)
+        s.execute(update(OhlcvCandle).where(OhlcvCandle.open_time==ex.period_start).values(collection_run_id=None));s.commit()
+        assert not resolve_provenance(s,evaluation_id=ev.evaluation_id).complete
+>       with pytest.raises(IncompleteProvenanceError):persist_report(s,p)
+E       Failed: DID NOT RAISE <class 'app.evaluation.report.IncompleteProvenanceError'>
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:122: Failed
+_ test_complete_provenance_rechecked_at_persistence_after_link_is_lost[postgres] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FB819350>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='3e93d44a-5945-4e0d-b9ac-84b4839eb973')], ...})
+
+    def test_complete_provenance_rechecked_at_persistence_after_link_is_lost(case):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        p=payload(c.validation,provenance=[chain],require_complete_provenance=True)
+        s.execute(update(OhlcvCandle).where(OhlcvCandle.open_time==ex.period_start).values(collection_run_id=None));s.commit()
+        assert not resolve_provenance(s,evaluation_id=ev.evaluation_id).complete
+>       with pytest.raises(IncompleteProvenanceError):persist_report(s,p)
+E       Failed: DID NOT RAISE <class 'app.evaluation.report.IncompleteProvenanceError'>
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:122: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_ranking_only_required_provenance_must_cover_ranking_candidates[sqlite] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FB761390>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='883a0b4f-084b-4e40-97ed-52222b49e82e')], ...})
+
+    def test_ranking_only_required_provenance_must_cover_ranking_candidates(case):
+        s,h=case;linked(s);c=candidate(s,h);_,dev=pairs(s,h,'development')[0]
+        chain=resolve_provenance(s,evaluation_id=dev.evaluation_id);assert chain.complete
+>       with pytest.raises(IncompleteProvenanceError):
+E       Failed: DID NOT RAISE <class 'app.evaluation.report.IncompleteProvenanceError'>
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:128: Failed
+_ test_ranking_only_required_provenance_must_cover_ranking_candidates[postgres] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FB7F82D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='7d5858d8-b671-4885-8cc0-b2b5f3db54f1')], ...})
+
+    def test_ranking_only_required_provenance_must_cover_ranking_candidates(case):
+        s,h=case;linked(s);c=candidate(s,h);_,dev=pairs(s,h,'development')[0]
+        chain=resolve_provenance(s,evaluation_id=dev.evaluation_id);assert chain.complete
+>       with pytest.raises(IncompleteProvenanceError):
+E       Failed: DID NOT RAISE <class 'app.evaluation.report.IncompleteProvenanceError'>
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:128: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_api_judges_actual_half_open_window_without_extra_bar[sqlite-absent_next_bar] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FC04EC50>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='8078570c-dd5a-4e6e-be9b-7d9b2cd9d19f')], ...})
+edge = 'absent_next_bar'
+
+    @pytest.mark.parametrize('edge',['absent_next_bar','rejected_next_bar'])
+    def test_api_judges_actual_half_open_window_without_extra_bar(case,edge):
+        s,h=case;add_collection_run(s);c=candidate(s,h)
+        end=c.validation.windows[0].period_end
+        assert end==PERIODS[1].end
+        if edge=='absent_next_bar':s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time>=end))
+        else:add_issue(s,severity=DataQualitySeverity.REJECTED,open_time=end)
+        s.commit()
+        actual=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=PERIODS[1].start,window_end=end)
+        assert actual.judgement.value=='usable'
+        app=create_app(Settings(_env_file=None));app.dependency_overrides[get_db]=lambda:s
+        response=TestClient(app).get('/research/aggregates',params={'specification_hash':h['specification_hash']})
+        assert response.status_code==200,response.text
+>       assert response.json()['accounting']['included_count']==1,response.json()
+E       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 1, 'excluded_evaluation_ids': ['ad8461ea-807c-46b9-a6b6-91333f...t_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}, ...}
+E       assert 0 == 1
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:148: AssertionError
+_ test_api_judges_actual_half_open_window_without_extra_bar[sqlite-rejected_next_bar] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FC05A8D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='9e118e18-9ece-4828-8e3f-7a88b1bc02f4')], ...})
+edge = 'rejected_next_bar'
+
+    @pytest.mark.parametrize('edge',['absent_next_bar','rejected_next_bar'])
+    def test_api_judges_actual_half_open_window_without_extra_bar(case,edge):
+        s,h=case;add_collection_run(s);c=candidate(s,h)
+        end=c.validation.windows[0].period_end
+        assert end==PERIODS[1].end
+        if edge=='absent_next_bar':s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time>=end))
+        else:add_issue(s,severity=DataQualitySeverity.REJECTED,open_time=end)
+        s.commit()
+        actual=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=PERIODS[1].start,window_end=end)
+        assert actual.judgement.value=='usable'
+        app=create_app(Settings(_env_file=None));app.dependency_overrides[get_db]=lambda:s
+        response=TestClient(app).get('/research/aggregates',params={'specification_hash':h['specification_hash']})
+        assert response.status_code==200,response.text
+>       assert response.json()['accounting']['included_count']==1,response.json()
+E       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 1, 'excluded_evaluation_ids': ['17a2b4b5-9429-4f58-84d3-31e0f0...t_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}, ...}
+E       assert 0 == 1
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:148: AssertionError
+_ test_api_judges_actual_half_open_window_without_extra_bar[postgres-absent_next_bar] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA37AC50>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='5830fda6-50f7-4364-b308-9da9bdf9aaa4')], ...})
+edge = 'absent_next_bar'
+
+    @pytest.mark.parametrize('edge',['absent_next_bar','rejected_next_bar'])
+    def test_api_judges_actual_half_open_window_without_extra_bar(case,edge):
+        s,h=case;add_collection_run(s);c=candidate(s,h)
+        end=c.validation.windows[0].period_end
+        assert end==PERIODS[1].end
+        if edge=='absent_next_bar':s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time>=end))
+        else:add_issue(s,severity=DataQualitySeverity.REJECTED,open_time=end)
+        s.commit()
+        actual=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=PERIODS[1].start,window_end=end)
+        assert actual.judgement.value=='usable'
+        app=create_app(Settings(_env_file=None));app.dependency_overrides[get_db]=lambda:s
+        response=TestClient(app).get('/research/aggregates',params={'specification_hash':h['specification_hash']})
+        assert response.status_code==200,response.text
+>       assert response.json()['accounting']['included_count']==1,response.json()
+E       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 1, 'excluded_evaluation_ids': ['51be1fff-6436-4b7a-a991-6e6d33...t_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}, ...}
+E       assert 0 == 1
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:148: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_api_judges_actual_half_open_window_without_extra_bar[postgres-rejected_next_bar] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001F3F9AE17D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='8f080305-01f3-495a-abad-a9da75526cc4')], ...})
+edge = 'rejected_next_bar'
+
+    @pytest.mark.parametrize('edge',['absent_next_bar','rejected_next_bar'])
+    def test_api_judges_actual_half_open_window_without_extra_bar(case,edge):
+        s,h=case;add_collection_run(s);c=candidate(s,h)
+        end=c.validation.windows[0].period_end
+        assert end==PERIODS[1].end
+        if edge=='absent_next_bar':s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time>=end))
+        else:add_issue(s,severity=DataQualitySeverity.REJECTED,open_time=end)
+        s.commit()
+        actual=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=PERIODS[1].start,window_end=end)
+        assert actual.judgement.value=='usable'
+        app=create_app(Settings(_env_file=None));app.dependency_overrides[get_db]=lambda:s
+        response=TestClient(app).get('/research/aggregates',params={'specification_hash':h['specification_hash']})
+        assert response.status_code==200,response.text
+>       assert response.json()['accounting']['included_count']==1,response.json()
+E       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 1, 'excluded_evaluation_ids': ['6ceea73a-fbe1-4b4a-9395-7da7ff...t_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}, ...}
+E       assert 0 == 1
+
+..\evidence\phase5_final_independent\test_phase5_trusted_edges.py:148: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+============================== warnings summary ===============================
+..\..\.venv\Lib\site-packages\starlette\testclient.py:37
+  C:\Users\ABDULRAHMAN\AiBot\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_final_independent\trusted-edges.xml -
+=========================== short test summary info ===========================
+FAILED ::test_ranking_metrics_are_recomputed_at_report_persistence[sqlite-ranking_only]
+FAILED ::test_ranking_metrics_are_recomputed_at_report_persistence[sqlite-ranking_plus_aggregate]
+FAILED ::test_ranking_metrics_are_recomputed_at_report_persistence[postgres-ranking_only]
+FAILED ::test_ranking_metrics_are_recomputed_at_report_persistence[postgres-ranking_plus_aggregate]
+FAILED ::test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[sqlite-experiment_ids]
+FAILED ::test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[sqlite-evaluation_ids]
+FAILED ::test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[postgres-experiment_ids]
+FAILED ::test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[postgres-evaluation_ids]
+FAILED ::test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[sqlite-bare_experiment]
+FAILED ::test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[sqlite-ranking_with_clean_aggregate]
+FAILED ::test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[postgres-bare_experiment]
+FAILED ::test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[postgres-ranking_with_clean_aggregate]
+FAILED ::test_decision_does_not_trust_unverified_ranking_metadata[sqlite-criterion]
+FAILED ::test_decision_does_not_trust_unverified_ranking_metadata[sqlite-count]
+FAILED ::test_decision_does_not_trust_unverified_ranking_metadata[sqlite-selection_hash]
+FAILED ::test_decision_does_not_trust_unverified_ranking_metadata[sqlite-as_of]
+FAILED ::test_decision_does_not_trust_unverified_ranking_metadata[postgres-criterion]
+FAILED ::test_decision_does_not_trust_unverified_ranking_metadata[postgres-count]
+FAILED ::test_decision_does_not_trust_unverified_ranking_metadata[postgres-selection_hash]
+FAILED ::test_decision_does_not_trust_unverified_ranking_metadata[postgres-as_of]
+FAILED ::test_decision_cannot_use_development_in_validation_slot_after_valid_ranking[sqlite]
+FAILED ::test_decision_cannot_use_development_in_validation_slot_after_valid_ranking[postgres]
+FAILED ::test_reference_checks_compare_hypothesis_version_relationship_not_only_id[sqlite]
+FAILED ::test_reference_checks_compare_hypothesis_version_relationship_not_only_id[postgres]
+FAILED ::test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[sqlite-ranking_only]
+FAILED ::test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[sqlite-aggregate]
+FAILED ::test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[postgres-ranking_only]
+FAILED ::test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[postgres-aggregate]
+FAILED ::test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity[sqlite]
+FAILED ::test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity[postgres]
+FAILED ::test_complete_provenance_rechecked_at_persistence_after_link_is_lost[sqlite]
+FAILED ::test_complete_provenance_rechecked_at_persistence_after_link_is_lost[postgres]
+FAILED ::test_ranking_only_required_provenance_must_cover_ranking_candidates[sqlite]
+FAILED ::test_ranking_only_required_provenance_must_cover_ranking_candidates[postgres]
+FAILED ::test_api_judges_actual_half_open_window_without_extra_bar[sqlite-absent_next_bar]
+FAILED ::test_api_judges_actual_half_open_window_without_extra_bar[sqlite-rejected_next_bar]
+FAILED ::test_api_judges_actual_half_open_window_without_extra_bar[postgres-absent_next_bar]
+FAILED ::test_api_judges_actual_half_open_window_without_extra_bar[postgres-rejected_next_bar]
+38 failed, 8 passed, 1 warning in 27.03s

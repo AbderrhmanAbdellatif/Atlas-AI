@@ -1,0 +1,19 @@
+{"alembic": ["downgrade", "d28f2cabc5e3"], "exit_code": 0, "expected": 0}
+2026-09-21 23:12:46 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
+2026-09-21 23:12:46 [info     ] specification_recorded         component=research event_type=specification_recorded status=accepted timeframe=1h
+2026-09-21 23:12:46 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=validated status=validated
+2026-09-21 23:12:46 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=db1580c9-b8db-4bb3-a494-bcd0553908b2 strategy=close_above_threshold symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 23:12:46 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=db1580c9-b8db-4bb3-a494-bcd0553908b2 orders=0 status=completed strategy=close_above_threshold trades=0
+2026-09-21 23:12:46 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-21 23:12:46 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=db1580c9-b8db-4bb3-a494-bcd0553908b2 specification_hash=969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 23:12:46 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=e147f2ea-9de5-4990-9552-e2cfb3d88e8d strategy=close_above_threshold symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 23:12:46 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=e147f2ea-9de5-4990-9552-e2cfb3d88e8d orders=1 status=completed strategy=close_above_threshold trades=1
+2026-09-21 23:12:46 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-21 23:12:46 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=e147f2ea-9de5-4990-9552-e2cfb3d88e8d specification_hash=969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+{"alembic": ["upgrade", "head"], "exit_code": 0, "expected": 0}
+{"alembic": ["check"], "exit_code": 0, "expected": 0}
+{"alembic": ["downgrade", "d28f2cabc5e3"], "exit_code": 0, "expected": 0}
+{"alembic": ["upgrade", "head"], "exit_code": 1, "expected": 1}
+{"alembic": ["upgrade", "head"], "exit_code": 0, "expected": 0}
+{"alembic": ["check"], "exit_code": 0, "expected": 0}
+PASS accepted Phase 1-4 rows preserved byte-for-value; new-table downgrade/upgrade; failed migration atomic; triggers restored

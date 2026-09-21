@@ -1,0 +1,15 @@
+=== upgrade head
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+=== check
+INFO  [alembic.ddl.postgresql] Detected sequence named 'simulated_orders_id_seq' as owned by integer column 'simulated_orders(id)', assuming SERIAL and omitting
+No new upgrade operations detected.
+=== downgrade base
+INFO  [alembic.runtime.migration] Running downgrade 2a4f1c9b7d10 -> 1087bf9d32ee, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running downgrade 1087bf9d32ee -> , phase1 system events audit table
+=== upgrade head again
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+=== current
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+0afe4998f42d (head)

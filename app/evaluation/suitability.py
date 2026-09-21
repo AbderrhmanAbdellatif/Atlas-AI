@@ -33,6 +33,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.backtest.config import canonical_utc_text
 from app.collectors.timeframes import timeframe_delta
 from app.database.models import CollectionRun, CollectionStatus, DataQualityIssue
 from app.tracking.provenance import candle_count
@@ -119,8 +120,12 @@ class SuitabilityJudgement:
                 "symbol": self.symbol,
                 "timeframe": self.timeframe,
             },
-            "window_start": None if self.window_start is None else self.window_start.isoformat(),
-            "window_end": None if self.window_end is None else self.window_end.isoformat(),
+            "window_start": (
+                None if self.window_start is None else canonical_utc_text(self.window_start)
+            ),
+            "window_end": (
+                None if self.window_end is None else canonical_utc_text(self.window_end)
+            ),
             "candles": self.candles,
             "expected_candles": self.expected_candles,
             "citations": {

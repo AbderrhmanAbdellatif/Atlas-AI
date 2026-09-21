@@ -1,0 +1,12 @@
+{
+  "head": "4773e035e7ccf570eb0b0f0c24cffc848afb30cd",
+  "implementation": "4773e035e7ccf570eb0b0f0c24cffc848afb30cd",
+  "parent": "2b342d7afeee053cfc63532d6f70ec63582b8332",
+  "scope_contract": "852a7a8083f7a5ae709c189072214d1316003f83",
+  "previous_implementation": "f0b7f4b9e7558d1e74a5f9ff5460203cfbb240b7",
+  "branch": "fix/phase1-qa-remediation",
+  "initial_worktree_clean": true,
+  "snapshot_files": 146,
+  "old_tests_copied_unchanged": 26,
+  "source": "git -c core.autocrlf=false archive exact SHA. Reviewer tests preserve prior manifest bytes, with committed text verified after EOL normalization."
+}

@@ -37,7 +37,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Any
 
-from app.backtest.config import canonical_decimal_text, deterministic
+from app.backtest.config import canonical_decimal_text, canonical_utc_text, deterministic
 from app.database.models import Experiment, ExperimentStatus, HypothesisEvaluation, ResearchVerdict
 
 #: Aggregator contract version. Bumped when a formula changes, because a
@@ -290,8 +290,12 @@ class WindowPoint:
         return {
             "split_index": self.split_index,
             "split_role": self.split_role,
-            "period_start": None if self.period_start is None else self.period_start.isoformat(),
-            "period_end": None if self.period_end is None else self.period_end.isoformat(),
+            "period_start": (
+                None if self.period_start is None else canonical_utc_text(self.period_start)
+            ),
+            "period_end": (
+                None if self.period_end is None else canonical_utc_text(self.period_end)
+            ),
             "experiment_id": self.experiment_id,
             "evaluation_id": self.evaluation_id,
             "total_return": text(self.total_return),

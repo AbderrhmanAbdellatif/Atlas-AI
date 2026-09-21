@@ -1,0 +1,634 @@
+[
+  {
+    "suite": "boundaries.xml",
+    "classname": "",
+    "name": "test_raw_decimal_parameters_are_outside_documented_json_storage_contract[postgres]",
+    "status": "FAIL",
+    "detail": "db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:55540/atlas_phase2_test)\n\n    def test_raw_decimal_parameters_are_outside_documented_json_storage_contract(db):\n        assert 'Must be JSON-serialisable' in Strategy.parameters.__doc__\n    \n        class RawStrategy(NestedStrategy):\n            def parameters(self):\n                return self.values\n    \n        strategy = RawStrategy()\n        with pytest.raises(TypeError, match='Decimal'):\n            json.dumps(strategy.parameters())\n        cfg = config(initial_capital=D('10'), min_order_quote=B)\n        assert config_hash(cfg, describe(strategy)) == config_hash(cfg, describe(NestedStrategy()))\n        seed(db, [bar(0, '10'), bar(1, '10'), bar(2, '20')])\n        with Session(db) as session:\n            with pytest.raises(StatementError) as captured:\n>               experiment(session, strategy, config=cfg, end=START + timedelta(hours=2))\n\n..\\evidence\\phase5_final_independent\\test_final_acceptance_boundaries.py:111: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n..\\evidence\\phase5_final_independent\\test_phase3_review.py:77: in experiment\n    return run_experiment(session,strategy or Scripted({0:Signal.ENTER,2:Signal.EXIT}),**params)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\napp\\backtest\\service.py:285: in run_experiment\n    return store(\napp\\backtest\\service.py:162: in store\n    stored = repository.persist_experiment(\napp\\backtest\\repository.py:162: in persist_experiment\n    session.flush()  # assign the id the child rows reference\n    ^^^^^^^^^^^^^^^\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\orm\\session.py:4353: in flush\n    self._flush(objects)\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\orm\\session.py:4488: in _flush\n    with util.safe_reraise():\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\util\\langhelpers.py:122: in __exit__\n    raise exc_value.with_traceback(exc_tb)\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\orm\\session.py:4449: in _flush\n    flush_context.execute()\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\orm\\unitofwork.py:465: in execute\n    rec.execute(self)\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\orm\\unitofwork.py:641: in execute\n    util.preloaded.orm_persistence.save_obj(\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\orm\\persistence.py:94: in save_obj\n    _emit_insert_statements(\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\orm\\persistence.py:1234: in _emit_insert_statements\n    result = connection.execute(\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\engine\\base.py:1421: in execute\n    return meth(\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\sql\\elements.py:526: in _execute_on_connection\n    return connection._execute_clauseelement(\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\engine\\base.py:1643: in _execute_clauseelement\n    ret = self._execute_context(\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\engine\\base.py:1848: in _execute_context\n    return self._exec_single_context(\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\engine\\base.py:1988: in _exec_single_context\n    self._handle_dbapi_exception(\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\engine\\base.py:2368: in _handle_dbapi_exception\n    raise exc_info[1].with_traceback(exc_info[2])\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\engine\\base.py:1969: in _exec_single_context\n    self.dialect.do_execute(\n..\\..\\.venv\\Lib\\site-packages\\sqlalchemy\\engine\\default.py:952: in do_execute\n    cursor.execute(statement, parameters)\n..\\..\\.venv\\Lib\\site-packages\\psycopg\\cursor.py:113: in execute\n    self._conn.wait(\n..\\..\\.venv\\Lib\\site-packages\\psycopg\\connection.py:495: in wait\n    return waiting.wait(\n..\\..\\.venv\\Lib\\site-packages\\psycopg\\waiting.py:341: in wait_select\n    s = next(gen)\n        ^^^^^^^^^\n..\\..\\.venv\\Lib\\site-packages\\psycopg\\_cursor_base.py:205: in _execute_gen\n    pgq = self._convert_query(query, params)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\.venv\\Lib\\site-packages\\psycopg\\_cursor_base.py:465: in _convert_query\n    pgq.convert(query, params)\n..\\..\\.venv\\Lib\\site-packages\\psycopg\\_queries.py:92: in convert\n    self.dump(vars)\n..\\..\\.venv\\Lib\\site-packages\\psycopg\\_queries.py:103: in dump\n    self.params = self._tx.dump_sequence(params, self._want_formats)\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\npsycopg_binary/_psycopg/transform.pyx:355: in psycopg_binary._psycopg.Transformer.dump_sequence\n    ???\npsycopg_binary/_psycopg/transform.pyx:407: in psycopg_binary._psycopg.Transformer.dump_sequence\n    ???\n..\\..\\.venv\\Lib\\site-packages\\psycopg\\types\\json.py:218: in dump\n    if isinstance((data := dumps(obj)), str):\n                           ^^^^^^^^^^\n..\\..\\..\\AppData\\Local\\Programs\\Python\\Python311\\Lib\\json\\__init__.py:231: in dumps\n    return _default_encoder.encode(obj)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\..\\AppData\\Local\\Programs\\Python\\Python311\\Lib\\json\\encoder.py:200: in encode\n    chunks = self.iterencode(o, _one_shot=True)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n..\\..\\..\\AppData\\Local\\Programs\\Python\\Python311\\Lib\\json\\encoder.py:258: in iterencode\n    return _iterencode(o, 0)\n           ^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\nself = <json.encoder.JSONEncoder object at 0x0000023398899610>\no = Decimal('1E-8')\n\n    def default(self, o):\n        \"\"\"Implement this method in a subclass such that it returns\n        a serializable object for ``o``, or calls the base implementation\n        (to raise a ``TypeError``).\n    \n        For example, to support arbitrary iterators, you could\n        implement default like this::\n    \n            def default(self, o):\n                try:\n                    iterable = iter(o)\n                except TypeError:\n                    pass\n                else:\n                    return list(iterable)\n                # Let the base class default method raise the TypeError\n                return super().default(o)\n    \n        \"\"\"\n>       raise TypeError(f'Object of type {o.__class__.__name__} '\n                        f'is not JSON serializable')\nE       TypeError: Object of type Decimal is not JSON serializable\n\n..\\..\\..\\AppData\\Local\\Programs\\Python\\Python311\\Lib\\json\\encoder.py:180: TypeError",
+    "seconds": "0.813"
+  },
+  {
+    "suite": "container-remediation.xml",
+    "classname": "",
+    "name": "test_raw_decimal_parameters_are_outside_documented_json_storage_contract[postgres]",
+    "status": "FAIL",
+    "detail": "db = Engine(postgresql+psycopg://atlas:***@postgres:5432/atlas_qa_edges)\n\n    def test_raw_decimal_parameters_are_outside_documented_json_storage_contract(db):\n        assert 'Must be JSON-serialisable' in Strategy.parameters.__doc__\n    \n        class RawStrategy(NestedStrategy):\n            def parameters(self):\n                return self.values\n    \n        strategy = RawStrategy()\n        with pytest.raises(TypeError, match='Decimal'):\n            json.dumps(strategy.parameters())\n        cfg = config(initial_capital=D('10'), min_order_quote=B)\n        assert config_hash(cfg, describe(strategy)) == config_hash(cfg, describe(NestedStrategy()))\n        seed(db, [bar(0, '10'), bar(1, '10'), bar(2, '20')])\n        with Session(db) as session:\n            with pytest.raises(StatementError) as captured:\n>               experiment(session, strategy, config=cfg, end=START + timedelta(hours=2))\n\n/tmp/qa/test_final_acceptance_boundaries.py:111: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n/tmp/qa/test_phase3_review.py:77: in experiment\n    return run_experiment(session,strategy or Scripted({0:Signal.ENTER,2:Signal.EXIT}),**params)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\napp/backtest/service.py:285: in run_experiment\n    return store(\napp/backtest/service.py:162: in store\n    stored = repository.persist_experiment(\napp/backtest/repository.py:162: in persist_experiment\n    session.flush()  # assign the id the child rows reference\n    ^^^^^^^^^^^^^^^\n/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4353: in flush\n    self._flush(objects)\n/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4488: in _flush\n    with util.safe_reraise():\n         ^^^^^^^^^^^^^^^^^^^\n/usr/local/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py:122: in __exit__\n    raise exc_value.with_traceback(exc_tb)\n/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4449: in _flush\n    flush_context.execute()\n/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:465: in execute\n    rec.execute(self)\n/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:641: in execute\n    util.preloaded.orm_persistence.save_obj(\n/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:94: in save_obj\n    _emit_insert_statements(\n/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:1234: in _emit_insert_statements\n    result = connection.execute(\n/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1421: in execute\n    return meth(\n/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:526: in _execute_on_connection\n    return connection._execute_clauseelement(\n/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1643: in _execute_clauseelement\n    ret = self._execute_context(\n/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1848: in _execute_context\n    return self._exec_single_context(\n/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1988: in _exec_single_context\n    self._handle_dbapi_exception(\n/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:2368: in _handle_dbapi_exception\n    raise exc_info[1].with_traceback(exc_info[2])\n/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1969: in _exec_single_context\n    self.dialect.do_execute(\n/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py:952: in do_execute\n    cursor.execute(statement, parameters)\n/usr/local/lib/python3.12/site-packages/psycopg/cursor.py:113: in execute\n    self._conn.wait(\n/usr/local/lib/python3.12/site-packages/psycopg/connection.py:495: in wait\n    return waiting.wait(\npsycopg_binary/_psycopg/waiting.pyx:227: in psycopg_binary._psycopg.wait_c\n    ???\n/usr/local/lib/python3.12/site-packages/psycopg/_cursor_base.py:205: in _execute_gen\n    pgq = self._convert_query(query, params)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n/usr/local/lib/python3.12/site-packages/psycopg/_cursor_base.py:465: in _convert_query\n    pgq.convert(query, params)\n/usr/local/lib/python3.12/site-packages/psycopg/_queries.py:92: in convert\n    self.dump(vars)\n/usr/local/lib/python3.12/site-packages/psycopg/_queries.py:103: in dump\n    self.params = self._tx.dump_sequence(params, self._want_formats)\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\npsycopg_binary/_psycopg/transform.pyx:355: in psycopg_binary._psycopg.Transformer.dump_sequence\n    ???\npsycopg_binary/_psycopg/transform.pyx:407: in psycopg_binary._psycopg.Transformer.dump_sequence\n    ???\n/usr/local/lib/python3.12/site-packages/psycopg/types/json.py:218: in dump\n    if isinstance((data := dumps(obj)), str):\n                           ^^^^^^^^^^\n/usr/local/lib/python3.12/json/__init__.py:231: in dumps\n    return _default_encoder.encode(obj)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n/usr/local/lib/python3.12/json/encoder.py:200: in encode\n    chunks = self.iterencode(o, _one_shot=True)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n/usr/local/lib/python3.12/json/encoder.py:258: in iterencode\n    return _iterencode(o, 0)\n           ^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <json.encoder.JSONEncoder object at 0x74de930d70e0>, o = Decimal('1E-8')\n\n    def default(self, o):\n        \"\"\"Implement this method in a subclass such that it returns\n        a serializable object for ``o``, or calls the base implementation\n        (to raise a ``TypeError``).\n    \n        For example, to support arbitrary iterators, you could\n        implement default like this::\n    \n            def default(self, o):\n                try:\n                    iterable = iter(o)\n                except TypeError:\n                    pass\n                else:\n                    return list(iterable)\n                # Let the base class default method raise the TypeError\n                return super().default(o)\n    \n        \"\"\"\n>       raise TypeError(f'Object of type {o.__class__.__name__} '\n                        f'is not JSON serializable')\nE       TypeError: Object of type Decimal is not JSON serializable\n\n/usr/local/lib/python3.12/json/encoder.py:180: TypeError",
+    "seconds": "0.689"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_ranking_metrics_are_recomputed_at_report_persistence[sqlite-ranking_only]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2c115b380>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='68a4ca75-c081-4476-a222-3d32fd407536')], ...})\nmode = 'ranking_only'\n\n    @pytest.mark.parametrize('mode',['ranking_only','ranking_plus_aggregate'])\n    def test_ranking_metrics_are_recomputed_at_report_persistence(case,mode):\n        s,h=case;c=candidate(s,h);p=report_for(c,mode=='ranking_plus_aggregate')\n        entry=p.body['ranking']['ranked'][0]\n        entry['criterion_value']='999'\n        entry['validation']['statistics']['compounded_excess_return']='999'\n>       with pytest.raises(REFUSALS):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:43: Failed",
+    "seconds": "0.146"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_ranking_metrics_are_recomputed_at_report_persistence[sqlite-ranking_plus_aggregate]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2c11a0c50>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='b286d720-cace-4488-a25a-15a73a07c53d')], ...})\nmode = 'ranking_plus_aggregate'\n\n    @pytest.mark.parametrize('mode',['ranking_only','ranking_plus_aggregate'])\n    def test_ranking_metrics_are_recomputed_at_report_persistence(case,mode):\n        s,h=case;c=candidate(s,h);p=report_for(c,mode=='ranking_plus_aggregate')\n        entry=p.body['ranking']['ranked'][0]\n        entry['criterion_value']='999'\n        entry['validation']['statistics']['compounded_excess_return']='999'\n>       with pytest.raises(REFUSALS):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:43: Failed",
+    "seconds": "0.103"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_ranking_metrics_are_recomputed_at_report_persistence[postgres-ranking_only]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2c09b0590>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='3d107545-9186-48c8-aed2-220f866b6fe7')], ...})\nmode = 'ranking_only'\n\n    @pytest.mark.parametrize('mode',['ranking_only','ranking_plus_aggregate'])\n    def test_ranking_metrics_are_recomputed_at_report_persistence(case,mode):\n        s,h=case;c=candidate(s,h);p=report_for(c,mode=='ranking_plus_aggregate')\n        entry=p.body['ranking']['ranked'][0]\n        entry['criterion_value']='999'\n        entry['validation']['statistics']['compounded_excess_return']='999'\n>       with pytest.raises(REFUSALS):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:43: Failed",
+    "seconds": "0.888"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_ranking_metrics_are_recomputed_at_report_persistence[postgres-ranking_plus_aggregate]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bf3ff830>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='f24c9830-b952-4dbb-99b3-ed8835012fb4')], ...})\nmode = 'ranking_plus_aggregate'\n\n    @pytest.mark.parametrize('mode',['ranking_only','ranking_plus_aggregate'])\n    def test_ranking_metrics_are_recomputed_at_report_persistence(case,mode):\n        s,h=case;c=candidate(s,h);p=report_for(c,mode=='ranking_plus_aggregate')\n        entry=p.body['ranking']['ranked'][0]\n        entry['criterion_value']='999'\n        entry['validation']['statistics']['compounded_excess_return']='999'\n>       with pytest.raises(REFUSALS):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:43: Failed",
+    "seconds": "0.810"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[sqlite-experiment_ids]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2beb26b40>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='34b1cd61-9fcc-4a84-acfb-9d2672218272')], ...})\nfield = 'experiment_ids'\n\n    @pytest.mark.parametrize('field',['experiment_ids','evaluation_ids'])\n    def test_top_level_citations_cannot_disagree_with_verified_inner_aggregate(case,field):\n        s,h=case;c=candidate(s,h);p=payload(c.validation);ex,ev=pairs(s,h,'development')[0]\n        p.body['citations'][field]=[ex.experiment_id if field=='experiment_ids' else ev.evaluation_id]\n>       with pytest.raises(REFUSALS):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:51: Failed",
+    "seconds": "0.097"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[sqlite-evaluation_ids]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bebcb590>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='4ebb05c9-695c-493b-abab-2b321e21189e')], ...})\nfield = 'evaluation_ids'\n\n    @pytest.mark.parametrize('field',['experiment_ids','evaluation_ids'])\n    def test_top_level_citations_cannot_disagree_with_verified_inner_aggregate(case,field):\n        s,h=case;c=candidate(s,h);p=payload(c.validation);ex,ev=pairs(s,h,'development')[0]\n        p.body['citations'][field]=[ex.experiment_id if field=='experiment_ids' else ev.evaluation_id]\n>       with pytest.raises(REFUSALS):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:51: Failed",
+    "seconds": "0.091"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[postgres-experiment_ids]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2beb6b5f0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='2e03386d-6c86-487e-b3d5-dd46c735f56b')], ...})\nfield = 'experiment_ids'\n\n    @pytest.mark.parametrize('field',['experiment_ids','evaluation_ids'])\n    def test_top_level_citations_cannot_disagree_with_verified_inner_aggregate(case,field):\n        s,h=case;c=candidate(s,h);p=payload(c.validation);ex,ev=pairs(s,h,'development')[0]\n        p.body['citations'][field]=[ex.experiment_id if field=='experiment_ids' else ev.evaluation_id]\n>       with pytest.raises(REFUSALS):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:51: Failed",
+    "seconds": "0.863"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[postgres-evaluation_ids]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bdf101d0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='9d48461c-e0d1-4af7-a475-a4f69b425a2b')], ...})\nfield = 'evaluation_ids'\n\n    @pytest.mark.parametrize('field',['experiment_ids','evaluation_ids'])\n    def test_top_level_citations_cannot_disagree_with_verified_inner_aggregate(case,field):\n        s,h=case;c=candidate(s,h);p=payload(c.validation);ex,ev=pairs(s,h,'development')[0]\n        p.body['citations'][field]=[ex.experiment_id if field=='experiment_ids' else ev.evaluation_id]\n>       with pytest.raises(REFUSALS):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:51: Failed",
+    "seconds": "0.807"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[sqlite-bare_experiment]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bdb19a00>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='347df283-e056-4f09-9f04-75ce81e06bfa')], ...})\ndoor = 'bare_experiment'\n\n    @pytest.mark.parametrize('door',['bare_experiment','ranking_with_clean_aggregate'])\n    def test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section(case,door):\n        s,h=case;c=candidate(s,h);held_out(s,h);s.commit()\n        ex,ev=pairs(s,h,'test')[0]\n        assert consultation_budget(s,h['specification_hash']).used==1\n        if door=='bare_experiment':\n            # Every supplied metric and experiment ID is genuine. Only the caller's\n            # citation list omits the reverse evaluation link that the DB contains.\n            p=payload(aggregate_runs([(ex,None)]))\n        else:\n            p=report_for(c,aggregates=True)\n            t=aggregate_runs([(ex,ev)])\n            p.body['ranking']['ranked'][0]['validation']=t.as_dict()\n            p.body['ranking']['ranked'][0]['criterion_value']=str(t.compounded_excess_return)\n            p.body['citations']['experiment_ids']=sorted(set(p.body['citations']['experiment_ids']+[ex.experiment_id]))\n            p.body['citations']['evaluation_ids']=sorted(set(p.body['citations']['evaluation_ids']+[ev.evaluation_id]))\n>       with pytest.raises(REFUSALS):persist_report(s,p,uses_test_evidence=False,specification_hash='f'*64)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:71: Failed",
+    "seconds": "0.111"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[sqlite-ranking_with_clean_aggregate]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bdb34860>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='59639d62-01ed-437d-aa88-ff39bb342fb4')], ...})\ndoor = 'ranking_with_clean_aggregate'\n\n    @pytest.mark.parametrize('door',['bare_experiment','ranking_with_clean_aggregate'])\n    def test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section(case,door):\n        s,h=case;c=candidate(s,h);held_out(s,h);s.commit()\n        ex,ev=pairs(s,h,'test')[0]\n        assert consultation_budget(s,h['specification_hash']).used==1\n        if door=='bare_experiment':\n            # Every supplied metric and experiment ID is genuine. Only the caller's\n            # citation list omits the reverse evaluation link that the DB contains.\n            p=payload(aggregate_runs([(ex,None)]))\n        else:\n            p=report_for(c,aggregates=True)\n            t=aggregate_runs([(ex,ev)])\n            p.body['ranking']['ranked'][0]['validation']=t.as_dict()\n            p.body['ranking']['ranked'][0]['criterion_value']=str(t.compounded_excess_return)\n            p.body['citations']['experiment_ids']=sorted(set(p.body['citations']['experiment_ids']+[ex.experiment_id]))\n            p.body['citations']['evaluation_ids']=sorted(set(p.body['citations']['evaluation_ids']+[ev.evaluation_id]))\n>       with pytest.raises(REFUSALS):persist_report(s,p,uses_test_evidence=False,specification_hash='f'*64)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:71: Failed",
+    "seconds": "0.108"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[postgres-bare_experiment]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bdb730b0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='a7013f2d-53c7-4299-a6cf-49c20f9ec56f')], ...})\ndoor = 'bare_experiment'\n\n    @pytest.mark.parametrize('door',['bare_experiment','ranking_with_clean_aggregate'])\n    def test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section(case,door):\n        s,h=case;c=candidate(s,h);held_out(s,h);s.commit()\n        ex,ev=pairs(s,h,'test')[0]\n        assert consultation_budget(s,h['specification_hash']).used==1\n        if door=='bare_experiment':\n            # Every supplied metric and experiment ID is genuine. Only the caller's\n            # citation list omits the reverse evaluation link that the DB contains.\n            p=payload(aggregate_runs([(ex,None)]))\n        else:\n            p=report_for(c,aggregates=True)\n            t=aggregate_runs([(ex,ev)])\n            p.body['ranking']['ranked'][0]['validation']=t.as_dict()\n            p.body['ranking']['ranked'][0]['criterion_value']=str(t.compounded_excess_return)\n            p.body['citations']['experiment_ids']=sorted(set(p.body['citations']['experiment_ids']+[ex.experiment_id]))\n            p.body['citations']['evaluation_ids']=sorted(set(p.body['citations']['evaluation_ids']+[ev.evaluation_id]))\n>       with pytest.raises(REFUSALS):persist_report(s,p,uses_test_evidence=False,specification_hash='f'*64)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:71: Failed",
+    "seconds": "0.914"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[postgres-ranking_with_clean_aggregate]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bef9b5c0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='c610fc4e-2a84-4fa6-85ec-d31639de37eb')], ...})\ndoor = 'ranking_with_clean_aggregate'\n\n    @pytest.mark.parametrize('door',['bare_experiment','ranking_with_clean_aggregate'])\n    def test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section(case,door):\n        s,h=case;c=candidate(s,h);held_out(s,h);s.commit()\n        ex,ev=pairs(s,h,'test')[0]\n        assert consultation_budget(s,h['specification_hash']).used==1\n        if door=='bare_experiment':\n            # Every supplied metric and experiment ID is genuine. Only the caller's\n            # citation list omits the reverse evaluation link that the DB contains.\n            p=payload(aggregate_runs([(ex,None)]))\n        else:\n            p=report_for(c,aggregates=True)\n            t=aggregate_runs([(ex,ev)])\n            p.body['ranking']['ranked'][0]['validation']=t.as_dict()\n            p.body['ranking']['ranked'][0]['criterion_value']=str(t.compounded_excess_return)\n            p.body['citations']['experiment_ids']=sorted(set(p.body['citations']['experiment_ids']+[ex.experiment_id]))\n            p.body['citations']['evaluation_ids']=sorted(set(p.body['citations']['evaluation_ids']+[ev.evaluation_id]))\n>       with pytest.raises(REFUSALS):persist_report(s,p,uses_test_evidence=False,specification_hash='f'*64)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:71: Failed",
+    "seconds": "0.867"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[sqlite-criterion]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2beb24560>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='f51cd270-f130-4929-9db1-8d4c0cf0231b')], ...})\nfield = 'criterion'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.095"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[sqlite-count]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bdad8b30>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='040a1811-23aa-4286-8f9a-481496deca7d')], ...})\nfield = 'count'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.098"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[sqlite-selection_hash]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd933ec0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='cdcd58e5-2bf1-4a7a-aedc-b61675e5af2f')], ...})\nfield = 'selection_hash'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.095"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[sqlite-as_of]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd965fd0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='3ec54133-b909-4fc7-9c3e-b5e123954cd7')], ...})\nfield = 'as_of'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.098"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[postgres-criterion]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd90b230>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='790a8761-de2a-4051-bec9-d905f9586ae2')], ...})\nfield = 'criterion'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.826"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[postgres-count]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd8af980>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='581455e8-a55f-42fa-9a02-806fa2d1eddc')], ...})\nfield = 'count'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.822"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[postgres-selection_hash]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd9c7dd0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='3dad5c77-cbcb-49a6-9c53-a3691cd0c692')], ...})\nfield = 'selection_hash'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.987"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[postgres-as_of]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd931ac0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='4db71f90-38a9-489f-b835-026053d8c7f3')], ...})\nfield = 'as_of'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.822"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_cannot_use_development_in_validation_slot_after_valid_ranking[sqlite]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2be30ea50>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='5dac9ec7-a73a-43f0-b65f-9a87f4900932')], ...})\n\n    def test_decision_cannot_use_development_in_validation_slot_after_valid_ranking(case):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        bad=replace(c,validation=aggregate_runs(pairs(s,h,'development')))\n>       with pytest.raises(REFUSALS):\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:87: Failed",
+    "seconds": "0.100"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_cannot_use_development_in_validation_slot_after_valid_ranking[postgres]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bdf33b00>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='4a32e64b-5034-494d-b244-480072cda865')], ...})\n\n    def test_decision_cannot_use_development_in_validation_slot_after_valid_ranking(case):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        bad=replace(c,validation=aggregate_runs(pairs(s,h,'development')))\n>       with pytest.raises(REFUSALS):\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:87: Failed",
+    "seconds": "0.816"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_reference_checks_compare_hypothesis_version_relationship_not_only_id[sqlite]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2c09b1760>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='5b1eb14e-e73f-4aa9-8424-97110726f023')], ...})\n\n    def test_reference_checks_compare_hypothesis_version_relationship_not_only_id(case):\n        s,h=case;c=candidate(s,h)\n        assert h['hypothesis'].hypothesis_id==c.hypothesis_id\n        assert h['hypothesis'].version!=c.hypothesis_version\n>       with pytest.raises(REFUSALS):decision(s,replace(c,hypothesis_version=h['hypothesis'].version))\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:95: Failed",
+    "seconds": "0.097"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_reference_checks_compare_hypothesis_version_relationship_not_only_id[postgres]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bdb49d90>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='1d938ebb-d351-40b3-ba4a-0f51b1a364d9')], ...})\n\n    def test_reference_checks_compare_hypothesis_version_relationship_not_only_id(case):\n        s,h=case;c=candidate(s,h)\n        assert h['hypothesis'].hypothesis_id==c.hypothesis_id\n        assert h['hypothesis'].version!=c.hypothesis_version\n>       with pytest.raises(REFUSALS):decision(s,replace(c,hypothesis_version=h['hypothesis'].version))\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:95: Failed",
+    "seconds": "0.837"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[sqlite-ranking_only]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd4152b0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='54c252d4-b083-4c69-814a-69f87daa7d29')], ...})\ndoor = 'ranking_only'\n\n    @pytest.mark.parametrize('door',['ranking_only','aggregate'])\n    def test_as_of_is_revalidated_against_sources_when_payload_changes_before_save(case,door):\n        s,h=case;c=candidate(s,h)\n        p=report_for(c) if door=='ranking_only' else payload(c.validation)\n        before=c.validation.windows[0].period_start-timedelta(days=1)\n        p.body['as_of']=before.isoformat();p=replace(p,as_of=before)\n>       with pytest.raises(REFUSALS):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:104: Failed",
+    "seconds": "0.098"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[sqlite-aggregate]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd458320>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='92510d09-6eb5-43c6-bb27-0cea40ff3245')], ...})\ndoor = 'aggregate'\n\n    @pytest.mark.parametrize('door',['ranking_only','aggregate'])\n    def test_as_of_is_revalidated_against_sources_when_payload_changes_before_save(case,door):\n        s,h=case;c=candidate(s,h)\n        p=report_for(c) if door=='ranking_only' else payload(c.validation)\n        before=c.validation.windows[0].period_start-timedelta(days=1)\n        p.body['as_of']=before.isoformat();p=replace(p,as_of=before)\n>       with pytest.raises(REFUSALS):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:104: Failed",
+    "seconds": "0.094"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[postgres-ranking_only]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd481010>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='fc366736-e5f4-41cd-8bb3-c39c818f2320')], ...})\ndoor = 'ranking_only'\n\n    @pytest.mark.parametrize('door',['ranking_only','aggregate'])\n    def test_as_of_is_revalidated_against_sources_when_payload_changes_before_save(case,door):\n        s,h=case;c=candidate(s,h)\n        p=report_for(c) if door=='ranking_only' else payload(c.validation)\n        before=c.validation.windows[0].period_start-timedelta(days=1)\n        p.body['as_of']=before.isoformat();p=replace(p,as_of=before)\n>       with pytest.raises(REFUSALS):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:104: Failed",
+    "seconds": "0.825"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[postgres-aggregate]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd32c4a0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='202a952a-228c-4a67-a83d-72d2792aae37')], ...})\ndoor = 'aggregate'\n\n    @pytest.mark.parametrize('door',['ranking_only','aggregate'])\n    def test_as_of_is_revalidated_against_sources_when_payload_changes_before_save(case,door):\n        s,h=case;c=candidate(s,h)\n        p=report_for(c) if door=='ranking_only' else payload(c.validation)\n        before=c.validation.windows[0].period_start-timedelta(days=1)\n        p.body['as_of']=before.isoformat();p=replace(p,as_of=before)\n>       with pytest.raises(REFUSALS):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n/tmp/qa/test_phase5_trusted_edges.py:104: Failed",
+    "seconds": "0.833"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity[sqlite]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd2c7a40>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='86303563-8c32-4494-8235-712c6af5d562')], ...})\n\n    def test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity(case):\n        s,h=case;c=candidate(s,h)\n        def make(t):\n            return build_payload(kind=ReportKind.SELECTION_RANKING,as_of=t,filters={},ranking=ranking(c,as_of=t))\n        utc=make(AS_OF);offset=make(AS_OF.astimezone(timezone(timedelta(hours=3))))\n>       assert canonical_json(utc.body)==canonical_json(offset.body)\nE       assert '{\"aggregates...sion\":\"1.0\"}}' == '{\"aggregates...sion\":\"1.0\"}}'\nE         \nE         Skipping 482 identical leading characters in diff, use -v to show\nE         Skipping 169 identical trailing characters in diff, use -v to show\nE         - 27-01-01T03:00:00+03:00\",\"candidates_compared\":1,\"cited_evaluation_ids\":[\"87b4ced5-8980-4b57-8fd1-5836150ec090\"],\"cited_experiment_ids\":[\"86303563-8c32-4494-8235-712c6af5d562\"],\"comparability_key\":{\"compiler_version\":\"1.0.0\",\"config_hash\":\"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b\",\"dataset_lineage\":\"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c\",\"engine\":\"atlas-native-v1\",\"exchange\":\"testex\",\"fee_...\nE         \nE         ...Full output truncated (4 lines hidden), use '-vv' to show\n\n/tmp/qa/test_phase5_trusted_edges.py:112: AssertionError",
+    "seconds": "0.229"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity[postgres]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd209e20>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='f435793b-a5d4-4e68-be43-38ea37e5aa4b')], ...})\n\n    def test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity(case):\n        s,h=case;c=candidate(s,h)\n        def make(t):\n            return build_payload(kind=ReportKind.SELECTION_RANKING,as_of=t,filters={},ranking=ranking(c,as_of=t))\n        utc=make(AS_OF);offset=make(AS_OF.astimezone(timezone(timedelta(hours=3))))\n>       assert canonical_json(utc.body)==canonical_json(offset.body)\nE       assert '{\"aggregates...sion\":\"1.0\"}}' == '{\"aggregates...sion\":\"1.0\"}}'\nE         \nE         Skipping 482 identical leading characters in diff, use -v to show\nE         Skipping 169 identical trailing characters in diff, use -v to show\nE         - 27-01-01T03:00:00+03:00\",\"candidates_compared\":1,\"cited_evaluation_ids\":[\"b7ec7ef2-c2aa-421f-a8e1-89a122c6ab03\"],\"cited_experiment_ids\":[\"f435793b-a5d4-4e68-be43-38ea37e5aa4b\"],\"comparability_key\":{\"compiler_version\":\"1.0.0\",\"config_hash\":\"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b\",\"dataset_lineage\":\"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c\",\"engine\":\"atlas-native-v1\",\"exchange\":\"testex\",\"fee_...\nE         \nE         ...Full output truncated (4 lines hidden), use '-vv' to show\n\n/tmp/qa/test_phase5_trusted_edges.py:112: AssertionError",
+    "seconds": "0.835"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_complete_provenance_rechecked_at_persistence_after_link_is_lost[sqlite]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd45bc20>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='63faff16-968f-4c0f-a911-cbca195c995d')], ...})\n\n    def test_complete_provenance_rechecked_at_persistence_after_link_is_lost(case):\n        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]\n        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete\n        p=payload(c.validation,provenance=[chain],require_complete_provenance=True)\n        s.execute(update(OhlcvCandle).where(OhlcvCandle.open_time==ex.period_start).values(collection_run_id=None));s.commit()\n        assert not resolve_provenance(s,evaluation_id=ev.evaluation_id).complete\n>       with pytest.raises(IncompleteProvenanceError):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE <class 'app.evaluation.report.IncompleteProvenanceError'>\n\n/tmp/qa/test_phase5_trusted_edges.py:122: Failed",
+    "seconds": "0.115"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_complete_provenance_rechecked_at_persistence_after_link_is_lost[postgres]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bda74320>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='d3a93a08-1dcb-44ac-839c-df5834b8bb5d')], ...})\n\n    def test_complete_provenance_rechecked_at_persistence_after_link_is_lost(case):\n        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]\n        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete\n        p=payload(c.validation,provenance=[chain],require_complete_provenance=True)\n        s.execute(update(OhlcvCandle).where(OhlcvCandle.open_time==ex.period_start).values(collection_run_id=None));s.commit()\n        assert not resolve_provenance(s,evaluation_id=ev.evaluation_id).complete\n>       with pytest.raises(IncompleteProvenanceError):persist_report(s,p)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE <class 'app.evaluation.report.IncompleteProvenanceError'>\n\n/tmp/qa/test_phase5_trusted_edges.py:122: Failed",
+    "seconds": "0.884"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_ranking_only_required_provenance_must_cover_ranking_candidates[sqlite]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd317cb0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='22f500e2-ab2a-4c1b-bbe8-bc9c02c533d5')], ...})\n\n    def test_ranking_only_required_provenance_must_cover_ranking_candidates(case):\n        s,h=case;linked(s);c=candidate(s,h);_,dev=pairs(s,h,'development')[0]\n        chain=resolve_provenance(s,evaluation_id=dev.evaluation_id);assert chain.complete\n>       with pytest.raises(IncompleteProvenanceError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE <class 'app.evaluation.report.IncompleteProvenanceError'>\n\n/tmp/qa/test_phase5_trusted_edges.py:128: Failed",
+    "seconds": "0.109"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_ranking_only_required_provenance_must_cover_ranking_candidates[postgres]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bdf33140>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='53be14f4-8837-4a62-ab09-8fbd497f5a01')], ...})\n\n    def test_ranking_only_required_provenance_must_cover_ranking_candidates(case):\n        s,h=case;linked(s);c=candidate(s,h);_,dev=pairs(s,h,'development')[0]\n        chain=resolve_provenance(s,evaluation_id=dev.evaluation_id);assert chain.complete\n>       with pytest.raises(IncompleteProvenanceError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE <class 'app.evaluation.report.IncompleteProvenanceError'>\n\n/tmp/qa/test_phase5_trusted_edges.py:128: Failed",
+    "seconds": "0.811"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_api_judges_actual_half_open_window_without_extra_bar[sqlite-absent_next_bar]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd1b8500>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='6cc79d55-ba57-43ff-945e-19b84975b11f')], ...})\nedge = 'absent_next_bar'\n\n    @pytest.mark.parametrize('edge',['absent_next_bar','rejected_next_bar'])\n    def test_api_judges_actual_half_open_window_without_extra_bar(case,edge):\n        s,h=case;add_collection_run(s);c=candidate(s,h)\n        end=c.validation.windows[0].period_end\n        assert end==PERIODS[1].end\n        if edge=='absent_next_bar':s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time>=end))\n        else:add_issue(s,severity=DataQualitySeverity.REJECTED,open_time=end)\n        s.commit()\n        actual=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,\n            window_start=PERIODS[1].start,window_end=end)\n        assert actual.judgement.value=='usable'\n        app=create_app(Settings(_env_file=None));app.dependency_overrides[get_db]=lambda:s\n        response=TestClient(app).get('/research/aggregates',params={'specification_hash':h['specification_hash']})\n        assert response.status_code==200,response.text\n>       assert response.json()['accounting']['included_count']==1,response.json()\nE       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 1, 'excluded_evaluation_ids': ['99619950-cb39-4819-8229-e67579...t_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}, ...}\nE       assert 0 == 1\n\n/tmp/qa/test_phase5_trusted_edges.py:148: AssertionError",
+    "seconds": "0.141"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_api_judges_actual_half_open_window_without_extra_bar[sqlite-rejected_next_bar]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd00fbc0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='eae81e06-d455-49c7-9c24-190543bfe351')], ...})\nedge = 'rejected_next_bar'\n\n    @pytest.mark.parametrize('edge',['absent_next_bar','rejected_next_bar'])\n    def test_api_judges_actual_half_open_window_without_extra_bar(case,edge):\n        s,h=case;add_collection_run(s);c=candidate(s,h)\n        end=c.validation.windows[0].period_end\n        assert end==PERIODS[1].end\n        if edge=='absent_next_bar':s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time>=end))\n        else:add_issue(s,severity=DataQualitySeverity.REJECTED,open_time=end)\n        s.commit()\n        actual=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,\n            window_start=PERIODS[1].start,window_end=end)\n        assert actual.judgement.value=='usable'\n        app=create_app(Settings(_env_file=None));app.dependency_overrides[get_db]=lambda:s\n        response=TestClient(app).get('/research/aggregates',params={'specification_hash':h['specification_hash']})\n        assert response.status_code==200,response.text\n>       assert response.json()['accounting']['included_count']==1,response.json()\nE       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 1, 'excluded_evaluation_ids': ['eb5524a2-d28f-41ab-a0a2-2fc3d6...t_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}, ...}\nE       assert 0 == 1\n\n/tmp/qa/test_phase5_trusted_edges.py:148: AssertionError",
+    "seconds": "0.130"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_api_judges_actual_half_open_window_without_extra_bar[postgres-absent_next_bar]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bd0ef110>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='d54f2a8e-7726-4446-bb6d-f3d75de5b5fa')], ...})\nedge = 'absent_next_bar'\n\n    @pytest.mark.parametrize('edge',['absent_next_bar','rejected_next_bar'])\n    def test_api_judges_actual_half_open_window_without_extra_bar(case,edge):\n        s,h=case;add_collection_run(s);c=candidate(s,h)\n        end=c.validation.windows[0].period_end\n        assert end==PERIODS[1].end\n        if edge=='absent_next_bar':s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time>=end))\n        else:add_issue(s,severity=DataQualitySeverity.REJECTED,open_time=end)\n        s.commit()\n        actual=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,\n            window_start=PERIODS[1].start,window_end=end)\n        assert actual.judgement.value=='usable'\n        app=create_app(Settings(_env_file=None));app.dependency_overrides[get_db]=lambda:s\n        response=TestClient(app).get('/research/aggregates',params={'specification_hash':h['specification_hash']})\n        assert response.status_code==200,response.text\n>       assert response.json()['accounting']['included_count']==1,response.json()\nE       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 1, 'excluded_evaluation_ids': ['e581c735-d0d8-4f17-8cce-0d14b8...t_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}, ...}\nE       assert 0 == 1\n\n/tmp/qa/test_phase5_trusted_edges.py:148: AssertionError",
+    "seconds": "0.832"
+  },
+  {
+    "suite": "container-trusted-edges.xml",
+    "classname": "",
+    "name": "test_api_judges_actual_half_open_window_without_extra_bar[postgres-rejected_next_bar]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x75a2bc510da0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='59e04134-1eae-48ba-910e-1e37ad91b6e4')], ...})\nedge = 'rejected_next_bar'\n\n    @pytest.mark.parametrize('edge',['absent_next_bar','rejected_next_bar'])\n    def test_api_judges_actual_half_open_window_without_extra_bar(case,edge):\n        s,h=case;add_collection_run(s);c=candidate(s,h)\n        end=c.validation.windows[0].period_end\n        assert end==PERIODS[1].end\n        if edge=='absent_next_bar':s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time>=end))\n        else:add_issue(s,severity=DataQualitySeverity.REJECTED,open_time=end)\n        s.commit()\n        actual=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,\n            window_start=PERIODS[1].start,window_end=end)\n        assert actual.judgement.value=='usable'\n        app=create_app(Settings(_env_file=None));app.dependency_overrides[get_db]=lambda:s\n        response=TestClient(app).get('/research/aggregates',params={'specification_hash':h['specification_hash']})\n        assert response.status_code==200,response.text\n>       assert response.json()['accounting']['included_count']==1,response.json()\nE       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 1, 'excluded_evaluation_ids': ['08f44b1c-56a4-4744-8904-88b74e...t_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}, ...}\nE       assert 0 == 1\n\n/tmp/qa/test_phase5_trusted_edges.py:148: AssertionError",
+    "seconds": "0.983"
+  },
+  {
+    "suite": "independent.xml",
+    "classname": "reports.qa_tests.test_independent",
+    "name": "test_no_order_routes",
+    "status": "FAIL",
+    "detail": "def test_no_order_routes():\n        paths = TestClient(create_app(Settings(_env_file=None))).get(\"/openapi.json\").json()[\"paths\"]\n>       assert set(paths) == {\"/health\", \"/health/ready\", \"/info\"}\nE       AssertionError: assert {'/health', '...uations', ...} == {'/health', '...ady', '/info'}\nE         \nE         Extra items in the left set:\nE         '/research/provenance'\nE         '/research/reports'\nE         '/research/suitability'\nE         '/research/aggregates'\nE         '/research/selections'...\nE         \nE         ...Full output truncated (5 lines hidden), use '-vv' to show\n\nreports\\qa_tests\\test_independent.py:145: AssertionError",
+    "seconds": "0.130"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_ranking_metrics_are_recomputed_at_report_persistence[sqlite-ranking_only]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3F913A710>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='e5249c54-a105-4d2a-85b2-083157f04723')], ...})\nmode = 'ranking_only'\n\n    @pytest.mark.parametrize('mode',['ranking_only','ranking_plus_aggregate'])\n    def test_ranking_metrics_are_recomputed_at_report_persistence(case,mode):\n        s,h=case;c=candidate(s,h);p=report_for(c,mode=='ranking_plus_aggregate')\n        entry=p.body['ranking']['ranked'][0]\n        entry['criterion_value']='999'\n        entry['validation']['statistics']['compounded_excess_return']='999'\n>       with pytest.raises(REFUSALS):persist_report(s,p)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:43: Failed",
+    "seconds": "0.216"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_ranking_metrics_are_recomputed_at_report_persistence[sqlite-ranking_plus_aggregate]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3F92D7F50>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='6491de49-8e58-4363-a8ec-0a2eab643a37')], ...})\nmode = 'ranking_plus_aggregate'\n\n    @pytest.mark.parametrize('mode',['ranking_only','ranking_plus_aggregate'])\n    def test_ranking_metrics_are_recomputed_at_report_persistence(case,mode):\n        s,h=case;c=candidate(s,h);p=report_for(c,mode=='ranking_plus_aggregate')\n        entry=p.body['ranking']['ranked'][0]\n        entry['criterion_value']='999'\n        entry['validation']['statistics']['compounded_excess_return']='999'\n>       with pytest.raises(REFUSALS):persist_report(s,p)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:43: Failed",
+    "seconds": "0.112"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_ranking_metrics_are_recomputed_at_report_persistence[postgres-ranking_only]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3F916E9D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='12dd0802-9f12-4052-81a4-8ddde3684854')], ...})\nmode = 'ranking_only'\n\n    @pytest.mark.parametrize('mode',['ranking_only','ranking_plus_aggregate'])\n    def test_ranking_metrics_are_recomputed_at_report_persistence(case,mode):\n        s,h=case;c=candidate(s,h);p=report_for(c,mode=='ranking_plus_aggregate')\n        entry=p.body['ranking']['ranked'][0]\n        entry['criterion_value']='999'\n        entry['validation']['statistics']['compounded_excess_return']='999'\n>       with pytest.raises(REFUSALS):persist_report(s,p)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:43: Failed",
+    "seconds": "1.080"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_ranking_metrics_are_recomputed_at_report_persistence[postgres-ranking_plus_aggregate]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3F9FAD1D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='022eb780-8cd6-45be-9116-0d9039906e69')], ...})\nmode = 'ranking_plus_aggregate'\n\n    @pytest.mark.parametrize('mode',['ranking_only','ranking_plus_aggregate'])\n    def test_ranking_metrics_are_recomputed_at_report_persistence(case,mode):\n        s,h=case;c=candidate(s,h);p=report_for(c,mode=='ranking_plus_aggregate')\n        entry=p.body['ranking']['ranked'][0]\n        entry['criterion_value']='999'\n        entry['validation']['statistics']['compounded_excess_return']='999'\n>       with pytest.raises(REFUSALS):persist_report(s,p)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:43: Failed",
+    "seconds": "1.000"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[sqlite-experiment_ids]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA053990>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='eddcf01c-9337-4837-8979-aea0b8ca3db3')], ...})\nfield = 'experiment_ids'\n\n    @pytest.mark.parametrize('field',['experiment_ids','evaluation_ids'])\n    def test_top_level_citations_cannot_disagree_with_verified_inner_aggregate(case,field):\n        s,h=case;c=candidate(s,h);p=payload(c.validation);ex,ev=pairs(s,h,'development')[0]\n        p.body['citations'][field]=[ex.experiment_id if field=='experiment_ids' else ev.evaluation_id]\n>       with pytest.raises(REFUSALS):persist_report(s,p)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:51: Failed",
+    "seconds": "0.098"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[sqlite-evaluation_ids]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA118B50>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='a2fe3308-dac1-47d9-a0d7-04646f2839d3')], ...})\nfield = 'evaluation_ids'\n\n    @pytest.mark.parametrize('field',['experiment_ids','evaluation_ids'])\n    def test_top_level_citations_cannot_disagree_with_verified_inner_aggregate(case,field):\n        s,h=case;c=candidate(s,h);p=payload(c.validation);ex,ev=pairs(s,h,'development')[0]\n        p.body['citations'][field]=[ex.experiment_id if field=='experiment_ids' else ev.evaluation_id]\n>       with pytest.raises(REFUSALS):persist_report(s,p)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:51: Failed",
+    "seconds": "0.109"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[postgres-experiment_ids]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA1EF750>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='9d2cc906-6b7c-42fa-b93e-b46277b42b9e')], ...})\nfield = 'experiment_ids'\n\n    @pytest.mark.parametrize('field',['experiment_ids','evaluation_ids'])\n    def test_top_level_citations_cannot_disagree_with_verified_inner_aggregate(case,field):\n        s,h=case;c=candidate(s,h);p=payload(c.validation);ex,ev=pairs(s,h,'development')[0]\n        p.body['citations'][field]=[ex.experiment_id if field=='experiment_ids' else ev.evaluation_id]\n>       with pytest.raises(REFUSALS):persist_report(s,p)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:51: Failed",
+    "seconds": "0.844"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[postgres-evaluation_ids]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA2F6BD0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='3203d0cb-4ecb-4e39-b655-3a165ddfb024')], ...})\nfield = 'evaluation_ids'\n\n    @pytest.mark.parametrize('field',['experiment_ids','evaluation_ids'])\n    def test_top_level_citations_cannot_disagree_with_verified_inner_aggregate(case,field):\n        s,h=case;c=candidate(s,h);p=payload(c.validation);ex,ev=pairs(s,h,'development')[0]\n        p.body['citations'][field]=[ex.experiment_id if field=='experiment_ids' else ev.evaluation_id]\n>       with pytest.raises(REFUSALS):persist_report(s,p)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:51: Failed",
+    "seconds": "0.860"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[sqlite-bare_experiment]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA324550>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='0fc9ac2f-6827-456c-9221-f0d221c208fa')], ...})\ndoor = 'bare_experiment'\n\n    @pytest.mark.parametrize('door',['bare_experiment','ranking_with_clean_aggregate'])\n    def test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section(case,door):\n        s,h=case;c=candidate(s,h);held_out(s,h);s.commit()\n        ex,ev=pairs(s,h,'test')[0]\n        assert consultation_budget(s,h['specification_hash']).used==1\n        if door=='bare_experiment':\n            # Every supplied metric and experiment ID is genuine. Only the caller's\n            # citation list omits the reverse evaluation link that the DB contains.\n            p=payload(aggregate_runs([(ex,None)]))\n        else:\n            p=report_for(c,aggregates=True)\n            t=aggregate_runs([(ex,ev)])\n            p.body['ranking']['ranked'][0]['validation']=t.as_dict()\n            p.body['ranking']['ranked'][0]['criterion_value']=str(t.compounded_excess_return)\n            p.body['citations']['experiment_ids']=sorted(set(p.body['citations']['experiment_ids']+[ex.experiment_id]))\n            p.body['citations']['evaluation_ids']=sorted(set(p.body['citations']['evaluation_ids']+[ev.evaluation_id]))\n>       with pytest.raises(REFUSALS):persist_report(s,p,uses_test_evidence=False,specification_hash='f'*64)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:71: Failed",
+    "seconds": "0.199"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[sqlite-ranking_with_clean_aggregate]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA4B09D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='70e9d7d7-d6e2-4037-b3de-92f2249c763c')], ...})\ndoor = 'ranking_with_clean_aggregate'\n\n    @pytest.mark.parametrize('door',['bare_experiment','ranking_with_clean_aggregate'])\n    def test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section(case,door):\n        s,h=case;c=candidate(s,h);held_out(s,h);s.commit()\n        ex,ev=pairs(s,h,'test')[0]\n        assert consultation_budget(s,h['specification_hash']).used==1\n        if door=='bare_experiment':\n            # Every supplied metric and experiment ID is genuine. Only the caller's\n            # citation list omits the reverse evaluation link that the DB contains.\n            p=payload(aggregate_runs([(ex,None)]))\n        else:\n            p=report_for(c,aggregates=True)\n            t=aggregate_runs([(ex,ev)])\n            p.body['ranking']['ranked'][0]['validation']=t.as_dict()\n            p.body['ranking']['ranked'][0]['criterion_value']=str(t.compounded_excess_return)\n            p.body['citations']['experiment_ids']=sorted(set(p.body['citations']['experiment_ids']+[ex.experiment_id]))\n            p.body['citations']['evaluation_ids']=sorted(set(p.body['citations']['evaluation_ids']+[ev.evaluation_id]))\n>       with pytest.raises(REFUSALS):persist_report(s,p,uses_test_evidence=False,specification_hash='f'*64)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:71: Failed",
+    "seconds": "0.118"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[postgres-bare_experiment]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA227890>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='88ef1de6-adbd-4ac8-9b33-c70319beec05')], ...})\ndoor = 'bare_experiment'\n\n    @pytest.mark.parametrize('door',['bare_experiment','ranking_with_clean_aggregate'])\n    def test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section(case,door):\n        s,h=case;c=candidate(s,h);held_out(s,h);s.commit()\n        ex,ev=pairs(s,h,'test')[0]\n        assert consultation_budget(s,h['specification_hash']).used==1\n        if door=='bare_experiment':\n            # Every supplied metric and experiment ID is genuine. Only the caller's\n            # citation list omits the reverse evaluation link that the DB contains.\n            p=payload(aggregate_runs([(ex,None)]))\n        else:\n            p=report_for(c,aggregates=True)\n            t=aggregate_runs([(ex,ev)])\n            p.body['ranking']['ranked'][0]['validation']=t.as_dict()\n            p.body['ranking']['ranked'][0]['criterion_value']=str(t.compounded_excess_return)\n            p.body['citations']['experiment_ids']=sorted(set(p.body['citations']['experiment_ids']+[ex.experiment_id]))\n            p.body['citations']['evaluation_ids']=sorted(set(p.body['citations']['evaluation_ids']+[ev.evaluation_id]))\n>       with pytest.raises(REFUSALS):persist_report(s,p,uses_test_evidence=False,specification_hash='f'*64)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:71: Failed",
+    "seconds": "0.896"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[postgres-ranking_with_clean_aggregate]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3F93CF250>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='81f5388f-8472-4395-bc16-9ca16b79b095')], ...})\ndoor = 'ranking_with_clean_aggregate'\n\n    @pytest.mark.parametrize('door',['bare_experiment','ranking_with_clean_aggregate'])\n    def test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section(case,door):\n        s,h=case;c=candidate(s,h);held_out(s,h);s.commit()\n        ex,ev=pairs(s,h,'test')[0]\n        assert consultation_budget(s,h['specification_hash']).used==1\n        if door=='bare_experiment':\n            # Every supplied metric and experiment ID is genuine. Only the caller's\n            # citation list omits the reverse evaluation link that the DB contains.\n            p=payload(aggregate_runs([(ex,None)]))\n        else:\n            p=report_for(c,aggregates=True)\n            t=aggregate_runs([(ex,ev)])\n            p.body['ranking']['ranked'][0]['validation']=t.as_dict()\n            p.body['ranking']['ranked'][0]['criterion_value']=str(t.compounded_excess_return)\n            p.body['citations']['experiment_ids']=sorted(set(p.body['citations']['experiment_ids']+[ex.experiment_id]))\n            p.body['citations']['evaluation_ids']=sorted(set(p.body['citations']['evaluation_ids']+[ev.evaluation_id]))\n>       with pytest.raises(REFUSALS):persist_report(s,p,uses_test_evidence=False,specification_hash='f'*64)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:71: Failed",
+    "seconds": "0.914"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[sqlite-criterion]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA1C01D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='8af2c8c3-11c0-429b-b403-5198be16eb14')], ...})\nfield = 'criterion'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.102"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[sqlite-count]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3F9A8EF90>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='0cbbcabe-2c73-46b6-8517-fe96263b6dc3')], ...})\nfield = 'count'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.098"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[sqlite-selection_hash]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA57F990>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='da3281dc-27b9-4086-8fcb-3df48d466c77')], ...})\nfield = 'selection_hash'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.099"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[sqlite-as_of]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA62C890>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='5d0211fb-6680-4191-b3f3-e6e687567586')], ...})\nfield = 'as_of'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.098"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[postgres-criterion]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA64AB50>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='88b2b0a5-f621-4699-b48d-227da7cb7873')], ...})\nfield = 'criterion'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.995"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[postgres-count]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FB79EBD0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='f66a9c04-b2dc-4487-9c1f-95115966aa8c')], ...})\nfield = 'count'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.829"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[postgres-selection_hash]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FB729710>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='12df2df7-cf98-4294-b742-2ce9bf3b7317')], ...})\nfield = 'selection_hash'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.822"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_does_not_trust_unverified_ranking_metadata[postgres-as_of]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA2C9350>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='f95fd316-24e6-40b4-ba45-d5abe58c314c')], ...})\nfield = 'as_of'\n\n    @pytest.mark.parametrize('field',['criterion','count','selection_hash','as_of'])\n    def test_decision_does_not_trust_unverified_ranking_metadata(case,field):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        changes={'criterion':'test_excess_return'} if field=='criterion' else {'candidates_compared':999} if field=='count' else {'selection_hash':'f'*64} if field=='selection_hash' else {'as_of':c.validation.windows[0].period_start-timedelta(days=1)}\n>       with pytest.raises(REFUSALS):\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:79: Failed",
+    "seconds": "0.847"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_cannot_use_development_in_validation_slot_after_valid_ranking[sqlite]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA1FE810>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='eb89bc8a-53c7-4552-8595-37909fbc5fd9')], ...})\n\n    def test_decision_cannot_use_development_in_validation_slot_after_valid_ranking(case):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        bad=replace(c,validation=aggregate_runs(pairs(s,h,'development')))\n>       with pytest.raises(REFUSALS):\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:87: Failed",
+    "seconds": "0.099"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_decision_cannot_use_development_in_validation_slot_after_valid_ranking[postgres]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA2C8AD0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='3ef69d9f-845b-4b0f-8fa9-8a1b704ac9ff')], ...})\n\n    def test_decision_cannot_use_development_in_validation_slot_after_valid_ranking(case):\n        s,h=case;c=candidate(s,h);r=ranking(c)\n        bad=replace(c,validation=aggregate_runs(pairs(s,h,'development')))\n>       with pytest.raises(REFUSALS):\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:87: Failed",
+    "seconds": "0.832"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_reference_checks_compare_hypothesis_version_relationship_not_only_id[sqlite]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3F9ECB550>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='7d867acd-0f93-4f98-bf4f-3ec7108deb93')], ...})\n\n    def test_reference_checks_compare_hypothesis_version_relationship_not_only_id(case):\n        s,h=case;c=candidate(s,h)\n        assert h['hypothesis'].hypothesis_id==c.hypothesis_id\n        assert h['hypothesis'].version!=c.hypothesis_version\n>       with pytest.raises(REFUSALS):decision(s,replace(c,hypothesis_version=h['hypothesis'].version))\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:95: Failed",
+    "seconds": "0.099"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_reference_checks_compare_hypothesis_version_relationship_not_only_id[postgres]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FB9F9150>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='0deb1d6d-4500-42c3-8d1a-5fd0d761e62f')], ...})\n\n    def test_reference_checks_compare_hypothesis_version_relationship_not_only_id(case):\n        s,h=case;c=candidate(s,h)\n        assert h['hypothesis'].hypothesis_id==c.hypothesis_id\n        assert h['hypothesis'].version!=c.hypothesis_version\n>       with pytest.raises(REFUSALS):decision(s,replace(c,hypothesis_version=h['hypothesis'].version))\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:95: Failed",
+    "seconds": "0.885"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[sqlite-ranking_only]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FBA6FB10>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='bc5cc0a9-b245-401c-96e0-1875b69228cd')], ...})\ndoor = 'ranking_only'\n\n    @pytest.mark.parametrize('door',['ranking_only','aggregate'])\n    def test_as_of_is_revalidated_against_sources_when_payload_changes_before_save(case,door):\n        s,h=case;c=candidate(s,h)\n        p=report_for(c) if door=='ranking_only' else payload(c.validation)\n        before=c.validation.windows[0].period_start-timedelta(days=1)\n        p.body['as_of']=before.isoformat();p=replace(p,as_of=before)\n>       with pytest.raises(REFUSALS):persist_report(s,p)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:104: Failed",
+    "seconds": "0.105"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[sqlite-aggregate]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FBC27150>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='7f64d690-6758-400c-86ad-09f9228c6138')], ...})\ndoor = 'aggregate'\n\n    @pytest.mark.parametrize('door',['ranking_only','aggregate'])\n    def test_as_of_is_revalidated_against_sources_when_payload_changes_before_save(case,door):\n        s,h=case;c=candidate(s,h)\n        p=report_for(c) if door=='ranking_only' else payload(c.validation)\n        before=c.validation.windows[0].period_start-timedelta(days=1)\n        p.body['as_of']=before.isoformat();p=replace(p,as_of=before)\n>       with pytest.raises(REFUSALS):persist_report(s,p)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:104: Failed",
+    "seconds": "0.091"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[postgres-ranking_only]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FBB68710>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='aae128ed-06ef-4f95-9988-3a7fd77ddbb6')], ...})\ndoor = 'ranking_only'\n\n    @pytest.mark.parametrize('door',['ranking_only','aggregate'])\n    def test_as_of_is_revalidated_against_sources_when_payload_changes_before_save(case,door):\n        s,h=case;c=candidate(s,h)\n        p=report_for(c) if door=='ranking_only' else payload(c.validation)\n        before=c.validation.windows[0].period_start-timedelta(days=1)\n        p.body['as_of']=before.isoformat();p=replace(p,as_of=before)\n>       with pytest.raises(REFUSALS):persist_report(s,p)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:104: Failed",
+    "seconds": "0.862"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[postgres-aggregate]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FBBD5D10>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='4457d330-0333-4dfe-af2d-66f63cdffaa0')], ...})\ndoor = 'aggregate'\n\n    @pytest.mark.parametrize('door',['ranking_only','aggregate'])\n    def test_as_of_is_revalidated_against_sources_when_payload_changes_before_save(case,door):\n        s,h=case;c=candidate(s,h)\n        p=report_for(c) if door=='ranking_only' else payload(c.validation)\n        before=c.validation.windows[0].period_start-timedelta(days=1)\n        p.body['as_of']=before.isoformat();p=replace(p,as_of=before)\n>       with pytest.raises(REFUSALS):persist_report(s,p)\nE       Failed: DID NOT RAISE any of (<class 'app.evaluation.trusted.TrustedEvidenceError'>, <class 'app.evaluation.report.ReportError'>, <class 'app.evaluation.selection.SelectionError'>)\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:104: Failed",
+    "seconds": "0.873"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity[sqlite]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FBC6BB90>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='3826d3bd-9615-4416-8f00-646fb1c8c71d')], ...})\n\n    def test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity(case):\n        s,h=case;c=candidate(s,h)\n        def make(t):\n            return build_payload(kind=ReportKind.SELECTION_RANKING,as_of=t,filters={},ranking=ranking(c,as_of=t))\n        utc=make(AS_OF);offset=make(AS_OF.astimezone(timezone(timedelta(hours=3))))\n>       assert canonical_json(utc.body)==canonical_json(offset.body)\nE       assert '{\"aggregates...sion\":\"1.0\"}}' == '{\"aggregates...sion\":\"1.0\"}}'\nE         \nE         Skipping 482 identical leading characters in diff, use -v to show\nE         Skipping 169 identical trailing characters in diff, use -v to show\nE         - 27-01-01T03:00:00+03:00\",\"candidates_compared\":1,\"cited_evaluation_ids\":[\"a50278f9-6dc3-4df0-a8af-5825721774fc\"],\"cited_experiment_ids\":[\"3826d3bd-9615-4416-8f00-646fb1c8c71d\"],\"comparability_key\":{\"compiler_version\":\"1.0.0\",\"config_hash\":\"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b\",\"dataset_lineage\":\"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c\",\"engine\":\"atlas-native-v1\",\"exchange\":\"testex\",\"fee_...\nE         \nE         ...Full output truncated (4 lines hidden), use '-vv' to show\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:112: AssertionError",
+    "seconds": "0.111"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity[postgres]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA0C8710>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='493c6284-721a-4101-86f9-563d6bd255ca')], ...})\n\n    def test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity(case):\n        s,h=case;c=candidate(s,h)\n        def make(t):\n            return build_payload(kind=ReportKind.SELECTION_RANKING,as_of=t,filters={},ranking=ranking(c,as_of=t))\n        utc=make(AS_OF);offset=make(AS_OF.astimezone(timezone(timedelta(hours=3))))\n>       assert canonical_json(utc.body)==canonical_json(offset.body)\nE       assert '{\"aggregates...sion\":\"1.0\"}}' == '{\"aggregates...sion\":\"1.0\"}}'\nE         \nE         Skipping 482 identical leading characters in diff, use -v to show\nE         Skipping 169 identical trailing characters in diff, use -v to show\nE         - 27-01-01T03:00:00+03:00\",\"candidates_compared\":1,\"cited_evaluation_ids\":[\"8a71c204-fb5a-4995-bb8b-34c2baf09787\"],\"cited_experiment_ids\":[\"493c6284-721a-4101-86f9-563d6bd255ca\"],\"comparability_key\":{\"compiler_version\":\"1.0.0\",\"config_hash\":\"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b\",\"dataset_lineage\":\"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c\",\"engine\":\"atlas-native-v1\",\"exchange\":\"testex\",\"fee_...\nE         \nE         ...Full output truncated (4 lines hidden), use '-vv' to show\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:112: AssertionError",
+    "seconds": "0.840"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_complete_provenance_rechecked_at_persistence_after_link_is_lost[sqlite]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3F9F2AB50>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='0248eb90-d2f3-4cb5-98c0-4efbbf611281')], ...})\n\n    def test_complete_provenance_rechecked_at_persistence_after_link_is_lost(case):\n        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]\n        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete\n        p=payload(c.validation,provenance=[chain],require_complete_provenance=True)\n        s.execute(update(OhlcvCandle).where(OhlcvCandle.open_time==ex.period_start).values(collection_run_id=None));s.commit()\n        assert not resolve_provenance(s,evaluation_id=ev.evaluation_id).complete\n>       with pytest.raises(IncompleteProvenanceError):persist_report(s,p)\nE       Failed: DID NOT RAISE <class 'app.evaluation.report.IncompleteProvenanceError'>\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:122: Failed",
+    "seconds": "0.113"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_complete_provenance_rechecked_at_persistence_after_link_is_lost[postgres]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FB819350>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='3e93d44a-5945-4e0d-b9ac-84b4839eb973')], ...})\n\n    def test_complete_provenance_rechecked_at_persistence_after_link_is_lost(case):\n        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]\n        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete\n        p=payload(c.validation,provenance=[chain],require_complete_provenance=True)\n        s.execute(update(OhlcvCandle).where(OhlcvCandle.open_time==ex.period_start).values(collection_run_id=None));s.commit()\n        assert not resolve_provenance(s,evaluation_id=ev.evaluation_id).complete\n>       with pytest.raises(IncompleteProvenanceError):persist_report(s,p)\nE       Failed: DID NOT RAISE <class 'app.evaluation.report.IncompleteProvenanceError'>\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:122: Failed",
+    "seconds": "0.901"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_ranking_only_required_provenance_must_cover_ranking_candidates[sqlite]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FB761390>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='883a0b4f-084b-4e40-97ed-52222b49e82e')], ...})\n\n    def test_ranking_only_required_provenance_must_cover_ranking_candidates(case):\n        s,h=case;linked(s);c=candidate(s,h);_,dev=pairs(s,h,'development')[0]\n        chain=resolve_provenance(s,evaluation_id=dev.evaluation_id);assert chain.complete\n>       with pytest.raises(IncompleteProvenanceError):\nE       Failed: DID NOT RAISE <class 'app.evaluation.report.IncompleteProvenanceError'>\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:128: Failed",
+    "seconds": "0.109"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_ranking_only_required_provenance_must_cover_ranking_candidates[postgres]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FB7F82D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='7d5858d8-b671-4885-8cc0-b2b5f3db54f1')], ...})\n\n    def test_ranking_only_required_provenance_must_cover_ranking_candidates(case):\n        s,h=case;linked(s);c=candidate(s,h);_,dev=pairs(s,h,'development')[0]\n        chain=resolve_provenance(s,evaluation_id=dev.evaluation_id);assert chain.complete\n>       with pytest.raises(IncompleteProvenanceError):\nE       Failed: DID NOT RAISE <class 'app.evaluation.report.IncompleteProvenanceError'>\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:128: Failed",
+    "seconds": "0.883"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_api_judges_actual_half_open_window_without_extra_bar[sqlite-absent_next_bar]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FC04EC50>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='8078570c-dd5a-4e6e-be9b-7d9b2cd9d19f')], ...})\nedge = 'absent_next_bar'\n\n    @pytest.mark.parametrize('edge',['absent_next_bar','rejected_next_bar'])\n    def test_api_judges_actual_half_open_window_without_extra_bar(case,edge):\n        s,h=case;add_collection_run(s);c=candidate(s,h)\n        end=c.validation.windows[0].period_end\n        assert end==PERIODS[1].end\n        if edge=='absent_next_bar':s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time>=end))\n        else:add_issue(s,severity=DataQualitySeverity.REJECTED,open_time=end)\n        s.commit()\n        actual=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,\n            window_start=PERIODS[1].start,window_end=end)\n        assert actual.judgement.value=='usable'\n        app=create_app(Settings(_env_file=None));app.dependency_overrides[get_db]=lambda:s\n        response=TestClient(app).get('/research/aggregates',params={'specification_hash':h['specification_hash']})\n        assert response.status_code==200,response.text\n>       assert response.json()['accounting']['included_count']==1,response.json()\nE       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 1, 'excluded_evaluation_ids': ['ad8461ea-807c-46b9-a6b6-91333f...t_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}, ...}\nE       assert 0 == 1\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:148: AssertionError",
+    "seconds": "0.143"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_api_judges_actual_half_open_window_without_extra_bar[sqlite-rejected_next_bar]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FC05A8D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='9e118e18-9ece-4828-8e3f-7a88b1bc02f4')], ...})\nedge = 'rejected_next_bar'\n\n    @pytest.mark.parametrize('edge',['absent_next_bar','rejected_next_bar'])\n    def test_api_judges_actual_half_open_window_without_extra_bar(case,edge):\n        s,h=case;add_collection_run(s);c=candidate(s,h)\n        end=c.validation.windows[0].period_end\n        assert end==PERIODS[1].end\n        if edge=='absent_next_bar':s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time>=end))\n        else:add_issue(s,severity=DataQualitySeverity.REJECTED,open_time=end)\n        s.commit()\n        actual=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,\n            window_start=PERIODS[1].start,window_end=end)\n        assert actual.judgement.value=='usable'\n        app=create_app(Settings(_env_file=None));app.dependency_overrides[get_db]=lambda:s\n        response=TestClient(app).get('/research/aggregates',params={'specification_hash':h['specification_hash']})\n        assert response.status_code==200,response.text\n>       assert response.json()['accounting']['included_count']==1,response.json()\nE       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 1, 'excluded_evaluation_ids': ['17a2b4b5-9429-4f58-84d3-31e0f0...t_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}, ...}\nE       assert 0 == 1\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:148: AssertionError",
+    "seconds": "0.303"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_api_judges_actual_half_open_window_without_extra_bar[postgres-absent_next_bar]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3FA37AC50>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='5830fda6-50f7-4364-b308-9da9bdf9aaa4')], ...})\nedge = 'absent_next_bar'\n\n    @pytest.mark.parametrize('edge',['absent_next_bar','rejected_next_bar'])\n    def test_api_judges_actual_half_open_window_without_extra_bar(case,edge):\n        s,h=case;add_collection_run(s);c=candidate(s,h)\n        end=c.validation.windows[0].period_end\n        assert end==PERIODS[1].end\n        if edge=='absent_next_bar':s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time>=end))\n        else:add_issue(s,severity=DataQualitySeverity.REJECTED,open_time=end)\n        s.commit()\n        actual=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,\n            window_start=PERIODS[1].start,window_end=end)\n        assert actual.judgement.value=='usable'\n        app=create_app(Settings(_env_file=None));app.dependency_overrides[get_db]=lambda:s\n        response=TestClient(app).get('/research/aggregates',params={'specification_hash':h['specification_hash']})\n        assert response.status_code==200,response.text\n>       assert response.json()['accounting']['included_count']==1,response.json()\nE       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 1, 'excluded_evaluation_ids': ['51be1fff-6436-4b7a-a991-6e6d33...t_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}, ...}\nE       assert 0 == 1\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:148: AssertionError",
+    "seconds": "0.949"
+  },
+  {
+    "suite": "trusted-edges.xml",
+    "classname": "",
+    "name": "test_api_judges_actual_half_open_window_without_extra_bar[postgres-rejected_next_bar]",
+    "status": "FAIL",
+    "detail": "case = (<sqlalchemy.orm.session.Session object at 0x000001F3F9AE17D0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='8f080305-01f3-495a-abad-a9da75526cc4')], ...})\nedge = 'rejected_next_bar'\n\n    @pytest.mark.parametrize('edge',['absent_next_bar','rejected_next_bar'])\n    def test_api_judges_actual_half_open_window_without_extra_bar(case,edge):\n        s,h=case;add_collection_run(s);c=candidate(s,h)\n        end=c.validation.windows[0].period_end\n        assert end==PERIODS[1].end\n        if edge=='absent_next_bar':s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time>=end))\n        else:add_issue(s,severity=DataQualitySeverity.REJECTED,open_time=end)\n        s.commit()\n        actual=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,\n            window_start=PERIODS[1].start,window_end=end)\n        assert actual.judgement.value=='usable'\n        app=create_app(Settings(_env_file=None));app.dependency_overrides[get_db]=lambda:s\n        response=TestClient(app).get('/research/aggregates',params={'specification_hash':h['specification_hash']})\n        assert response.status_code==200,response.text\n>       assert response.json()['accounting']['included_count']==1,response.json()\nE       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 1, 'excluded_evaluation_ids': ['6ceea73a-fbe1-4b4a-9395-7da7ff...t_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}, ...}\nE       assert 0 == 1\n\n..\\evidence\\phase5_final_independent\\test_phase5_trusted_edges.py:148: AssertionError",
+    "seconds": "0.866"
+  }
+]

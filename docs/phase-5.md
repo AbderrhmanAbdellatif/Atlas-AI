@@ -1012,3 +1012,133 @@ asserted a provenance reason set that the finer link semantics made more
 specific, and one built an ORM clone in a way the append-only guard rightly
 refused.
 
+## 22. The trusted-evidence round — P5F-01 … P5F-08
+
+Eight defects, and unlike §21 they are not four groups: they are **one**
+defect found in eight places. §21 built `trusted.py` and routed the *aggregate*
+section of a report through it. P5F-01 … P5F-08 are every other section that
+was left holding a caller's object — the ranking, the citations, the `as_of`,
+the provenance, the hypothesis version, and the window arithmetic beside them.
+
+| # | Defect | Root cause | Fixed in |
+|---|---|---|---|
+| P5F-01 | Held-out evidence hid by omitting the evaluation, or by moving to another section | Role discovery started from the caller's citation list, so the reverse link the database holds was never read | `trusted.py`, `report.py` |
+| P5F-02 | A ranking metric of `999`, and top-level citations disagreeing with the verified aggregate | The ranking section was never recomputed, and citations were compared against the payload rather than rebuilt from the evidence used | `trusted.py`, `report.py` |
+| P5F-03 | `record_decision` stored a caller's ranking metadata, and development evidence in the validation slot | The candidate was verified; the ranking's criterion, count, `as_of` and `selection_hash` were copied | `trusted.py`, `selection.py` |
+| P5F-04 | A stale complete-provenance reading was trusted, and a ranking-only report escaped coverage entirely | The chain was resolved once at build time; the coverage test used `and` over two sets and looked only at the aggregates argument | `trusted.py`, `report.py` |
+| P5F-05 | The API asked for one candle beyond the window, making a covered window unusable | `period_end + timeframe_delta` on an already half-open period | `routes/research.py` |
+| P5F-06 | The same instant as UTC and as `+03:00` produced two ranking identities | `isoformat()` on `Ranking.as_of` and on the `selection_hash` inputs, plus aggregate, suitability and provenance timestamps | `config.py`, `selection.py`, `aggregate.py`, `suitability.py`, `provenance.py`, `repository.py` |
+| P5F-07 | `as_of` could be pushed below the evidence after the payload was built | The bound was checked at build time against a cached value | `report.py`, `trusted.py` |
+| P5F-08 | A decision could cite hypothesis v2 while its specification was derived from v1 | Only `hypothesis_id` was compared; the version half of the stored relationship was not | `trusted.py` |
+
+### 22.1 The authoritative write boundary
+
+The rule `trusted.py` now states in its own docstring, and the only rule it
+supports:
+
+> **Persisted rows are authoritative. A derived caller object — an
+> `Aggregate`, a `Candidate`, a `Ranking`, a `ReportPayload`, a
+> `ProvenanceChain` — is a transport object only.**
+
+A transport object says what a caller would like recorded. It does not become
+authoritative by having passed a builder function, because a builder proves
+something about an object *at the moment it was built*, and afterwards a
+payload can be edited, a database link can be dropped, and a ledger can
+advance. §21 accepted that argument for metrics and then left five other
+sections of the same report resting on it.
+
+There are now exactly two entry points, one per write, and both rebuild
+before they let anything through.
+
+**`reconstruct_report`** — called by `persist_report` before any report row:
+
+1. recompute every aggregate from the rows its own accounting cites;
+2. recompute the **ranking** section: each entry's aggregates are rebuilt,
+   each candidate's identity is resolved from the specification record, and
+   the ranking is computed again from those trusted candidates — so the
+   criterion value, the order, `candidates_compared` and `selection_hash` are
+   all derived, never read;
+3. widen the evidence with the evaluations the **record** attaches to the
+   cited experiments, whether or not they were cited (P5F-01);
+4. rebuild the citations from the evidence the sections actually used, and
+   refuse any disagreement with the payload (P5F-02);
+5. take the latest evidence instant from those rows and require `as_of` not
+   to precede it (P5F-07);
+6. re-resolve every provenance chain against current rows and require each
+   cited row to be covered by a chain that still resolves (P5F-04);
+7. enforce the held-out budget on the derived roles, re-reading the ledger
+   inside the transaction.
+
+**`reconstruct_decision`** — called by `record_decision` before any decision
+row: recompute the candidate's aggregates, enforce the budget, require
+genuine validation-role evidence on the production path, rebuild the ranking
+from trusted candidates, require the chosen candidate to be a member of it,
+and take criterion, `candidates_compared`, `as_of` and `selection_hash` from
+the reconstruction.
+
+Nothing is written that was not rebuilt. Where the payload is the artefact —
+a report body is hashed, so its bytes are the record — the reconstruction is
+required to *equal* the payload rather than silently replacing it: a report
+that disagrees with the record is refused, not quietly corrected.
+
+### 22.2 The one field allowed to move, and why
+
+A candidate's `test_consultations` is the single value exempt from the
+equality check, and the exemption is narrow and deliberate. It is a *reading*
+of the consultation ledger rather than a derivation from evidence, and the
+ledger legitimately advances between building a ranking and filing a decision
+from it. P5-01 already settled what happens then: the count **stored** is
+re-read inside the write transaction. Comparing the transport object's older
+reading would therefore refuse an honest decision — and did, in
+`test_p5_01_a_stale_consultation_count_is_not_stored`, when this round first
+compared every field. Every other field is compared; this one is dropped from
+the comparison and recomputed for the row.
+
+### 22.3 Canonical UTC, in one function
+
+`canonical_utc_text` now lives beside `canonical_decimal_text` in
+`app/backtest/config.py`, because they are the same rule: *an identity must
+not depend on how its inputs were spelled.* Every timestamp that enters a
+hashed payload or an identity goes through it — the report's `as_of`, the
+ranking's `as_of` and its `selection_hash` inputs, aggregate window bounds,
+suitability window bounds, provenance timestamps, and the tracking
+repository's payload filter.
+
+A naive datetime is read **as UTC**, not converted from the host's local
+zone. `astimezone` on a naive value assumes local time, which would make a
+hash depend on the machine that computed it; SQLite hands back naive
+datetimes, so that path is real rather than defensive.
+
+The rule for new code is one line: **never call `isoformat()` on a timestamp
+that takes part in an identity.** Error messages may spell a time however
+reads best; payloads may not.
+
+### 22.4 Persistence-time provenance
+
+`require_complete_provenance` is no longer a claim about the past. A payload
+that carries provenance has every chain re-resolved from current rows at
+persistence, and every cited experiment and evaluation must be covered by a
+chain that still resolves. Two consequences worth stating: a chain that was
+complete when it was read but whose candle-to-collection-run link has since
+been dropped now refuses the write, and a complete chain belonging to another
+result has never satisfied this report — the coverage test is over the ids the
+report actually cites, including a ranking-only report's candidates, which the
+old `and` between two set differences let through whenever either set happened
+to be covered.
+
+### 22.5 The version half of a relationship
+
+`(hypothesis_id, hypothesis_version)` is stored on the specification row, so
+the relationship is a fact about the record and both halves are compared
+against it. Checking the id alone accepted a reference to the right hypothesis
+at the wrong version: specification v1 is derived from hypothesis v1, and once
+v2 exists, a decision could claim v2's reasoning while citing v1's rule.
+
+### 22.6 What this round did not change
+
+No accepted Phase 1–4 behaviour was reopened. The independent QA suites were
+run unmodified. One accepted expectation constrained the fix rather than the
+other way round: held-out evidence offered in the validation slot must raise
+`TestBudgetExceeded`, not a role error, so the budget check runs **before**
+the role check in `reconstruct_decision` — the order is load-bearing and is
+commented as such.

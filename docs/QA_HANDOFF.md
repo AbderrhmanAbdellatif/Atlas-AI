@@ -343,3 +343,196 @@ Please attack these specifically:
 | earlier rounds | Prior evidence — untouched | No |
 
 **Not merged. Phase 6 not started.** Independent verification comes first.
+
+## 14. The trusted-evidence round — P5F-01 … P5F-08
+
+Astra Codex reviewed `4773e035e7ccf570eb0b0f0c24cffc848afb30cd` and returned
+**FAIL** with eight defects. The original eleven (§21 of `docs/phase-5.md`)
+stayed fixed; these eight are the sections of the same artefacts that were
+still resting on a caller's object.
+
+### 14.1 Root causes
+
+Full table in `docs/phase-5.md` §22. The one-sentence version: `trusted.py`
+was built for the *aggregate* section of a report, and every other section —
+the ranking, the citations, the `as_of`, the provenance, the hypothesis
+version — was still taken on trust. The architecture answer is two entry
+points, `reconstruct_report` and `reconstruct_decision`, which rebuild an
+entire artefact from persisted rows and refuse any disagreement.
+
+| Defect | One-line cause |
+|---|---|
+| P5F-01 | Role discovery started from the caller's citation list, so the reverse evaluation link in the database was never read |
+| P5F-02 | The ranking section was never recomputed; citations were compared to the payload instead of rebuilt from evidence |
+| P5F-03 | `record_decision` verified the candidate and copied the ranking's criterion, count, `as_of` and `selection_hash` |
+| P5F-04 | Provenance was resolved once at build time; the coverage test used `and` over two sets and ignored ranking candidates |
+| P5F-05 | `period_end + timeframe_delta` asked for a candle beyond an already half-open window |
+| P5F-06 | `isoformat()` on `Ranking.as_of`, the `selection_hash` inputs, and aggregate/suitability/provenance timestamps |
+| P5F-07 | The `as_of` bound was checked at build time against a cached value |
+| P5F-08 | Only `hypothesis_id` was compared, not the `(id, version)` pair the specification row stores |
+
+### 14.2 Files changed
+
+| File | Change |
+|---|---|
+| `app/evaluation/trusted.py` | `reconstruct_report`, `reconstruct_decision`, `rebuild_ranking`, `rebuild_aggregate_payload`, `discover_related_evidence`, `provenance_gaps`, `_require_hypothesis_relationship`, `_without_ledger_reading`; the module docstring now states the one rule and classifies every public function |
+| `app/evaluation/report.py` | `persist_report` rebuilds the whole report, rebuilds citations, revalidates `as_of` against persisted rows and re-resolves provenance; `build_payload`'s provenance coverage now includes ranking candidates and refuses on either uncovered set |
+| `app/evaluation/selection.py` | `record_decision` writes from the reconstruction; `Ranking.as_dict` and the `selection_hash` identity use canonical UTC |
+| `app/backtest/config.py` | `canonical_utc_text` — the one canonical spelling for an instant |
+| `app/evaluation/aggregate.py` | aggregate window bounds through `canonical_utc_text` |
+| `app/evaluation/suitability.py` | suitability window bounds through `canonical_utc_text` |
+| `app/tracking/provenance.py` | provenance timestamps through `canonical_utc_text` |
+| `app/tracking/repository.py` | payload filter timestamps through `canonical_utc_text` |
+| `app/api/routes/research.py` | passes `period_end` exactly; the unused `timeframe_delta` import is gone |
+| `docs/phase-5.md` | §22 |
+| `docs/QA_HANDOFF.md` | this section |
+
+No test file was modified, in this repository or in the reviewer's evidence:
+all 27 independent QA suite files verify byte-for-byte against the reviewer's
+own `evidence-sha256.json`, and the trusted-edge suite hashes to
+`cd151d66f711f1816d17a3c8728edb11430557dbf46bfffa7623d7925da88c05` — the same
+value recorded when the defects were first reproduced.
+
+### 14.3 Results — raw counts, SKIP never counted as PASS
+
+Reproduction first, on `4773e035e7ccf570eb0b0f0c24cffc848afb30cd`, before any
+implementation change (`reports/evidence/phase5f_fix/00_reproduction.txt`,
+mapping in `01_defect_mapping.txt`): **19 failed, 4 passed, 23 skipped**. The
+19 are P5F-01 … P5F-08; the 4 that already passed are the genuine-path and
+top-level-tampering sanity cases, and they still pass.
+
+| Suite | PASS | FAIL | SKIP | BLOCKED |
+|---|---|---|---|---|
+| Trusted-edge matrix, SQLite (unmodified) | 23 | 0 | 23 (PostgreSQL variants) | 0 |
+| Trusted-edge matrix, PostgreSQL 16.15 (unmodified, both engine variants) | 46 | 0 | 0 | 0 |
+| Project suite, host (`-m 'not integration and not network'`) | 1240 | 0 | 0 | 0 |
+| Phase 5 project regressions + acceptance | 106 | 0 | 0 | 0 |
+| Phase 1–4 project regressions | 380 | 0 | 0 | 0 |
+| PostgreSQL 16.15 integration | 106 | 0 | 1 | 0 |
+| PostgreSQL restart persistence (`ATLAS_PG_ALLOW_RESTART=1`) | 1 | 0 | 0 | 0 |
+| Network, public read-only (`ATLAS_ALLOW_NETWORK_TESTS=1`) | 7 | 0 | 0 | 0 |
+| Independent corpus, per file on a fresh database | 26 files exit 0 | 1 file exit 1 | — | 0 |
+| In-container independent (Phase 2/3/4, boundaries, identity, trust) | 617 | 1 | 0 | 0 |
+| In-container Phase 5 matrices | — | — | — | run cut short |
+| In-container trusted-edge matrix | — | — | — | **not reached** |
+
+114 host tests are deselected by the default marker policy (the whole
+`tests/integration` directory); 107 of them were run separately against
+PostgreSQL and 7 are the network tests, also run separately. Nothing is
+counted twice in the table above and no SKIP is reported as a PASS.
+
+**The one FAIL, twice over, is not a P5F defect.**
+`test_raw_decimal_parameters_are_outside_documented_json_storage_contract[postgres]`
+expects `StatementError` and gets a bare `TypeError`, because psycopg
+serialises JSON client-side and refuses a `Decimal` before the statement is
+sent. Three independent facts attribute it:
+
+* it reproduces on `4773e03` with every change in this round stashed;
+* `app/backtest` is unchanged from the accepted Phase 4 baseline
+  (`git diff 9b01322 4773e03 -- app/backtest` → empty, which the reviewer
+  recorded in `historical-diagnostic-verification.json`);
+* the reviewer classified it themselves: *"Two raw-Decimal exception-type
+  mismatches … Kept FAIL in raw counts, not mandatory Phase 5 blockers."*
+
+It is left visible in the raw counts rather than excluded.
+
+### 14.4 PostgreSQL
+
+Disposable PostgreSQL **16.15** in a container, never a user database, dropped
+afterwards. Verified: the trusted report reconstruction and the trusted
+decision reconstruction (the full 46-test matrix on this engine), the held-out
+budget, the persistence-time provenance re-check, the `as_of` re-check, the
+composite `(hypothesis_id, hypothesis_version)` verification, append-only
+enforcement, rollback, restart persistence, and the migration cycle
+`upgrade head → check (no drift) → downgrade base → upgrade head` ending at
+`0afe4998f42d` (`reports/evidence/phase5f_fix/04_migrations.txt`).
+
+### 14.5 Docker — incomplete, and what that means
+
+The containerised run is **not complete for this round**, and the gate that
+matters most for P5F is the one it did not reach. The run was stopped by the
+development harness when the host ran critically low on memory, not by a
+failure in the run; its containers and volumes were torn down cleanly
+afterwards.
+
+What it did verify, from `reports/evidence/phase5f_fix/` (38 steps, exit codes
+beside each log):
+
+* `--no-cache` image build from this working tree, `pip check`, `import app`,
+  non-root user, Compose up with both services healthy;
+* migrations in-container: `up`, `check`, `down`, `up again`;
+* the Phase 2/3/4 + boundary + identity + trust independent suites, in the
+  image, against containerised PostgreSQL: **617 passed, 1 failed** — the
+  historical diagnostic above;
+* the Phase 5 matrices were running when the run was stopped; the
+  **trusted-edge matrix inside the container was not reached**.
+
+So P5F-01 … P5F-08 are proved on the host and on disposable PostgreSQL 16.15,
+and are **unproved inside the image**. The command to finish it, unchanged:
+
+```powershell
+.venv/Scripts/python.exe reports/evidence/phase5f_fix/run_docker_acceptance.py
+```
+
+That runner is derived from the reviewer's with three deliberate differences,
+listed at the top of the file: it reads their suites and probe scripts but
+writes only into `reports/evidence/phase5f_fix/`, and it builds the working
+tree rather than their frozen snapshot — building the snapshot would test the
+unfixed code.
+
+### 14.6 Remaining limitations of this round
+
+1. **The trusted-edge matrix is unproved inside the image.** It passes on the
+   host and on disposable PostgreSQL 16.15; §14.5 says how to finish the
+   containerised run and why it stopped.
+2. **One historical diagnostic stays FAIL** in the raw counts
+   (`test_raw_decimal_parameters_are_outside_documented_json_storage_contract[postgres]`),
+   attributed three ways in §14.3 and unchanged from accepted Phase 4 code.
+3. **A report must state the current consultation count.** For reports the
+   ranking comparison is strict, so a payload built before the held-out ledger
+   advanced and persisted after it is refused rather than silently updated.
+   That is deliberate — a report is a dated claim about the record — but it
+   means a long-lived `ReportPayload` can expire. Decisions are not affected
+   (§22.2 of `docs/phase-5.md`).
+4. **A ranking whose candidates carry no aggregate cannot be persisted.** Its
+   comparability key cannot be established from persisted rows, so
+   `reconstruct_report` refuses instead of accepting a caller's key. No
+   supported path produces such a report; a reviewer looking for a false
+   refusal should start here.
+5. **`canonical_utc_text` reads a naive datetime as UTC.** That is correct for
+   every producer in this codebase and for SQLite's return values, but it is a
+   convention, not a detection: a genuinely local-time naive value handed in
+   from outside would be recorded as though it were UTC.
+6. **Evidence-byte caveats in the reviewer's directory, caused by this round.**
+   `reports/evidence/phase5_final_independent/` is untracked, and two of my
+   actions wrote into it: a first containerised run used the reviewer's own
+   runner, whose output directory is theirs (8 files overwritten, all restored
+   from the stash object and `docker-acceptance.json` confirmed to hold their
+   original FAIL verdict), and a `git stash -u` round-trip rewrote text files
+   with CRLF (104 restored to manifest-exact bytes). **53 files still do not
+   match their `evidence-sha256.json`**: all live-process logs
+   (`postgres-server.log`, `pg-restart.log`, `tcp-server.log`), plus
+   `final_verify.py` and three migration logs. Neither their LF nor their CRLF
+   form matches the manifest, which indicates the manifest was sealed before
+   those files' final bytes were written rather than damage from this round —
+   but that is an inference, not a proof, and it is recorded here rather than
+   glossed. What *is* proved: all 27 independent QA suite files are
+   byte-identical to the manifest, so no QA test was modified.
+7. **Committing this evidence normalises its line endings.** `core.autocrlf`
+   is on, so text files under `reports/` are stored with LF and restored as
+   CRLF on a fresh checkout. The bytes in this working tree are the bytes that
+   were produced; a later clone's are not. Preserving them across checkouts
+   would need a `.gitattributes` marking those paths binary, which this round
+   did not add on its own initiative.
+
+### 14.7 The rules a reviewer should attack next
+
+1. **Persisted rows are authoritative; derived objects are transport only.**
+   Find a section of a report or decision that still reaches persistence
+   without being rebuilt.
+2. **Never `isoformat()` a timestamp that enters an identity.** Find one that
+   still does.
+3. **Provenance is a reading, not a fact.** Find a path where a chain's
+   completeness is trusted after the rows behind it changed.
+4. **A relationship is all of its columns.** Find a reference check that
+   compares part of a composite key.

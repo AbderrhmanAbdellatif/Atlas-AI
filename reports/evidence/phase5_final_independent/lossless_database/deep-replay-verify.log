@@ -1,0 +1,6 @@
+2026-09-21 23:17:11 [info     ] database_engine_created        database=atlas_phase2_test dialect=postgresql+psycopg host=127.0.0.1 port=55519
+2026-09-21 23:17:11 [info     ] experiment_completed           bars=3 component=backtest event_type=experiment_completed experiment_id=cae2744b-4561-4e37-9505-032ed619ea4f strategy=qa-p3a-restart symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 23:17:11 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=cae2744b-4561-4e37-9505-032ed619ea4f orders=1 status=completed strategy=qa-p3a-restart trades=1
+2026-09-21 23:17:11 [info     ] experiment_completed           bars=3 component=backtest event_type=experiment_completed experiment_id=ffabd6dc-cb3f-4bb9-90eb-290a9ba51a2f strategy=qa-p3a-restart symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 23:17:11 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=ffabd6dc-cb3f-4bb9-90eb-290a9ba51a2f orders=1 status=completed strategy=qa-p3a-restart trades=0
+{"phase": "after-restart", "reloaded_and_replayed": 2, "exact_config": true, "same_hashes": true, "same_decisions_orders_trades_metrics_full_result": true}

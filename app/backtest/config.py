@@ -19,6 +19,7 @@ import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import (
     ROUND_DOWN,
     ROUND_HALF_EVEN,
@@ -121,6 +122,28 @@ def quantize_quote(value: Decimal) -> Decimal:
     """A quote-currency amount at the stored scale, half-up."""
     with deterministic():
         return value.quantize(QUOTE_QUANTUM, rounding=ROUND_HALF_UP)
+
+
+def canonical_utc_text(value: datetime) -> str:
+    """One canonical spelling for an instant that takes part in an identity.
+
+    The sibling of :func:`canonical_decimal_text`, and it exists for the same
+    reason: an identity must not depend on how its inputs were spelled.
+    ``isoformat()`` preserves whatever offset it is handed, so one instant
+    written ``+00:00`` and the same instant written ``+03:00`` produced two
+    payloads, two ``selection_hash`` values and two ``report_hash`` values
+    (P5-09 for the report's own ``as_of``, P5F-06 everywhere else - inside a
+    nested ranking, in aggregate windows, in suitability windows and in
+    provenance timestamps).
+
+    A naive value is read as UTC rather than converted from the host's local
+    zone. ``astimezone`` on a naive datetime assumes local time, which would
+    make a hash depend on the machine that computed it - and SQLite hands
+    back naive datetimes, so this is a real path, not a defensive one.
+    """
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC).isoformat()
+    return value.astimezone(UTC).isoformat()
 
 
 def canonical_decimal_text(value: Decimal) -> str:

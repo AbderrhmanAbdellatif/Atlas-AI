@@ -32,7 +32,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db
-from app.collectors.timeframes import timeframe_delta
 from app.database.models import AnalysisReport, SelectionDecision
 from app.evaluation.aggregate import AggregationError, aggregate_runs
 from app.evaluation.report import verify_report
@@ -317,8 +316,14 @@ def get_aggregate(
                     symbol=experiment.symbol,
                     timeframe=experiment.timeframe,
                     window_start=experiment.period_start,
-                    window_end=experiment.period_end
-                    + timeframe_delta(experiment.timeframe),
+                    # The experiment's period is already half-open - [start,
+                    # end) - and so is the window suitability judges, so the
+                    # end is passed exactly. Adding one timeframe here asked
+                    # for a bar the experiment never claimed, which made a
+                    # correctly covered window UNUSABLE for want of the next
+                    # candle, and let an issue at the next window's first
+                    # instant exclude this one (P5F-05).
+                    window_end=experiment.period_end,
                 )
                 if judgement.blocks_analysis:
                     unusable.add(experiment.experiment_id)

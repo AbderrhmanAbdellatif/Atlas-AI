@@ -1,0 +1,5 @@
+{
+  "type": "reviewer_harness_setup",
+  "product_defect": false,
+  "reason": "QA helper directory-name replacement also changed one original test filename. File not found, pytest exit 4; no test executed. Corrected runner paths only; originals unchanged."
+}

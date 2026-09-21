@@ -36,6 +36,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.backtest.config import canonical_utc_text
 from app.database.models import (
     CollectionRun,
     DataQualityIssue,
@@ -106,7 +107,7 @@ class ProvenanceChain:
 
 
 def _iso(value: datetime | None) -> str | None:
-    return None if value is None else value.isoformat()
+    return None if value is None else canonical_utc_text(value)
 
 
 def _candle_links(

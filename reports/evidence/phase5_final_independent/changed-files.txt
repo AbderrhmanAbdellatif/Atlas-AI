@@ -1,0 +1,9 @@
+M	app/api/routes/research.py
+M	app/evaluation/aggregate.py
+M	app/evaluation/report.py
+M	app/evaluation/selection.py
+M	app/evaluation/suitability.py
+A	app/evaluation/trusted.py
+M	app/tracking/provenance.py
+M	docs/phase-5.md
+A	tests/unit/test_phase5_regressions.py

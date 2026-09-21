@@ -1,0 +1,4 @@
+?? reports/QA_REPORT_PHASE5_FINAL.json
+?? reports/QA_REPORT_PHASE5_FINAL.md
+?? reports/evidence/phase5_final_independent/
+?? reports/phase5_final_qa_snapshot/
