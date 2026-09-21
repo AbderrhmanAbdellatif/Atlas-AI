@@ -17,7 +17,7 @@ Autonomous cryptocurrency **market research and paper-trading** system.
 | 2 | Public market-data collector + validation | **Implemented, tested** (SQLite, PostgreSQL 16.10, live public exchange) |
 | 3 | Deterministic backtesting, strategy contract, baselines, experiments | **Implemented, tested** (SQLite, PostgreSQL 16.10, Docker) |
 | 4 | Research hypotheses, strategy specification DSL, validator, compiler, evaluations | **Implemented, tested** (SQLite, PostgreSQL 16.10, Docker) |
-| 5 | Experiment tracking and evaluation | Not started |
+| 5 | Experiment tracking and cross-run evaluation ([scope approved](docs/phase-5.md)) | Not started |
 | 6 | Telegram reporting, scheduling, deployment | Not started |
 
 ## Requirements
@@ -100,6 +100,7 @@ ruff check .
 - [`docs/architecture.md`](docs/architecture.md) — components, data flow, design decisions
 - [`docs/phase-1.md`](docs/phase-1.md) — what Phase 1 delivers, with real test output
 - [`docs/phase-2.md`](docs/phase-2.md) — market-data collection: decisions, defects found, limitations
+- [`docs/phase-5.md`](docs/phase-5.md) — **approved scope only, not implemented**: cross-run evaluation, selection discipline, deterministic reports
 
 ## Market data (Phase 2)
 

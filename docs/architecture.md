@@ -53,8 +53,10 @@ Three separations that are deliberate and load-bearing:
    **read-only** access to simulation results and never writes to them.
 2. **Proposals vs execution.** The LLM never emits executable code. It emits
    a JSON strategy *proposal* validated against a Pydantic schema. A
-   deterministic layer (Phase 3/5) converts an approved proposal into
-   predefined, parameterised strategy rules. There is no `exec`/`eval` path.
+   deterministic layer converts an approved proposal into predefined,
+   parameterised strategy rules. There is no `exec`/`eval` path.
+   (This document originally attributed that layer to "Phase 3/5". **Phase 4
+   built it** - see §9; the reference was stale and is corrected here.)
 3. **Public content is untrusted data.** Anything fetched by the browser or
    an RSS feed is treated as data, never as instructions to the agent.
    Prompts will carry it inside explicit data delimiters with an instruction
@@ -99,10 +101,12 @@ Three separations that are deliberate and load-bearing:
 | `app/api` | FastAPI app, health/readiness, request context | 1 ✅ |
 | `app/collectors` | Public OHLCV/ticker collection, retry, rate limits, freshness | 2 ✅ |
 | `app/backtest` | Datasets, look-ahead boundary, deterministic simulator, experiments | 3 ✅ |
-| `app/browser` | Playwright access to public pages (no login, no forms) | 4 |
+| `app/browser` | Playwright access to public pages (no login, no forms) | **unassigned** - listed under 4, never built, and explicitly out of scope for 5 (docs/phase-5.md §19.4) |
 | `app/research` | Hypotheses, evidence, the LLM boundary, the research lifecycle | 4 ✅ |
 | `app/strategies` | Strategy contract + baselines (3); specification DSL, validator, compiler (4) | 3-4 ✅ |
 | `app/evaluation` | Metrics (3); research verdicts on simulated runs (4) | 3-4 ✅ |
+| `app/tracking` | Read-only registry + provenance resolution over Phase 2-4 records | 5 (scope approved) |
+| `app/evaluation` (cont.) | Suitability, cross-run aggregation, selection discipline, report payloads | 5 (scope approved) |
 | `app/reporting` | Arabic Telegram report, read-only commands | 6 |
 | `app/scheduler` | APScheduler jobs, graceful shutdown | 6 |
 
@@ -187,3 +191,29 @@ engine, the service layer and the strategy baselines - and made
 ``import app.strategies`` or ``import app.evaluation`` fail on a clean
 interpreter depending on what had been imported first. docs/phase-4.md §12
 records the repair; no behaviour changed.
+
+## 11. Amendment, Phase 5: the evaluation boundary (scope approved, unbuilt)
+
+Phase 5 is **experiment tracking and cross-run evaluation**: a read-only
+registry over the Phase 2-4 records, cross-run aggregation, comparability
+enforcement, selection discipline with a test-consultation budget,
+three-valued data suitability, provenance resolution, and deterministic
+report *payloads*. Full contract: docs/phase-5.md.
+
+Two boundaries this fixes in the diagram of §1:
+
+* The `app/evaluation` box now has two tenants with different jobs. Phases
+  3-4 answer "what did this run do?" (metrics, one research verdict per
+  run). Phase 5 answers "what holds up across runs, and what did we choose?"
+  - and keeps *aggregation* and *selection* in separate modules, because
+  comparing rules is where multiple-comparisons risk enters and a sort at
+  the end of an aggregate would hide it.
+* The arrow from `app/evaluation` to `app/reporting` carries a **payload and
+  a report hash**, not a message. Phase 5 contains no delivery-channel
+  logic; Phase 6 owns Telegram, formatting, scheduling and notification, and
+  cites a `report_id` rather than re-deriving numbers.
+
+Phase 5 writes only its own two append-only tables (`analysis_reports`,
+`selection_decisions`), reads everything else, and adds no network access,
+no credential, no LLM call and no order path.
+
