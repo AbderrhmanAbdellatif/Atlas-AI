@@ -536,3 +536,184 @@ def test_p4_04_a_cycle_cannot_reach_the_test_window_on_the_server(
         )
     pg_session.rollback()
     assert pg_session.execute(select(Experiment)).scalars().all() == []
+
+
+# --- P4F-01 and P4F-02, on the real server -------------------------------
+
+
+def _validated_setup(session: Session):  # noqa: ANN202
+    """Candles, a validated hypothesis and one accepted threshold rule."""
+    from datetime import timedelta
+
+    from app.research.hypothesis import ResearchPeriod
+    from tests.phase3_helpers import START
+    from tests.phase4_helpers import threshold_payload
+
+    periods = (
+        ResearchPeriod(role="development", start=START, end=START + timedelta(hours=6)),
+        ResearchPeriod(
+            role="validation", start=START + timedelta(hours=6), end=START + timedelta(hours=12)
+        ),
+        ResearchPeriod(
+            role="test", start=START + timedelta(hours=12), end=START + timedelta(hours=18)
+        ),
+    )
+    seed_candles(session)
+    draft = hypothesis_draft(periods=periods)
+    stored = repository.record_hypothesis(session, draft)
+    proposal = submit_specification(session, threshold_payload(), stored)
+    validated = repository.transition_hypothesis(
+        session, stored.hypothesis_id, to=HypothesisStatus.VALIDATED, reason="reviewed"
+    )
+    session.commit()
+    return draft, validated, proposal
+
+
+def test_p4f_01_the_server_stores_the_identity_that_ran(pg_session: Session) -> None:
+    """Recorded identity == executed identity, read back from PostgreSQL."""
+    from app.research.service import evaluate_specification
+
+    draft, validated, proposal = _validated_setup(pg_session)
+    result = evaluate_specification(
+        pg_session,
+        draft=draft,
+        stored_hypothesis=validated,
+        stored_specification=proposal.stored,
+        split_role="development",
+        exchange=EXCHANGE,
+        config=CONFIG,
+        now=NOW,
+    )
+    pg_session.commit()
+    pg_session.expunge_all()
+
+    row = pg_session.execute(
+        text(
+            "SELECT specification_id, specification_version, specification_hash "
+            "FROM hypothesis_evaluations WHERE evaluation_id = :id"
+        ),
+        {"id": result.evaluation_id},
+    ).one()
+    experiment = pg_session.execute(
+        select(Experiment).where(Experiment.experiment_id == result.experiment_id)
+    ).scalar_one()
+    assert row.specification_hash == experiment.strategy_parameters["specification_hash"]
+    assert row.specification_id == result.specification_id
+    assert row.specification_version == result.specification_version
+
+
+def test_p4f_01_a_mismatching_handle_writes_nothing_on_the_server(
+    pg_session: Session,
+) -> None:
+    import dataclasses
+
+    from app.research.service import SpecificationIdentityError, evaluate_specification
+
+    draft, validated, proposal = _validated_setup(pg_session)
+    wrong = dataclasses.replace(proposal.stored, specification_hash="0" * 64)
+
+    with pytest.raises(SpecificationIdentityError):
+        evaluate_specification(
+            pg_session,
+            draft=draft,
+            stored_hypothesis=validated,
+            stored_specification=wrong,
+            split_role="development",
+            exchange=EXCHANGE,
+            config=CONFIG,
+            now=NOW,
+        )
+    pg_session.rollback()
+    assert pg_session.execute(select(Experiment)).scalars().all() == []
+    assert (
+        pg_session.execute(text("SELECT count(*) FROM hypothesis_evaluations")).scalar_one() == 0
+    )
+
+
+def test_p4f_02_the_eligibility_query_only_returns_qualifying_rows(
+    pg_session: Session,
+) -> None:
+    """The query is the guard, so it is checked against the server's own rows."""
+    from app.research.service import (
+        EVALUATED_VERDICTS,
+        IN_SAMPLE_ROLES,
+        LifecycleError,
+        evaluate_specification,
+    )
+
+    draft, validated, proposal = _validated_setup(pg_session)
+
+    # A refused row with no experiment: present, and worth nothing.
+    repository.record_evaluation(
+        pg_session,
+        hypothesis_id=validated.hypothesis_id,
+        hypothesis_version=validated.version,
+        specification_id=proposal.stored.specification_id,
+        specification_version=proposal.stored.version,
+        specification_hash=proposal.stored.specification_hash,
+        validator_version="1.0.0",
+        compiler_version="1.0.0",
+        split_role="development",
+        verdict=ResearchVerdict.INVALID_DATA.value,
+        data_quality_verdict="invalid",
+        validation_status="rejected",
+    )
+    pg_session.commit()
+    assert (
+        repository.qualifying_evaluations(
+            pg_session,
+            proposal.stored.specification_hash,
+            roles=IN_SAMPLE_ROLES,
+            verdicts=EVALUATED_VERDICTS,
+        )
+        == []
+    )
+    with pytest.raises(LifecycleError):
+        evaluate_specification(
+            pg_session,
+            draft=draft,
+            stored_hypothesis=validated,
+            stored_specification=proposal.stored,
+            split_role="test",
+            exchange=EXCHANGE,
+            config=CONFIG,
+            now=NOW,
+        )
+    pg_session.rollback()
+
+    # A real in-sample evaluation, and the same query now returns exactly it.
+    evaluate_specification(
+        pg_session,
+        draft=draft,
+        stored_hypothesis=validated,
+        stored_specification=proposal.stored,
+        split_role="development",
+        exchange=EXCHANGE,
+        config=CONFIG,
+        now=NOW,
+    )
+    pg_session.commit()
+    pg_session.expunge_all()
+
+    qualifying = repository.qualifying_evaluations(
+        pg_session,
+        proposal.stored.specification_hash,
+        roles=IN_SAMPLE_ROLES,
+        verdicts=EVALUATED_VERDICTS,
+    )
+    assert len(qualifying) == 1
+    assert qualifying[0].validation_status == "accepted"
+    assert qualifying[0].experiment_id is not None
+
+    result = evaluate_specification(
+        pg_session,
+        draft=draft,
+        stored_hypothesis=validated,
+        stored_specification=proposal.stored,
+        split_role="test",
+        exchange=EXCHANGE,
+        config=CONFIG,
+        now=NOW,
+    )
+    pg_session.commit()
+    assert result.split_role == "test"

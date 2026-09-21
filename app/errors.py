@@ -146,6 +146,19 @@ SAFE_DIAGNOSTIC_FIELDS: frozenset[str] = frozenset(
         "bars",
         "trades",
         "orders",
+        # --- Phase 4: research ------------------------------------------
+        # The evaluation log line names the specification it ran, from the
+        # verified stored record (P4F-01), so a reader can tie a log entry
+        # to a rule without trusting the caller:
+        #   specification_hash    - the SHA-256 of a document this system
+        #                           canonicalised; a digest, not content,
+        #                           and never a credential;
+        #   specification_version - an integer row version.
+        # Neither can carry user data or model output: both are read off a
+        # persisted SpecificationRecord, and the document itself is still
+        # not logged.
+        "specification_hash",
+        "specification_version",
     }
 )
 

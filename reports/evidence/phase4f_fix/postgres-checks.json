@@ -1,0 +1,104 @@
+{
+  "database": "atlas_p4f_checks",
+  "gates": [
+    {
+      "name": "alembic-upgrade-head",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "alembic-check",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "alembic-downgrade-base",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "alembic-upgrade-head-again",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "composite-foreign-keys",
+      "status": "PASS",
+      "detail": [
+        "evaluation_hypothesis_version",
+        "evaluation_specification_version",
+        "specification_hypothesis_version"
+      ]
+    },
+    {
+      "name": "identity-persists",
+      "status": "PASS",
+      "detail": {
+        "recorded": "969e5a3f00d1",
+        "executed": "969e5a3f00d1"
+      }
+    },
+    {
+      "name": "identity-version",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "evaluation-accepted",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "bad-handle-refused",
+      "status": "PASS",
+      "detail": {
+        "rows": 1
+      }
+    },
+    {
+      "name": "eligibility-returns-only-qualifying",
+      "status": "PASS",
+      "detail": {
+        "count": 1
+      }
+    },
+    {
+      "name": "rejected-row-is-ignored",
+      "status": "PASS",
+      "detail": {
+        "count": 1
+      }
+    },
+    {
+      "name": "test-denied-without-history",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "postgres-stop",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "postgres-start",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "identity-survives-restart",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "eligibility-survives-restart",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "test-opens-after-restart",
+      "status": "PASS",
+      "detail": null
+    }
+  ],
+  "all_pass": true
+}

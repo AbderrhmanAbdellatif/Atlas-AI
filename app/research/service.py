@@ -17,6 +17,14 @@ Two guards live here rather than further down, because they are about
 * **The frozen-specification rule.** A test-period evaluation may only use a
   specification version that already exists and was accepted; you cannot
   propose a new specification and immediately judge it on the test window.
+
+One rule governs both, and it is worth stating on its own: **after the
+accepted record has been loaded and verified, the record is the identity.**
+The caller's handles are how a run is *requested*; they are never what a run
+is *recorded as*. Defect P4F-01 was exactly that gap - execution already
+came from the stored row, while the metadata was still written from the
+caller's handle, so a wrong hash in the handle produced an evaluation
+attributed to a rule that never ran.
 """
 
 from __future__ import annotations
@@ -64,6 +72,33 @@ logger = get_logger(__name__)
 #: the whole series and says so, rather than pretending to be out-of-sample.
 SPLIT_ROLES = ("development", "validation", "test", "full")
 
+#: The windows a rule may be examined on *before* the test window. Both are
+#: in-sample: development is where a rule is shaped, validation is where it
+#: is checked while still allowed to change. ``full`` is deliberately absent
+#: - a run over the whole series includes the test window, so counting it as
+#: prior in-sample work would defeat the guard it is meant to satisfy.
+IN_SAMPLE_ROLES = frozenset({"development", "validation"})
+
+#: The verdicts that mean "this rule was actually evaluated". Everything
+#: except INVALID_DATA, which is the verdict for a window the data-quality
+#: policy refused or an experiment that did not complete - nothing was
+#: examined, so nothing was learned.
+#:
+#: This is an allow-list on purpose: a verdict added later must be
+#: considered here deliberately rather than inherited by omission. And
+#: performance is **not** part of it. INSUFFICIENT_DATA and NOT_SUPPORTED
+#: both qualify: "we looked and it did not work" is exactly the in-sample
+#: result the test window exists to follow up. Requiring
+#: SUPPORTED_IN_SAMPLE would make the guard a profitability filter, which is
+#: not what it is for.
+EVALUATED_VERDICTS = frozenset(
+    {
+        ResearchVerdict.SUPPORTED_IN_SAMPLE.value,
+        ResearchVerdict.NOT_SUPPORTED.value,
+        ResearchVerdict.INSUFFICIENT_DATA.value,
+    }
+)
+
 
 class PeriodGuardError(ValueError):
     """A run tried to use a window it is not entitled to.
@@ -86,6 +121,12 @@ class SpecificationIdentityError(ValueError):
     (defect P4-03). There is now exactly one source of truth - the stored
     document - and any disagreement is refused here rather than resolved
     silently.
+
+    Also raised when a caller's :class:`~app.research.repository.StoredSpecification`
+    handle disagrees with the row its ``row_id`` names (defect P4F-01). The
+    handle is a request, not a claim to be recorded: a mismatch means the
+    caller and the database do not mean the same rule, and guessing which
+    one is right is not this layer's business.
     """
 
 
@@ -119,6 +160,11 @@ class EvaluationResult:
     evaluation_id: str
     hypothesis_id: str
     hypothesis_version: int
+    #: All three come from the verified stored record, never from the
+    #: caller's handle (P4F-01), and are the same values the evaluation row
+    #: and the experiment carry.
+    specification_id: str
+    specification_version: int
     specification_hash: str
     split_role: str
     verdict: ResearchVerdict
@@ -319,6 +365,11 @@ def load_accepted_specification(
     Checks, in order, and refusing rather than repairing:
 
     * the record exists;
+    * the caller's handle describes *that* record - its ``specification_id``,
+      ``version``, ``specification_hash`` and ``accepted`` flag must all
+      agree with the row, because everything downstream is recorded from the
+      row and a handle that means something else is a mistake, not a
+      preference (P4F-01);
     * its status is ``accepted`` - a refused document is never executed;
     * it belongs to this hypothesis **and** this hypothesis version;
     * its stored document still validates and still hashes to the stored
@@ -339,6 +390,30 @@ def load_accepted_specification(
         raise SpecificationIdentityError(
             f"specification {record.specification_id} v{record.version} was "
             f"{record.status}, and a refused document is never executed"
+        )
+    # The handle must describe the row it points at. Only the field *names*
+    # that disagree are reported: the claimed values came from the caller,
+    # and a refusal that repeats its input is the mistake P4-01 was about.
+    disagreements = sorted(
+        name
+        for name, claimed, actual in (
+            ("specification_id", stored_specification.specification_id, record.specification_id),
+            ("version", stored_specification.version, record.version),
+            (
+                "specification_hash",
+                stored_specification.specification_hash,
+                record.specification_hash,
+            ),
+            ("accepted", stored_specification.accepted, record.status == "accepted"),
+        )
+        if claimed != actual
+    )
+    if disagreements:
+        raise SpecificationIdentityError(
+            "the specification handle does not describe specification row "
+            f"{record.id} ({record.specification_id} v{record.version}, "
+            f"{record.specification_hash[:12]}): it disagrees on "
+            f"{', '.join(disagreements)}"
         )
     if record.hypothesis_id != stored_hypothesis.hypothesis_id:
         raise SpecificationIdentityError(
@@ -401,12 +476,32 @@ def require_frozen_for_test(
 
     * the hypothesis is VALIDATED (already enforced by the period guard), and
     * this exact specification **hash** already carries at least one
-      evaluation on the development or validation window.
+      *qualifying* prior evaluation on an in-sample window.
 
     The second is the one P4-04 was missing. Without it a single cycle could
     invent a rule, validate its schema and judge it on the held-out data in
     one breath - which is exactly the loop out-of-sample data exists to
     prevent. Schema validity is not evidence of anything.
+
+    **What qualifies** (defect P4F-02 was that this was never defined, so
+    "a row exists" stood in for it):
+
+    #. ``split_role`` is one of :data:`IN_SAMPLE_ROLES` - and note ``full``
+       is not one, because a full-series run includes the test window;
+    #. ``validation_status`` is ``accepted``;
+    #. the verdict is in :data:`EVALUATED_VERDICTS`, i.e. anything except
+       INVALID_DATA;
+    #. the row cites an experiment - both ``experiment_id`` and
+       ``experiment_row_id`` - and that experiment's own id agrees;
+    #. that experiment completed; and
+    #. that experiment ran this specification hash, checked against the
+       parameters the engine wrote rather than against the research row.
+
+    What deliberately does **not** qualify as a requirement: profitability.
+    NOT_SUPPORTED and INSUFFICIENT_DATA both unlock the test window, because
+    the question is whether the rule was honestly examined in sample, not
+    whether it did well. A rule that failed in sample is exactly the kind of
+    thing a researcher may legitimately want a held-out verdict on.
     """
     if split_role != "test":
         return
@@ -415,19 +510,20 @@ def require_frozen_for_test(
             "the test window requires a VALIDATED hypothesis; "
             f"this one is {hypothesis_status.value}"
         )
-    prior = [
-        evaluation
-        for evaluation in repository.evaluations_by_specification_hash(
-            session, record.specification_hash
-        )
-        if evaluation.split_role in {"development", "validation"}
-    ]
-    if not prior:
+    qualifying = repository.qualifying_evaluations(
+        session,
+        record.specification_hash,
+        roles=IN_SAMPLE_ROLES,
+        verdicts=EVALUATED_VERDICTS,
+    )
+    if not qualifying:
         raise LifecycleError(
             "the test window is reserved for a specification that has already "
             "been evaluated on the development or validation window; this one "
             f"({record.specification_hash[:12]}) has no prior in-sample "
-            "evaluation. Freeze the rule and examine it out of sample first."
+            "evaluation that qualifies - a refused row, a row with no "
+            "completed experiment, or a row whose experiment ran different "
+            "rules does not count. Examine the frozen rule in sample first."
         )
 
 
@@ -461,8 +557,12 @@ def evaluate_specification(
     now = now or datetime.now(tz=UTC)
 
     # The rules come from the stored record, never from the argument. The
-    # argument, when given, is only cross-checked against it (P4-03).
-    specification, record = load_accepted_specification(
+    # argument, when given, is only cross-checked against it (P4-03). From
+    # here on ``accepted`` is the identity of this run: nothing downstream
+    # reads an identity field off ``stored_specification`` again (P4F-01).
+    # It is a separate name from the evaluation row written at the end,
+    # because reusing one name for both is how the two got mixed up.
+    specification, accepted = load_accepted_specification(
         session, stored_specification, stored_hypothesis, expected=specification
     )
     symbol = symbol or specification.symbols[0]
@@ -476,7 +576,7 @@ def evaluate_specification(
     )
     require_frozen_for_test(
         session,
-        record,
+        accepted,
         split_role=split_role,
         hypothesis_status=stored_hypothesis.status,
     )
@@ -523,14 +623,17 @@ def evaluate_specification(
     research = judge(outcome, split_role=split_role, data_quality=quality)
     numbers = research.stored_numbers()
 
-    record = repository.record_evaluation(
+    evaluation = repository.record_evaluation(
         session,
         evaluation_id=evaluation_id,
         hypothesis_id=stored_hypothesis.hypothesis_id,
         hypothesis_version=stored_hypothesis.version,
-        specification_id=stored_specification.specification_id,
-        specification_version=stored_specification.version,
-        specification_hash=stored_specification.specification_hash,
+        # The verified row, not the handle (P4F-01). These are the same
+        # three values the experiment's parameters carry, because both come
+        # from the document that was compiled.
+        specification_id=accepted.specification_id,
+        specification_version=accepted.version,
+        specification_hash=accepted.specification_hash,
         validator_version=strategy.validator_version,
         compiler_version=strategy.compiler_version,
         split_role=split_role,
@@ -556,16 +659,22 @@ def evaluate_specification(
         component="research",
         event_type="hypothesis_evaluated",
         experiment_id=outcome.experiment_id,
+        # From the verified record, so a log line cannot describe a run by an
+        # identity the run did not have (P4F-01).
+        specification_hash=accepted.specification_hash,
+        specification_version=accepted.version,
         symbol=symbol,
         timeframe=specification.timeframe,
         status=research.verdict.value,
         trades=research.trades,
     )
     return EvaluationResult(
-        evaluation_id=record.evaluation_id,
+        evaluation_id=evaluation.evaluation_id,
         hypothesis_id=stored_hypothesis.hypothesis_id,
         hypothesis_version=stored_hypothesis.version,
-        specification_hash=stored_specification.specification_hash,
+        specification_id=accepted.specification_id,
+        specification_version=accepted.version,
+        specification_hash=accepted.specification_hash,
         split_role=split_role,
         verdict=research.verdict,
         outcome=outcome,

@@ -15,6 +15,14 @@ seven defects. They are fixed, and each one is described where it belongs -
 (window arithmetic and specification identity), §11 (the test window) and
 §8 (model self-consistency) - with the root causes collected in §15.
 
+The second submission (`c2ae2b18…`) passed all seven, and failed on two
+things those fixes had left half-done: the *metadata* of a run was still
+written from the caller's handle rather than the record that ran (P4F-01),
+and the test-window guard counted any prior row as a prior examination,
+including a refused one (P4F-02). Both are fixed; §9 states the
+authoritative identity rule and §11 the eligibility rule, and §16 collects
+the reasoning.
+
 ---
 
 ## 1. The chain, and what may cross each arrow
@@ -322,6 +330,44 @@ is given and does not match the stored record, the call raises
 `SpecificationIdentityError` and nothing is written. What is recorded is
 therefore what ran, by construction rather than by convention.
 
+### The authoritative identity (P4F-01)
+
+The rule above governed *execution*. It did not govern the *record*, and
+that was the remaining defect: `evaluate_specification()` still wrote
+`specification_id`, `specification_version` and `specification_hash` from
+the caller's `StoredSpecification` handle. A handle carrying a wrong hash -
+or the version and hash of a real sibling version, so every existence check
+and foreign key is satisfied - produced an evaluation attributed to a rule
+that never ran. Nothing in the row looks wrong, which is what makes it
+worse than a crash.
+
+The rule now reads, in full:
+
+> **After the accepted record has been loaded and verified, the record is
+> the identity.** A handle is how a run is *requested*; it is never what a
+> run is *recorded as*.
+
+Concretely:
+
+* `load_accepted_specification()` first checks that the handle *describes
+  the row its `row_id` names* - `specification_id`, `version`,
+  `specification_hash` and the `accepted` flag must all agree - and raises
+  `SpecificationIdentityError` if any disagrees. The refusal names the
+  fields that disagree, never the values claimed, for the reason §4 gives.
+* Everything downstream reads the record: the evaluation row, the returned
+  `EvaluationResult` (which now carries `specification_id` and
+  `specification_version` as well), the `hypothesis_evaluated` log line and
+  replay metadata. There is no remaining read of an identity field from the
+  handle after that point.
+* The experiment's own `strategy_parameters["specification_hash"]` comes
+  from the compiled document, so `recorded == returned == executed` is
+  checked against two independently written records rather than one.
+
+A handle is still part of the API - a caller has to say *which* row - so
+the check is a comparison rather than a removal. The invariant the tests
+assert is one line: **the recorded specification identity is the executed
+specification identity, always.**
+
 ### Half-open windows (P4-02)
 
 A research period is `[start, end)` - the convention everywhere else in the
@@ -382,6 +428,39 @@ Two rules now hold:
 
 Together: the exact rule that faces the test window is the exact rule that
 was frozen after in-sample work, and it got there by an explicit call.
+
+### What counts as prior in-sample work (P4F-02)
+
+"Has this rule been evaluated in sample?" was answered by "is there a row
+for this hash and role?". Those are different questions, and the gap was
+the defect: a row with `validation_status='rejected'`, verdict
+`invalid_data` and **no experiment at all** unlocked the held-out window.
+Nothing had been examined; a record *of the attempt* was mistaken for a
+record of a result.
+
+Eligibility is now defined once, in `repository.qualifying_evaluations()`
+with the policy in `app/research/service.py`. A prior evaluation unlocks the
+test window only when all of these hold:
+
+| Condition | Why |
+|---|---|
+| `split_role` ∈ `IN_SAMPLE_ROLES` (`development`, `validation`) | `full` covers the test window too, so it cannot license using it |
+| `validation_status == "accepted"` | a refused row is a record of a refusal |
+| `verdict` ∈ `EVALUATED_VERDICTS` | everything except `INVALID_DATA`, which *is* "nothing was examined" |
+| `experiment_id` and `experiment_row_id` both set, and the joined experiment's own `experiment_id` agrees | a dangling or mismatched citation is not an experiment |
+| that experiment's status is `COMPLETED` | a run that failed examined nothing |
+| that experiment's `strategy_parameters["specification_hash"]` equals this hash | the experiment must have run **this** rule |
+
+The last one is why this is a function rather than a `WHERE` clause on the
+research table: it compares two independently written records, so a row
+cannot vouch for itself.
+
+**What is deliberately not required: performance.** `NOT_SUPPORTED` and
+`INSUFFICIENT_DATA` both qualify. The question is whether the rule was
+honestly examined in sample, not whether it did well - a rule that failed
+in sample is exactly the kind of thing a researcher may legitimately want a
+held-out verdict on, and requiring `SUPPORTED_IN_SAMPLE` would quietly turn
+the lifecycle guard into a profitability filter.
 
 ## 12. Two import-graph repairs to accepted code
 
@@ -444,7 +523,16 @@ it is stored in - never a message, a report entry or a log line (§4).
 10. **`description` is free text.** It is stored and never interpreted - the
     compiler does not read it - but it is the one field where arbitrary
     prose (including code-shaped prose) can be kept, by design.
-11. Carried over: CI has never run; `/info` is unauthenticated; the lock
+11. **Eligibility is checked at the moment the test window is requested.**
+    It reads the rows that exist then; it is not a proof that the in-sample
+    work was methodologically sound, only that it happened, completed, and
+    ran this exact rule.
+12. **A handle is still part of the API.** The check makes an inconsistent
+    handle a refusal rather than a corruption, but a caller can still pass
+    a *consistent* handle for the wrong rule - that is a choice of rule, not
+    a corruption of one, and the recorded identity will correctly describe
+    whatever ran.
+13. Carried over: CI has never run; `/info` is unauthenticated; the lock
     file has no hashes.
 
 ## 15. The remediation round - root causes
@@ -474,3 +562,27 @@ one `_windows_of`.
 P4-01 and P4-04 are the other pattern: **a guard that was one step short.**
 Diagnostics were ours except where they were not; the lifecycle gate asked
 about the hypothesis when the thing at risk was the rule.
+
+## 16. The final round - two defects, one sentence each
+
+| # | Defect | Root cause | Fixed in |
+|---|---|---|---|
+| P4F-01 | Evaluation metadata could be attributed to a mismatching handle | The fix for P4-03 made *execution* read the stored record but left the *record-keeping* reading the caller's handle - one rule, applied to one of the two places it was needed | `app/research/service.py` (§9) |
+| P4F-02 | A rejected prior evaluation unlocked the TEST window | "A row exists" stood in for "the rule was examined", because eligibility had never been written down | `app/research/service.py`, `app/research/repository.py` (§11) |
+
+Both are the same shape as the five before them, one level further in:
+**a property was enforced where it was first noticed rather than everywhere
+it applies.** The remedy in each case was to write the rule down - the
+identity rule in §9, the eligibility rule in §11 - and then make one
+function the only place it is decided, so the next caller inherits it
+instead of having to remember it.
+
+Two supporting changes are worth naming because they touch accepted code:
+
+* `EvaluationResult` gained `specification_id` and `specification_version`,
+  so a caller can see the identity without re-reading the row. Additive;
+  every existing field keeps its meaning.
+* `SAFE_DIAGNOSTIC_FIELDS` in `app/errors.py` gained `specification_hash`
+  and `specification_version`, because the evaluation log line now names
+  the rule it ran. Both are read off a persisted record - a digest and an
+  integer - and the document itself is still never logged.

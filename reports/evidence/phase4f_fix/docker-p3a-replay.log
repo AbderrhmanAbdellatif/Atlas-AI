@@ -1,0 +1,10 @@
+P3A-01 ok: canonical text is exact, 63 characters
+P3A-01 ok: identical under 5 hostile contexts, caller context intact
+P3A-01 ok: distinct thresholds -> distinct config hashes
+2026-09-21 06:20:09 [info     ] database_engine_created        database=atlas_phase4_final dialect=postgresql+psycopg host=postgres port=5432
+P3A-01 ok: the threshold changes the order decision
+2026-09-21 06:20:09 [info     ] experiment_completed           bars=3 component=backtest event_type=experiment_completed experiment_id=46862326-d5a4-4b4c-b146-d2b284c608f9 strategy=enter_once symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 06:20:09 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=46862326-d5a4-4b4c-b146-d2b284c608f9 orders=1 status=completed strategy=enter_once trades=0
+2026-09-21 06:20:09 [info     ] experiment_completed           bars=3 component=backtest event_type=experiment_completed experiment_id=7b083896-4cdf-409a-ac6f-c5b1f89b67cb strategy=enter_once symbol=BTC/USDT timeframe=1h trades=0
+P3A-01 ok: persisted config replays skipped_min_notional
+canonical replay gates ok

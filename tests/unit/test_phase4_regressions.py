@@ -26,10 +26,15 @@ from sqlalchemy.orm import Session
 from app.backtest.bars import BarHistory, PositionView
 from app.backtest.config import BacktestConfig
 from app.config import Settings
-from app.database.models import Experiment, HypothesisEvaluation, SpecificationRecord
+from app.database.models import (
+    Experiment,
+    HypothesisEvaluation,
+    ResearchVerdict,
+    SpecificationRecord,
+)
 from app.observability import configure_logging
 from app.research import repository
-from app.research.hypothesis import AuthorType, HypothesisStatus
+from app.research.hypothesis import AuthorType, HypothesisStatus, ResearchPeriod
 from app.research.model import DeterministicResearchModel, ResearchContext
 from app.research.repository import OrphanReferenceError
 from app.research.service import (
@@ -45,7 +50,13 @@ from app.strategies.compiler import UNAVAILABLE, compile_specification
 from app.strategies.spec import StrategySpecification
 from app.strategies.validator import IssueCode, parse_specification, safe_detail
 from tests.phase3_helpers import EXCHANGE, NOW, PRICES, START, SYMBOL, TIMEFRAME, bars, seed_candles
-from tests.phase4_helpers import DEVELOPMENT, PERIODS, hypothesis_draft, spec_payload
+from tests.phase4_helpers import (
+    DEVELOPMENT,
+    PERIODS,
+    hypothesis_draft,
+    spec_payload,
+    threshold_payload,
+)
 
 #: A value a hostile payload could carry. Nothing about it is special to the
 #: implementation - the fix is "never echo the payload", not "filter this".
@@ -444,14 +455,29 @@ def test_p4_04_a_fresh_specification_cannot_be_judged_on_test(
     assert db_session.execute(select(HypothesisEvaluation)).scalars().all() == []
 
 
+#: Six bars per role, and the threshold rule rather than the crossing one.
+#: The shared PERIODS give validation four hours - shorter than the default
+#: rule's warm-up plus the policy minimum - so an evaluation there is
+#: INVALID_DATA, and P4F-02 is precisely that such a row does not count as
+#: prior in-sample work. This test is about a *valid* prior evaluation, so
+#: it uses windows and a rule that can actually produce one.
+EVEN_PERIODS = (
+    ResearchPeriod(role="development", start=START, end=START + timedelta(hours=6)),
+    ResearchPeriod(
+        role="validation", start=START + timedelta(hours=6), end=START + timedelta(hours=12)
+    ),
+    ResearchPeriod(role="test", start=START + timedelta(hours=12), end=START + timedelta(hours=18)),
+)
+
+
 @pytest.mark.parametrize("first_role", ["development", "validation"])
 def test_p4_04_an_in_sample_evaluation_opens_the_test_window(
     db_session: Session, first_role: str
 ) -> None:
     seed_candles(db_session)
-    draft = hypothesis_draft()
+    draft = hypothesis_draft(periods=EVEN_PERIODS)
     stored = repository.record_hypothesis(db_session, draft)
-    proposal = submit_specification(db_session, spec_payload(), stored)
+    proposal = submit_specification(db_session, threshold_payload(), stored)
     validated = repository.transition_hypothesis(
         db_session, stored.hypothesis_id, to=HypothesisStatus.VALIDATED, reason="reviewed"
     )
@@ -468,7 +494,9 @@ def test_p4_04_an_in_sample_evaluation_opens_the_test_window(
             now=NOW,
         )
 
-    run(first_role)
+    first = run(first_role)
+    # The prior evaluation has to be a real one for the window to open.
+    assert first.verdict is not ResearchVerdict.INVALID_DATA
     result = run("test")
     db_session.commit()
     assert result.split_role == "test"

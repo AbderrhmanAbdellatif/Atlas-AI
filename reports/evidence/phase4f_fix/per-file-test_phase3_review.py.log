@@ -1,0 +1,5 @@
+......................................................s.s.               [100%]
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase4f_fix\per-file-test_phase3_review.py.xml -
+=========================== short test summary info ===========================
+SKIPPED [1] reports\evidence\phase4_final_acceptance\test_phase3_review.py:305: SQLite SQL trigger parity explicitly not promised
+SKIPPED [1] reports\evidence\phase4_final_acceptance\test_phase3_review.py:317: Concurrent writer proof requires PostgreSQL

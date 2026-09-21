@@ -26,6 +26,8 @@ from sqlalchemy.orm import Session
 
 from app.database.models import (
     EvidenceRecord,
+    Experiment,
+    ExperimentStatus,
     HypothesisEvaluation,
     HypothesisRecord,
     SpecificationRecord,
@@ -509,6 +511,63 @@ def evaluations_by_specification_hash(
             .order_by(HypothesisEvaluation.id)
         ).scalars()
     )
+
+
+def qualifying_evaluations(
+    session: Session,
+    specification_hash: str,
+    *,
+    roles: frozenset[str],
+    verdicts: frozenset[str],
+    validation_status: str = "accepted",
+) -> list[HypothesisEvaluation]:
+    """Evaluations that *prove* this exact rule was really examined.
+
+    :func:`evaluations_by_specification_hash` answers "is there a row?".
+    That is not the same question, and treating it as one was defect P4F-02:
+    a row saying ``validation_status='rejected'`` with no experiment at all
+    was accepted as evidence of a prior in-sample examination.
+
+    A row qualifies only when every part of the claim is present and agrees:
+
+    * the caller's roles - the in-sample windows, never ``test`` itself;
+    * ``validation_status`` is accepted, so a refused row proves nothing;
+    * the verdict is one the caller counts as *evaluated* (the policy lives
+      in the service layer; profitability is deliberately not part of it);
+    * ``experiment_id`` **and** ``experiment_row_id`` are both set, and the
+      joined experiment's own ``experiment_id`` is the same one - a dangling
+      or mismatched citation is not an experiment;
+    * that experiment completed; and
+    * that experiment actually ran **this** specification hash, which is
+      checked against the parameters the engine stored, not against the
+      research row that is being trusted.
+
+    The last check is the reason this is a function rather than a filter on
+    the existing query: it compares two independently written records, so a
+    row cannot vouch for itself.
+    """
+    if not specification_hash or not roles or not verdicts:
+        return []
+    statement = (
+        select(HypothesisEvaluation, Experiment)
+        .join(Experiment, Experiment.id == HypothesisEvaluation.experiment_row_id)
+        .where(
+            HypothesisEvaluation.specification_hash == specification_hash,
+            HypothesisEvaluation.split_role.in_(sorted(roles)),
+            HypothesisEvaluation.validation_status == validation_status,
+            HypothesisEvaluation.verdict.in_(sorted(verdicts)),
+            HypothesisEvaluation.experiment_id.is_not(None),
+            Experiment.experiment_id == HypothesisEvaluation.experiment_id,
+            Experiment.status == ExperimentStatus.COMPLETED.value,
+        )
+        .order_by(HypothesisEvaluation.id)
+    )
+    return [
+        evaluation
+        for evaluation, experiment in session.execute(statement).all()
+        if (experiment.strategy_parameters or {}).get("specification_hash")
+        == specification_hash
+    ]
 
 
 def evidence_of(
