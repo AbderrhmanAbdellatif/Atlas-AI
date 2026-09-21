@@ -144,6 +144,17 @@ class Settings(BaseSettings):
     # a gap is a hole in the price path, and it is never filled in.
     backtest_max_missing_fraction: Decimal = Field(default=Decimal(0), ge=0, le=1)
 
+    # --- research programme policy (Phase 5) -----------------------------
+    # How many times one specification hash may be examined on the held-out
+    # test window. One, by default: the second look is test-set reuse, and a
+    # budget that defaults to "unlimited" is not a budget. The count itself
+    # is derived from hypothesis_evaluations - there is no counter to keep in
+    # step - so this is the only knob.
+    #
+    # The name deliberately has no area prefix, so the environment variable
+    # is exactly MAX_TEST_CONSULTATIONS_PER_SPECIFICATION as approved.
+    max_test_consultations_per_specification: int = Field(default=1, ge=0, le=1000)
+
     # --- llm provider (adapter is added in Phase 4) ----------------------
     llm_provider: str = "disabled"
     llm_model: str = ""

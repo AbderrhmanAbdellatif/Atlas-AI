@@ -159,6 +159,18 @@ SAFE_DIAGNOSTIC_FIELDS: frozenset[str] = frozenset(
         # not logged.
         "specification_hash",
         "specification_version",
+        # --- Phase 5: cross-run evaluation ------------------------------
+        # The evaluation layer logs which report it produced, so a figure in
+        # a later Telegram message (Phase 6) can be traced to the run that
+        # computed it:
+        #   report_kind - a member of ReportKind, a fixed vocabulary;
+        #   report_hash - the SHA-256 of a canonical payload this system
+        #                 assembled. A digest, not content, and computed
+        #                 from rows that are themselves already stored.
+        # The payload itself is never logged, and neither is any filter a
+        # caller supplied.
+        "report_kind",
+        "report_hash",
     }
 )
 

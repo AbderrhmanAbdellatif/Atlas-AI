@@ -1,0 +1,12 @@
+2026-09-21 11:45:50.502 +03 [44964] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-21 11:45:50.503 +03 [44964] LOG:  listening on IPv4 address "127.0.0.1", port 56256
+2026-09-21 11:45:50.587 +03 [39472] LOG:  database system was shut down at 2026-09-21 11:45:44 +03
+2026-09-21 11:45:50.628 +03 [44964] LOG:  database system is ready to accept connections
+2026-09-21 11:46:09.435 +03 [44964] LOG:  could not reserve shared memory region (addr=00000271E4700000) for child 00000000000014F8: error code 487
+2026-09-21 11:46:42.881 +03 [44964] LOG:  received fast shutdown request
+2026-09-21 11:46:42.886 +03 [44964] LOG:  aborting any active transactions
+2026-09-21 11:46:42.893 +03 [44964] LOG:  background worker "logical replication launcher" (PID 39972) exited with exit code 1
+2026-09-21 11:46:42.895 +03 [15960] LOG:  shutting down
+2026-09-21 11:46:42.899 +03 [15960] LOG:  checkpoint starting: shutdown immediate
+2026-09-21 11:46:45.749 +03 [15960] LOG:  checkpoint complete: wrote 2146 buffers (13.1%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.381 s, sync=1.683 s, total=2.854 s; sync files=3218, longest=0.008 s, average=0.001 s; distance=26581 kB, estimate=26581 kB; lsn=0/2F6D620, redo lsn=0/2F6D620
+2026-09-21 11:46:46.788 +03 [44964] LOG:  database system is shut down

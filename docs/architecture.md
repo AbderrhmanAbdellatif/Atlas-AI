@@ -105,8 +105,8 @@ Three separations that are deliberate and load-bearing:
 | `app/research` | Hypotheses, evidence, the LLM boundary, the research lifecycle | 4 ✅ |
 | `app/strategies` | Strategy contract + baselines (3); specification DSL, validator, compiler (4) | 3-4 ✅ |
 | `app/evaluation` | Metrics (3); research verdicts on simulated runs (4) | 3-4 ✅ |
-| `app/tracking` | Read-only registry + provenance resolution over Phase 2-4 records | 5 (scope approved) |
-| `app/evaluation` (cont.) | Suitability, cross-run aggregation, selection discipline, report payloads | 5 (scope approved) |
+| `app/tracking` | Read-only registry + provenance resolution over Phase 2-4 records | 5 ✅ |
+| `app/evaluation` (cont.) | Suitability, cross-run aggregation, selection discipline, report payloads | 5 ✅ |
 | `app/reporting` | Arabic Telegram report, read-only commands | 6 |
 | `app/scheduler` | APScheduler jobs, graceful shutdown | 6 |
 
@@ -192,7 +192,7 @@ engine, the service layer and the strategy baselines - and made
 interpreter depending on what had been imported first. docs/phase-4.md §12
 records the repair; no behaviour changed.
 
-## 11. Amendment, Phase 5: the evaluation boundary (scope approved, unbuilt)
+## 11. Amendment, Phase 5: the evaluation boundary
 
 Phase 5 is **experiment tracking and cross-run evaluation**: a read-only
 registry over the Phase 2-4 records, cross-run aggregation, comparability
@@ -214,6 +214,13 @@ Two boundaries this fixes in the diagram of §1:
   cites a `report_id` rather than re-deriving numbers.
 
 Phase 5 writes only its own two append-only tables (`analysis_reports`,
-`selection_decisions`), reads everything else, and adds no network access,
-no credential, no LLM call and no order path.
+`selection_decisions`, migration `0afe4998f42d`), reads everything else, and
+adds no network access, no credential, no LLM call and no order path. The
+read surface is nine `GET` routes under `/research`.
+
+Two naming hazards this phase documented because they cost real debugging
+time, both in docs/phase-5.md §20: `experiments.split_role` (Phase 3's
+walk-forward role) is *not* `hypothesis_evaluations.split_role` (the research
+role), and a public function named `test_*` is collected as a test case by
+pytest in every module that imports it.
 

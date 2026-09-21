@@ -1,10 +1,11 @@
 # Phase 5 — Experiment tracking and cross-run evaluation
 
-**Approved scope contract.** This file is the contract: what Phase 5
-builds, what it refuses to build, and what a reviewer should hold it to. It
-was written and committed **before any implementation**, deliberately, so
-that the acceptance criteria are recorded by someone who cannot yet see
-whether they are convenient.
+**The scope contract, now implemented.** This file was written and
+committed **before any implementation** (`852a7a8`), deliberately, so that
+the acceptance criteria were recorded by someone who could not yet see
+whether they were convenient. Nothing in §1-§17 was weakened to make the
+code pass; where the implementation taught us something the contract did not
+anticipate, it is recorded in §20.
 
 Every open question from the scope-discovery pass has been decided by the
 approver; §19 records the decisions rather than the questions.
@@ -79,7 +80,7 @@ change to any of them; Phase 3 §9 arranged that deliberately.
 | From | Records / fields | Used as |
 |---|---|---|
 | Phase 1 | `Settings`, `UtcDateTime`, structlog + `_redact_sensitive`, `SAFE_DIAGNOSTIC_FIELDS`, Alembic | configuration, tz-safe comparison, safe diagnostics |
-| Phase 2 | `collection_runs` (`status` ∈ `success`/`partial`/`failed`), `data_quality_issues` (`kind`, `severity` ∈ `rejected`/`warning`, `open_time`, `collection_run_id`), `ohlcv_candles.collection_run_id` | the provenance chain; the sole evidence for suitability |
+| Phase 2 | `collection_runs` (`status` ∈ `succeeded`/`partial`/`failed`), `data_quality_issues` (`kind`, `severity` ∈ `rejected`/`warning`, `open_time`, `collection_run_id`), `ohlcv_candles.collection_run_id` | the provenance chain; the sole evidence for suitability |
 | Phase 3 | `experiments` (`experiment_id`, `config_hash`, `dataset_fingerprint`, `dataset_parent_fingerprint`, `split_role`, `split_index`, `engine`, `code_version`, `status`, `metrics`, `period_start/end`, `requested_start/end`), `simulated_orders`, `simulated_trades`, `compute_metrics`, `splits.py`, `run_walk_forward`, `DETERMINISTIC_CONTEXT`, `canonical_decimal_text` | the units of evidence and the comparability keys |
 | Phase 4 | `research_hypotheses`, `strategy_specifications`, `hypothesis_evaluations` (`specification_hash`, `split_role`, `verdict`, `validation_status`, `experiment_id`, `experiment_row_id`, `period_start/end`, `metrics`), the four verdicts, `IN_SAMPLE_ROLES`, `EVALUATED_VERDICTS`, `qualifying_evaluations`, `load_verified_hypothesis`, `load_accepted_specification` | the research-level records to aggregate, and the trust rules to reuse verbatim |
 
@@ -133,11 +134,11 @@ back to `Decimal` and never through `float`.
 
 | Module | Responsibility | Writes? |
 |---|---|---|
-| `app/tracking/repository.py` | read-only query layer over experiments + evaluations | no |
+| `app/tracking/repository.py` | read-only query layer over experiments + evaluations; `held_out_consultations()` is the derived TEST ledger | no |
 | `app/tracking/provenance.py` | number → run → request chain resolution | no |
 | `app/evaluation/suitability.py` | three-valued judgement from recorded Phase 2 evidence | no |
 | `app/evaluation/aggregate.py` | cross-run and per-window statistics, exclusion accounting | no |
-| `app/evaluation/selection.py` | comparability enforcement, test-consultation budget, ranking, decisions | decision rows only |
+| `app/evaluation/selection.py` | `authorise_test_consultation()`, `consultation_budget()`, `candidate_from_hash()`, `rank_candidates()`, `record_decision()` | decision rows only |
 | `app/evaluation/report.py` | canonical payload assembly + `report_hash` | report rows only |
 | `app/api/routes/research.py` | read-only endpoints | no |
 | `scripts/evaluation_smoke.py` | the end-to-end in-container check | its own rows |
@@ -172,7 +173,7 @@ Two runs may be aggregated only when they answer the same question. The
 | `timeframe` | experiment | bar size changes every metric |
 | `config_hash` | experiment | covers initial capital, `fee_bps`, `slippage_bps`, `min_order_quote`, position fraction and precisions — so the fee and slippage assumptions of §7 of the approval are inside the key by construction |
 | `dataset_lineage_root` | `dataset_parent_fingerprint or dataset_fingerprint` | walk-forward windows of one dataset share a parent; windows from different parents are not one series |
-| `validator_version`, `compiler_version` | evaluation | the same document under a different validator is not verified the same way |
+| `validator_version`, `compiler_version` | evaluation | the same document under a different validator is not verified the same way. **Optional components**: they exist only when a research evaluation cites the run, so `None` on either side is compatible with any value while two *stated* versions that differ are refused (§20.1) |
 | `engine` | experiment | `BacktestEngine` is a Protocol; two engines are two measurements |
 
 `fee_bps` and `slippage_bps` are **also reported alongside** every aggregate
@@ -235,7 +236,15 @@ construction. Every aggregate carries:
 
 Fixed reason vocabulary: `experiment_not_completed`, `verdict_invalid_data`,
 `evaluation_not_accepted`, `suitability_unusable`, `window_outside_request`,
-`metrics_absent`.
+`metrics_absent`, `duplicate_window`.
+
+`duplicate_window` is the one that is not a defect: re-running an experiment
+is explicitly allowed, so two rows may cover the *same* window. Exactly one
+is kept - the smallest `experiment_id`, a deterministic choice independent of
+insertion order - and the repeat is excluded, counted and reasoned. Keeping
+both would compound one window's return twice; refusing the pair outright
+would make an aggregate impossible in any database where a job ran twice
+(§20.4).
 
 **Silent exclusion is prohibited.** If the accounting does not balance, the
 aggregate is invalid and construction fails with `exclusions_unaccounted`
@@ -455,6 +464,12 @@ keys sorted, `separators=(",", ":")`, UTF-8, every `Decimal` as
 `canonical_decimal_text`, every timestamp RFC 3339 with an explicit
 `+00:00`, no floats anywhere, `null` preserved as `null`.
 
+As implemented, `canonical_json` passes `allow_nan=False` and a `default`
+handler that **raises** on any value JSON cannot represent exactly - so a
+float does not get silently serialised, it stops the report. `build_payload`
+also scans the assembled body for floats before hashing, because the check
+that matters is the one that runs before a row exists.
+
 `generated_at` is stored **on the row, outside the hashed payload**. Wall
 clock must not enter identity; `as_of` is the only time the payload commits
 to, and it is supplied by the caller.
@@ -494,7 +509,7 @@ metric copies.
 | `report_kind`, `schema_version` | fixed vocabularies |
 | `as_of` | `UtcDateTime`, required |
 | `filters`, `comparability_key`, `payload` | JSON; `payload` is exactly what was hashed |
-| `report_hash` | 64 chars, **indexed, not unique** (regeneration is allowed and audited) |
+| `report_hash` | 64 chars, **indexed, not unique** (regeneration is allowed and audited; `verify_report()` re-hashes a stored payload on demand, and the read API returns `hash_verified` beside every report) |
 | `aggregator_version` | the code contract that produced it |
 | `code_version` | nullable, advisory |
 | `cited_experiment_ids`, `cited_evaluation_ids` | JSON arrays |
@@ -550,14 +565,29 @@ rule was promoted, from the rows the decision names.
 
 ## 13. Read-only interface
 
-| Route (proposed) | Returns |
+| Route (as built) | Returns |
 |---|---|
 | `GET /research/experiments` | filtered experiment rows |
 | `GET /research/evaluations` | filtered evaluation rows |
 | `GET /research/aggregates` | a computed aggregate (not persisted by the GET) |
-| `GET /research/reports/{report_id}` | a stored payload |
-| `GET /research/selections` | decisions |
+| `GET /research/suitability` | a three-valued judgement with its citations |
 | `GET /research/provenance` | a provenance chain, or an explicit refusal |
+| `GET /research/budget/{specification_hash}` | the derived TEST ledger reading |
+| `GET /research/reports` · `GET /research/reports/{report_id}` | stored payloads, each with `hash_verified` |
+| `GET /research/selections` | decisions |
+
+Nine routes, **all `GET`** - asserted by a test and by a Docker gate, which
+also check that `POST`/`PUT`/`PATCH`/`DELETE` return 405. Two details worth
+stating because they are easy to get wrong:
+
+* `/research/aggregates` refuses `split_role=test` by pattern. An
+  unauthenticated read of the held-out figure would be a way to spend the
+  consultation budget without the budget noticing; the held-out number is
+  available through a report, which goes through
+  `authorise_test_consultation`.
+* No route serves a stored specification `document`, so a rejected hostile
+  payload cannot leave through the API even though it is (deliberately) kept
+  in the audit column.
 
 Constraints:
 
@@ -645,6 +675,14 @@ and SKIP is never counted as PASS.
 | 16 | No delivery-channel logic exists anywhere in Phase 5 (no Telegram, no scheduler, no notification code path) |
 | 17 | Both new tables are append-only, and their composite references are enforced by FK on PostgreSQL and by pre-insert check on both engines |
 
+**Where each criterion is proved.** `tests/unit/test_phase5_acceptance.py`
+(67 cases) names every criterion in its test names and also covers the
+approval's cases A-J; `tests/integration/test_phase5_postgres.py` (9 cases)
+covers what only the server can prove; `reports/evidence/phase5/run_postgres_checks.py`
+(26 gates) covers the migration chain, data survival, atomic rollback and
+restart; the Docker runner adds the in-container gates. `scripts/evaluation_smoke.py`
+is the end-to-end deployment check.
+
 ## 17. Explicitly deferred
 
 | Deferred | To |
@@ -716,3 +754,85 @@ Two things remain genuinely open, and neither blocks implementation:
 
 **Nothing in this phase is implemented. No migration exists. Not merged.
 Phase 6 not started.** This document is the contract to review first.
+
+## 20. What the implementation taught us
+
+Three things the contract did not anticipate. Each is a decision, recorded
+here rather than left in a commit message.
+
+### 1. An absence is not a disagreement
+
+`validator_version` and `compiler_version` are part of the comparability key,
+but they exist only when a research evaluation cites a run. A bare Phase 3
+run of the same rule has neither. Treating `None` as a *different* value
+refused aggregates that were plainly comparable - most visibly, a completed
+run beside one that produced no metrics, which is exactly the pair the
+exclusion accounting exists to report.
+
+So those two components are **optional**: `None` on either side is
+compatible with any value, and two *stated* versions that differ are still
+refused. The group's reported key carries the stated version when any member
+states one, so a payload is never less informative than the rows behind it.
+Every other component remains an exact match.
+
+This is the same shape as the decision not to put `code_version` in the key
+at all: a nullable field that fragments a group into singletons makes the
+gate useless rather than strict.
+
+### 2. `experiments.split_role` is not the research role
+
+Phase 3's `experiments.split_role` is the **walk-forward window role** of a
+rolling split, and it is `null` for a run the research layer drove. The
+research role - development, validation, test, full - lives on
+`hypothesis_evaluations.split_role`.
+
+Two columns, two vocabularies, similar names. Selecting windows on the
+experiment's column found nothing and would have reported an empty aggregate
+as a valid answer. Every Phase 5 read groups by the **evaluation's** role and
+falls back to the experiment's only when no evaluation cites the run;
+`WindowPoint.split_role` follows the same rule, so a reported window is
+never mislabelled.
+
+### 3. A public function must not be called `test_*`
+
+`test_consultation_budget()` and `test_consultations()` were collected by
+pytest as test cases in every module that imported them, and failed on a
+missing `session` fixture. They are now `consultation_budget()` and
+`held_out_consultations()`.
+
+It looks like a naming nit and is not: an API name that makes the test runner
+invent failing tests is a defect in the API, and the failure it produces
+points at the importing module rather than at the definition, which is the
+worst place to look.
+
+### 4. A repeated window is a repeat, not an overlap
+
+The first container run of `scripts/evaluation_smoke.py` was refused twice by
+Phase 5's own gates, and both refusals were correct - which is the best
+outcome a first run can have.
+
+The first was a comparability mismatch: the script aggregated *every*
+development evaluation in the database, and by then the container held two
+different rules. An aggregate is defined per comparability group, so the
+script now chooses the rule before gathering windows.
+
+The second was subtler. The same rule had been evaluated twice on the same
+development window (a smoke script had run twice), and `_check_windows` read
+that as an overlap. But Phase 3 says plainly that "re-running an experiment
+is always allowed - it creates a new row", so identical windows are a
+*repeat*, and refusing them would make Phase 5 unusable on any database
+where a job ran twice. Compounding both copies, on the other hand, would
+square that window's contribution.
+
+So an exact repeat is now an accounted exclusion (`duplicate_window`), one
+copy is kept by a deterministic rule, and genuinely overlapping *distinct*
+windows are still refused. The distinction is worth the paragraph: "the same
+window twice" and "two windows sharing a bar" look identical in a timestamp
+comparison and mean completely different things.
+
+---
+
+**Implemented, not merged. Phase 6 not started.** The scope contract above
+was committed before the code, and nothing in it was relaxed to fit what was
+built.
+

@@ -1,0 +1,14 @@
+P3R-01 ok: 1/3 vs 0.3333333 refused in every context
+2026-09-21 17:20:02 [info     ] database_engine_created        database=atlas_phase5 dialect=postgresql+psycopg host=postgres port=5432
+P3R-02 ok: one fingerprint across 8 contexts
+P3R-03 ok: one config hash across 8 contexts
+2026-09-21 17:20:02 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=3ecfc081-2013-462e-b453-b4961e44c1f0 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 17:20:02 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=232ebdb1-9db0-474a-a19a-95126e7a4c30 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 17:20:02 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=762ae9e1-2a2a-4025-8b1a-1becf757f186 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 17:20:02 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=6519bf7f-2eb8-4e40-82dd-bb4089099c10 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 17:20:02 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=63bdb272-0172-4f1a-b402-0088b82b9d7a strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 17:20:02 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=8be8889c-3d9a-473e-97b4-a518d871dd49 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 17:20:02 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=a8a3c10f-953d-4cce-979c-e3c7d797c79d strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 17:20:02 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=52bcf500-39a0-4d99-aaed-1b8bbe7facb7 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+P3R end-to-end ok: completed 0dc801b91ce4 434b2d34c110
+decimal remediation gates ok

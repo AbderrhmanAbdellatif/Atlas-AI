@@ -11,7 +11,7 @@ import structlog
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
-from app.api.routes import health
+from app.api.routes import health, research
 from app.config import Settings, get_settings
 from app.database.session import check_database_connection, dispose_engine
 from app.errors import ErrorCode, error_context
@@ -110,6 +110,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(status_code=500, content=content, headers=headers)
 
     app.include_router(health.router)
+    # Phase 5: read-only views over the research record. No route in it
+    # mutates anything, and none serves a stored hostile document.
+    app.include_router(research.router)
     return app
 
 
