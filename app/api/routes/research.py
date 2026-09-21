@@ -32,6 +32,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db
+from app.collectors.timeframes import timeframe_delta
 from app.database.models import AnalysisReport, SelectionDecision
 from app.evaluation.aggregate import AggregationError, aggregate_runs
 from app.evaluation.report import verify_report
@@ -263,6 +264,14 @@ def get_aggregate(
 ) -> dict[str, Any]:
     """Compute an aggregate. Nothing is persisted by a GET.
 
+    The query starts from **every** matching evaluation and accounts for all
+    of them. P5-08 was that this path filtered first and counted second: an
+    evaluation with no experiment (INVALID_DATA is a verdict) was dropped
+    before the aggregate saw it, so ``candidate_count`` under-reported the
+    evidence, and a window Phase 2 records as unusable was aggregated as
+    though it were fine. An exclusion nobody can see is indistinguishable
+    from a number that was never there.
+
     ``split_role`` cannot be ``test``: an aggregate served over the held-out
     window through an unauthenticated read would be a way to spend the
     consultation budget without the budget noticing. The held-out figure is
@@ -272,30 +281,50 @@ def get_aggregate(
     # The role is selected on the *evaluation* row, because that is where the
     # research role is recorded; the experiment's own split_role is the
     # Phase 3 walk-forward role and is null for research-driven runs.
-    evaluations = [
-        evaluation
-        for evaluation in tracking.evaluations(
-            session,
-            tracking.EvaluationFilter(
-                specification_hash=specification_hash, split_role=split_role
-            ),
-        )
-        if evaluation.experiment_id
-    ]
+    evaluations = tracking.evaluations(
+        session,
+        tracking.EvaluationFilter(
+            specification_hash=specification_hash, split_role=split_role
+        ),
+    )
+
+    # Nothing is filtered away here. An evaluation with no experiment - or
+    # one whose experiment is gone - is passed through as ``(None,
+    # evaluation)`` so the aggregate records it as an accounted exclusion
+    # rather than a silence.
     pairs: list[tuple[Any, Any]] = []
+    unusable: set[str] = set()
     for evaluation in evaluations:
-        experiment = tracking.experiment_by_id(session, evaluation.experiment_id or "")
-        if experiment is None:
-            continue
-        if exchange is not None and experiment.exchange != exchange:
-            continue
-        if symbol is not None and experiment.symbol != symbol:
-            continue
-        if timeframe is not None and experiment.timeframe != timeframe:
-            continue
+        experiment = (
+            tracking.experiment_by_id(session, evaluation.experiment_id)
+            if evaluation.experiment_id
+            else None
+        )
+        if experiment is not None:
+            if exchange is not None and experiment.exchange != exchange:
+                continue
+            if symbol is not None and experiment.symbol != symbol:
+                continue
+            if timeframe is not None and experiment.timeframe != timeframe:
+                continue
+            # Phase 2's verdict on the window this run used. UNUSABLE
+            # evidence must not enter the numbers, and must be visible as an
+            # exclusion when it does not.
+            if experiment.period_start is not None and experiment.period_end is not None:
+                judgement = judge_suitability(
+                    session,
+                    exchange=experiment.exchange,
+                    symbol=experiment.symbol,
+                    timeframe=experiment.timeframe,
+                    window_start=experiment.period_start,
+                    window_end=experiment.period_end
+                    + timeframe_delta(experiment.timeframe),
+                )
+                if judgement.blocks_analysis:
+                    unusable.add(experiment.experiment_id)
         pairs.append((experiment, evaluation))
     try:
-        aggregate = aggregate_runs(pairs)
+        aggregate = aggregate_runs(pairs, unusable_experiment_ids=frozenset(unusable))
     except AggregationError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

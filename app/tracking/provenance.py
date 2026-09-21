@@ -19,6 +19,12 @@ requires complete provenance refuses with ``incomplete_provenance`` rather
 than presenting a number whose origin it could not establish. The link from
 a candle to its collection run is ``ON DELETE SET NULL``, so a missing link
 is a real possibility rather than a theoretical one.
+
+And "some" is not "all" (P5-06). A chain is complete only when **every**
+candle the experiment used is present and **every** one of them names the
+request that fetched it. Finding a few linked candles among many says the
+audit trail exists in places, which is precisely the situation provenance is
+supposed to report rather than paper over.
 """
 
 from __future__ import annotations
@@ -48,6 +54,8 @@ MISSING_CANDLES = "candles_absent"
 MISSING_WINDOW = "window_absent"
 MISSING_COLLECTION_RUN = "collection_run_absent"
 UNLINKED_CANDLES = "candles_not_linked_to_a_run"
+PARTIALLY_UNLINKED = "some_candles_not_linked_to_a_run"
+INCOMPLETE_CANDLES = "candles_missing_from_the_window"
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,8 +121,12 @@ def _candle_links(
         links.append(ProvenanceLink("data_quality_issues", False, MISSING_WINDOW))
         return links
 
-    # The experiment's recorded window is closed on both ends: period_start
-    # and period_end are the open times of the first and last bar it used.
+    # Half-open, ``[period_start, period_end)``. The recorded window's end is
+    # the instant the window stops rather than the last bar's open time - the
+    # rows show it directly: a six-bar window records period_end one interval
+    # past its last bar, and exactly ``dataset_rows`` candles fall inside the
+    # half-open range. Reading it as closed counted one extra bar, which is
+    # what let a *missing* candle still look like a complete set (P5-06).
     candle_rows = list(
         session.execute(
             select(OhlcvCandle.id, OhlcvCandle.open_time, OhlcvCandle.collection_run_id)
@@ -123,7 +135,7 @@ def _candle_links(
                 OhlcvCandle.symbol == experiment.symbol,
                 OhlcvCandle.timeframe == experiment.timeframe,
                 OhlcvCandle.open_time >= experiment.period_start,
-                OhlcvCandle.open_time <= experiment.period_end,
+                OhlcvCandle.open_time < experiment.period_end,
             )
             .order_by(OhlcvCandle.open_time, OhlcvCandle.id)
         ).all()
@@ -136,12 +148,24 @@ def _candle_links(
 
     run_ids = sorted({row.collection_run_id for row in candle_rows if row.collection_run_id})
     unlinked = sum(1 for row in candle_rows if row.collection_run_id is None)
+
+    # Every candle the experiment used must still be there. ``dataset_rows``
+    # is what the engine actually read, so a smaller count now means a row
+    # has gone missing since - and a chain that ignored that would be
+    # vouching for numbers computed from data it cannot show.
+    # One question per link, so a chain says *which* thing is missing:
+    #   "candles"          - is every candle the experiment used still here?
+    #   "collection_runs"  - does every one of them name a run that exists?
+    expected = experiment.dataset_rows or 0
+    complete_set = expected == 0 or len(candle_rows) >= expected
     links.append(
         ProvenanceLink(
             "candles",
-            True,
+            complete_set,
+            None if complete_set else INCOMPLETE_CANDLES,
             detail={
                 "count": len(candle_rows),
+                "expected": expected,
                 "first_open_time": _iso(candle_rows[0].open_time),
                 "last_open_time": _iso(candle_rows[-1].open_time),
                 "unlinked_to_run": unlinked,
@@ -165,11 +189,20 @@ def _candle_links(
         ).scalars()
     )
     found = {run.id for run in runs}
+    # Resolved only when every cited run exists *and* every candle cited one:
+    # a run that explains half the window explains half the number.
+    resolved = len(found) == len(run_ids) and unlinked == 0
     links.append(
         ProvenanceLink(
             "collection_runs",
-            len(found) == len(run_ids),
-            None if len(found) == len(run_ids) else MISSING_COLLECTION_RUN,
+            resolved,
+            None
+            if resolved
+            else (
+                MISSING_COLLECTION_RUN
+                if len(found) != len(run_ids)
+                else PARTIALLY_UNLINKED
+            ),
             detail={
                 "run_ids": run_ids,
                 "statuses": sorted({run.status for run in runs}),
@@ -196,7 +229,7 @@ def _candle_links(
         issue
         for issue in issues
         if issue.open_time is None
-        or (experiment.period_start <= issue.open_time <= experiment.period_end)
+        or (experiment.period_start <= issue.open_time < experiment.period_end)
     ]
     links.append(
         ProvenanceLink(
@@ -339,7 +372,13 @@ def resolve_provenance(
 def candle_count(
     session: Session, exchange: str, symbol: str, timeframe: str, start: datetime, end: datetime
 ) -> int:
-    """How many stored candles cover a closed window. Used by suitability."""
+    """How many stored candles fall in the **half-open** window ``[start, end)``.
+
+    Half-open, because that is what a research window is everywhere else in
+    the system, and because a closed count made a six-hour window look like
+    seven candles - which is how P5-07's coverage check would have gone
+    wrong in the other direction.
+    """
     return int(
         session.execute(
             select(func.count())
@@ -349,7 +388,7 @@ def candle_count(
                 OhlcvCandle.symbol == symbol,
                 OhlcvCandle.timeframe == timeframe,
                 OhlcvCandle.open_time >= start,
-                OhlcvCandle.open_time <= end,
+                OhlcvCandle.open_time < end,
             )
         ).scalar_one()
     )

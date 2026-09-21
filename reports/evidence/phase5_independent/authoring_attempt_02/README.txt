@@ -1,0 +1,1 @@
+Reviewer fixture correction: SQLAlchemy dialect.name is postgresql, not postgres. First attempt accidentally skipped four required PostgreSQL raw SQL cases. No product assertion weakened. All eight platform cases rerun with corrected applicability check; SQLite raw-SQL trigger checks remain SKIP because contract guarantees DB triggers on PostgreSQL only.

@@ -1,11 +1,17 @@
 # Phase 5 — Experiment tracking and cross-run evaluation
 
-**The scope contract, now implemented.** This file was written and
-committed **before any implementation** (`852a7a8`), deliberately, so that
-the acceptance criteria were recorded by someone who could not yet see
-whether they were convenient. Nothing in §1-§17 was weakened to make the
-code pass; where the implementation taught us something the contract did not
-anticipate, it is recorded in §20.
+**The scope contract, implemented and then repaired.** This file was
+written and committed **before any implementation** (`852a7a8`),
+deliberately, so that the acceptance criteria were recorded by someone who
+could not yet see whether they were convenient. Nothing in §1-§17 was
+weakened to make the code pass.
+
+The first implementation (`f0b7f4b`) failed independent review on eleven
+defect groups, P5-01 … P5-11. Four of them were one architectural mistake,
+and §21 is the honest account of it: the phase verified its evidence when it
+was *built* and trusted it when it was *persisted*. The repair is a single
+boundary, `app/evaluation/trusted.py`, described in §21.1. §20 keeps the
+lessons from the first round; §21 adds this one.
 
 Every open question from the scope-discovery pass has been decided by the
 approver; §19 records the decisions rather than the questions.
@@ -140,6 +146,7 @@ back to `Decimal` and never through `float`.
 | `app/evaluation/aggregate.py` | cross-run and per-window statistics, exclusion accounting | no |
 | `app/evaluation/selection.py` | `authorise_test_consultation()`, `consultation_budget()`, `candidate_from_hash()`, `rank_candidates()`, `record_decision()` | decision rows only |
 | `app/evaluation/report.py` | canonical payload assembly + `report_hash` | report rows only |
+| `app/evaluation/trusted.py` | **the trusted-evidence boundary** (§21.1): loads cited rows, verifies identity and ownership, recomputes aggregates, derives roles and hashes, enforces the budget | nothing |
 | `app/api/routes/research.py` | read-only endpoints | no |
 | `scripts/evaluation_smoke.py` | the end-to-end in-container check | its own rows |
 
@@ -173,7 +180,7 @@ Two runs may be aggregated only when they answer the same question. The
 | `timeframe` | experiment | bar size changes every metric |
 | `config_hash` | experiment | covers initial capital, `fee_bps`, `slippage_bps`, `min_order_quote`, position fraction and precisions — so the fee and slippage assumptions of §7 of the approval are inside the key by construction |
 | `dataset_lineage_root` | `dataset_parent_fingerprint or dataset_fingerprint` | walk-forward windows of one dataset share a parent; windows from different parents are not one series |
-| `validator_version`, `compiler_version` | evaluation | the same document under a different validator is not verified the same way. **Optional components**: they exist only when a research evaluation cites the run, so `None` on either side is compatible with any value while two *stated* versions that differ are refused (§20.1) |
+| `validator_version`, `compiler_version` | evaluation | the same document under a different validator is not verified the same way. **Optional components**, judged over the whole group: every *stated* value is collected, zero or one distinct value is compatible, two or more is a mismatch. Never pairwise against a reference row - that was P5-05 (§21.2) |
 | `engine` | experiment | `BacktestEngine` is a Protocol; two engines are two measurements |
 
 `fee_bps` and `slippage_bps` are **also reported alongside** every aggregate
@@ -252,6 +259,18 @@ rather than returning a number that quietly omits runs. Dropping
 `INVALID_DATA` or `PARTIAL` runs flatters the result; stating them costs
 six fields and makes the flattery visible.
 
+And the accounting is checked **by reason and by id**, not only by total
+(P5-08). Every exclusion must identify its items with the id kind its reason
+implies - an excluded experiment by its `experiment_id`, an evaluation that
+has no experiment by its own - and the roll-ups must be the union of the
+parts in both directions. A count with no identified items is a number, not
+an account.
+
+An evaluation with **no experiment** is a legitimate input, passed as
+`(None, evaluation)`: `INVALID_DATA` is a verdict, so a query that matched
+it accounts for it under `experiment_absent` rather than filtering it away
+before the aggregate can see it.
+
 ## 8. Data suitability
 
 `suitability.py` classifies, from **recorded Phase 2 evidence only**:
@@ -263,8 +282,19 @@ six fields and makes the flattery visible.
 | `USABLE` | the relevant collection succeeded and there is no relevant `warning` or `rejected` issue |
 
 "Relevant" means: same `(exchange, symbol, timeframe)`, and — for an issue
-carrying an `open_time` — falling inside the half-open window under
-analysis. An issue with no `open_time` is relevant to the whole series.
+carrying an `open_time` — falling inside the **half-open** window
+`[start, end)`. An issue at exactly `end` belongs to the next window, which
+is the same convention P4-02 established for research periods; reading the
+window as closed pulled the next window's problem into this one (P5-07).
+An issue with no `open_time` is relevant to the whole series.
+
+**Coverage is also checked.** `expected_intervals()` counts how many candles
+a fully covered window contains - exact arithmetic on the timeframe, not a
+tolerance - and a window the stored candles do not cover is `UNUSABLE` with
+cause `insufficient_coverage`. P5-07 was that this only asked whether *any*
+candle existed, so a thirty-day request over twenty hours of data was called
+usable. `expected_candles` is reported beside `candles`, so a reader sees
+the gap rather than having to trust the verdict.
 
 There is deliberately **no threshold and no fraction** anywhere in this
 module. A judgement is a function of recorded severities and statuses, so
@@ -316,6 +346,16 @@ would rank a rule on the data it was shaped against, which is the whole
 failure this phase exists to prevent — and it would do so invisibly,
 because the output column would look identical.
 
+**The role is read from the rows, not from the argument.**
+`candidate_from_hash(..., validation=x)` names a *slot*; it does not make
+`x` validation evidence. P5-03 was that the ranking believed the name, so a
+development aggregate passed in that argument was ranked as though it had
+been checked out of sample. `guard_ranking_evidence()` now requires the
+criterion evidence's `split_roles` - which `aggregate_runs` derives from
+`hypothesis_evaluations.split_role` - to be exactly `{validation}`, and the
+persistence boundary recomputes the aggregate from the record so a
+hand-forged field cannot survive a write either.
+
 TEST is for final held-out reporting. That separation is the whole content
 of the phrase "selection discipline".
 
@@ -337,7 +377,13 @@ opinion with a table next to it.
 ### Deterministic total order
 
 Ties broken explicitly, ending in a content-derived key so the order cannot
-depend on row insertion order, `dict` iteration or locale:
+depend on row insertion order, `dict` iteration or locale — and implemented as a
+**comparator**, not an arithmetic sort key, because `-(value)` is a
+context-sensitive operation: at `prec=6` two values differing in the tenth
+digit rounded to the same key and the order flipped, and with the `Inexact`
+trap armed the caller's own trap fired inside a sort (P5-04). Rich
+comparison on `Decimal` is exact and touches no flags, so the comparator
+compares and never computes:
 
 1. validation `compounded_excess_return`, descending
 2. validation `sign_stability`, descending
@@ -464,11 +510,23 @@ keys sorted, `separators=(",", ":")`, UTF-8, every `Decimal` as
 `canonical_decimal_text`, every timestamp RFC 3339 with an explicit
 `+00:00`, no floats anywhere, `null` preserved as `null`.
 
-As implemented, `canonical_json` passes `allow_nan=False` and a `default`
-handler that **raises** on any value JSON cannot represent exactly - so a
-float does not get silently serialised, it stops the report. `build_payload`
-also scans the assembled body for floats before hashing, because the check
-that matters is the one that runs before a row exists.
+As implemented, `canonical_json` walks the structure explicitly for floats
+**and** passes `allow_nan=False` with a raising `default`. Both are needed:
+`default` is only consulted for types JSON does *not* know, and it knows
+`float`, so a float slipped past it silently (P5-09).
+
+Two further rules the first implementation was missing:
+
+* **All contract timestamps normalise to UTC.** `utc_text()` renders every
+  instant as RFC 3339 `+00:00`, so the same moment expressed `+03:00`
+  produces the same bytes and the same identity. An offset is presentation,
+  and presentation must not enter a hash.
+* **The body is revalidated at the write.** `ReportPayload` is a frozen
+  dataclass, but `frozen` protects the *reference*, not the dictionary
+  behind it - a caller can mutate `body` after validation, and P5-09 was
+  exactly that. `persist_report` therefore deep-copies the body, re-runs the
+  float check and the canonical encoding, and recomputes the hash from the
+  bytes it is about to store.
 
 `generated_at` is stored **on the row, outside the hashed payload**. Wall
 clock must not enter identity; `as_of` is the only time the payload commits
@@ -489,9 +547,15 @@ to, and it is supplied by the caller.
   an edit. Regeneration with identical inputs yields an identical
   `report_hash` and is recorded as its own row with its own `generated_at`,
   so the audit shows when a figure was produced as well as what it was.
-* `as_of` must not precede the evidence it cites (`as_of_precedes_evidence`),
-  and a report must state the dataset fingerprints it read, so a later
-  backfill or correction produces a different report rather than silently
+* `as_of` must not precede the evidence it cites
+  (`as_of_precedes_evidence`), across **every section that carries
+  evidence** - aggregates, and the windows a ranking's candidates cite.
+  P5-10 was a ranking-only report: its evidence arrived through the
+  candidates, the gate inspected an empty aggregates argument, and the
+  report was free to claim an `as_of` a day before the windows it ranked.
+  The check now runs in `rank_candidates` as well, because a ranking is
+  itself a dated claim. A report must also state the dataset fingerprints it
+  read, so a later backfill produces a different report rather than silently
   changing this one.
 
 ## 12. Persistence
@@ -555,6 +619,11 @@ rule was promoted, from the rows the decision names.
 
 * append-only: ORM guard plus a PostgreSQL trigger reusing
   `atlas_reject_experiment_mutation()`, as Phases 3 and 4 do;
+* **pre-insert reference checks in the service** (`verify_reference`), so
+  SQLite and PostgreSQL refuse the same orphan. PostgreSQL's composite
+  `RESTRICT` keys are a second layer, not the only one - P5-11 was that
+  SQLite, which enforces foreign keys only under `PRAGMA foreign_keys=ON`,
+  happily stored a decision citing a version that did not exist;
 * composite foreign keys to `(id, version)` pairs with `ondelete=RESTRICT`,
   and an application-level pre-insert reference check raising an
   `IntegrityError` subclass, so SQLite (which enforces FKs only under
@@ -835,4 +904,111 @@ comparison and mean completely different things.
 **Implemented, not merged. Phase 6 not started.** The scope contract above
 was committed before the code, and nothing in it was relaxed to fit what was
 built.
+
+## 21. The remediation round — P5-01 … P5-11
+
+Eleven defect groups, and they are not eleven unrelated slips. Four are one
+architectural mistake, three are window-boundary arithmetic, two are the
+encoding contract, and two are checks that existed on one engine or in one
+section only. The table first, then the part worth reading.
+
+| # | Defect | Root cause | Fixed in |
+|---|---|---|---|
+| P5-01 | The held-out budget was optional at persistence, and the stored count could be stale | The check was triggered by a *flag* and aimed at a *caller-supplied hash*, and the count was whatever the candidate remembered | `report.py`, `selection.py`, `trusted.py` |
+| P5-02 | Forged metrics, mismatched citations and mis-paired evidence could be persisted | A derived object was verified when built and trusted when written | `trusted.py`, `report.py`, `selection.py` |
+| P5-03 | Development evidence ranked under the name `validation` | The role was inferred from the argument it arrived in | `selection.py`, `trusted.py` |
+| P5-04 | Ranking order changed with the decimal context, and could fire the caller's `Inexact` trap | `-(value)` in a sort key is a context-sensitive *operation* | `selection.py` |
+| P5-05 | A first row stating no version masked two rows stating different ones | Optional components were compared pairwise against a reference row | `aggregate.py` |
+| P5-06 | Provenance said "complete" with candles missing, or with a chain belonging to another result | "Some" was read as "all", and coverage of the cited ids was never checked | `provenance.py`, `report.py` |
+| P5-07 | An issue at the window's exclusive end counted against it; an uncovered window was called usable | The window was read as closed, and coverage was `candles > 0` | `suitability.py`, `provenance.py` |
+| P5-08 | The API dropped evidence before counting it, and an exclusion could lose its ids | The query filtered first and accounted second; the constructor checked arithmetic only | `routes/research.py`, `aggregate.py` |
+| P5-09 | `+03:00` and UTC produced different identities; a float written after the build was stored | `isoformat()` preserves the offset; `json.dumps(default=...)` never sees a float | `report.py` |
+| P5-10 | A ranking-only report could claim an `as_of` before its own evidence | The gate inspected only the aggregates argument | `report.py`, `selection.py` |
+| P5-11 | SQLite stored an orphan decision that PostgreSQL refused | The composite reference check existed only as a database constraint | `trusted.py`, `selection.py` |
+
+### 21.1 The one architectural fix
+
+P5-01, P5-02, P5-03 and P5-11 are the same sentence: **a derived object was
+trusted at the moment it was persisted, having only been checked at the
+moment it was built.** Anything a caller could construct, a caller could
+therefore record — a metric of 999 beside genuine citations, a citation
+column naming other runs, a specification hash belonging to another rule, a
+consultation count captured before the held-out window was used.
+
+Phase 4 learned the identity version of this lesson three times (P4-03 →
+P4F-01 → P4FA-01) and wrote it down: *a handle is how a run is requested; it
+is never what a run is recorded as.* Phase 5 inherited the rule for
+identities and then broke it for **derived values**, which is the form the
+mistake takes once the handles themselves are safe. That is the honest
+summary: the rule was known, written down, and applied one level too
+shallow.
+
+`app/evaluation/trusted.py` is now the only way evidence becomes a row:
+
+1. take the **ids** the payload or candidate cites;
+2. load the persisted experiment and evaluation rows, refusing any citation
+   that names a row which does not exist;
+3. verify **ownership** — an evaluation vouches only for the experiment it
+   cites — and identity: hypothesis version, specification version, the
+   specification belongs to that hypothesis, and its hash is the stored hash;
+4. **recompute** the aggregate from those rows and require it to equal the
+   one being written, so a number's provenance is its derivation rather than
+   its author;
+5. derive the evidence's **roles and hashes** from the rows and enforce the
+   held-out budget on what the evidence *is*;
+6. re-read the consultation ledger **inside the transaction**;
+7. only then allow the write.
+
+Two consequences worth stating because they are easy to get wrong:
+
+* **Aggregation stays permissive.** `aggregate_runs` is a pure function over
+  the rows it is handed and does *not* check ownership — synthetic rows are a
+  legitimate input to a pure function, and the reviewer's own matrices rely
+  on that. Persistence is where a claim about the record is made, so
+  persistence is where the record decides.
+* **`uses_test_evidence` survives, demoted.** It is honoured as an explicit
+  declaration — an explicit spend is still a spend — but it is no longer how
+  the check is triggered. A flag that can be forgotten is not a control.
+
+### 21.2 Order-independence, twice
+
+Two defects were the same failure of *symmetry*: the answer depended on which
+row came first.
+
+* **P5-05.** Optional version components were compared pairwise against
+  `keys[0]`. When that row stated nothing, every other row compared
+  compatible with it, and a group containing `v1` *and* `v2` was accepted;
+  put a stated version first and the same group was refused. Now every stated
+  value in the group is collected and more than one distinct value is a
+  mismatch — a function of the set, so ordering cannot change it.
+* **P5-04.** The sort key negated a `Decimal`, which rounds in the ambient
+  context. The fix is a comparator over exact comparisons. The general rule:
+  **a sort key must not contain arithmetic**, because a key is computed under
+  whatever context the caller happens to have.
+
+### 21.3 Half-open, everywhere
+
+P5-07 and part of P5-06 were window arithmetic. The system's convention is
+`[start, end)` — P4-02 established it for research periods — and three places
+still read a window as closed: issue relevance in suitability, the candle
+count behind coverage, and the candle set behind provenance. One of them was
+load-bearing in a surprising way: reading the experiment's window as closed
+counted one extra candle, so a *missing* candle still looked like a complete
+set, which is how a chain with a hole in it reported `complete=true`.
+
+The rows settle what `period_end` means: a six-bar window records
+`period_end` one interval past its last bar, and exactly `dataset_rows`
+candles fall inside the half-open range. Measuring beat assuming.
+
+### 21.4 What did not change
+
+Nothing in §1-§17 was relaxed. No independent QA test was modified. The
+policy the contract states is the policy the code now enforces — TEST never
+ranks, development never substitutes for validation, a candidate without
+validation evidence is `UNRANKABLE`, `validation compounded_excess_return`
+remains the criterion, and the tie-break chain is unchanged. Two of my own
+tests changed, both because they encoded the defective behaviour: one
+asserted a provenance reason set that the finer link semantics made more
+specific, and one built an ORM clone in a way the append-only guard rightly
+refused.
 

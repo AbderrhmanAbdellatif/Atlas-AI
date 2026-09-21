@@ -30,6 +30,7 @@ Four properties the tests hold this module to:
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -58,6 +59,19 @@ class ExclusionReason(StrEnum):
     #: *aggregating* both copies would compound one window's return twice.
     #: So the repeat is excluded - counted and reasoned, never silent.
     DUPLICATE_WINDOW = "duplicate_window"
+    #: An evaluation that cites no experiment at all - INVALID_DATA is a
+    #: verdict too. It matched the query, so it is counted and reasoned here
+    #: rather than filtered out upstream, which was P5-08.
+    EXPERIMENT_ABSENT = "experiment_absent"
+
+
+#: Reasons whose excluded items are identified by an *evaluation* id,
+#: because no experiment exists to name. Every other reason must name its
+#: experiments, which is what makes the accounting checkable rather than
+#: merely arithmetic (P5-08).
+EVALUATION_IDENTIFIED_REASONS: frozenset[ExclusionReason] = frozenset(
+    {ExclusionReason.EXPERIMENT_ABSENT}
+)
 
 
 class AggregationError(ValueError):
@@ -165,17 +179,36 @@ class ComparabilityKey:
         }
 
     def disagreements(self, other: ComparabilityKey) -> tuple[str, ...]:
-        strict = tuple(
+        """Pairwise disagreement on the components that must match exactly.
+
+        Optional components are **not** compared pairwise: see
+        :func:`_optional_disagreements`. Comparing them against a single
+        reference row was P5-05 - when the reference happened to state
+        nothing, two members stating *different* versions each compared
+        compatible with it and the group was accepted.
+        """
+        return tuple(
             name for name in self.FIELDS if getattr(self, name) != getattr(other, name)
         )
-        optional = tuple(
-            name
-            for name in self.OPTIONAL_FIELDS
-            if getattr(self, name) is not None
-            and getattr(other, name) is not None
-            and getattr(self, name) != getattr(other, name)
-        )
-        return strict + optional
+
+
+def _optional_disagreements(keys: list[ComparabilityKey]) -> tuple[str, ...]:
+    """Optional components, judged over the whole group rather than pairwise.
+
+    For each optional field: collect every *stated* value across all members.
+    Zero stated values means unknown and therefore compatible; one distinct
+    stated value is compatible; two or more is a mismatch. The answer is a
+    function of the set, so it cannot depend on which row came first - which
+    is the property P5-05 lacked.
+    """
+    disagreeing: list[str] = []
+    for name in ComparabilityKey.OPTIONAL_FIELDS:
+        stated = {
+            getattr(key, name) for key in keys if getattr(key, name) is not None
+        }
+        if len(stated) > 1:
+            disagreeing.append(name)
+    return tuple(disagreeing)
 
 
 def key_of(
@@ -302,6 +335,12 @@ class Aggregate:
     code_versions: tuple[str | None, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
+        """Assert the accounting, by reason and by id - not only by total.
+
+        P5-08 was that this checked arithmetic alone, so an exclusion could
+        keep its count and lose the ids that say *which* runs it was about.
+        A count with no identified items is a number, not an account.
+        """
         if self.candidate_count != self.included_count + self.excluded_count:
             raise ExclusionAccountingError(
                 f"candidates {self.candidate_count} != included "
@@ -315,6 +354,41 @@ class Aggregate:
             raise ExclusionAccountingError(
                 f"included {self.included_count} != {len(self.windows)} windows"
             )
+
+        # Every exclusion must identify its items, with the id kind its
+        # reason implies: an experiment that was dropped is named by its
+        # experiment id, and an evaluation with no experiment by its own.
+        for item in self.exclusions:
+            identified = (
+                item.evaluation_ids
+                if item.reason in EVALUATION_IDENTIFIED_REASONS
+                else item.experiment_ids
+            )
+            if len(identified) != item.count:
+                raise ExclusionAccountingError(
+                    f"exclusion {item.reason.value} counts {item.count} but "
+                    f"identifies {len(identified)} item(s)"
+                )
+
+        # The roll-up must be the union of the parts, in both directions.
+        listed_experiments = {
+            value for item in self.exclusions for value in item.experiment_ids
+        }
+        if listed_experiments != set(self.excluded_experiment_ids):
+            raise ExclusionAccountingError(
+                "excluded_experiment_ids is not the union of the reasoned exclusions"
+            )
+        listed_evaluations = {
+            value for item in self.exclusions for value in item.evaluation_ids
+        }
+        if listed_evaluations != set(self.excluded_evaluation_ids):
+            raise ExclusionAccountingError(
+                "excluded_evaluation_ids is not the union of the reasoned exclusions"
+            )
+        if self.included_count and len(set(self.included_experiment_ids)) != len(
+            self.included_experiment_ids
+        ):
+            raise ExclusionAccountingError("an experiment is included twice")
 
     def as_dict(self) -> dict[str, Any]:
         def text(value: Decimal | None) -> str | None:
@@ -491,7 +565,7 @@ def _check_windows(points: list[WindowPoint]) -> None:
 
 
 def aggregate_runs(
-    pairs: list[tuple[Experiment, HypothesisEvaluation | None]],
+    pairs: list[tuple[Experiment | None, HypothesisEvaluation | None]],
     *,
     unusable_experiment_ids: frozenset[str] = frozenset(),
     requested_start: datetime | None = None,
@@ -500,50 +574,76 @@ def aggregate_runs(
     """Aggregate one comparability group, or refuse.
 
     ``pairs`` are the matched runs, each an experiment and (optionally) the
-    research evaluation that cites it. Every pair is either included or
-    excluded with a reason; nothing is dropped quietly.
+    research evaluation that cites it. An evaluation with **no** experiment
+    is a legitimate pair too - ``(None, evaluation)`` - because INVALID_DATA
+    is a verdict, and a query that matched it must account for it rather
+    than filter it away (P5-08). Every pair is either included or excluded
+    with a reason; nothing is dropped quietly.
     """
     if not pairs:
         raise AggregationError("no_qualifying_evidence", "no runs were supplied")
 
-    keys = [key_of(experiment, evaluation) for experiment, evaluation in pairs]
-    first = keys[0]
-    for other in keys[1:]:
-        fields = first.disagreements(other)
-        if fields:
-            raise ComparabilityError(fields)
-    # Report the stated optional versions when any member states them: the
-    # group agrees by construction, and a key that said None because the
-    # first row happened to lack an evaluation would be less informative
-    # than the rows it summarises.
+    keys = [
+        key_of(experiment, evaluation)
+        for experiment, evaluation in pairs
+        if experiment is not None
+    ]
+    if keys:
+        first = keys[0]
+        for other in keys[1:]:
+            fields = first.disagreements(other)
+            if fields:
+                raise ComparabilityError(fields)
+        optional = _optional_disagreements(keys)
+        if optional:
+            raise ComparabilityError(optional)
+    else:
+        raise AggregationError(
+            "no_qualifying_evidence",
+            "every supplied pair lacks an experiment, so there is nothing to "
+            "aggregate and no comparability key to state",
+        )
+    # Sorted by content, so which member supplies a rolled-up optional
+    # version does not depend on the caller's ordering.
+    sorted_keys = sorted(keys, key=lambda key: json.dumps(key.as_dict(), sort_keys=True))
+
+    # Report the stated optional versions when any member states them. The
+    # group has already been shown to state at most one distinct value per
+    # field, so this is a roll-up rather than a choice, and a key that said
+    # None because the first row happened to lack an evaluation would be
+    # less informative than the rows it summarises.
     if first.validator_version is None or first.compiler_version is None:
         import dataclasses as _dataclasses
 
         first = _dataclasses.replace(
             first,
             validator_version=next(
-                (key.validator_version for key in keys if key.validator_version), None
+                (key.validator_version for key in sorted_keys if key.validator_version), None
             ),
             compiler_version=next(
-                (key.compiler_version for key in keys if key.compiler_version), None
+                (key.compiler_version for key in sorted_keys if key.compiler_version), None
             ),
         )
 
     included: list[tuple[Experiment, HypothesisEvaluation | None]] = []
-    buckets: dict[ExclusionReason, list[tuple[Experiment, HypothesisEvaluation | None]]] = {}
+    buckets: dict[ExclusionReason, list[tuple[Experiment | None, HypothesisEvaluation | None]]] = {}
     by_experiment = {
         experiment.experiment_id: (experiment, evaluation)
         for experiment, evaluation in pairs
+        if experiment is not None
     }
 
     def exclude(
         reason: ExclusionReason,
-        experiment: Experiment,
+        experiment: Experiment | None,
         evaluation: HypothesisEvaluation | None,
     ) -> None:
         buckets.setdefault(reason, []).append((experiment, evaluation))
 
     for experiment, evaluation in pairs:
+        if experiment is None:
+            exclude(ExclusionReason.EXPERIMENT_ABSENT, None, evaluation)
+            continue
         if experiment.experiment_id in unusable_experiment_ids:
             exclude(ExclusionReason.SUITABILITY_UNUSABLE, experiment, evaluation)
             continue
@@ -626,7 +726,11 @@ def aggregate_runs(
             reason=reason,
             count=len(entries),
             experiment_ids=tuple(
-                sorted(experiment.experiment_id for experiment, _ in entries)
+                sorted(
+                    experiment.experiment_id
+                    for experiment, _ in entries
+                    if experiment is not None
+                )
             ),
             evaluation_ids=tuple(
                 sorted(
@@ -660,6 +764,7 @@ def aggregate_runs(
                 experiment.experiment_id
                 for entries in buckets.values()
                 for experiment, _ in entries
+                if experiment is not None
             )
         ),
         excluded_evaluation_ids=tuple(

@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_independent\run_docker_boundary.py", line 37, in <module>
+    run('docker-boundary-tests',common+['python','-m','pytest','/tmp/qa/test_phase5_boundary_matrix.py','-c','/app/pyproject.toml','--junitxml=/tmp/qa/container-phase5-boundary.xml'],allow=(1,),timeout=480)
+  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_independent\run_docker_boundary.py", line 23, in run
+    assert p.returncode==0 or p.returncode in allow,label
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: docker-boundary-tests

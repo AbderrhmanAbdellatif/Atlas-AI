@@ -1,0 +1,180 @@
+{
+  "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-2izkbbb8",
+  "port": 59400,
+  "isolated": true,
+  "commands": [
+    {
+      "name": "pg-version",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+        "--version"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-init",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+        "-D",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-2izkbbb8\\data",
+        "-U",
+        "qa_phase2",
+        "--pwfile",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-2izkbbb8\\init-password.txt",
+        "--auth-host=scram-sha-256",
+        "--auth-local=scram-sha-256",
+        "--encoding=UTF8",
+        "--locale=C"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-start",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+        "-D",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-2izkbbb8\\data",
+        "-l",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-2izkbbb8\\server.log",
+        "-o",
+        "-h 127.0.0.1 -p 59400",
+        "-w",
+        "start"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-createdb",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+        "-h",
+        "127.0.0.1",
+        "-p",
+        "59400",
+        "-U",
+        "qa_phase2",
+        "atlas_phase2_test"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-upgrade",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "alembic",
+        "upgrade",
+        "head"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-check",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "alembic",
+        "check"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-downgrade",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "alembic",
+        "downgrade",
+        "base"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-upgrade-again",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "alembic",
+        "upgrade",
+        "head"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "lossless",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "../evidence/phase5_independent/test_lossless_canonical.py",
+        "-c",
+        "pyproject.toml",
+        "--junitxml=../evidence/phase5_independent/lossless.xml"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "deep-replay-seed",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "\"\"\"Seed two exact configurations in an OWN disposable DB before restart.\"\"\"\nimport dataclasses,json,os\nfrom pathlib import Path\nfrom datetime import UTC,datetime,timedelta\nfrom decimal import Decimal as D\nfrom sqlalchemy.orm import Session\nfrom app.database.session import get_engine\nfrom app.database.models import Experiment,SimulatedOrder,SimulatedTrade\nfrom app.collectors.ohlcv import Candle\nfrom app.collectors.repository import store_candles\nfrom app.backtest.config import BacktestConfig\nfrom app.backtest.service import run_experiment\nfrom app.strategies.base import Signal\n\nclass Strategy:\n    name='qa-p3a-restart';version='1';warmup_bars=0\n    def parameters(self):return {'entry':0}\n    def decide(self,history,position):return Signal.ENTER if history.cursor==0 else Signal.HOLD\n\nstart=datetime(2026,1,1,tzinfo=UTC);symbol='BTC/USDT';exchange='qa-p3a-restart'\nrecords=[]\nwith Session(get_engine()) as session:\n    store_candles(session,exchange,[Candle(symbol,'1h',start+timedelta(hours=i),D(p),D(p),D(p),D(p),D('1')) for i,p in enumerate(['10','10','20'])]);session.commit()\n    for threshold,status,equity in [('10','filled','20'),('10.'+'0'*59+'1','skipped_min_notional','10')]:\n        cfg=BacktestConfig(initial_capital=D('10'),fee_bps=D('0'),slippage_bps=D('0'),min_order_quote=D(threshold),quantity_precision=0)\n        out=run_experiment(session,Strategy(),exchange=exchange,symbol=symbol,timeframe='1h',config=cfg,start=start,end=start+timedelta(hours=2),now=start+timedelta(days=1))\n        session.commit()\n        assert out.completed and out.result.orders[0].status.value==status and out.result.final_equity==D(equity)\n        row=session.get(Experiment,out.stored_id)\n        assert D(row.config['min_order_quote'])==cfg.min_order_quote\n        records.append({'experiment_id':out.experiment_id,'threshold':threshold,'status':status,'config_hash':out.config_hash,'dataset_fingerprint':out.dataset_fingerprint,'config':row.config,'metrics':out.metrics.as_dict(),'result':json.loads(json.dumps(dataclasses.asdict(out.result),default=str,sort_keys=True))})\n    assert records[0]['config_hash']!=records[1]['config_hash']\n    assert records[0]['dataset_fingerprint']==records[1]['dataset_fingerprint']\nPath(os.getenv('ATLAS_QA_REPLAY_STATE','/tmp/qa-p3a-replay.json')).write_text(json.dumps(records,indent=2))\nprint(json.dumps({'phase':'before-restart','stored_experiments':len(records),'thresholds_exact':True,'hashes_different':True,'statuses':[r['status'] for r in records],'equities':['20','10']}))\n"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-persistence-insert",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-restart",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+        "-D",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-2izkbbb8\\data",
+        "-m",
+        "fast",
+        "-w",
+        "restart"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "deep-replay-verify",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "\"\"\"Reload the original committed experiments AFTER PostgreSQL restart and replay.\"\"\"\nimport dataclasses,json,os\nfrom pathlib import Path\nfrom datetime import UTC,datetime,timedelta\nfrom decimal import Decimal as D\nfrom sqlalchemy import select\nfrom sqlalchemy.orm import Session\nfrom app.database.session import get_engine\nfrom app.database.models import Experiment\nfrom app.backtest.config import BacktestConfig\nfrom app.backtest.service import run_experiment\nfrom app.strategies.base import Signal\n\nclass Strategy:\n    name='qa-p3a-restart';version='1';warmup_bars=0\n    def parameters(self):return {'entry':0}\n    def decide(self,history,position):return Signal.ENTER if history.cursor==0 else Signal.HOLD\n\nrecords=json.loads(Path(os.getenv('ATLAS_QA_REPLAY_STATE','/tmp/qa-p3a-replay.json')).read_text())\nstart=datetime(2026,1,1,tzinfo=UTC)\nwith Session(get_engine()) as session:\n    for record in records:\n        row=session.scalar(select(Experiment).where(Experiment.experiment_id==record['experiment_id']))\n        assert row is not None and row.config==record['config'] and row.metrics==record['metrics']\n        assert (row.config_hash,row.dataset_fingerprint)==(record['config_hash'],record['dataset_fingerprint'])\n        cfg=BacktestConfig.from_canonical(row.config)\n        assert cfg.min_order_quote==D(record['threshold'])\n        out=run_experiment(session,Strategy(),exchange='qa-p3a-restart',symbol='BTC/USDT',timeframe='1h',config=cfg,start=start,end=start+timedelta(hours=2),now=start+timedelta(days=1))\n        session.commit()\n        assert out.completed and out.experiment_id!=record['experiment_id']\n        assert out.result.orders[0].status.value==record['status']\n        assert (out.config_hash,out.dataset_fingerprint)==(record['config_hash'],record['dataset_fingerprint'])\n        assert out.metrics.as_dict()==record['metrics']\n        assert json.loads(json.dumps(dataclasses.asdict(out.result),default=str,sort_keys=True))==record['result']\nprint(json.dumps({'phase':'after-restart','reloaded_and_replayed':len(records),'exact_config':True,'same_hashes':True,'same_decisions_orders_trades_metrics_full_result':True}))\n"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-persistence-verify",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-stop",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+        "-D",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-2izkbbb8\\data",
+        "-m",
+        "fast",
+        "-w",
+        "stop"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "server_stopped": true
+}

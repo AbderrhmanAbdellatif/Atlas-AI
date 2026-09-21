@@ -27,6 +27,7 @@ Three rules, all enforced here rather than documented and hoped for:
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import uuid
@@ -48,6 +49,11 @@ from app.database.models import (
     SpecificationRecord,
 )
 from app.evaluation.aggregate import Aggregate, ComparabilityKey
+from app.evaluation.trusted import (
+    enforce_held_out_budget,
+    verify_candidate,
+    verify_reference,
+)
 from app.observability import get_logger
 from app.tracking import repository as tracking
 
@@ -78,6 +84,9 @@ class SelectionReason(StrEnum):
     NO_QUALIFYING_EVIDENCE = "no_qualifying_evidence"
     AS_OF_PRECEDES_EVIDENCE = "as_of_precedes_evidence"
     REPORT_ABSENT = "report_absent"
+    #: The evidence offered for the ranking criterion is not validation-role
+    #: evidence, whatever argument it arrived in (P5-03).
+    EVIDENCE_ROLE_NOT_VALIDATION = "evidence_role_not_validation"
 
 
 class UnrankableReason(StrEnum):
@@ -205,7 +214,9 @@ def guard_ranking_criterion(criterion: str, *, split_roles: frozenset[str]) -> N
 
     Two doors, because a caller can arrive by two routes: naming a test
     criterion, or handing in test-role evidence and asking for a ranking
-    over it.
+    over it. A third door - evidence of the *wrong in-sample* role arriving
+    in the ``validation`` argument - is closed by
+    :func:`guard_ranking_evidence`.
     """
     if criterion not in RANKING_CRITERIA:
         if HELD_OUT_ROLE in criterion:
@@ -225,6 +236,53 @@ def guard_ranking_criterion(criterion: str, *, split_roles: frozenset[str]) -> N
             "test-role evidence was supplied to a ranking; rank on validation "
             "and report the held-out result separately",
         )
+
+
+def guard_ranking_evidence(candidate: Candidate) -> None:
+    """The criterion evidence must *be* validation evidence.
+
+    ``candidate_from_hash(..., validation=x)`` names a slot. It does not make
+    ``x`` validation evidence, and P5-03 was that the ranking believed the
+    name: a development aggregate passed in that argument was ranked as
+    though it had been checked out of sample.
+
+    The role is read from ``Aggregate.split_roles``, which ``aggregate_runs``
+    derives from the persisted ``hypothesis_evaluations.split_role`` of the
+    rows it was given - never from an argument name. A caller could still
+    forge the field on a hand-built object; that is caught at the persistence
+    boundary, where the aggregate is recomputed from the record
+    (:mod:`app.evaluation.trusted`).
+
+    ``validation is None`` is not an error here: it is UNRANKABLE, which the
+    ranking reports rather than raises.
+    """
+    if candidate.validation is None:
+        return
+    roles = set(candidate.validation.split_roles)
+    if roles == {VALIDATION_ROLE}:
+        return
+    if not roles:
+        raise SelectionError(
+            SelectionReason.EVIDENCE_ROLE_NOT_VALIDATION,
+            "the ranking evidence cites no research evaluation, so its role "
+            "cannot be established; a rule is ranked on validation evidence "
+            "or not at all",
+        )
+    if HELD_OUT_ROLE in roles:
+        raise SelectionError(
+            SelectionReason.TEST_METRICS_AS_CRITERION,
+            "held-out evidence was supplied as the ranking criterion",
+        )
+    raise SelectionError(
+        SelectionReason.EVIDENCE_ROLE_NOT_VALIDATION,
+        f"the ranking evidence is {', '.join(sorted(roles))}-role, not "
+        "validation; development results are diagnostics and are never a "
+        "silent substitute",
+    )
+
+
+#: The role a ranking criterion must be drawn from.
+VALIDATION_ROLE = "validation"
 
 
 @dataclass(frozen=True, slots=True)
@@ -411,6 +469,21 @@ class Ranking:
         return self.ranked[0].candidate if self.ranked else None
 
 
+def _latest_evidence_at(candidates: list[Candidate]) -> datetime | None:
+    """The last instant any ranked candidate's evidence covers."""
+    latest: datetime | None = None
+    for candidate in candidates:
+        for aggregate in (candidate.validation, candidate.development):
+            if aggregate is None:
+                continue
+            for window in aggregate.windows:
+                if window.period_end is not None and (
+                    latest is None or window.period_end > latest
+                ):
+                    latest = window.period_end
+    return latest
+
+
 #: Attached to every ranking and report payload. A ranking describes recorded
 #: history; reading it as a forecast is the error this phrase exists to block.
 DISCLAIMER = (
@@ -425,6 +498,60 @@ def _canonical_json(payload: dict[str, Any]) -> str:
 
 def _hash(payload: dict[str, Any]) -> str:
     return hashlib.sha256(_canonical_json(payload).encode("utf-8")).hexdigest()
+
+
+def _descending(left: Decimal | None, right: Decimal | None) -> int:
+    """Compare two Decimals descending, without arithmetic.
+
+    P5-04 was one unary minus: ``-(value)`` is a *context-sensitive
+    operation*, so at ``prec=6`` two values differing in the tenth digit
+    rounded to the same key and the order flipped - and with the ``Inexact``
+    trap armed, the caller's own trap fired inside a sort.
+
+    Rich comparison on ``Decimal`` is exact: it neither rounds to the ambient
+    precision nor touches the context's flags. So the comparator compares,
+    and never computes.
+    """
+    if left is None and right is None:
+        return 0
+    if left is None:
+        return 1
+    if right is None:
+        return -1
+    if left > right:
+        return -1
+    if left < right:
+        return 1
+    return 0
+
+
+def _compare_candidates(left: Candidate, right: Candidate) -> int:
+    """The documented total order, as a comparator (docs/phase-5.md §9).
+
+    1. validation ``compounded_excess_return``, descending
+    2. validation ``sign_stability``, descending
+    3. ``included_count``, descending
+    4. ``specification_hash``, ascending
+    5. earliest ``experiment_id``, ascending
+
+    The last two are content-derived, so the order cannot depend on
+    insertion order, ``dict`` iteration or locale; the first three are
+    compared, not arithmetic, so it cannot depend on the decimal context.
+    """
+    for verdict in (
+        _descending(left.criterion_value, right.criterion_value),
+        _descending(left.sign_stability, right.sign_stability),
+        # Integers: exact and context-free by construction.
+        (right.included_count > left.included_count)
+        - (right.included_count < left.included_count),
+        (left.specification_hash > right.specification_hash)
+        - (left.specification_hash < right.specification_hash),
+        (left.first_experiment_id > right.first_experiment_id)
+        - (left.first_experiment_id < right.first_experiment_id),
+    ):
+        if verdict:
+            return verdict
+    return 0
 
 
 def rank_candidates(
@@ -457,18 +584,25 @@ def rank_candidates(
             SelectionReason.NO_QUALIFYING_EVIDENCE, "no candidates were supplied"
         )
 
+    for candidate in candidates:
+        guard_ranking_evidence(candidate)
+
+    # A ranking may not claim to be "as of" an instant before the evidence it
+    # ranks (P5-10). Checked here as well as at report assembly, because a
+    # ranking is itself a dated claim - and a ranking-only report has no
+    # aggregates argument for the report gate to look at.
+    latest = _latest_evidence_at(candidates)
+    if latest is not None and as_of < latest:
+        raise SelectionError(
+            SelectionReason.AS_OF_PRECEDES_EVIDENCE,
+            f"as_of {as_of.isoformat()} precedes ranked evidence ending "
+            f"{latest.isoformat()}",
+        )
+
     rankable = [item for item in candidates if item.unrankable_reason() is None]
     unrankable = [item for item in candidates if item.unrankable_reason() is not None]
 
-    rankable.sort(
-        key=lambda item: (
-            -(item.criterion_value or Decimal(0)),
-            -(item.sign_stability or Decimal(0)),
-            -item.included_count,
-            item.specification_hash,
-            item.first_experiment_id,
-        )
-    )
+    rankable.sort(key=functools.cmp_to_key(_compare_candidates))
     unrankable.sort(key=lambda item: (item.specification_hash, item.first_experiment_id))
 
     ranked = tuple(
@@ -542,17 +676,53 @@ def record_decision(
     settings: Settings | None = None,
     decision_id: str | None = None,
 ) -> SelectionDecision:
-    """Append one decision, citing the rows it rests on.
+    """Append one decision, verified against the record, citing its rows.
 
-    ``evidence`` carries the persisted evaluation and experiment ids, so the
-    decision is reconstructable **without** trusting any derived artefact;
-    ``report_id`` is an optional convenience pointer, and is verified to
-    exist when supplied rather than stored as a dangling string.
+    Everything a caller hands in is checked against persisted rows before a
+    row is written, because a decision is the most consequential thing this
+    phase records:
 
-    When the decision leans on held-out evidence, the budget is checked
-    first: the refusal precedes the row.
+    * the hypothesis and specification versions exist, the specification
+      belongs to that hypothesis, and its hash is the stored hash - on both
+      engines, so SQLite and PostgreSQL refuse the same orphan (P5-11);
+    * every aggregate the candidate carries is **recomputed** from its cited
+      rows and must agree, so a forged metric or a mis-paired evaluation
+      cannot be recorded (P5-02);
+    * the evidence's roles are read off those rows, and any held-out role
+      spends the budget - no flag required, and no caller-supplied hash
+      consulted (P5-01);
+    * the consultation count is re-read **now**, inside this transaction, so
+      a count captured before the held-out window was used cannot be stored
+      as though it were current (P5-01).
+
+    ``evidence`` carries the persisted ids, so the decision is
+    reconstructable without trusting any derived artefact; ``report_id`` is
+    an optional pointer, verified to exist when supplied.
     """
-    if uses_test_evidence:
+    # 1. References, identity and hash - the same check on every engine.
+    verify_reference(
+        session,
+        hypothesis_id=candidate.hypothesis_id,
+        hypothesis_version=candidate.hypothesis_version,
+        specification_id=candidate.specification_id,
+        specification_version=candidate.specification_version,
+        specification_hash=candidate.specification_hash,
+    )
+    # 2. Recompute the candidate's evidence from the record and require
+    #    agreement; this also establishes the roles and hashes below.
+    trusted = verify_candidate(session, candidate)
+    # 3. The budget follows the evidence, not the caller's flag.
+    enforce_held_out_budget(
+        session,
+        trusted,
+        settings=settings,
+        specification_hash=candidate.specification_hash,
+        purpose="selection_decision",
+    )
+    if uses_test_evidence and not trusted.uses_held_out:
+        # The caller says it is spending the held-out window even though the
+        # cited evidence is not held-out. Honour the claim rather than
+        # silently ignoring it: an explicit spend is still a spend.
         authorise_test_consultation(
             session,
             candidate.specification_hash,
@@ -600,6 +770,12 @@ def record_decision(
         "uses_test_evidence": uses_test_evidence,
     }
 
+    # 4. Re-read the ledger inside this transaction: the number stored is
+    #    what the record says now, never what the candidate remembered.
+    current = consultation_budget(
+        session, candidate.specification_hash, settings=settings
+    )
+
     row = SelectionDecision(
         decision_id=decision_id or str(uuid.uuid4()),
         hypothesis_id=candidate.hypothesis_id,
@@ -616,7 +792,7 @@ def record_decision(
         report_id=report_id,
         evidence=evidence,
         candidates_compared=ranking.candidates_compared,
-        test_consultations=candidate.test_consultations,
+        test_consultations=current.used,
         comparability_key=ranking.comparability_key.as_dict(),
         ranking_criterion=ranking.criterion,
         as_of=ranking.as_of,

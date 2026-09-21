@@ -1,0 +1,46 @@
+2026-09-21 19:25:44 [info     ] database_engine_created        database=atlas_phase5_fix dialect=postgresql+psycopg host=postgres port=5432
+2026-09-21 19:25:44 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
+2026-09-21 19:25:44 [info     ] specification_recorded         component=research event_type=specification_recorded status=accepted timeframe=1h
+2026-09-21 19:25:44 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=validated status=validated
+2026-09-21 19:25:44 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=95bb63f1-1df5-4da8-879c-e4e0cd63bf6c strategy=p5fix symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 19:25:44 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=95bb63f1-1df5-4da8-879c-e4e0cd63bf6c orders=0 status=completed strategy=p5fix trades=0
+2026-09-21 19:25:44 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-21 19:25:44 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=95bb63f1-1df5-4da8-879c-e4e0cd63bf6c specification_hash=d4792a336e2ecb1fba3ca922bb1d9146833774d686e06e1f666b4cf13a65d1c1 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 19:25:44 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=01305dac-1759-48a8-bee8-187cd9fee9ab strategy=p5fix symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 19:25:44 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=01305dac-1759-48a8-bee8-187cd9fee9ab orders=1 status=completed strategy=p5fix trades=1
+2026-09-21 19:25:44 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-21 19:25:44 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=01305dac-1759-48a8-bee8-187cd9fee9ab specification_hash=d4792a336e2ecb1fba3ca922bb1d9146833774d686e06e1f666b4cf13a65d1c1 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+--- entering P5-
+P5-02 ok: forged metrics, mismatched citations and mis-paired evidence all refused
+--- entering P5-
+P5-03 ok: only genuine validation-role evidence can rank
+--- entering P5-
+P5-04 ok: order is identical under four contexts and raises no trap
+--- entering P5-
+P5-05 ok: two stated versions are refused in every input order
+--- entering P5-
+P5-06 ok: one unlinked candle makes the chain incomplete and refuses the report
+--- entering P5-
+P5-07 ok: the window is half-open and an uncovered window is unusable
+--- entering P5-
+P5-08 ok: evidence with no experiment is accounted, and ids cannot be dropped
+--- entering P5-
+P5-09 ok: one identity per instant, and a float is refused at the write
+--- entering P5-
+P5-10 ok: as_of is enforced across every section, ranking included
+--- entering P5-
+P5-11 ok: an orphan composite reference is refused before any insert
+--- entering P5-
+2026-09-21 19:25:44 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=b2833843-c936-4e75-8aad-deb1a489276a strategy=p5fix symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 19:25:44 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=b2833843-c936-4e75-8aad-deb1a489276a orders=1 status=completed strategy=p5fix trades=1
+2026-09-21 19:25:44 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-21 19:25:44 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=b2833843-c936-4e75-8aad-deb1a489276a specification_hash=d4792a336e2ecb1fba3ca922bb1d9146833774d686e06e1f666b4cf13a65d1c1 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 19:25:44 [info     ] test_consultation_refused      component=evaluation event_type=test_consultation_refused reason=test_budget_exceeded specification_hash=d4792a336e2ecb1fba3ca922bb1d9146833774d686e06e1f666b4cf13a65d1c1
+2026-09-21 19:25:44 [info     ] test_consultation_refused      component=evaluation event_type=test_consultation_refused reason=test_budget_exceeded specification_hash=d4792a336e2ecb1fba3ca922bb1d9146833774d686e06e1f666b4cf13a65d1c1
+2026-09-21 19:25:44 [info     ] test_consultation_refused      component=evaluation event_type=test_consultation_refused reason=test_budget_exceeded specification_hash=d4792a336e2ecb1fba3ca922bb1d9146833774d686e06e1f666b4cf13a65d1c1
+2026-09-21 19:25:44 [info     ] selection_decision_recorded    component=evaluation event_type=selection_decision_recorded reason=docker_ledger specification_hash=d4792a336e2ecb1fba3ca922bb1d9146833774d686e06e1f666b4cf13a65d1c1 status=held
+P5-01 ok: the budget follows the evidence and the ledger is re-read at the write
+2026-09-21 19:25:44 [info     ] analysis_report_recorded       component=evaluation event_type=analysis_report_recorded report_hash=aa62d6101d42dd78f7d3e2bfacad2f53a8a5f0d4130fd03d2e5c90329f446104 report_kind=walk_forward_summary
+2026-09-21 19:25:44 [info     ] selection_decision_recorded    component=evaluation event_type=selection_decision_recorded reason=best_validation_excess_return specification_hash=d4792a336e2ecb1fba3ca922bb1d9146833774d686e06e1f666b4cf13a65d1c1 status=promoted
+P5 remediation ok: the genuine path is unaffected
+phase5 remediation gates ok

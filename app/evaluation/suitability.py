@@ -15,9 +15,12 @@ Three rules, and they are the whole module:
    two reviewers reading the same rows must reach the same judgement.
 2. **Classify, never mutate.** Nothing here fetches, backfills or repairs.
    The module cannot: it has no collector, no network and no writer.
-3. **Absence of evidence is not evidence of absence.** A window with no
-   covering candles is `UNUSABLE` (the dataset cannot support the analysis),
-   not `USABLE` because nothing was recorded against it.
+3. **Absence of evidence is not evidence of absence.** A window the stored
+   candles do not *cover* is `UNUSABLE` - not `USABLE` because a few bars
+   happen to fall inside it, which was P5-07. Coverage is counted exactly,
+   against the intervals the timeframe implies; it is not a threshold.
+4. **The window is half-open**, `[start, end)`, like every other window in
+   the system. An issue at exactly `end` belongs to the next window.
 """
 
 from __future__ import annotations
@@ -30,8 +33,23 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.collectors.timeframes import timeframe_delta
 from app.database.models import CollectionRun, CollectionStatus, DataQualityIssue
 from app.tracking.provenance import candle_count
+
+
+def expected_intervals(timeframe: str, start: datetime, end: datetime) -> int:
+    """How many candles a half-open window contains when fully covered.
+
+    Exact arithmetic on the timeframe, not a tolerance: a window of six
+    hours at ``1h`` needs six candles, and five is not "close enough" - it is
+    a hole, which Phase 2 records and this module reports.
+    """
+    if end <= start:
+        return 0
+    step = timeframe_delta(timeframe)
+    span = end - start
+    return int(span // step)
 
 
 class Suitability(StrEnum):
@@ -73,6 +91,10 @@ class SuitabilityJudgement:
     window_start: datetime | None
     window_end: datetime | None
     candles: int
+    #: How many candles the window would contain if it were fully covered.
+    #: Reported beside ``candles`` so a reader can see the gap rather than
+    #: having to trust the verdict.
+    expected_candles: int
     cited_collection_run_ids: tuple[int, ...]
     cited_issue_ids: tuple[int, ...]
     run_statuses: tuple[str, ...]
@@ -100,6 +122,7 @@ class SuitabilityJudgement:
             "window_start": None if self.window_start is None else self.window_start.isoformat(),
             "window_end": None if self.window_end is None else self.window_end.isoformat(),
             "candles": self.candles,
+            "expected_candles": self.expected_candles,
             "citations": {
                 "collection_run_ids": list(self.cited_collection_run_ids),
                 "data_quality_issue_ids": list(self.cited_issue_ids),
@@ -139,10 +162,13 @@ def _relevant_issues(
     )
     if window_start is None or window_end is None:
         return rows
+    # Half-open: an issue at exactly ``window_end`` is the next window's
+    # problem, not this one's (P5-07). The same convention P4-02 established
+    # for research periods, applied to the evidence about them.
     return [
         issue
         for issue in rows
-        if issue.open_time is None or (window_start <= issue.open_time <= window_end)
+        if issue.open_time is None or (window_start <= issue.open_time < window_end)
     ]
 
 
@@ -196,6 +222,11 @@ def judge_suitability(
         if window_start is not None and window_end is not None
         else 0
     )
+    expected = (
+        expected_intervals(timeframe, window_start, window_end)
+        if window_start is not None and window_end is not None
+        else 0
+    )
 
     def judged(
         judgement: Suitability, cause: SuitabilityCause
@@ -209,6 +240,7 @@ def judge_suitability(
             window_start=window_start,
             window_end=window_end,
             candles=candles,
+            expected_candles=expected,
             cited_collection_run_ids=run_ids,
             cited_issue_ids=issue_ids,
             run_statuses=tuple(statuses),
@@ -226,11 +258,16 @@ def judge_suitability(
         return judged(Suitability.UNUSABLE, SuitabilityCause.COLLECTION_FAILURE)
     if has_rejected:
         return judged(Suitability.UNUSABLE, SuitabilityCause.REJECTED_DATA)
-    if window_start is not None and window_end is not None and candles == 0:
-        # The dataset cannot support the requested analysis. Whether that is
-        # an outage, a delisting or a series never collected is exactly the
-        # question the record does not answer - unless a run or an issue says
-        # so, and neither did.
+    if window_start is not None and window_end is not None and candles < expected:
+        # The dataset does not *cover* the requested analysis. P5-07 was that
+        # this only asked whether *any* candle existed, so a thirty-day
+        # window over twenty hours of data was called usable. Coverage is
+        # counted exactly - every interval the timeframe implies - which is
+        # arithmetic about the request, not a statistical threshold.
+        #
+        # Whether the missing part is an outage, a delisting or a series
+        # never collected is exactly the question the record does not answer,
+        # unless a run or an issue says so - and neither did.
         return judged(
             Suitability.UNUSABLE,
             SuitabilityCause.INSUFFICIENT_COVERAGE
