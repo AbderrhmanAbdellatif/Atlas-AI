@@ -222,7 +222,7 @@ environment instead.
 |---|---|
 | Branch | `fix/phase1-qa-remediation` (**not merged**) |
 | Parent | `d0521a50e7fc43decee06605bdf83befce281485` |
-| Code, tests and evidence | `__COMMIT_SHA__` |
+| Code, tests and evidence | `594c27325fb9c7a6b097e0193c6637c469c65f13` |
 | Branch tip | one commit above it, recording this SHA; its own SHA is in the accompanying reply |
 
 ## 9. Falsification instructions
