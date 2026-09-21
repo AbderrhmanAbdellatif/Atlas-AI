@@ -1,0 +1,11 @@
+{
+  "head": "d0521a50e7fc43decee06605bdf83befce281485",
+  "implementation": "bb1c69b2084f4d372f3ec3f65326060e264eb962",
+  "previous_tested": "c2ae2b18c362b9e40cd188045eb0d0bd2dbc0e0b",
+  "tip_changes": [
+    "docs/QA_HANDOFF.md"
+  ],
+  "production_equal_between_implementation_and_tip": true,
+  "snapshot_files": 130,
+  "old_tests_copied_unchanged": 22
+}

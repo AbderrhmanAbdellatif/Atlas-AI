@@ -717,3 +717,138 @@ def test_p4f_02_the_eligibility_query_only_returns_qualifying_rows(
     )
     pg_session.commit()
     assert result.split_role == "test"
+
+
+# --- P4FA-01, on the real server -----------------------------------------
+
+
+def test_p4fa_01_the_server_row_decides_the_lifecycle(pg_session: Session) -> None:
+    """A handle claiming VALIDATED cannot move a persisted DRAFT to TEST."""
+
+    from app.research.service import HypothesisIdentityError, evaluate_specification
+
+    draft, validated, proposal = _validated_setup(pg_session)
+    evaluate_specification(
+        pg_session,
+        draft=draft,
+        stored_hypothesis=validated,
+        stored_specification=proposal.stored,
+        split_role="development",
+        exchange=EXCHANGE,
+        config=CONFIG,
+        now=NOW,
+    )
+    pg_session.commit()
+
+    persisted = repository.hypothesis_version(pg_session, validated.hypothesis_id, 1)
+    assert persisted is not None and persisted.status == HypothesisStatus.DRAFT.value
+    spoof = repository.StoredHypothesis(
+        row_id=persisted.id,
+        hypothesis_id=persisted.hypothesis_id,
+        version=persisted.version,
+        status=HypothesisStatus.VALIDATED,
+        content_hash=persisted.content_hash,
+    )
+    before = pg_session.execute(text("SELECT count(*) FROM experiments")).scalar_one()
+
+    with pytest.raises(HypothesisIdentityError):
+        evaluate_specification(
+            pg_session,
+            draft=draft,
+            stored_hypothesis=spoof,
+            stored_specification=proposal.stored,
+            split_role="test",
+            exchange=EXCHANGE,
+            config=CONFIG,
+            now=NOW,
+        )
+    pg_session.rollback()
+    assert pg_session.execute(text("SELECT count(*) FROM experiments")).scalar_one() == before
+    assert (
+        pg_session.execute(
+            text("SELECT count(*) FROM hypothesis_evaluations WHERE split_role = 'test'")
+        ).scalar_one()
+        == 0
+    )
+
+
+def test_p4fa_01_a_mixed_version_handle_is_refused_on_the_server(
+    pg_session: Session,
+) -> None:
+    """v2's status with v3's version: each field real, the pair invented."""
+    import dataclasses
+
+    from app.research.service import HypothesisIdentityError, evaluate_specification
+
+    draft, validated, proposal = _validated_setup(pg_session)
+    evaluate_specification(
+        pg_session,
+        draft=draft,
+        stored_hypothesis=validated,
+        stored_specification=proposal.stored,
+        split_role="development",
+        exchange=EXCHANGE,
+        config=CONFIG,
+        now=NOW,
+    )
+    archived = repository.transition_hypothesis(
+        pg_session, validated.hypothesis_id, to=HypothesisStatus.ARCHIVED, reason="superseded"
+    )
+    pg_session.commit()
+
+    spoof = dataclasses.replace(validated, version=archived.version)
+    with pytest.raises(HypothesisIdentityError):
+        evaluate_specification(
+            pg_session,
+            draft=draft,
+            stored_hypothesis=spoof,
+            stored_specification=proposal.stored,
+            split_role="test",
+            exchange=EXCHANGE,
+            config=CONFIG,
+            now=NOW,
+        )
+    pg_session.rollback()
+
+    # The earlier VALIDATED version, referenced honestly, still runs - and the
+    # row records the version that ran, read back from the server.
+    result = evaluate_specification(
+        pg_session,
+        draft=draft,
+        stored_hypothesis=validated,
+        stored_specification=proposal.stored,
+        split_role="test",
+        exchange=EXCHANGE,
+        config=CONFIG,
+        now=NOW,
+    )
+    pg_session.commit()
+    pg_session.expunge_all()
+    row = pg_session.execute(
+        text(
+            "SELECT hypothesis_version, split_role FROM hypothesis_evaluations "
+            "WHERE evaluation_id = :id"
+        ),
+        {"id": result.evaluation_id},
+    ).one()
+    assert row.hypothesis_version == validated.version
+    assert row.split_role == "test"
+
+
+def test_p4fa_01_the_append_only_history_is_intact(pg_session: Session) -> None:
+    """Every version is still there, unedited, after the transitions above."""
+    draft, validated, proposal = _validated_setup(pg_session)
+    repository.transition_hypothesis(
+        pg_session, validated.hypothesis_id, to=HypothesisStatus.ARCHIVED, reason="superseded"
+    )
+    pg_session.commit()
+
+    rows = pg_session.execute(
+        text(
+            "SELECT version, status, content_hash FROM research_hypotheses "
+            "WHERE hypothesis_id = :id ORDER BY version"
+        ),
+        {"id": validated.hypothesis_id},
+    ).all()
+    assert [row.status for row in rows] == ["draft", "validated", "archived"]
+    assert len({row.content_hash for row in rows}) == 1

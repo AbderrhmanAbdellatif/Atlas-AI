@@ -1,0 +1,97 @@
+ Image atlas-p4fa-e9dbdae6-api Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 523B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.87kB 0.0s done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.12-slim
+#3 DONE 0.8s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 148B done
+#4 DONE 0.0s
+
+#5 [ 1/12] FROM docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9
+#5 resolve docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9 0.0s done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 8.55kB 0.0s done
+#6 DONE 0.0s
+
+#7 [ 9/12] RUN useradd --create-home --uid 10001 atlas
+#7 CACHED
+
+#8 [ 6/12] COPY pyproject.toml ./
+#8 CACHED
+
+#9 [ 8/12] RUN pip install --no-cache-dir --no-deps .     && pip check
+#9 CACHED
+
+#10 [ 4/12] COPY requirements.lock.txt ./
+#10 CACHED
+
+#11 [11/12] COPY scripts ./scripts
+#11 CACHED
+
+#12 [ 2/12] WORKDIR /app
+#12 CACHED
+
+#13 [ 3/12] RUN apt-get update     && apt-get install -y --no-install-recommends curl     && rm -rf /var/lib/apt/lists/*
+#13 CACHED
+
+#14 [ 5/12] RUN pip install --no-cache-dir -r requirements.lock.txt
+#14 CACHED
+
+#15 [ 7/12] COPY app ./app
+#15 CACHED
+
+#16 [10/12] COPY alembic.ini ./
+#16 CACHED
+
+#17 [12/12] RUN chown -R atlas:atlas /app
+#17 CACHED
+
+#18 exporting to image
+#18 exporting layers done
+#18 exporting manifest sha256:27e54737744184fb2ddc3ac2417db20ef817aa8ee186a912b78a7f28c1956462 0.0s done
+#18 exporting config sha256:c291f9245774cf36c4816238bc9d10cb9fefc87640574f8bb63e9bc70593e9f3 0.0s done
+#18 exporting attestation manifest sha256:7b1803ae0661f305e05072b9965d9e29ff4e99b1f0674044dbb71504fec8201f 0.0s done
+#18 exporting manifest list sha256:3b04eb2e2fa5de5d1a6e2cf07eacf7480b1575b05b8898b34db117ae5a1776b0
+#18 exporting manifest list sha256:3b04eb2e2fa5de5d1a6e2cf07eacf7480b1575b05b8898b34db117ae5a1776b0 0.0s done
+#18 naming to docker.io/library/atlas-p4fa-e9dbdae6-api:latest done
+#18 unpacking to docker.io/library/atlas-p4fa-e9dbdae6-api:latest 0.0s done
+#18 DONE 0.2s
+
+#19 resolving provenance for metadata file
+#19 DONE 0.0s
+ Image atlas-p4fa-e9dbdae6-api Built 
+ Network atlas-p4fa-e9dbdae6_default Creating 
+ Volume atlas-p4fa-e9dbdae6_postgres_data Creating 
+ Volume atlas-p4fa-e9dbdae6_atlas_data Creating 
+ Volume atlas-p4fa-e9dbdae6_atlas_data Creating 
+ Volume atlas-p4fa-e9dbdae6_postgres_data Creating 
+ Network atlas-p4fa-e9dbdae6_default Creating 
+ Volume atlas-p4fa-e9dbdae6_postgres_data Created 
+ Volume atlas-p4fa-e9dbdae6_postgres_data Created 
+ Volume atlas-p4fa-e9dbdae6_atlas_data Created 
+ Volume atlas-p4fa-e9dbdae6_atlas_data Created 
+ Network atlas-p4fa-e9dbdae6_default Created 
+ Network atlas-p4fa-e9dbdae6_default Created 
+ Container atlas-p4fa-e9dbdae6-postgres-1 Creating 
+ Container atlas-p4fa-e9dbdae6-postgres-1 Created 
+ Container atlas-p4fa-e9dbdae6-api-1 Creating 
+ Container atlas-p4fa-e9dbdae6-api-1 Created 
+ Container atlas-p4fa-e9dbdae6-postgres-1 Starting 
+ Container atlas-p4fa-e9dbdae6-postgres-1 Started 
+ Container atlas-p4fa-e9dbdae6-postgres-1 Waiting 
+ Container atlas-p4fa-e9dbdae6-postgres-1 Healthy 
+ Container atlas-p4fa-e9dbdae6-api-1 Starting 
+ Container atlas-p4fa-e9dbdae6-api-1 Started 
+ Container atlas-p4fa-e9dbdae6-api-1 Waiting 
+ Container atlas-p4fa-e9dbdae6-postgres-1 Waiting 
+ Container atlas-p4fa-e9dbdae6-postgres-1 Healthy 
+ Container atlas-p4fa-e9dbdae6-api-1 Healthy 

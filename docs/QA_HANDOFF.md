@@ -1,4 +1,4 @@
-# QA Handoff — Atlas AI Phase 4 final remediation (P4F-01, P4F-02)
+# QA Handoff — Atlas AI Phase 4, P4FA-01
 
 Contract for the independent review: what was wrong, what changed, how to
 falsify it, and what it does **not** claim.
@@ -9,246 +9,228 @@ falsify it, and what it does **not** claim.
 
 | Field | Value |
 |---|---|
-| Tested commit (this round's subject) | `c2ae2b18c362b9e40cd188045eb0d0bd2dbc0e0b` — independent result **FAIL** on two defects |
-| Implementation commit already reviewed | `ae46fa255635a51a07804d5e3ab965f6c3e692a0` — P4-01 … P4-07, all seven **PASS** |
-| This submission | branch `fix/phase1-qa-remediation`, SHA in §9 |
-| Purpose | Fix P4F-01 and P4F-02 without reopening the seven, redesigning Phase 4, or weakening a test |
+| Tested HEAD (this round's subject) | `d0521a50e7fc43decee06605bdf83befce281485` — independent result **FAIL** on one defect |
+| Implementation SHA already reviewed | `bb1c69b2084f4d372f3ec3f65326060e264eb962` — P4F-01 and P4F-02 **PASS** |
+| This submission | branch `fix/phase1-qa-remediation`, SHA in §8 |
+| Purpose | Fix P4FA-01 without reopening verified defects, over-restricting the lifecycle, or weakening a test |
 | Out of scope | Phase 5 (**not started**); live trading (permanently); authenticated exchange access |
-| Independent tests | `reports/evidence/phase4_final_acceptance/` — **unmodified**, re-run on both engines and inside the image |
+| Independent tests | `reports/evidence/phase4_accepted/` — **unmodified**, re-run on both engines and inside the image |
 
-Changed files: `app/research/service.py`, `app/research/repository.py`,
-`app/errors.py` (two names added to the log allow-list, §4), two test files
-of my own, one new test file, and the two documents. No migration, no schema
-change, and nothing in `app/strategies/`, `app/backtest/` or
-`app/collectors/`.
+Changed files: `app/research/service.py` (the fix), one new test group in
+`tests/unit/test_phase4_final_regressions.py`, three new server-side tests in
+`tests/integration/test_research_postgres.py`, and the two documents. No
+schema change, no migration, and nothing outside `app/research/`.
 
-## 2. P4F-01 — evaluation metadata could be attributed to a mismatching handle
+## 2. Reproduced first
 
-**Reproduced first**, unchanged, before any implementation change:
-`reports/evidence/phase4f_fix/00_reproduction.txt` — the reviewer's three
-cases, **3 failed**.
+`reports/evidence/phase4fa_fix/00_reproduction.txt` — the independent test
+run unchanged before any implementation change:
 
-**Root cause.** The P4-03 fix made *execution* read the stored record, and
-stopped there. `evaluate_specification()` still wrote `specification_id`,
-`specification_version` and `specification_hash` into the evaluation row and
-the returned result from the caller's `StoredSpecification` **handle**, and
-never checked that the handle described the row its `row_id` named. So:
+```
+FAILED test_claimed_hypothesis_status_cannot_override_persisted_version[sqlite-draft]
+FAILED test_claimed_hypothesis_status_cannot_override_persisted_version[sqlite-archived]
+```
 
-* a handle with `specification_hash='0'*64` ran rule A and recorded 64
-  zeros;
-* a handle carrying a real *sibling* version's version and hash ran v1 and
-  attributed it to v2 — every existence check and foreign key satisfied,
-  because both versions genuinely exist.
+with the failure payload showing exactly what the defect allowed:
 
-One rule had been applied to one of the two places it was needed. The
-`record` local was even reused for both the specification record and the
-evaluation row, which is how the two came to be mixed up.
+```
+{'claimed_status': 'validated', 'persisted_status': 'archived',
+ 'persisted_hypothesis_version': 3, 'recorded_hypothesis_version': 3, ...}
+```
 
-**Fix — the authoritative identity.** Written down in docs/phase-4.md §9:
-*after the accepted record has been loaded and verified, the record is the
-identity.* A handle is how a run is requested; it is never what a run is
-recorded as.
+A test-window experiment existed, for an **archived** hypothesis, recorded
+against a version whose persisted status forbids the test window. Both
+documented cases (A: persisted DRAFT, handle claims VALIDATED; B: DRAFT v1 →
+VALIDATED v2 → ARCHIVED v3 with a handle mixing v2/v3) reproduced on both
+engines.
 
-1. `load_accepted_specification()` now verifies the handle **describes its
-   own row** — `specification_id`, `version`, `specification_hash` and the
-   `accepted` flag must all agree — and raises `SpecificationIdentityError`
-   otherwise, before anything is written. The refusal names the fields that
-   disagree and never the claimed values, for the reason P4-01 gave.
-2. Everything downstream reads the record: the evaluation row, the returned
-   `EvaluationResult` (which now also carries `specification_id` and
-   `specification_version`), and the `hypothesis_evaluated` log line. There
-   is no remaining read of an identity field from the handle after the load.
-3. The two locals are now named `accepted` (the verified specification
-   record) and `evaluation` (the row written at the end).
+## 3. P4FA-01 — root cause
 
-**The invariant**: recorded identity == returned identity == executed
-identity, where "executed" is the experiment's own
-`strategy_parameters["specification_hash"]` — two independently written
-records, so a row cannot vouch for itself.
+Last round's rule was: *after the accepted record is loaded and verified,
+the record is the identity.* It was written for the **specification** handle
+and applied only there. The **hypothesis** handle also carries identity —
+and, uniquely, a lifecycle `status` — and `evaluate_specification()` passed
+`stored_hypothesis.status` straight into the two guards:
 
-**Cases tested** (`tests/unit/test_phase4_final_regressions.py`, plus the
-server-side halves in `tests/integration/test_research_postgres.py`):
-correct handle; wrong hash; wrong version; a version that exists but belongs
-to a different rule; wrong `specification_id`; a handle claiming
-`accepted=False`; wrong hypothesis id; wrong hypothesis version; a fresh
-`Session` with the identity map emptied; and that the refusal text names
-fields rather than values.
+```python
+guard_window(..., hypothesis_status=stored_hypothesis.status)
+require_frozen_for_test(..., hypothesis_status=stored_hypothesis.status)
+```
 
-## 3. P4F-02 — a rejected prior in-sample evaluation unlocked TEST
+So the anti-overfitting check in docs/phase-4.md §11 was asking the caller
+whether the caller was allowed. The recorded `hypothesis_id` and
+`hypothesis_version` came from the handle too, so case B also *attributed*
+the run to a version that had not authorised it.
 
-**Root cause.** The guard asked `evaluations_by_specification_hash()` for
-rows with this hash and an in-sample role. "A row exists" stood in for "the
-rule was examined", and eligibility had never been written down — so a row
-with `validation_status='rejected'`, verdict `invalid_data` and **no
-experiment at all** opened the held-out window. A record of the attempt was
-mistaken for a record of a result.
+Nothing about this was visible from execution: the rules ran correctly, the
+dataset was right, the specification identity was right. Only the lifecycle
+decision and the hypothesis attribution were taken on trust.
 
-**Fix — one eligibility rule**, in `repository.qualifying_evaluations()`
-with the policy constants in `app/research/service.py`
-(`IN_SAMPLE_ROLES`, `EVALUATED_VERDICTS`). A prior evaluation unlocks the
-test window only when all of these hold:
+## 4. The fix — the persisted record is authoritative
 
-| Condition | Why |
+`load_verified_hypothesis(session, stored_hypothesis)` is now the **first**
+thing `evaluate_specification()` does. It:
+
+1. loads the `HypothesisRecord` for the `(hypothesis_id, version)` the
+   caller named, and refuses if there is no such row;
+2. requires the handle to describe **that** row — `row_id`,
+   `hypothesis_id`, `version`, `content_hash` and `status` must all agree;
+3. returns the row, and the row is what everything downstream uses:
+   `guard_window`, `require_frozen_for_test`, the recorded `hypothesis_id`
+   and `hypothesis_version`, and the returned `EvaluationResult`.
+
+`stored_hypothesis.status` is no longer read anywhere after that call.
+
+**Error type**: `HypothesisIdentityError`, a subclass of
+`SpecificationIdentityError`. A subclass deliberately — the accepted
+independent tests and any caller catch `SpecificationIdentityError` to mean
+"the research handles do not describe the stored records", and that contract
+should not change because the disagreement is on the other handle. The
+distinct name is for reading a traceback.
+
+**Safe diagnostics**: the refusal names only the disagreeing *field names*
+plus the row's own values, never the claimed values — the P4-01 rule. A
+marker planted in a handle field does not appear in the message
+(asserted by `test_p4fa_01_the_refusal_names_fields_not_claimed_values`, and
+the independent suite asserts `QA_UNTRUSTED` never appears).
+
+**Ordering**: the refusal happens before the window is computed, before the
+dataset is loaded, before `run_experiment`, and therefore before any
+`Experiment` or `HypothesisEvaluation` row exists. Asserted by counting both
+tables after each refusal, on SQLite and on PostgreSQL.
+
+One line removed: `require_frozen_for_test`'s VALIDATED check was marked
+`# pragma: no cover`, because `guard_window` always reached it first from the
+handle. It is now genuinely reachable and covered.
+
+## 5. Legitimate version transitions are preserved
+
+This was the easy thing to break while fixing the above, so it is stated as
+its own rule in docs/phase-4.md §9:
+
+> **trusted persisted version + trusted persisted status**, not
+> **current/latest version only**.
+
+The lookup is by the version the caller named. Consequences, all tested:
+
+| Situation | Result |
 |---|---|
-| `split_role` ∈ `{development, validation}` | `full` covers the test window too, so it cannot license using it |
-| `validation_status == "accepted"` | a refused row records a refusal |
-| verdict ∈ `{supported_in_sample, not_supported, insufficient_data}` | i.e. everything except `INVALID_DATA`, which *is* "nothing was examined" |
-| `experiment_id` and `experiment_row_id` both set, and the joined experiment's own `experiment_id` agrees | a dangling or mismatched citation is not an experiment |
-| the experiment's status is `COMPLETED` | a run that failed examined nothing |
-| the experiment's `strategy_parameters["specification_hash"]` equals this hash | the experiment must have run **this** rule |
-
-The last condition is why this is a function rather than a `WHERE` clause on
-one table: it compares two independently written records.
-
-**Profitability is deliberately not required.** `NOT_SUPPORTED` and
-`INSUFFICIENT_DATA` both qualify, exactly as the brief asks: the question is
-whether the rule was honestly examined in sample, not whether it did well.
-Requiring `SUPPORTED_IN_SAMPLE` would turn a lifecycle guard into a
-profitability filter, and that is not documented anywhere as the rule.
-
-**Cases tested**: a valid development evaluation opens TEST; a valid
-validation evaluation opens TEST; a rejected row does not; an accepted row
-with no experiment does not; a row whose experiment ran *other* rules does
-not; a `full`-role row does not; a different hash does not, and opens only
-once that rule has its own history; a new specification *version with the
-same hash* inherits the history (the guard follows the rule, not the row); a
-fresh `Session` still sees eligibility; an empty or unknown hash qualifies
-nothing; and the eligibility query itself is asserted against PostgreSQL's
-own rows.
-
-## 4. Two changes to accepted code, both additive
-
-Named here because they touch code outside this round's defects:
-
-1. **`EvaluationResult` gained `specification_id` and
-   `specification_version`.** A caller can now see the identity without
-   re-reading the row. Every existing field keeps its meaning.
-2. **`SAFE_DIAGNOSTIC_FIELDS` in `app/errors.py` gained
-   `specification_hash` and `specification_version`.** The evaluation log
-   line now names the rule it ran, from the verified record. Both values are
-   read off a persisted `SpecificationRecord` — a SHA-256 digest of a
-   document this system canonicalised, and an integer row version — and the
-   document itself is still never logged. My own allow-list test
-   (`tests/unit/test_serialization_safety.py`) is what forced this to be a
-   deliberate, documented change rather than a silent one.
-
-## 5. Two of my own tests changed — no independent test was touched
-
-* `tests/unit/test_phase4_regressions.py::test_p4_04_an_in_sample_evaluation_opens_the_test_window`
-  used the shared four-hour validation window, which is shorter than the
-  default rule's warm-up plus the policy minimum — so the "prior evaluation"
-  it created was `INVALID_DATA`, which P4F-02 now correctly refuses to
-  count. The test means *a valid prior evaluation opens the window*, so it
-  now declares six-bar windows and a rule that can be examined on them, and
-  asserts the prior verdict is not `INVALID_DATA`.
-* The same file's `test_p4_04_a_fresh_specification_cannot_be_judged_on_test`
-  matches on the refusal text; the new message keeps the phrase
-  "no prior in-sample evaluation" so the assertion still holds.
-
-`git diff` shows no change under `reports/`. The reviewer's files are read
-and executed, never edited.
+| DRAFT v1 → VALIDATED v2 → ARCHIVED v3, referencing **v2** honestly | TEST **runs**, and the row records `hypothesis_version = 2` — the version that ran |
+| Referencing **v3** (ARCHIVED) honestly | refused by the lifecycle guard (`PeriodGuardError`), not by identity — the handle is truthful, the status simply does not permit TEST |
+| Referencing **v1** (DRAFT) honestly, in-sample | **runs** — only the test window requires VALIDATED, so nothing became stricter than it was |
+| A specification accepted against v1 evaluated under v2 | still works — a status change appends a version and carries `content_hash` forward, which the P4-03 ownership check already relied on |
 
 ## 6. Results — actual output
 
 Windows-10-10.0.26200-SP0, Python 3.11.9 (host), Python 3.12 (image),
-PostgreSQL 16.10 on a disposable loopback cluster (port 55432) and
-disposable databases created and dropped per run. Evidence:
-`reports/evidence/phase4f_fix/`.
+PostgreSQL 16.10 on a disposable loopback cluster (port 55432), with a fresh
+database created and dropped per run. Evidence:
+`reports/evidence/phase4fa_fix/`.
 
 | Suite | Result | exit | Log |
 |---|---|---:|---|
-| Reproduction of the three failing cases (before the fix) | **3 failed** | 1 | `00_reproduction.txt` |
-| Corrected acceptance + original Phase 4 independent (3 files, unmodified, PostgreSQL) | **255 passed, 0 skipped** | 0 | `03_phase4_independent.txt` / `.xml` |
-| Default project suite | **1120 passed**, 99 deselected | 0 | `02_full_suite.txt` |
-| PostgreSQL 16.10 integration (`-m integration`) | **94 passed, 1 skipped** | 0 | `04_postgres_integration.txt` / `.xml` |
-| Research PostgreSQL suite alone (30 cases, 3 new) | **30 passed** | 0 | `11_research_postgres.xml` |
-| Live public exchange (`-m network`, `ATLAS_ALLOW_NETWORK_TESTS=1`) | **7 passed** | 0 | `08_network.txt` |
-| `ruff check .` | All checks passed! | 0 | `09_ruff.txt` |
-| `pip check` | No broken requirements found. | 0 | `10_pip_check.txt` |
-| **Every independent QA file, each on its own database** (20 files) | **715 passed, 5 skipped, 1 failed** — the one failure is pre-existing, §7 | 1 | `06_independent_per_database.txt`, `per-file-postgres.json` |
-| Same files in one process on SQLite | 545 passed, 173 skipped (PostgreSQL params), 3 need the PG env | — | `05_all_independent_sqlite.txt` |
-| PostgreSQL identity / eligibility / migration / restart gates | **17 gates, all PASS** | 0 | `12_postgres_checks.txt`, `postgres-checks.json` |
-| Docker build + Compose acceptance | **65 gate rows, all PASS** | 0 | `13_docker_acceptance.txt`, `docker-acceptance.json` |
+| Reproduction, before the fix | **2 failed** (4 executions incl. PostgreSQL) | 1 | `00_reproduction.txt` |
+| `test_final_identity_eligibility.py` (the reviewer's file, unmodified, PostgreSQL) | **46 passed** | 0 | `per-file-test_final_identity_eligibility.py.log` |
+| Default project suite | **1134 passed**, 99 deselected | 0 | `02_full_suite.txt` / `.xml` |
+| PostgreSQL 16.10 integration (`-m integration`) | **94 passed, 1 skipped** | 0 | `05_postgres_integration.xml` |
+| Research PostgreSQL suite alone (33 cases, 3 new) | **33 passed** | 0 | `09_research_postgres.xml` |
+| Live public exchange (`-m network`) | **7 passed** | 0 | `06_network.xml` |
+| `ruff check .` | All checks passed! | 0 | `07_ruff.txt` |
+| `pip check` | No broken requirements found. | 0 | `08_pip_check.txt` |
+| **Every independent QA file, each on its own database** (22 files) | **761 passed, 5 skipped, 1 failed** — that failure is pre-existing, §7 | 1 | `03_independent_per_database.txt`, `per-file-postgres.json` |
+| PostgreSQL gates (migration chain, trusted lookup, spoof refusals, eligibility, append-only history, restart) | **27 gates, all PASS** | 0 | `10_postgres_checks.txt`, `postgres-checks.json` |
+| Docker build + Compose acceptance | **68 gate rows, all PASS** | 0 | `11_docker_acceptance.txt`, `docker-acceptance.json` |
 
-**Project suite: 1222 cases executed — PASS 1221, FAIL 0, SKIP 1,
-BLOCKED 0.** That is 1120 default + 95 integration (94 passed, 1 skipped) +
+**Project suite: 1236 cases executed — PASS 1235, FAIL 0, SKIP 1,
+BLOCKED 0.** That is 1134 default + 95 integration (94 passed, 1 skipped) +
 7 network. The one skip is `tests/integration/test_postgres.py:266`, the
-opt-in server-restart test, and it is **not** counted as a pass.
+opt-in server-restart test, and it is **not** counted as a pass. The 5 skips
+in the independent files are the reviewer's own documented SQLite-dialect
+skips; likewise not counted.
 
-This round added **26** cases: 23 unit (`test_phase4_final_regressions.py`)
-and 3 PostgreSQL.
+This round added **17** cases: 14 unit and 3 PostgreSQL.
 
-### The independent suites
+### PostgreSQL
 
-All 20 non-network reviewer files were run **each against its own disposable
-database**, which is how the reviewer's own harness runs them
-(`reports/evidence/phase4f_fix/run_independent_per_database.py`). That
-matters: running all 20 in one process against one database produces 40
-spurious errors, because the research and experiment tables are append-only
-and one file's rows make another file's cleanup fixture fail on the
-immutability trigger. That is an artefact of sharing a database, not a
-defect, and the per-file run removes it.
-
-Result: **715 passed, 5 skipped, 1 failed** out of 721. The 5 skips are the
-reviewer's own documented SQLite-dialect skips; none is counted as a pass.
+The 27 gates (`run_postgres_checks.py`) cover the brief's §7 list: the
+migration chain up/check/down/up; the trusted hypothesis lookup returning
+the persisted row; version/status consistency; the DRAFT spoof and the mixed
+v2/v3 spoof both refused with the experiment and evaluation counts unchanged
+(rollback verified); the honest ARCHIVED handle refused by the lifecycle;
+the legitimate VALIDATED v2 still executing and recorded as v2; the
+append-only history `draft → validated → archived` intact with one
+`content_hash` throughout; and, after a real server stop/start, the trusted
+lookup, the recorded test evaluation and the status-spoof refusal all still
+behaving.
 
 ### Docker
 
 Built `--no-cache` from the working tree into a throwaway Compose project on
 ephemeral loopback ports; stack, volumes, `.env` and images removed
-afterwards. Runner: `reports/evidence/phase4f_fix/run_docker_acceptance.py`.
-**65 gate rows, all PASS.**
-
-Every previously accepted gate still passes in the image (non-root `atlas`,
-`pip check`, lock-file match with Linux markers, Compose health, the full
+afterwards. Runner: `reports/evidence/phase4fa_fix/run_docker_acceptance.py`.
+**68 gate rows, all PASS**, and every previously accepted gate
+still passes (non-root, `pip check`, lock-file match, Compose health,
 migration chain, HTTP health/ready/info, no secret in logs, restart
-persistence, the Phase 2 collector regression, the Phase 3 deterministic
-backtest twice with identical hashes, the immutability trigger, no
-order-placement surface, the Phase 3 decimal and canonical-replay gates, the
-Phase 4 research smoke and boundary gates, and the seven P4-01 … P4-07
-gates).
+persistence, Phase 2 collector, Phase 3 deterministic backtest twice,
+immutability trigger, no order-placement surface, the decimal and
+canonical-replay gates, and the P4-01 … P4-07, P4F-01, P4F-02 gates).
 
-**`docker-p4f-final`** is new and proves both defects fixed inside the
-container against containerised PostgreSQL: the recorded identity equals the
-executed identity when read back from the server; three inconsistent handles
-(wrong hash, wrong version, wrong `specification_id`) are each refused with
-nothing written and without the refusal echoing the claimed value; a
-rejected prior row leaves the eligibility query empty and TEST denied; and
-the rule with real in-sample history does open TEST.
+**`docker-p4fa-accepted`** is new and re-proves P4FA-01 in the container
+against containerised PostgreSQL: the DRAFT spoof is rejected with nothing
+written and zero test evaluations; the ARCHIVED/mixed-version spoof is
+rejected; the honest ARCHIVED handle is refused by the lifecycle; the
+legitimate VALIDATED v2 executes and is recorded as v2; and the append-only
+history is intact.
 
-**`docker-phase4-independent`** runs the reviewer's files in the image,
-unmodified, against a separate disposable database: **255 passed, 0 failed,
-0 skipped** — the original 185 plus the 70 corrected acceptance cases. JUnit
-XML: `reports/evidence/phase4f_fix/container-phase4.xml`.
+**`docker-phase4-independent`** runs the reviewer's Phase 4 files in the
+image, unmodified: **301 passed, 0 failed, 0 skipped (the original 185, the 70 corrected acceptance cases, and the 46 of this round's file)**.
 
-## 7. The one failing independent case — attributed, not dismissed
+### A harness mistake of my own, for the record
+
+The first Docker run of this round failed its new gate, and the cause was
+the gate, not the code: it asserted `count(*) = 0` for test-role evaluation
+rows, in a container database that the earlier P4F gate had legitimately
+written one such row into. The gate now captures the counts before and after
+the refusal and compares them (`counts experiments 10 10 test rows 1 1` in
+`docker-p4fa-accepted.log`), which is the assertion I should have written
+first. I verified the underlying logic on the host before changing the gate,
+so the fix was to the measurement, not to what was measured.
+
+## 7. The one failing independent case — attributed again, not dismissed
 
 `test_final_acceptance_boundaries.py::test_raw_decimal_parameters_are_outside_documented_json_storage_contract[postgres]`
-fails on this host: it expects a `StatementError` wrapping a `TypeError`,
-and gets the bare `TypeError: Object of type Decimal is not JSON
-serializable`.
+fails on this host: it expects a `StatementError` wrapping a `TypeError` and
+gets the bare `TypeError: Object of type Decimal is not JSON serializable`.
 
-I checked whether my change caused it rather than assuming: the same test,
-same disposable cluster, same virtualenv, against the **application code at
-`c2ae2b18`** in a throwaway `git worktree` fails **identically**. Evidence:
-`reports/evidence/phase4f_fix/07_baseline_attribution.txt`.
+I re-attributed it against **this round's tested HEAD** rather than relying
+on last round's note: the same test, same cluster, same virtualenv, against
+the application code at `d0521a50` in a throwaway `git worktree`, fails
+identically. Evidence: `reports/evidence/phase4fa_fix/04_baseline_attribution.txt`
+(and `phase4f_fix/07_baseline_attribution.txt` for `c2ae2b18`).
 
-So it predates this round and is independent of P4F-01/P4F-02. It looks like
-an environment difference in where the JSON serializer raises
-(SQLAlchemy 2.0.54 / psycopg 3.3.6 on this host) rather than a behaviour
-change — the contract the test is about still holds: a raw `Decimal` in
-strategy parameters is refused and no partial experiment is written. I have
-not "fixed" it, because that would mean changing accepted Phase 3 behaviour
-or a reviewer test, and neither is warranted by a defect I cannot reproduce
-as a behaviour change. Flagging it for the reviewer to confirm against their
-own environment.
+So it is unrelated to P4FA-01 and to the previous round, and looks like an
+environment difference in where the JSON serializer raises
+(SQLAlchemy 2.0.54 / psycopg 3.3.6 here). The contract the test is about
+still holds: a raw `Decimal` in strategy parameters is refused and no
+partial experiment is written. I have not changed accepted Phase 3 code or a
+reviewer test to make it green — flagging it for confirmation against your
+environment instead.
 
-## 8. Falsification instructions
+## 8. Commit
+
+| Field | Value |
+|---|---|
+| Branch | `fix/phase1-qa-remediation` (**not merged**) |
+| Parent | `d0521a50e7fc43decee06605bdf83befce281485` |
+| Code, tests and evidence | `__COMMIT_SHA__` |
+| Branch tip | one commit above it, recording this SHA; its own SHA is in the accompanying reply |
+
+## 9. Falsification instructions
 
 ```powershell
 git checkout fix/phase1-qa-remediation
 git log -1 --format=%H
-git diff --stat c2ae2b18c362b9e40cd188045eb0d0bd2dbc0e0b HEAD
+git diff --stat d0521a50e7fc43decee06605bdf83befce281485 HEAD
 
 .venv/Scripts/python.exe -m pytest
 .venv/Scripts/python.exe -m ruff check . ; .venv/Scripts/python.exe -m pip check
@@ -256,60 +238,47 @@ git diff --stat c2ae2b18c362b9e40cd188045eb0d0bd2dbc0e0b HEAD
 $env:ATLAS_TEST_DATABASE_URL = .venv/Scripts/python.exe scripts/local_postgres.py url
 $env:DATABASE_URL = $env:ATLAS_TEST_DATABASE_URL
 .venv/Scripts/python.exe -m pytest -m integration -rs
-.venv/Scripts/python.exe -m pytest reports/evidence/phase4_final_acceptance/test_corrected_acceptance.py reports/evidence/phase4_final_acceptance/test_phase4_independent.py reports/evidence/phase4_final_acceptance/test_phase4_followup.py
-.venv/Scripts/python.exe reports/evidence/phase4f_fix/run_postgres_checks.py
-.venv/Scripts/python.exe reports/evidence/phase4f_fix/run_independent_per_database.py
+.venv/Scripts/python.exe -m pytest reports/evidence/phase4_accepted/test_final_identity_eligibility.py
+.venv/Scripts/python.exe reports/evidence/phase4fa_fix/run_postgres_checks.py
+.venv/Scripts/python.exe reports/evidence/phase4fa_fix/run_independent_per_database.py
 .venv/Scripts/python.exe scripts/local_postgres.py destroy
 ```
 
 Please attack these specifically:
 
-1. **Identity.** Every field of `StoredSpecification`, alone and in
-   combination; a handle for a sibling version; a handle for a rejected
-   row; a handle whose `row_id` is right and everything else wrong, and the
-   reverse. For each: is anything written, and does the row, the result,
-   the log line and the experiment agree?
-2. **Tamper with the stored document** after acceptance and confirm the
-   hash check refuses it before execution.
-3. **Eligibility.** Every combination of `validation_status`, verdict,
-   `experiment_id`, `experiment_row_id`, experiment status and experiment
-   parameters. Then confirm profitability is *not* required: a
-   `NOT_SUPPORTED` in-sample evaluation must still open TEST.
-4. **Same hash, new version** must inherit history; **changed hash** must
-   not. Confirm by hash, not by row id.
-5. **Refusal text.** Put a marker in a handle field and grep the exception,
-   the report, the stored issues and the JSON log stream for it.
-6. **Non-regression.** Re-run all 20 independent files, each on its own
-   database, rather than trusting §6 — and re-run the original 185 Phase 4
-   cases inside Docker.
-
-## 9. Commit
-
-| Field | Value |
-|---|---|
-| Branch | `fix/phase1-qa-remediation` (**not merged**) |
-| Parent | `c2ae2b18c362b9e40cd188045eb0d0bd2dbc0e0b` |
-| Code, tests and evidence | `bb1c69b2084f4d372f3ec3f65326060e264eb962` |
-| Branch tip | one commit above it, recording this SHA; its own SHA is in the accompanying reply |
+1. **Every field of `StoredHypothesis`**, alone and combined: `row_id`,
+   `hypothesis_id`, `version`, `content_hash`, `status`, and a version that
+   does not exist. For each: is anything written, and is the exception a
+   `SpecificationIdentityError`?
+2. **Status spoofs against every persisted status** — DRAFT, VALIDATED,
+   TESTED, REJECTED, ARCHIVED — for the test window and for in-sample roles.
+3. **The over-correction.** Confirm an earlier VALIDATED version is still
+   evaluable after archiving, that it is recorded as *that* version, and
+   that a DRAFT version still runs in-sample.
+4. **Attribution.** After a run, check the evaluation row's
+   `hypothesis_version` against the persisted row, not against the handle.
+5. **Concurrency-ish.** Transition the hypothesis between building a handle
+   and evaluating it, and confirm the stale handle is refused rather than
+   silently honoured.
+6. **Non-regression.** Re-run all 22 independent files, each on its own
+   database, and the Phase 4 files inside Docker.
 
 ## 10. Known limitations
 
-Unchanged from the previous round, plus two that are new to this one:
-
-1. **Eligibility is checked when the test window is requested.** It reads
-   the rows that exist then. It proves the in-sample work happened,
-   completed and ran this exact rule — not that it was methodologically
-   sound.
-2. **A handle remains part of the API.** An *inconsistent* handle is now a
-   refusal rather than a corruption, but a caller can still pass a
-   *consistent* handle for the wrong rule. That is choosing a rule, not
-   corrupting one, and the recorded identity will correctly describe
-   whatever ran.
-3. The DSL is deliberately small; one position, long only, spot only; one
+1. **Eligibility and status are checked when the run is requested.** They
+   read the rows that exist then; nothing is latched.
+2. **A handle remains part of the API.** An inconsistent handle is refused;
+   a *consistent* handle for the wrong version is a choice of version, and
+   the recorded identity will correctly describe whatever ran.
+3. **An earlier VALIDATED version stays evaluable by design.** "Only the
+   newest version may be evaluated" would be a different policy needing its
+   own rule; the documented lifecycle appends versions rather than replacing
+   them.
+4. The DSL is deliberately small; one position, long only, spot only; one
    symbol per experiment; no optimisation or automated research loop; no
    external LLM adapter ships.
-4. The period guard governs windows, not knowledge.
-5. Verdicts are in-sample labels on one window.
+5. The period guard governs windows, not knowledge; verdicts are in-sample
+   labels on one window.
 6. Immutability is trigger-enforced on PostgreSQL only; the composite
    foreign keys are declared on both engines but enforced by SQLite only
    under `PRAGMA foreign_keys=ON`, which is why the repository checks every
@@ -320,17 +289,16 @@ Unchanged from the previous round, plus two that are new to this one:
    proves connectivity rather than schema version; the lock file has no
    hashes.
 9. One independent case fails on this host for a reason that predates this
-   round (§7).
+   round and the previous one (§7).
 
 ## 11. What this round does not claim
 
-* Two defects are fixed and re-proved on both engines and in the image.
-  That is not a claim that no third exists.
-* The eligibility rule is a lifecycle rule, not a quality judgement. It says
-  a rule was examined; it says nothing about whether the examination was
-  good.
-* The identity rule constrains what is *recorded*. It cannot make a caller
-  ask about the right rule.
+* One defect is fixed and re-proved on both engines and in the image. That
+  is not a claim that no fourth exists — three rounds have each found the
+  same rule missing from one more place, and the honest summary is that the
+  *rule* is now written down with a single entry point, not that I have
+  proved it is applied everywhere by construction.
+* The verification constrains what is *trusted*, not what is *asked*.
 * Nothing here changes what Phase 4 is — research and simulation only, with
   no path to order placement.
 
@@ -338,8 +306,8 @@ Unchanged from the previous round, plus two that are new to this one:
 
 | Path | Contents | New? |
 |---|---|---|
-| `reports/evidence/phase4f_fix/` | **This round's evidence**, including `run_docker_acceptance.py`, `run_postgres_checks.py`, `run_independent_per_database.py` | New |
-| `reports/evidence/phase4_final_acceptance/` | The reviewer's corrected acceptance tests and snapshot — untouched | No |
-| `reports/evidence/phase4_fix/`, `phase4_independent/`, earlier rounds | Prior evidence — untouched | No |
+| `reports/evidence/phase4fa_fix/` | **This round's evidence**, including `run_docker_acceptance.py`, `run_postgres_checks.py`, `run_independent_per_database.py` | New |
+| `reports/evidence/phase4_accepted/` | The reviewer's tests and snapshot for this round — untouched | No |
+| `reports/evidence/phase4f_fix/`, `phase4_fix/`, earlier rounds | Prior evidence — untouched | No |
 
 **Not merged. Phase 5 not started.** Independent verification comes first.

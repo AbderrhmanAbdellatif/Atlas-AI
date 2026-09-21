@@ -18,6 +18,13 @@ record should also have been the source of.
   that only a *qualifying* prior in-sample evaluation opens the test window
   - and, just as important, that qualifying has nothing to do with
   performance.
+
+* **P4FA-01.** The same gap on the hypothesis side: the lifecycle guard read
+  the *handle's* status, so a handle claiming VALIDATED let a persisted
+  DRAFT or ARCHIVED hypothesis reach the test window. The property is that
+  the persisted row decides - and the mirror property, which is easy to
+  break while fixing the first: an earlier VALIDATED version stays evaluable
+  when it is referenced honestly.
 """
 
 from __future__ import annotations
@@ -44,9 +51,12 @@ from app.research.service import (
     EVALUATED_VERDICTS,
     IN_SAMPLE_ROLES,
     EvaluationResult,
+    HypothesisIdentityError,
     LifecycleError,
+    PeriodGuardError,
     SpecificationIdentityError,
     evaluate_specification,
+    load_verified_hypothesis,
     submit_specification,
 )
 from tests.phase3_helpers import EXCHANGE, NOW, START, seed_candles
@@ -532,3 +542,190 @@ def test_p4f_02_an_empty_or_unknown_hash_qualifies_nothing(db_session: Session) 
             )
             == []
         )
+
+
+# --- P4FA-01: the persisted hypothesis record is authoritative -----------
+
+
+def honest_handle(session: Session, hypothesis_id: str, version: int):  # noqa: ANN201
+    """A handle built *from* a persisted row, so it describes it truthfully."""
+    persisted = repository.hypothesis_version(session, hypothesis_id, version)
+    assert persisted is not None
+    return persisted, repository.StoredHypothesis(
+        row_id=persisted.id,
+        hypothesis_id=persisted.hypothesis_id,
+        version=persisted.version,
+        status=HypothesisStatus(persisted.status),
+        content_hash=persisted.content_hash,
+    )
+
+
+def test_p4fa_01_a_handle_claiming_validated_cannot_override_a_draft(
+    db_session: Session,
+) -> None:
+    """The reviewer's case A: persisted DRAFT, handle claims VALIDATED."""
+    prepared = setup(db_session)
+    persisted, honest = honest_handle(db_session, prepared.hypothesis.hypothesis_id, 1)
+    assert persisted.status == HypothesisStatus.DRAFT.value
+    spoof = dataclasses.replace(honest, status=HypothesisStatus.VALIDATED)
+
+    with pytest.raises(HypothesisIdentityError, match="disagrees on status"):
+        evaluate(db_session, prepared, stored_hypothesis=spoof, role="test")
+    assert db_session.execute(select(Experiment)).scalars().all() == []
+    assert db_session.execute(select(HypothesisEvaluation)).scalars().all() == []
+
+
+def test_p4fa_01_a_handle_cannot_mix_two_versions(db_session: Session) -> None:
+    """The reviewer's case B: v2's VALIDATED status with v3's version number.
+
+    Each field is true of some row; the pair is true of none - and the run it
+    would license is a test-window run on an archived hypothesis.
+    """
+    prepared = setup(db_session)
+    evaluate(db_session, prepared, role="development")  # genuine in-sample work
+    archived = repository.transition_hypothesis(
+        db_session,
+        prepared.hypothesis.hypothesis_id,
+        to=HypothesisStatus.ARCHIVED,
+        reason="superseded",
+    )
+    db_session.commit()
+    assert archived.version == prepared.hypothesis.version + 1
+
+    spoof = dataclasses.replace(prepared.hypothesis, version=archived.version)
+    assert spoof.status is HypothesisStatus.VALIDATED
+
+    with pytest.raises(HypothesisIdentityError, match="disagrees on"):
+        evaluate(db_session, prepared, stored_hypothesis=spoof, role="test")
+    assert (
+        db_session.execute(
+            select(HypothesisEvaluation).where(HypothesisEvaluation.split_role == "test")
+        )
+        .scalars()
+        .all()
+        == []
+    )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("row_id", 999_999),
+        ("hypothesis_id", "00000000-0000-0000-0000-000000000000"),
+        ("version", 999),
+        ("content_hash", "b" * 64),
+        ("status", HypothesisStatus.ARCHIVED),
+    ],
+)
+def test_p4fa_01_every_spoofed_field_is_refused_before_any_write(
+    db_session: Session, field: str, value: object
+) -> None:
+    prepared = setup(db_session)
+    spoof = dataclasses.replace(prepared.hypothesis, **{field: value})
+
+    with pytest.raises(SpecificationIdentityError):
+        evaluate(db_session, prepared, stored_hypothesis=spoof, role="development")
+    assert db_session.execute(select(Experiment)).scalars().all() == []
+    assert db_session.execute(select(HypothesisEvaluation)).scalars().all() == []
+
+
+def test_p4fa_01_the_refusal_names_fields_not_claimed_values(db_session: Session) -> None:
+    prepared = setup(db_session)
+    marker = "QA_UNTRUSTED_CONTENT_HASH"
+    spoof = dataclasses.replace(prepared.hypothesis, content_hash=marker)
+
+    with pytest.raises(SpecificationIdentityError) as error:
+        evaluate(db_session, prepared, stored_hypothesis=spoof, role="development")
+    assert "content_hash" in str(error.value)
+    assert marker not in str(error.value)
+
+
+def test_p4fa_01_the_identity_error_is_catchable_as_before(db_session: Session) -> None:
+    """HypothesisIdentityError is a SpecificationIdentityError, on purpose."""
+    assert issubclass(HypothesisIdentityError, SpecificationIdentityError)
+    assert issubclass(HypothesisIdentityError, ValueError)
+
+
+def test_p4fa_01_an_earlier_validated_version_stays_evaluable(db_session: Session) -> None:
+    """Trusted version + trusted status - not "latest version only".
+
+    After v3 archives the hypothesis, v2 is still a legitimate frozen
+    VALIDATED version, and referencing it correctly must still work.
+    """
+    prepared = setup(db_session)
+    validated = prepared.hypothesis
+    evaluate(db_session, prepared, role="development")
+    archived = repository.transition_hypothesis(
+        db_session,
+        validated.hypothesis_id,
+        to=HypothesisStatus.ARCHIVED,
+        reason="superseded",
+    )
+    db_session.commit()
+    assert archived.version == validated.version + 1
+    assert archived.status is HypothesisStatus.ARCHIVED
+
+    result = evaluate(db_session, prepared, stored_hypothesis=validated, role="test")
+    db_session.commit()
+    assert result.split_role == "test"
+    # The recorded version is the persisted one the run actually used.
+    assert result.hypothesis_version == validated.version
+    row = db_session.execute(
+        select(HypothesisEvaluation).where(
+            HypothesisEvaluation.evaluation_id == result.evaluation_id
+        )
+    ).scalar_one()
+    assert row.hypothesis_version == validated.version
+
+
+def test_p4fa_01_the_archived_version_itself_cannot_reach_test(db_session: Session) -> None:
+    """Referenced honestly, an ARCHIVED version is refused by the lifecycle."""
+    prepared = setup(db_session)
+    evaluate(db_session, prepared, role="development")
+    archived = repository.transition_hypothesis(
+        db_session,
+        prepared.hypothesis.hypothesis_id,
+        to=HypothesisStatus.ARCHIVED,
+        reason="superseded",
+    )
+    db_session.commit()
+
+    with pytest.raises(PeriodGuardError, match="VALIDATED"):
+        evaluate(db_session, prepared, stored_hypothesis=archived, role="test")
+    assert (
+        db_session.execute(
+            select(HypothesisEvaluation).where(HypothesisEvaluation.split_role == "test")
+        )
+        .scalars()
+        .all()
+        == []
+    )
+
+
+def test_p4fa_01_a_draft_version_still_runs_in_sample(db_session: Session) -> None:
+    """Not over-restricted: only the test window requires VALIDATED."""
+    prepared = setup(db_session)
+    persisted, honest = honest_handle(db_session, prepared.hypothesis.hypothesis_id, 1)
+    assert persisted.status == HypothesisStatus.DRAFT.value
+
+    result = evaluate(db_session, prepared, stored_hypothesis=honest, role="development")
+    db_session.commit()
+    assert result.hypothesis_version == 1
+    assert result.split_role == "development"
+
+
+def test_p4fa_01_a_missing_version_is_refused(db_session: Session) -> None:
+    prepared = setup(db_session)
+    spoof = dataclasses.replace(prepared.hypothesis, version=42, row_id=999_999)
+    with pytest.raises(HypothesisIdentityError, match="does not exist"):
+        evaluate(db_session, prepared, stored_hypothesis=spoof, role="development")
+
+
+def test_p4fa_01_the_loader_returns_the_persisted_row(db_session: Session) -> None:
+    """The unit underneath, so the property is visible without a whole run."""
+    prepared = setup(db_session)
+    record = load_verified_hypothesis(db_session, prepared.hypothesis)
+    assert record.id == prepared.hypothesis.row_id
+    assert record.version == prepared.hypothesis.version
+    assert record.status == HypothesisStatus.VALIDATED.value
+    assert record.content_hash == prepared.hypothesis.content_hash

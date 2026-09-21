@@ -25,6 +25,14 @@ is *recorded as*. Defect P4F-01 was exactly that gap - execution already
 came from the stored row, while the metadata was still written from the
 caller's handle, so a wrong hash in the handle produced an evaluation
 attributed to a rule that never ran.
+
+The rule applies to **both** handles. P4FA-01 was the same gap on the
+hypothesis side: the lifecycle guard read `stored_hypothesis.status`, so a
+handle claiming VALIDATED let a persisted DRAFT or ARCHIVED hypothesis reach
+the test window. Every evaluation therefore begins by loading the persisted
+`HypothesisRecord` and the persisted `SpecificationRecord`, checking that
+each handle describes the row it names, and then reading identity, status
+and lifecycle eligibility from the rows alone.
 """
 
 from __future__ import annotations
@@ -127,6 +135,22 @@ class SpecificationIdentityError(ValueError):
     handle is a request, not a claim to be recorded: a mismatch means the
     caller and the database do not mean the same rule, and guessing which
     one is right is not this layer's business.
+    """
+
+
+class HypothesisIdentityError(SpecificationIdentityError):
+    """The hypothesis handle does not describe its persisted row.
+
+    A subclass, deliberately: callers (and the accepted independent tests)
+    catch :class:`SpecificationIdentityError` to mean "the research handles
+    do not describe the stored records", and that contract should not change
+    because the disagreement is on the hypothesis rather than the
+    specification. The distinct name is for reading a traceback, not for a
+    different kind of failure.
+
+    Raised for defect P4FA-01: a handle claiming VALIDATED for a persisted
+    DRAFT, and a handle mixing one version's status with another version's
+    number. Both used to reach the test window.
     """
 
 
@@ -325,6 +349,10 @@ def guard_window(
     the anti-overfitting rule with teeth: the test window is unreachable
     until the hypothesis has been through validation, so strategy
     construction cannot quietly consult it.
+
+    ``hypothesis_status`` must be the **persisted** status - the one
+    :func:`load_verified_hypothesis` read from the row. It used to be taken
+    from the caller's handle, which made the check advisory (P4FA-01).
     """
     if role not in SPLIT_ROLES:
         raise PeriodGuardError(f"unknown split role {role!r}; expected one of {SPLIT_ROLES}")
@@ -351,6 +379,67 @@ def guard_window(
 
 
 # --- step 4 and 5: the backtest, and the verdict ---------------------------
+
+
+def load_verified_hypothesis(
+    session: Session, stored_hypothesis: repository.StoredHypothesis
+) -> HypothesisRecord:
+    """The persisted hypothesis version, or a refusal. The trusted source.
+
+    A :class:`~app.research.repository.StoredHypothesis` is a handle: it says
+    *which* hypothesis version a caller means. It is not evidence about that
+    version. The lifecycle guard nevertheless read ``handle.status``, so two
+    spoofs reached the test window (P4FA-01):
+
+    * a persisted DRAFT hypothesis with a handle claiming VALIDATED; and
+    * a persisted lifecycle DRAFT v1 → VALIDATED v2 → ARCHIVED v3, with a
+      handle carrying v2's VALIDATED status and v3's version number - each
+      field true of *some* row, the pair true of none.
+
+    So the row is loaded and the handle is checked against it: it must exist,
+    and its ``row_id``, ``hypothesis_id``, ``version``, ``content_hash`` and
+    ``status`` must all agree with the record. Any disagreement is refused
+    here, before a window is computed, before a dataset is loaded and before
+    an experiment exists.
+
+    What this is **not**: a "latest version only" rule. The lookup is by the
+    version the caller named, so an earlier version stays evaluable when it
+    is referenced correctly - a VALIDATED v2 is still a legitimate frozen
+    version after v3 archives the hypothesis, and §7 of docs/phase-4.md is
+    explicit that a status change appends a version rather than replacing
+    one. What is refused is a claim about a version that the version itself
+    does not support.
+
+    Only field *names* appear in the refusal. The claimed values came from
+    the caller, and a refusal that repeats its input is the mistake P4-01
+    was about.
+    """
+    record = repository.hypothesis_version(
+        session, stored_hypothesis.hypothesis_id, stored_hypothesis.version
+    )
+    if record is None:
+        raise HypothesisIdentityError(
+            "the hypothesis handle names a version that does not exist "
+            f"(v{stored_hypothesis.version})"
+        )
+    disagreements = sorted(
+        name
+        for name, claimed, actual in (
+            ("row_id", stored_hypothesis.row_id, record.id),
+            ("hypothesis_id", stored_hypothesis.hypothesis_id, record.hypothesis_id),
+            ("version", stored_hypothesis.version, record.version),
+            ("content_hash", stored_hypothesis.content_hash, record.content_hash),
+            ("status", stored_hypothesis.status.value, record.status),
+        )
+        if claimed != actual
+    )
+    if disagreements:
+        raise HypothesisIdentityError(
+            "the hypothesis handle does not describe hypothesis row "
+            f"{record.id} (v{record.version}, {record.status}): it disagrees "
+            f"on {', '.join(disagreements)}"
+        )
+    return record
 
 
 def load_accepted_specification(
@@ -474,7 +563,9 @@ def require_frozen_for_test(
 
     Two conditions, both documented in docs/phase-4.md §11:
 
-    * the hypothesis is VALIDATED (already enforced by the period guard), and
+    * the hypothesis is VALIDATED **as persisted** - enforced by the period
+      guard from the row :func:`load_verified_hypothesis` read, and checked
+      again here so this function is safe to call on its own; and
     * this exact specification **hash** already carries at least one
       *qualifying* prior evaluation on an in-sample window.
 
@@ -505,7 +596,7 @@ def require_frozen_for_test(
     """
     if split_role != "test":
         return
-    if hypothesis_status is not HypothesisStatus.VALIDATED:  # pragma: no cover
+    if hypothesis_status is not HypothesisStatus.VALIDATED:
         raise LifecycleError(
             "the test window requires a VALIDATED hypothesis; "
             f"this one is {hypothesis_status.value}"
@@ -556,12 +647,16 @@ def evaluate_specification(
     exchange = exchange or settings.exchange_id
     now = now or datetime.now(tz=UTC)
 
+    # Both handles are checked against their rows before anything else, and
+    # from here on the *rows* are this run's identity: nothing below reads an
+    # identity or status field off a handle again (P4F-01, P4FA-01). The
+    # names are separate from the evaluation row written at the end, because
+    # reusing one name for both is how the two got mixed up.
+    hypothesis = load_verified_hypothesis(session, stored_hypothesis)
+    persisted_status = HypothesisStatus(hypothesis.status)
+
     # The rules come from the stored record, never from the argument. The
-    # argument, when given, is only cross-checked against it (P4-03). From
-    # here on ``accepted`` is the identity of this run: nothing downstream
-    # reads an identity field off ``stored_specification`` again (P4F-01).
-    # It is a separate name from the evaluation row written at the end,
-    # because reusing one name for both is how the two got mixed up.
+    # argument, when given, is only cross-checked against it (P4-03).
     specification, accepted = load_accepted_specification(
         session, stored_specification, stored_hypothesis, expected=specification
     )
@@ -572,13 +667,13 @@ def evaluate_specification(
         split_role,
         start=start,
         end=end,
-        hypothesis_status=stored_hypothesis.status,
+        hypothesis_status=persisted_status,
     )
     require_frozen_for_test(
         session,
         accepted,
         split_role=split_role,
-        hypothesis_status=stored_hypothesis.status,
+        hypothesis_status=persisted_status,
     )
 
     # A research window is [start, end); Phase 3 selects a closed range.
@@ -626,9 +721,10 @@ def evaluate_specification(
     evaluation = repository.record_evaluation(
         session,
         evaluation_id=evaluation_id,
-        hypothesis_id=stored_hypothesis.hypothesis_id,
-        hypothesis_version=stored_hypothesis.version,
-        # The verified row, not the handle (P4F-01). These are the same
+        # The verified rows, not the handles (P4F-01, P4FA-01).
+        hypothesis_id=hypothesis.hypothesis_id,
+        hypothesis_version=hypothesis.version,
+        # These are the same
         # three values the experiment's parameters carry, because both come
         # from the document that was compiled.
         specification_id=accepted.specification_id,
@@ -670,8 +766,8 @@ def evaluate_specification(
     )
     return EvaluationResult(
         evaluation_id=evaluation.evaluation_id,
-        hypothesis_id=stored_hypothesis.hypothesis_id,
-        hypothesis_version=stored_hypothesis.version,
+        hypothesis_id=hypothesis.hypothesis_id,
+        hypothesis_version=hypothesis.version,
         specification_id=accepted.specification_id,
         specification_version=accepted.version,
         specification_hash=accepted.specification_hash,

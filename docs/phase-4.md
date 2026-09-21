@@ -23,6 +23,12 @@ including a refused one (P4F-02). Both are fixed; §9 states the
 authoritative identity rule and §11 the eligibility rule, and §16 collects
 the reasoning.
 
+The third submission (`d0521a50…`) left one instance of the same rule: the
+identity rule had been applied to the *specification* handle and not to the
+*hypothesis* handle, so a handle claiming VALIDATED let a persisted DRAFT or
+ARCHIVED hypothesis reach the test window (P4FA-01). §9 now states the rule
+for both handles, and §17 records the round.
+
 ---
 
 ## 1. The chain, and what may cross each arrow
@@ -368,6 +374,51 @@ the check is a comparison rather than a removal. The invariant the tests
 assert is one line: **the recorded specification identity is the executed
 specification identity, always.**
 
+### The same rule for the hypothesis handle (P4FA-01)
+
+The rule was written for the specification handle and applied only there.
+The hypothesis handle carries a `status`, and the lifecycle guard read it -
+so the anti-overfitting check in §11 was, in effect, asking the caller
+whether the caller was allowed. Two spoofs followed:
+
+* **A persisted DRAFT with a handle claiming VALIDATED.** The test window
+  opened for a hypothesis that had never been validated.
+* **A handle mixing two versions.** With the lifecycle DRAFT v1 →
+  VALIDATED v2 → ARCHIVED v3, a handle carrying v2's VALIDATED status and
+  v3's version number described no row that exists - every field is true of
+  *some* version, the combination of none - and the test window opened for
+  an archived hypothesis.
+
+`load_verified_hypothesis()` is now the first thing `evaluate_specification`
+does. It loads the `HypothesisRecord` for the version the caller named and
+requires the handle to describe it: `row_id`, `hypothesis_id`, `version`,
+`content_hash` and `status` must all agree, and a version that does not
+exist is refused. The refusal names the disagreeing fields and never the
+claimed values, and it happens before a window is computed, before a dataset
+is loaded, and before any experiment or evaluation row exists. It raises
+`HypothesisIdentityError`, a subclass of `SpecificationIdentityError` so
+that existing callers catching "the handles do not describe the records"
+keep working.
+
+Everything that follows reads the **row**: the lifecycle guard
+(`guard_window`), test eligibility (`require_frozen_for_test`), the recorded
+`hypothesis_id` and `hypothesis_version`, and the returned result.
+
+**This is not a "latest version only" rule**, and that distinction matters:
+
+> The rule is *trusted persisted version + trusted persisted status*, not
+> *current version only*.
+
+The lookup is by the version the caller named, so an earlier version stays
+evaluable when it is referenced honestly. After v3 archives a hypothesis,
+v2 is still a legitimate frozen VALIDATED version and a test-window run
+against it still works - and is recorded as v2, because that is the version
+that ran. What is refused is a *claim about a version that the version
+itself does not support*. Referenced honestly, the ARCHIVED v3 is refused
+too, but by the lifecycle guard (`PeriodGuardError`) rather than by
+identity: the handle is truthful, the status simply does not permit the test
+window.
+
 ### Half-open windows (P4-02)
 
 A research period is `[start, end)` - the convention everywhere else in the
@@ -445,6 +496,7 @@ test window only when all of these hold:
 | Condition | Why |
 |---|---|
 | `split_role` ∈ `IN_SAMPLE_ROLES` (`development`, `validation`) | `full` covers the test window too, so it cannot license using it |
+| the **persisted** hypothesis version is VALIDATED | a handle claiming VALIDATED for a persisted DRAFT or ARCHIVED row is refused first, by §9 (P4FA-01) |
 | `validation_status == "accepted"` | a refused row is a record of a refusal |
 | `verdict` ∈ `EVALUATED_VERDICTS` | everything except `INVALID_DATA`, which *is* "nothing was examined" |
 | `experiment_id` and `experiment_row_id` both set, and the joined experiment's own `experiment_id` agrees | a dangling or mismatched citation is not an experiment |
@@ -529,10 +581,15 @@ it is stored in - never a message, a report entry or a log line (§4).
     ran this exact rule.
 12. **A handle is still part of the API.** The check makes an inconsistent
     handle a refusal rather than a corruption, but a caller can still pass
-    a *consistent* handle for the wrong rule - that is a choice of rule, not
-    a corruption of one, and the recorded identity will correctly describe
-    whatever ran.
-13. Carried over: CI has never run; `/info` is unauthenticated; the lock
+    a *consistent* handle for the wrong rule or the wrong hypothesis
+    version - that is a choice, not a corruption, and the recorded identity
+    will correctly describe whatever ran.
+13. **An earlier VALIDATED version stays evaluable by design.** If a
+    researcher wants "only the newest version may be evaluated", that is a
+    different policy and would need its own rule; the documented lifecycle
+    appends versions rather than replacing them, so this one keeps every
+    frozen VALIDATED version usable when referenced honestly.
+14. Carried over: CI has never run; `/info` is unauthenticated; the lock
     file has no hashes.
 
 ## 15. The remediation round - root causes
@@ -586,3 +643,28 @@ Two supporting changes are worth naming because they touch accepted code:
   and `specification_version`, because the evaluation log line now names
   the rule it ran. Both are read off a persisted record - a digest and an
   integer - and the document itself is still never logged.
+
+## 17. P4FA-01 - the last instance of the same rule
+
+| # | Defect | Root cause | Fixed in |
+|---|---|---|---|
+| P4FA-01 | A `StoredHypothesis` handle's claimed status and identity were trusted, so a persisted DRAFT or ARCHIVED hypothesis could reach the test window | The identity rule of §9 was applied to the specification handle and not to the hypothesis handle - the guard asked the caller about the caller | `app/research/service.py` (§9, §11) |
+
+Three rounds, one lesson, stated as plainly as I can: **when a rule is
+written for one input, it has to be applied to every input of that kind.**
+P4F-01 was the rule missing from record-keeping; P4FA-01 was the rule
+missing from the second handle. Both times execution was already correct,
+which is exactly why neither looked like a bug from the inside.
+
+What made the difference this time is that the fix has a single named
+entry point - `load_verified_hypothesis()` beside
+`load_accepted_specification()` - so "which inputs are verified?" is a
+question the reader can answer by looking at the top of
+`evaluate_specification()`, rather than by auditing every field read.
+
+The one thing worth guarding against while fixing it: over-correcting into
+"latest version only". A status change *appends* a version, so a
+specification accepted against the draft is legitimately evaluated under the
+validated one, and a VALIDATED version stays valid after the hypothesis is
+archived. The fix therefore verifies the version the caller named rather
+than replacing it with the newest.
