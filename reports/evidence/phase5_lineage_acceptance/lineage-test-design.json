@@ -1,0 +1,4 @@
+{
+  "purpose": "Requested A-H filtering, real out-of-scope candle rows, shared lineage and final freeze instrumentation. No existing test changed.",
+  "tests_sha256": "6748436f4a06c34671f72ecc1be5b388c68e0b630a008b3163a5434e245e3e40"
+}

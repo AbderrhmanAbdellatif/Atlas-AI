@@ -1,0 +1,20 @@
+[
+  {
+    "timestamp": 1790107921.1960225,
+    "available_mb": 619.3,
+    "total_mb": 16087.8,
+    "load_percent": 96
+  },
+  {
+    "timestamp": 1790107931.1963542,
+    "available_mb": 645.5,
+    "total_mb": 16087.8,
+    "load_percent": 95
+  },
+  {
+    "timestamp": 1790107941.1969187,
+    "available_mb": 656.6,
+    "total_mb": 16087.8,
+    "load_percent": 95
+  }
+]

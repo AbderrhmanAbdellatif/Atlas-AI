@@ -50,7 +50,6 @@ from app.evaluation.selection import (
 )
 from app.evaluation.suitability import SuitabilityJudgement
 from app.evaluation.trusted import (
-    TrustedEvidence,
     TrustedEvidenceError,
     TrustReason,
     enforce_held_out_budget,
@@ -497,22 +496,21 @@ def persist_report(
     #    the next is what P5F-01, P5F-02 and P5A-04 were.
     trusted = reconstruct_report(session, body)
     trusted_roles = set(trusted.evidence.roles)
-    trusted_hashes = set(trusted.evidence.specification_hashes)
 
     # 3. The budget follows the evidence - all of it, including the rows the
     #    provenance chains rest on (P5B-02). This is checked before the
     #    payload comparisons below because a budget breach is a budget breach
     #    whatever else is also wrong with the payload, and the accepted
     #    contract promises TestBudgetExceeded for it.
+    # The guard reads the frozen union itself, not a copy of two of its
+    # fields. The budget decision is the same either way - it turns on the
+    # roles and the specification hashes - but "the body, the columns, the
+    # guards and the hash all read one snapshot" has to be true of the object
+    # as well as of its contents, or the claim is only approximately true and
+    # the next change to it has nowhere to fail loudly.
     enforce_held_out_budget(
         session,
-        TrustedEvidence(
-            experiments=(),
-            evaluations=(),
-            roles=frozenset(trusted_roles),
-            specification_hashes=frozenset(trusted_hashes),
-            latest_evidence_at=None,
-        ),
+        trusted.evidence,
         settings=settings,
         specification_hash=specification_hash,
         purpose="report_generation",

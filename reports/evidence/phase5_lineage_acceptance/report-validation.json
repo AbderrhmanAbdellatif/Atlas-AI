@@ -1,0 +1,168 @@
+{
+  "status": "PASS",
+  "report_links_checked": 76,
+  "raw_totals": {
+    "PASS": 2788,
+    "FAIL": 6,
+    "SKIP": 9,
+    "BLOCKED": 0,
+    "executed": 2794,
+    "selected": 2803
+  },
+  "remaining_blocked_gates": [
+    {
+      "name": "docker-build",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-pip-check",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "compose-up",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "container-health",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-migrate-upgrade",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-migrate-check",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-migrate-downgrade",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-migrate-upgrade-again",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-health-and-simulation",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-phase5-independent",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-trusted-edges",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-reconstruction-boundary",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-soft-spots",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-typed-claims",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-contract-alignment",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-final-contract",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-union-contract",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-frozen-scope",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-lineage",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-phase5-project",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-security",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-clean-backtest-smoke",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-clean-research-smoke",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-clean-evaluation-smoke",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-phase5-fresh-process",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-phase5-http",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-ready-after-restart",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-phase5-restart-reconstruction",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "docker-no-secret",
+      "status": "BLOCKED",
+      "reason": "Retry stopped before Docker startup: 626.4 MiB available < 1024 MiB memory safety threshold; first attempt failed to initialize due to a locked Docker context metadata file"
+    },
+    {
+      "name": "full-historical-docker",
+      "status": "BLOCKED",
+      "reason": "Host resource pressure; see preserved memory measurements and execution log"
+    }
+  ],
+  "deliverables_sha256": {
+    "reports\\QA_REPORT_PHASE5_FINAL_ACCEPTANCE.md": "2173da90877edfdb7a7959a0db945a1a9dca316e7197f730ad7fb978e8dec822",
+    "reports\\QA_REPORT_PHASE5_FINAL_ACCEPTANCE.json": "1c1d00a82829cefa8e77c6da514c4de49f7b9d1be77b0b0ccf78cd46e82b8895"
+  }
+}

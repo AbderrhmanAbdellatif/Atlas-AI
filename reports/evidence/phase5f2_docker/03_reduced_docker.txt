@@ -1,0 +1,107 @@
+{
+  "reduced_phase5_docker": "PASS",
+  "gates": {
+    "phase5-original": {
+      "pytest_exit": 0,
+      "tests": 212,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 4,
+      "failed_tests": []
+    },
+    "trusted-edge": {
+      "pytest_exit": 0,
+      "tests": 46,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "reconstruction-boundary": {
+      "pytest_exit": 0,
+      "tests": 38,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "soft-spots": {
+      "pytest_exit": 0,
+      "tests": 60,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "typed-claims": {
+      "pytest_exit": 0,
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "final-contract": {
+      "pytest_exit": 0,
+      "tests": 52,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "union-contract": {
+      "pytest_exit": 0,
+      "tests": 35,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "frozen-scope": {
+      "pytest_exit": 0,
+      "tests": 79,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "freeze-trace": {
+      "pytest_exit": 0,
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "p5e-lineage": {
+      "pytest_exit": 0,
+      "tests": 26,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "phase5-project": {
+      "pytest_exit": 0,
+      "tests": 106,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "contract-alignment": {
+      "pytest_exit": 0,
+      "tests": 25,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    }
+  },
+  "smoke": {
+    "backtest_smoke.py": 0,
+    "research_smoke.py": 0,
+    "evaluation_smoke.py": 0
+  }
+}
+WRAPPER_EXIT=0

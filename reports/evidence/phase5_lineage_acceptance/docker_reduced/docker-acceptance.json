@@ -1,0 +1,35 @@
+{
+  "commit": "2122b289f796c3480202a8eafc887de729d87d3a",
+  "project": "atlas-qa-p2-1acfbf37",
+  "image": "atlas-qa-p2-1acfbf37:2122b28",
+  "postgres_port": 51910,
+  "api_port": 51911,
+  "checks": [
+    {
+      "name": "memory-preflight",
+      "status": "PASS",
+      "details": {
+        "available_mb": 2338.2,
+        "minimum_mb": 1024
+      }
+    },
+    {
+      "name": "docker-build",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "build",
+        "--no-cache",
+        "--progress=plain",
+        "-t",
+        "atlas-qa-p2-1acfbf37:2122b28",
+        "."
+      ],
+      "exit_code": 1,
+      "duration_seconds": 10.53,
+      "status": "FAIL",
+      "minimum_available_mb": 793.2
+    }
+  ],
+  "acceptance": "INCOMPLETE",
+  "error_type": "RuntimeError"
+}

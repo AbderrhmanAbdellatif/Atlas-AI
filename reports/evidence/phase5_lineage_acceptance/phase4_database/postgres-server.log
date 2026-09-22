@@ -1,0 +1,35 @@
+2026-09-22 23:01:22.100 +03 [47152] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-22 23:01:22.102 +03 [47152] LOG:  listening on IPv4 address "127.0.0.1", port 61488
+2026-09-22 23:01:22.281 +03 [6272] LOG:  database system was shut down at 2026-09-22 23:01:16 +03
+2026-09-22 23:01:22.320 +03 [47152] LOG:  database system is ready to accept connections
+2026-09-22 23:02:07.596 +03 [37096] ERROR:  table research_hypotheses is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 23:02:07.596 +03 [37096] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 23:02:07.596 +03 [37096] STATEMENT:  UPDATE research_hypotheses SET id=id
+2026-09-22 23:02:08.567 +03 [46128] ERROR:  table research_evidence is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 23:02:08.567 +03 [46128] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 23:02:08.567 +03 [46128] STATEMENT:  UPDATE research_evidence SET id=id
+2026-09-22 23:02:09.534 +03 [41480] ERROR:  table strategy_specifications is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 23:02:09.534 +03 [41480] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 23:02:09.534 +03 [41480] STATEMENT:  UPDATE strategy_specifications SET id=id
+2026-09-22 23:02:10.507 +03 [44000] ERROR:  table hypothesis_evaluations is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 23:02:10.507 +03 [44000] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 23:02:10.507 +03 [44000] STATEMENT:  UPDATE hypothesis_evaluations SET id=id
+2026-09-22 23:02:11.481 +03 [6932] ERROR:  table research_hypotheses is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 23:02:11.481 +03 [6932] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 23:02:11.481 +03 [6932] STATEMENT:  DELETE FROM research_hypotheses
+2026-09-22 23:02:12.545 +03 [41316] ERROR:  table research_evidence is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 23:02:12.545 +03 [41316] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 23:02:12.545 +03 [41316] STATEMENT:  DELETE FROM research_evidence
+2026-09-22 23:02:13.508 +03 [49092] ERROR:  table strategy_specifications is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 23:02:13.508 +03 [49092] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 23:02:13.508 +03 [49092] STATEMENT:  DELETE FROM strategy_specifications
+2026-09-22 23:02:14.455 +03 [50300] ERROR:  table hypothesis_evaluations is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 23:02:14.455 +03 [50300] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 23:02:14.455 +03 [50300] STATEMENT:  DELETE FROM hypothesis_evaluations
+2026-09-22 23:02:18.763 +03 [47152] LOG:  received fast shutdown request
+2026-09-22 23:02:18.766 +03 [47152] LOG:  aborting any active transactions
+2026-09-22 23:02:18.776 +03 [47152] LOG:  background worker "logical replication launcher" (PID 45876) exited with exit code 1
+2026-09-22 23:02:18.776 +03 [46116] LOG:  shutting down
+2026-09-22 23:02:18.780 +03 [46116] LOG:  checkpoint starting: shutdown immediate
+2026-09-22 23:02:21.492 +03 [46116] LOG:  checkpoint complete: wrote 1633 buffers (10.0%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.240 s, sync=1.576 s, total=2.716 s; sync files=1949, longest=0.014 s, average=0.001 s; distance=16725 kB, estimate=16725 kB; lsn=0/25CD6C0, redo lsn=0/25CD6C0
+2026-09-22 23:02:22.449 +03 [47152] LOG:  database system is shut down
