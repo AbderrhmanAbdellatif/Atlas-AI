@@ -1448,3 +1448,91 @@ one left:
 | `filters` | A description of the query asked. Never parsed, never read by any guard; every number is recomputed from its own accounting ids |
 | `report_kind` | Validated against the `ReportKind` enum; selects no code path in the trust boundary |
 | `as_of` | Caller-chosen but bounded: refused when it precedes the latest evidence instant of the union, and required to equal the payload's stated value |
+
+## 26. The citation-union round — P5C-01
+
+One defect, and it is the exact failure mode §24.2 created while fixing
+another. P5B-02 made provenance rows count towards the held-out budget, the
+specification identity and `latest_evidence_at`. It did not put them in the
+citation union the *payload* is checked against. So the guards saw one
+evidence set and the citation check saw another, and a **valid** report —
+validation aggregate, complete validation provenance, complete held-out
+provenance, budget remaining — was refused with `citations_disagree`.
+
+The shape of that mistake is worth naming, because it is the third time this
+phase has produced it: a fix that adds a source to one derivation and not to
+the others leaves two code paths disagreeing about what the evidence *is*.
+
+### 26.1 One accumulator, one union, five lists
+
+There is now exactly one authoritative union per report. It collects every
+trusted source discovered from the aggregates, the ranking, the ranking
+candidates, the explicit citations and the provenance chains — and for a
+chain, the persisted rows behind its subject and its resolved links, not the
+JSON it carries.
+
+Everything downstream reads from that one accumulator:
+
+| Derived from the union | How |
+|---|---|
+| held-out budget | roles read off the loaded evaluation rows |
+| specification identity | hashes read off the same rows |
+| `latest_evidence_at` | the periods of those rows |
+| `citations.experiment_ids` | the union's experiment ids, sorted |
+| `citations.evaluation_ids` | the union's evaluation ids, sorted |
+| `citations.config_hashes`, `dataset_fingerprints`, `collection_run_ids` | derived by `build_payload` from the same trusted parts the accumulator was filled from — the rebuilt aggregates, the rebuilt ranking, the re-judged suitability and the re-resolved provenance |
+
+The accumulator keys by id, so the union is a set: duplicates collapse and the
+lists are sorted, which makes them content-based rather than
+insertion-ordered.
+
+### 26.2 What a payload may and may not claim
+
+A builder derives citations from the sections it was handed. It cannot see the
+rows a provenance chain reaches, because reaching them requires the database.
+So a correctly built payload is legitimately a **subset** of the union, and
+the rule is asymmetric:
+
+* a payload may cite **less** than the union — the union is what gets
+  persisted, so nothing is hidden by citing less;
+* a payload may never cite **more** — a citation naming a row the verified
+  evidence does not rest on is still refused with `citations_disagree`.
+
+This is what makes the same evidence produce the same citations whether or not
+provenance is present, which was the review's requirement.
+
+### 26.3 Builder and reconstruction, and which one is authoritative
+
+`build_payload` is a transport builder. `reconstruct_report` produces the
+authoritative body, and `persist_report` writes exactly that. The two id
+lists, like `versions.code_version` before them, are therefore *derived and
+substituted* rather than compared: comparing a value the record replaces would
+turn a substitution into a refusal.
+
+What is still compared, strictly and as typed JSON: every metric, the whole
+ranking section, the suitability verdicts, the provenance, the comparability
+key and the other three citation lists.
+
+### 26.4 Order cannot change identity
+
+A report's identity is what it rests on, so the evidence sections are ordered
+by their own content rather than by the order a caller passed them:
+`build_payload` sorts the aggregates, the suitability judgements and the
+provenance chains by their canonical text, and collapses identical chains.
+`ranking.ranked` is deliberately untouched — that order *is* the ranking, and
+the tie-break chain already derives it.
+
+The same evidence in normal order, reversed provenance order, reversed
+aggregate order, or with a chain passed twice now yields the same citation
+lists, the same canonical payload and the same `report_hash`. This was found
+by the project's own new test rather than by a reviewer, which is the first
+time this phase has caught an ordering leak before it shipped.
+
+### 26.5 The held-out rows are named, not dropped
+
+The fix persists more evidence, not less. For a report carrying validation
+evidence and a held-out provenance chain, the held-out evaluation still counts
+against the budget, still bounds `as_of`, and now also **appears in the stored
+citations** — so a reader of the row can see the held-out window was involved.
+Refusing the report, or quietly dropping the chain's rows from the union,
+would both have hidden that.

@@ -1,0 +1,839 @@
+FFFF.                                                                    [100%]
+================================== FAILURES ===================================
+_ test_valid_provenance_report_can_persist_complete_trusted_union[sqlite-builder-validation_plus_test] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001869A648CD0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='e11c3184-0c75-414e-ba84-abbcfe1b5ee2')], ...})
+shape = 'validation_plus_test', citation_mode = 'builder'
+
+    @pytest.mark.parametrize('shape',['validation_plus_test','provenance_only'])
+    @pytest.mark.parametrize('citation_mode',['builder','complete_union'])
+    def test_valid_provenance_report_can_persist_complete_trusted_union(case,shape,citation_mode):
+     s,h=case;held_out(s,h);s.commit();linked(s);c=candidate(s,h)
+     ex,val=pairs(s,h)[0];tx,test=pairs(s,h,'test')[0]
+     chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (val,test)]
+     assert all(x.complete for x in chains)
+     p=build_payload(kind=ReportKind.PROVENANCE if shape=='provenance_only' else ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},aggregates=[] if shape=='provenance_only' else [c.validation],provenance=chains,require_complete_provenance=True)
+     expected_ex=sorted([ex.experiment_id,tx.experiment_id]);expected_ev=sorted([val.evaluation_id,test.evaluation_id])
+     trusted=reconstruct_report(s,p.body)
+     assert trusted.citations['experiment_ids']==expected_ex and trusted.citations['evaluation_ids']==expected_ev
+     assert 'test' in trusted.evidence.roles and h['specification_hash'] in trusted.evidence.specification_hashes
+     assert trusted.latest_evidence_at==test.period_end
+     if citation_mode=='complete_union':p.body['citations'].update(experiment_ids=expected_ex,evaluation_ids=expected_ev)
+     settings=Settings(_env_file=None,max_test_consultations_per_specification=100)
+     assert not consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+>    row=persist_report(s,p,settings=settings);s.commit()
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\evidence\phase5_final_acceptance\test_phase5_final_contract.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+session = <sqlalchemy.orm.session.Session object at 0x000001869A648CD0>
+payload = ReportPayload(kind=<ReportKind.WALK_FORWARD_SUMMARY: 'walk_forward_summary'>, as_of=datetime.datetime(2027, 1, 1, 0, 0...on recorded data. A ranking describes what already happened in sample; it is not a prediction of future performance.'})
+
+    def persist_report(
+        session: Session,
+        payload: ReportPayload,
+        *,
+        filters: dict[str, Any] | None = None,
+        cited_experiment_ids: list[str] | None = None,
+        cited_evaluation_ids: list[str] | None = None,
+        code_version: str | None = None,
+        report_id: str | None = None,
+        uses_test_evidence: bool = False,
+        specification_hash: str | None = None,
+        settings: Settings | None = None,
+    ) -> AnalysisReport:
+        """Append one report row, rebuilt from the record rather than trusted.
+    
+        This is the authoritative write boundary for reports. In order:
+    
+        1. **revalidate the body** (P5-09) - the dictionary may have been mutated
+           since it was built, so the float check and the canonical encoding run
+           again here, on the bytes about to be stored, and the hash is recomputed
+           from them rather than taken on trust;
+        2. **rebuild the whole report** from persisted rows (:func:`trusted.reconstruct_report`) -
+           every aggregate is recomputed from the rows its own accounting cites,
+           the ranking section is recomputed from trusted candidates so its
+           criterion value, order, ``candidates_compared`` and ``selection_hash``
+           are derived rather than read, and the evidence's roles are widened by
+           the evaluations the record attaches to the cited experiments, whether
+           or not they were cited (P5F-01, P5F-02);
+        3. **rebuild the citations** from the evidence the sections actually used
+           and refuse any disagreement, so the payload cannot cite one set of rows
+           while resting on another (P5F-02);
+        4. **revalidate ``as_of``** against the latest instant those rows cover,
+           because the bound checked when the payload was built says nothing about
+           the dictionary being written now (P5F-07);
+        5. **re-resolve provenance** against the database as it is, and require
+           every cited row to be covered by a chain that still resolves - a
+           reading taken at build time is not a fact at write time (P5F-04);
+        6. **enforce the held-out budget** on the derived roles, re-reading the
+           ledger inside this transaction (P5-01);
+        7. **require the citation columns to agree** with the canonical payload, so
+           the indexed columns and the hashed content cannot tell two stories.
+    
+        What is stored is the caller's body only because every section of it was
+        required to *equal* the reconstruction. Where they disagree the write is
+        refused rather than silently corrected: a report is a claim, and quietly
+        rewriting a claim would hide that it was ever made.
+    
+        ``uses_test_evidence`` survives as an explicit declaration - an explicit
+        spend is still a spend - but it is no longer how the check is triggered.
+        """
+        # 1. The body as it stands now, not as it was when it was built.
+        body = copy.deepcopy(payload.body)
+        canonical_json(body)  # raises on a float, anywhere in the structure
+    
+        citations = body.get("citations", {})
+        cited_experiments = tuple(citations.get("experiment_ids", []) or [])
+        cited_evaluations = tuple(citations.get("evaluation_ids", []) or [])
+    
+        # 2. Rebuild the whole report from persisted rows: every aggregate, the
+        #    ranking section, the suitability verdicts, the provenance, the
+        #    citations and the evidence's roles. Verifying one section and trusting
+        #    the next is what P5F-01, P5F-02 and P5A-04 were.
+        trusted = reconstruct_report(session, body)
+        trusted_roles = set(trusted.evidence.roles)
+        trusted_hashes = set(trusted.evidence.specification_hashes)
+    
+        # 3. The budget follows the evidence - all of it, including the rows the
+        #    provenance chains rest on (P5B-02). This is checked before the
+        #    payload comparisons below because a budget breach is a budget breach
+        #    whatever else is also wrong with the payload, and the accepted
+        #    contract promises TestBudgetExceeded for it.
+        enforce_held_out_budget(
+            session,
+            TrustedEvidence(
+                experiments=(),
+                evaluations=(),
+                roles=frozenset(trusted_roles),
+                specification_hashes=frozenset(trusted_hashes),
+                latest_evidence_at=None,
+            ),
+            settings=settings,
+            specification_hash=specification_hash,
+            purpose="report_generation",
+        )
+        if uses_test_evidence and HELD_OUT_ROLE not in trusted_roles:
+            if not specification_hash:
+                raise ReportError(
+                    "test_budget_unverifiable",
+                    "a test-dependent report must name the specification whose "
+                    "held-out budget it is spending",
+                )
+            authorise_test_consultation(
+                session,
+                specification_hash,
+                settings=settings,
+                purpose="report_generation",
+            )
+    
+        # 4. The as_of bound, from the rows themselves - again including the
+        #    provenance sources, whose periods bound the report exactly as an
+        #    aggregate's windows do (P5F-07, P5B-02).
+        if trusted.latest_evidence_at is not None and payload.as_of < trusted.latest_evidence_at:
+            raise ReportError(
+                SelectionReason.AS_OF_PRECEDES_EVIDENCE.value,
+                f"as_of {utc_text(payload.as_of)} precedes evidence ending "
+                f"{utc_text(trusted.latest_evidence_at)}",
+            )
+        stated_as_of = body.get("as_of")
+        if stated_as_of != utc_text(payload.as_of):
+            raise ReportError(
+                "as_of_disagrees",
+                "the payload's as_of is not the instant the report is filed under",
+            )
+    
+        # 5. Every source claim in the payload must be the claim the record makes,
+        #    compared as *typed JSON* rather than with Python equality. ``True ==
+        #    1`` in Python, so a caller could flip a reconstructed counter to a
+        #    boolean and a dict comparison would call the payload unchanged while
+        #    the stored bytes said ``true`` where the record says ``1`` (P5B-03).
+        if trusted.body is not None and not typed_equal(trusted.body, body):
+            raise TrustedEvidenceError(
+                TrustReason.METRICS_NOT_REPRODUCIBLE,
+                "the report offered for persistence is not the report its cited "
+                "rows produce",
+            )
+    
+        # 6. Provenance, resolved again from the database as it is now. A chain
+        #    that was complete when it was read may not be complete now (P5F-04).
+        gaps = provenance_gaps(
+            session,
+            body,
+            experiment_ids=tuple(trusted.citations["experiment_ids"]),
+            evaluation_ids=tuple(trusted.citations["evaluation_ids"]),
+        )
+        if gaps:
+            raise IncompleteProvenanceError(gaps)
+    
+        # 7. The citations a report makes must be the union of the evidence it
+        #    rests on - its sections *and* its provenance (P5A-04, P5B-02).
+        for name, actual, rebuilt in (
+            ("experiment_ids", sorted(cited_experiments), trusted.citations["experiment_ids"]),
+            ("evaluation_ids", sorted(cited_evaluations), trusted.citations["evaluation_ids"]),
+        ):
+            if actual != rebuilt:
+>               raise TrustedEvidenceError(
+                    TrustReason.CITATIONS_DISAGREE,
+                    f"the payload's cited {name} are not the rows its verified "
+                    "evidence rests on",
+                )
+E               app.evaluation.trusted.TrustedEvidenceError: citations_disagree: the payload's cited experiment_ids are not the rows its verified evidence rests on
+
+app\evaluation\report.py:512: TrustedEvidenceError
+---------------------------- Captured stdout setup ----------------------------
+{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.103690Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.115373Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.118848Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "cfc1e290-161f-4935-bad8-cf633e5cfc10", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:13:18.134540Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "cfc1e290-161f-4935-bad8-cf633e5cfc10", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:13:18.194278Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.200810Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "cfc1e290-161f-4935-bad8-cf633e5cfc10", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:13:18.201810Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "e11c3184-0c75-414e-ba84-abbcfe1b5ee2", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:13:18.209810Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "e11c3184-0c75-414e-ba84-abbcfe1b5ee2", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:13:18.215545Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.218770Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "e11c3184-0c75-414e-ba84-abbcfe1b5ee2", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:13:18.219317Z"}
+----------------------------- Captured log setup ------------------------------
+INFO     app.research.repository:repository.py:178 {'component': 'research', 'event_type': 'hypothesis_recorded', 'status': 'draft', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'event': 'hypothesis_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.103690Z'}
+INFO     app.research.repository:repository.py:368 {'component': 'research', 'event_type': 'specification_recorded', 'status': 'accepted', 'timeframe': '1h', 'event': 'specification_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.115373Z'}
+INFO     app.research.repository:repository.py:268 {'component': 'research', 'event_type': 'hypothesis_transitioned', 'status': 'validated', 'reason': 'validated', 'event': 'hypothesis_transitioned', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.118848Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': 'cfc1e290-161f-4935-bad8-cf633e5cfc10', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T16:13:18.134540Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': 'cfc1e290-161f-4935-bad8-cf633e5cfc10', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 0, 'trades': 0, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T16:13:18.194278Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.200810Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': 'cfc1e290-161f-4935-bad8-cf633e5cfc10', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T16:13:18.201810Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': 'e11c3184-0c75-414e-ba84-abbcfe1b5ee2', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T16:13:18.209810Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': 'e11c3184-0c75-414e-ba84-abbcfe1b5ee2', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T16:13:18.215545Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.218770Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': 'e11c3184-0c75-414e-ba84-abbcfe1b5ee2', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T16:13:18.219317Z'}
+---------------------------- Captured stdout call -----------------------------
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "85d09e28-eb25-44e9-8045-83019c84cce9", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:13:18.242603Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "85d09e28-eb25-44e9-8045-83019c84cce9", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:13:18.247140Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.250143Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "85d09e28-eb25-44e9-8045-83019c84cce9", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:13:18.251143Z"}
+{"component": "evaluation", "event_type": "test_consultation_authorised", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "reason": "report_generation", "event": "test_consultation_authorised", "level": "info", "logger": "app.evaluation.selection", "timestamp": "2026-09-22T16:13:18.306703Z"}
+------------------------------ Captured log call ------------------------------
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '85d09e28-eb25-44e9-8045-83019c84cce9', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T16:13:18.242603Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '85d09e28-eb25-44e9-8045-83019c84cce9', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T16:13:18.247140Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.250143Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '85d09e28-eb25-44e9-8045-83019c84cce9', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T16:13:18.251143Z'}
+INFO     app.evaluation.selection:selection.py:202 {'component': 'evaluation', 'event_type': 'test_consultation_authorised', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'reason': 'report_generation', 'event': 'test_consultation_authorised', 'level': 'info', 'logger': 'app.evaluation.selection', 'timestamp': '2026-09-22T16:13:18.306703Z'}
+_ test_valid_provenance_report_can_persist_complete_trusted_union[sqlite-builder-provenance_only] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001869A4B7C10>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='c9df9d48-ab21-466d-a78f-ccec8deb16c4')], ...})
+shape = 'provenance_only', citation_mode = 'builder'
+
+    @pytest.mark.parametrize('shape',['validation_plus_test','provenance_only'])
+    @pytest.mark.parametrize('citation_mode',['builder','complete_union'])
+    def test_valid_provenance_report_can_persist_complete_trusted_union(case,shape,citation_mode):
+     s,h=case;held_out(s,h);s.commit();linked(s);c=candidate(s,h)
+     ex,val=pairs(s,h)[0];tx,test=pairs(s,h,'test')[0]
+     chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (val,test)]
+     assert all(x.complete for x in chains)
+     p=build_payload(kind=ReportKind.PROVENANCE if shape=='provenance_only' else ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},aggregates=[] if shape=='provenance_only' else [c.validation],provenance=chains,require_complete_provenance=True)
+     expected_ex=sorted([ex.experiment_id,tx.experiment_id]);expected_ev=sorted([val.evaluation_id,test.evaluation_id])
+     trusted=reconstruct_report(s,p.body)
+     assert trusted.citations['experiment_ids']==expected_ex and trusted.citations['evaluation_ids']==expected_ev
+     assert 'test' in trusted.evidence.roles and h['specification_hash'] in trusted.evidence.specification_hashes
+     assert trusted.latest_evidence_at==test.period_end
+     if citation_mode=='complete_union':p.body['citations'].update(experiment_ids=expected_ex,evaluation_ids=expected_ev)
+     settings=Settings(_env_file=None,max_test_consultations_per_specification=100)
+     assert not consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+>    row=persist_report(s,p,settings=settings);s.commit()
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\evidence\phase5_final_acceptance\test_phase5_final_contract.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+session = <sqlalchemy.orm.session.Session object at 0x000001869A4B7C10>
+payload = ReportPayload(kind=<ReportKind.PROVENANCE: 'provenance'>, as_of=datetime.datetime(2027, 1, 1, 0, 0, tzinfo=datetime.ti...on recorded data. A ranking describes what already happened in sample; it is not a prediction of future performance.'})
+
+    def persist_report(
+        session: Session,
+        payload: ReportPayload,
+        *,
+        filters: dict[str, Any] | None = None,
+        cited_experiment_ids: list[str] | None = None,
+        cited_evaluation_ids: list[str] | None = None,
+        code_version: str | None = None,
+        report_id: str | None = None,
+        uses_test_evidence: bool = False,
+        specification_hash: str | None = None,
+        settings: Settings | None = None,
+    ) -> AnalysisReport:
+        """Append one report row, rebuilt from the record rather than trusted.
+    
+        This is the authoritative write boundary for reports. In order:
+    
+        1. **revalidate the body** (P5-09) - the dictionary may have been mutated
+           since it was built, so the float check and the canonical encoding run
+           again here, on the bytes about to be stored, and the hash is recomputed
+           from them rather than taken on trust;
+        2. **rebuild the whole report** from persisted rows (:func:`trusted.reconstruct_report`) -
+           every aggregate is recomputed from the rows its own accounting cites,
+           the ranking section is recomputed from trusted candidates so its
+           criterion value, order, ``candidates_compared`` and ``selection_hash``
+           are derived rather than read, and the evidence's roles are widened by
+           the evaluations the record attaches to the cited experiments, whether
+           or not they were cited (P5F-01, P5F-02);
+        3. **rebuild the citations** from the evidence the sections actually used
+           and refuse any disagreement, so the payload cannot cite one set of rows
+           while resting on another (P5F-02);
+        4. **revalidate ``as_of``** against the latest instant those rows cover,
+           because the bound checked when the payload was built says nothing about
+           the dictionary being written now (P5F-07);
+        5. **re-resolve provenance** against the database as it is, and require
+           every cited row to be covered by a chain that still resolves - a
+           reading taken at build time is not a fact at write time (P5F-04);
+        6. **enforce the held-out budget** on the derived roles, re-reading the
+           ledger inside this transaction (P5-01);
+        7. **require the citation columns to agree** with the canonical payload, so
+           the indexed columns and the hashed content cannot tell two stories.
+    
+        What is stored is the caller's body only because every section of it was
+        required to *equal* the reconstruction. Where they disagree the write is
+        refused rather than silently corrected: a report is a claim, and quietly
+        rewriting a claim would hide that it was ever made.
+    
+        ``uses_test_evidence`` survives as an explicit declaration - an explicit
+        spend is still a spend - but it is no longer how the check is triggered.
+        """
+        # 1. The body as it stands now, not as it was when it was built.
+        body = copy.deepcopy(payload.body)
+        canonical_json(body)  # raises on a float, anywhere in the structure
+    
+        citations = body.get("citations", {})
+        cited_experiments = tuple(citations.get("experiment_ids", []) or [])
+        cited_evaluations = tuple(citations.get("evaluation_ids", []) or [])
+    
+        # 2. Rebuild the whole report from persisted rows: every aggregate, the
+        #    ranking section, the suitability verdicts, the provenance, the
+        #    citations and the evidence's roles. Verifying one section and trusting
+        #    the next is what P5F-01, P5F-02 and P5A-04 were.
+        trusted = reconstruct_report(session, body)
+        trusted_roles = set(trusted.evidence.roles)
+        trusted_hashes = set(trusted.evidence.specification_hashes)
+    
+        # 3. The budget follows the evidence - all of it, including the rows the
+        #    provenance chains rest on (P5B-02). This is checked before the
+        #    payload comparisons below because a budget breach is a budget breach
+        #    whatever else is also wrong with the payload, and the accepted
+        #    contract promises TestBudgetExceeded for it.
+        enforce_held_out_budget(
+            session,
+            TrustedEvidence(
+                experiments=(),
+                evaluations=(),
+                roles=frozenset(trusted_roles),
+                specification_hashes=frozenset(trusted_hashes),
+                latest_evidence_at=None,
+            ),
+            settings=settings,
+            specification_hash=specification_hash,
+            purpose="report_generation",
+        )
+        if uses_test_evidence and HELD_OUT_ROLE not in trusted_roles:
+            if not specification_hash:
+                raise ReportError(
+                    "test_budget_unverifiable",
+                    "a test-dependent report must name the specification whose "
+                    "held-out budget it is spending",
+                )
+            authorise_test_consultation(
+                session,
+                specification_hash,
+                settings=settings,
+                purpose="report_generation",
+            )
+    
+        # 4. The as_of bound, from the rows themselves - again including the
+        #    provenance sources, whose periods bound the report exactly as an
+        #    aggregate's windows do (P5F-07, P5B-02).
+        if trusted.latest_evidence_at is not None and payload.as_of < trusted.latest_evidence_at:
+            raise ReportError(
+                SelectionReason.AS_OF_PRECEDES_EVIDENCE.value,
+                f"as_of {utc_text(payload.as_of)} precedes evidence ending "
+                f"{utc_text(trusted.latest_evidence_at)}",
+            )
+        stated_as_of = body.get("as_of")
+        if stated_as_of != utc_text(payload.as_of):
+            raise ReportError(
+                "as_of_disagrees",
+                "the payload's as_of is not the instant the report is filed under",
+            )
+    
+        # 5. Every source claim in the payload must be the claim the record makes,
+        #    compared as *typed JSON* rather than with Python equality. ``True ==
+        #    1`` in Python, so a caller could flip a reconstructed counter to a
+        #    boolean and a dict comparison would call the payload unchanged while
+        #    the stored bytes said ``true`` where the record says ``1`` (P5B-03).
+        if trusted.body is not None and not typed_equal(trusted.body, body):
+            raise TrustedEvidenceError(
+                TrustReason.METRICS_NOT_REPRODUCIBLE,
+                "the report offered for persistence is not the report its cited "
+                "rows produce",
+            )
+    
+        # 6. Provenance, resolved again from the database as it is now. A chain
+        #    that was complete when it was read may not be complete now (P5F-04).
+        gaps = provenance_gaps(
+            session,
+            body,
+            experiment_ids=tuple(trusted.citations["experiment_ids"]),
+            evaluation_ids=tuple(trusted.citations["evaluation_ids"]),
+        )
+        if gaps:
+            raise IncompleteProvenanceError(gaps)
+    
+        # 7. The citations a report makes must be the union of the evidence it
+        #    rests on - its sections *and* its provenance (P5A-04, P5B-02).
+        for name, actual, rebuilt in (
+            ("experiment_ids", sorted(cited_experiments), trusted.citations["experiment_ids"]),
+            ("evaluation_ids", sorted(cited_evaluations), trusted.citations["evaluation_ids"]),
+        ):
+            if actual != rebuilt:
+>               raise TrustedEvidenceError(
+                    TrustReason.CITATIONS_DISAGREE,
+                    f"the payload's cited {name} are not the rows its verified "
+                    "evidence rests on",
+                )
+E               app.evaluation.trusted.TrustedEvidenceError: citations_disagree: the payload's cited experiment_ids are not the rows its verified evidence rests on
+
+app\evaluation\report.py:512: TrustedEvidenceError
+---------------------------- Captured stdout setup ----------------------------
+{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.803253Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.809185Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.811750Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "1db8989b-220b-4726-b887-3ddd2aa4a03f", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:13:18.824327Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "1db8989b-220b-4726-b887-3ddd2aa4a03f", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:13:18.827746Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.832811Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "1db8989b-220b-4726-b887-3ddd2aa4a03f", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:13:18.833352Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "c9df9d48-ab21-466d-a78f-ccec8deb16c4", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:13:18.841500Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "c9df9d48-ab21-466d-a78f-ccec8deb16c4", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:13:18.845920Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.848442Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "c9df9d48-ab21-466d-a78f-ccec8deb16c4", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:13:18.849042Z"}
+----------------------------- Captured log setup ------------------------------
+INFO     app.research.repository:repository.py:178 {'component': 'research', 'event_type': 'hypothesis_recorded', 'status': 'draft', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'event': 'hypothesis_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.803253Z'}
+INFO     app.research.repository:repository.py:368 {'component': 'research', 'event_type': 'specification_recorded', 'status': 'accepted', 'timeframe': '1h', 'event': 'specification_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.809185Z'}
+INFO     app.research.repository:repository.py:268 {'component': 'research', 'event_type': 'hypothesis_transitioned', 'status': 'validated', 'reason': 'validated', 'event': 'hypothesis_transitioned', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.811750Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '1db8989b-220b-4726-b887-3ddd2aa4a03f', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T16:13:18.824327Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '1db8989b-220b-4726-b887-3ddd2aa4a03f', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 0, 'trades': 0, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T16:13:18.827746Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.832811Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '1db8989b-220b-4726-b887-3ddd2aa4a03f', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T16:13:18.833352Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': 'c9df9d48-ab21-466d-a78f-ccec8deb16c4', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T16:13:18.841500Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': 'c9df9d48-ab21-466d-a78f-ccec8deb16c4', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T16:13:18.845920Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.848442Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': 'c9df9d48-ab21-466d-a78f-ccec8deb16c4', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T16:13:18.849042Z'}
+---------------------------- Captured stdout call -----------------------------
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "85b50615-cb4b-4f82-81e0-79b663996cb3", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:13:18.862850Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "85b50615-cb4b-4f82-81e0-79b663996cb3", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:13:18.865686Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.868396Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "85b50615-cb4b-4f82-81e0-79b663996cb3", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:13:18.868922Z"}
+{"component": "evaluation", "event_type": "test_consultation_authorised", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "reason": "report_generation", "event": "test_consultation_authorised", "level": "info", "logger": "app.evaluation.selection", "timestamp": "2026-09-22T16:13:18.916325Z"}
+------------------------------ Captured log call ------------------------------
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '85b50615-cb4b-4f82-81e0-79b663996cb3', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T16:13:18.862850Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '85b50615-cb4b-4f82-81e0-79b663996cb3', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T16:13:18.865686Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.868396Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '85b50615-cb4b-4f82-81e0-79b663996cb3', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T16:13:18.868922Z'}
+INFO     app.evaluation.selection:selection.py:202 {'component': 'evaluation', 'event_type': 'test_consultation_authorised', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'reason': 'report_generation', 'event': 'test_consultation_authorised', 'level': 'info', 'logger': 'app.evaluation.selection', 'timestamp': '2026-09-22T16:13:18.916325Z'}
+_ test_valid_provenance_report_can_persist_complete_trusted_union[sqlite-complete_union-validation_plus_test] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001869A648950>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='833af158-53f5-4a1b-a121-46d0b00e74cf')], ...})
+shape = 'validation_plus_test', citation_mode = 'complete_union'
+
+    @pytest.mark.parametrize('shape',['validation_plus_test','provenance_only'])
+    @pytest.mark.parametrize('citation_mode',['builder','complete_union'])
+    def test_valid_provenance_report_can_persist_complete_trusted_union(case,shape,citation_mode):
+     s,h=case;held_out(s,h);s.commit();linked(s);c=candidate(s,h)
+     ex,val=pairs(s,h)[0];tx,test=pairs(s,h,'test')[0]
+     chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (val,test)]
+     assert all(x.complete for x in chains)
+     p=build_payload(kind=ReportKind.PROVENANCE if shape=='provenance_only' else ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},aggregates=[] if shape=='provenance_only' else [c.validation],provenance=chains,require_complete_provenance=True)
+     expected_ex=sorted([ex.experiment_id,tx.experiment_id]);expected_ev=sorted([val.evaluation_id,test.evaluation_id])
+     trusted=reconstruct_report(s,p.body)
+     assert trusted.citations['experiment_ids']==expected_ex and trusted.citations['evaluation_ids']==expected_ev
+     assert 'test' in trusted.evidence.roles and h['specification_hash'] in trusted.evidence.specification_hashes
+     assert trusted.latest_evidence_at==test.period_end
+     if citation_mode=='complete_union':p.body['citations'].update(experiment_ids=expected_ex,evaluation_ids=expected_ev)
+     settings=Settings(_env_file=None,max_test_consultations_per_specification=100)
+     assert not consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+>    row=persist_report(s,p,settings=settings);s.commit()
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\evidence\phase5_final_acceptance\test_phase5_final_contract.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+session = <sqlalchemy.orm.session.Session object at 0x000001869A648950>
+payload = ReportPayload(kind=<ReportKind.WALK_FORWARD_SUMMARY: 'walk_forward_summary'>, as_of=datetime.datetime(2027, 1, 1, 0, 0...on recorded data. A ranking describes what already happened in sample; it is not a prediction of future performance.'})
+
+    def persist_report(
+        session: Session,
+        payload: ReportPayload,
+        *,
+        filters: dict[str, Any] | None = None,
+        cited_experiment_ids: list[str] | None = None,
+        cited_evaluation_ids: list[str] | None = None,
+        code_version: str | None = None,
+        report_id: str | None = None,
+        uses_test_evidence: bool = False,
+        specification_hash: str | None = None,
+        settings: Settings | None = None,
+    ) -> AnalysisReport:
+        """Append one report row, rebuilt from the record rather than trusted.
+    
+        This is the authoritative write boundary for reports. In order:
+    
+        1. **revalidate the body** (P5-09) - the dictionary may have been mutated
+           since it was built, so the float check and the canonical encoding run
+           again here, on the bytes about to be stored, and the hash is recomputed
+           from them rather than taken on trust;
+        2. **rebuild the whole report** from persisted rows (:func:`trusted.reconstruct_report`) -
+           every aggregate is recomputed from the rows its own accounting cites,
+           the ranking section is recomputed from trusted candidates so its
+           criterion value, order, ``candidates_compared`` and ``selection_hash``
+           are derived rather than read, and the evidence's roles are widened by
+           the evaluations the record attaches to the cited experiments, whether
+           or not they were cited (P5F-01, P5F-02);
+        3. **rebuild the citations** from the evidence the sections actually used
+           and refuse any disagreement, so the payload cannot cite one set of rows
+           while resting on another (P5F-02);
+        4. **revalidate ``as_of``** against the latest instant those rows cover,
+           because the bound checked when the payload was built says nothing about
+           the dictionary being written now (P5F-07);
+        5. **re-resolve provenance** against the database as it is, and require
+           every cited row to be covered by a chain that still resolves - a
+           reading taken at build time is not a fact at write time (P5F-04);
+        6. **enforce the held-out budget** on the derived roles, re-reading the
+           ledger inside this transaction (P5-01);
+        7. **require the citation columns to agree** with the canonical payload, so
+           the indexed columns and the hashed content cannot tell two stories.
+    
+        What is stored is the caller's body only because every section of it was
+        required to *equal* the reconstruction. Where they disagree the write is
+        refused rather than silently corrected: a report is a claim, and quietly
+        rewriting a claim would hide that it was ever made.
+    
+        ``uses_test_evidence`` survives as an explicit declaration - an explicit
+        spend is still a spend - but it is no longer how the check is triggered.
+        """
+        # 1. The body as it stands now, not as it was when it was built.
+        body = copy.deepcopy(payload.body)
+        canonical_json(body)  # raises on a float, anywhere in the structure
+    
+        citations = body.get("citations", {})
+        cited_experiments = tuple(citations.get("experiment_ids", []) or [])
+        cited_evaluations = tuple(citations.get("evaluation_ids", []) or [])
+    
+        # 2. Rebuild the whole report from persisted rows: every aggregate, the
+        #    ranking section, the suitability verdicts, the provenance, the
+        #    citations and the evidence's roles. Verifying one section and trusting
+        #    the next is what P5F-01, P5F-02 and P5A-04 were.
+        trusted = reconstruct_report(session, body)
+        trusted_roles = set(trusted.evidence.roles)
+        trusted_hashes = set(trusted.evidence.specification_hashes)
+    
+        # 3. The budget follows the evidence - all of it, including the rows the
+        #    provenance chains rest on (P5B-02). This is checked before the
+        #    payload comparisons below because a budget breach is a budget breach
+        #    whatever else is also wrong with the payload, and the accepted
+        #    contract promises TestBudgetExceeded for it.
+        enforce_held_out_budget(
+            session,
+            TrustedEvidence(
+                experiments=(),
+                evaluations=(),
+                roles=frozenset(trusted_roles),
+                specification_hashes=frozenset(trusted_hashes),
+                latest_evidence_at=None,
+            ),
+            settings=settings,
+            specification_hash=specification_hash,
+            purpose="report_generation",
+        )
+        if uses_test_evidence and HELD_OUT_ROLE not in trusted_roles:
+            if not specification_hash:
+                raise ReportError(
+                    "test_budget_unverifiable",
+                    "a test-dependent report must name the specification whose "
+                    "held-out budget it is spending",
+                )
+            authorise_test_consultation(
+                session,
+                specification_hash,
+                settings=settings,
+                purpose="report_generation",
+            )
+    
+        # 4. The as_of bound, from the rows themselves - again including the
+        #    provenance sources, whose periods bound the report exactly as an
+        #    aggregate's windows do (P5F-07, P5B-02).
+        if trusted.latest_evidence_at is not None and payload.as_of < trusted.latest_evidence_at:
+            raise ReportError(
+                SelectionReason.AS_OF_PRECEDES_EVIDENCE.value,
+                f"as_of {utc_text(payload.as_of)} precedes evidence ending "
+                f"{utc_text(trusted.latest_evidence_at)}",
+            )
+        stated_as_of = body.get("as_of")
+        if stated_as_of != utc_text(payload.as_of):
+            raise ReportError(
+                "as_of_disagrees",
+                "the payload's as_of is not the instant the report is filed under",
+            )
+    
+        # 5. Every source claim in the payload must be the claim the record makes,
+        #    compared as *typed JSON* rather than with Python equality. ``True ==
+        #    1`` in Python, so a caller could flip a reconstructed counter to a
+        #    boolean and a dict comparison would call the payload unchanged while
+        #    the stored bytes said ``true`` where the record says ``1`` (P5B-03).
+        if trusted.body is not None and not typed_equal(trusted.body, body):
+>           raise TrustedEvidenceError(
+                TrustReason.METRICS_NOT_REPRODUCIBLE,
+                "the report offered for persistence is not the report its cited "
+                "rows produce",
+            )
+E           app.evaluation.trusted.TrustedEvidenceError: metrics_not_reproducible: the report offered for persistence is not the report its cited rows produce
+
+app\evaluation\report.py:488: TrustedEvidenceError
+---------------------------- Captured stdout setup ----------------------------
+{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.986771Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.994366Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:18.996365Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "43fa6f98-23cb-4779-98c7-736f825da529", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:13:19.008889Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "43fa6f98-23cb-4779-98c7-736f825da529", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:13:19.011890Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:19.016705Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "43fa6f98-23cb-4779-98c7-736f825da529", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:13:19.017707Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "833af158-53f5-4a1b-a121-46d0b00e74cf", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:13:19.026222Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "833af158-53f5-4a1b-a121-46d0b00e74cf", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:13:19.030224Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:19.033225Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "833af158-53f5-4a1b-a121-46d0b00e74cf", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:13:19.033225Z"}
+----------------------------- Captured log setup ------------------------------
+INFO     app.research.repository:repository.py:178 {'component': 'research', 'event_type': 'hypothesis_recorded', 'status': 'draft', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'event': 'hypothesis_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.986771Z'}
+INFO     app.research.repository:repository.py:368 {'component': 'research', 'event_type': 'specification_recorded', 'status': 'accepted', 'timeframe': '1h', 'event': 'specification_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.994366Z'}
+INFO     app.research.repository:repository.py:268 {'component': 'research', 'event_type': 'hypothesis_transitioned', 'status': 'validated', 'reason': 'validated', 'event': 'hypothesis_transitioned', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:18.996365Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '43fa6f98-23cb-4779-98c7-736f825da529', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T16:13:19.008889Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '43fa6f98-23cb-4779-98c7-736f825da529', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 0, 'trades': 0, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T16:13:19.011890Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:19.016705Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '43fa6f98-23cb-4779-98c7-736f825da529', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T16:13:19.017707Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '833af158-53f5-4a1b-a121-46d0b00e74cf', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T16:13:19.026222Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '833af158-53f5-4a1b-a121-46d0b00e74cf', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T16:13:19.030224Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:19.033225Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '833af158-53f5-4a1b-a121-46d0b00e74cf', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T16:13:19.033225Z'}
+---------------------------- Captured stdout call -----------------------------
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "64c03c7d-d890-4246-95bb-02c236672b03", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:13:19.046740Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "64c03c7d-d890-4246-95bb-02c236672b03", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:13:19.048743Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:19.051743Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "64c03c7d-d890-4246-95bb-02c236672b03", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:13:19.052748Z"}
+{"component": "evaluation", "event_type": "test_consultation_authorised", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "reason": "report_generation", "event": "test_consultation_authorised", "level": "info", "logger": "app.evaluation.selection", "timestamp": "2026-09-22T16:13:19.173559Z"}
+------------------------------ Captured log call ------------------------------
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '64c03c7d-d890-4246-95bb-02c236672b03', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T16:13:19.046740Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '64c03c7d-d890-4246-95bb-02c236672b03', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T16:13:19.048743Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:19.051743Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '64c03c7d-d890-4246-95bb-02c236672b03', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T16:13:19.052748Z'}
+INFO     app.evaluation.selection:selection.py:202 {'component': 'evaluation', 'event_type': 'test_consultation_authorised', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'reason': 'report_generation', 'event': 'test_consultation_authorised', 'level': 'info', 'logger': 'app.evaluation.selection', 'timestamp': '2026-09-22T16:13:19.173559Z'}
+_ test_valid_provenance_report_can_persist_complete_trusted_union[sqlite-complete_union-provenance_only] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001869AD3C210>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='9cf09117-ca72-4eb6-9105-ea7fb14dc129')], ...})
+shape = 'provenance_only', citation_mode = 'complete_union'
+
+    @pytest.mark.parametrize('shape',['validation_plus_test','provenance_only'])
+    @pytest.mark.parametrize('citation_mode',['builder','complete_union'])
+    def test_valid_provenance_report_can_persist_complete_trusted_union(case,shape,citation_mode):
+     s,h=case;held_out(s,h);s.commit();linked(s);c=candidate(s,h)
+     ex,val=pairs(s,h)[0];tx,test=pairs(s,h,'test')[0]
+     chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (val,test)]
+     assert all(x.complete for x in chains)
+     p=build_payload(kind=ReportKind.PROVENANCE if shape=='provenance_only' else ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},aggregates=[] if shape=='provenance_only' else [c.validation],provenance=chains,require_complete_provenance=True)
+     expected_ex=sorted([ex.experiment_id,tx.experiment_id]);expected_ev=sorted([val.evaluation_id,test.evaluation_id])
+     trusted=reconstruct_report(s,p.body)
+     assert trusted.citations['experiment_ids']==expected_ex and trusted.citations['evaluation_ids']==expected_ev
+     assert 'test' in trusted.evidence.roles and h['specification_hash'] in trusted.evidence.specification_hashes
+     assert trusted.latest_evidence_at==test.period_end
+     if citation_mode=='complete_union':p.body['citations'].update(experiment_ids=expected_ex,evaluation_ids=expected_ev)
+     settings=Settings(_env_file=None,max_test_consultations_per_specification=100)
+     assert not consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+>    row=persist_report(s,p,settings=settings);s.commit()
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\evidence\phase5_final_acceptance\test_phase5_final_contract.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+session = <sqlalchemy.orm.session.Session object at 0x000001869AD3C210>
+payload = ReportPayload(kind=<ReportKind.PROVENANCE: 'provenance'>, as_of=datetime.datetime(2027, 1, 1, 0, 0, tzinfo=datetime.ti...on recorded data. A ranking describes what already happened in sample; it is not a prediction of future performance.'})
+
+    def persist_report(
+        session: Session,
+        payload: ReportPayload,
+        *,
+        filters: dict[str, Any] | None = None,
+        cited_experiment_ids: list[str] | None = None,
+        cited_evaluation_ids: list[str] | None = None,
+        code_version: str | None = None,
+        report_id: str | None = None,
+        uses_test_evidence: bool = False,
+        specification_hash: str | None = None,
+        settings: Settings | None = None,
+    ) -> AnalysisReport:
+        """Append one report row, rebuilt from the record rather than trusted.
+    
+        This is the authoritative write boundary for reports. In order:
+    
+        1. **revalidate the body** (P5-09) - the dictionary may have been mutated
+           since it was built, so the float check and the canonical encoding run
+           again here, on the bytes about to be stored, and the hash is recomputed
+           from them rather than taken on trust;
+        2. **rebuild the whole report** from persisted rows (:func:`trusted.reconstruct_report`) -
+           every aggregate is recomputed from the rows its own accounting cites,
+           the ranking section is recomputed from trusted candidates so its
+           criterion value, order, ``candidates_compared`` and ``selection_hash``
+           are derived rather than read, and the evidence's roles are widened by
+           the evaluations the record attaches to the cited experiments, whether
+           or not they were cited (P5F-01, P5F-02);
+        3. **rebuild the citations** from the evidence the sections actually used
+           and refuse any disagreement, so the payload cannot cite one set of rows
+           while resting on another (P5F-02);
+        4. **revalidate ``as_of``** against the latest instant those rows cover,
+           because the bound checked when the payload was built says nothing about
+           the dictionary being written now (P5F-07);
+        5. **re-resolve provenance** against the database as it is, and require
+           every cited row to be covered by a chain that still resolves - a
+           reading taken at build time is not a fact at write time (P5F-04);
+        6. **enforce the held-out budget** on the derived roles, re-reading the
+           ledger inside this transaction (P5-01);
+        7. **require the citation columns to agree** with the canonical payload, so
+           the indexed columns and the hashed content cannot tell two stories.
+    
+        What is stored is the caller's body only because every section of it was
+        required to *equal* the reconstruction. Where they disagree the write is
+        refused rather than silently corrected: a report is a claim, and quietly
+        rewriting a claim would hide that it was ever made.
+    
+        ``uses_test_evidence`` survives as an explicit declaration - an explicit
+        spend is still a spend - but it is no longer how the check is triggered.
+        """
+        # 1. The body as it stands now, not as it was when it was built.
+        body = copy.deepcopy(payload.body)
+        canonical_json(body)  # raises on a float, anywhere in the structure
+    
+        citations = body.get("citations", {})
+        cited_experiments = tuple(citations.get("experiment_ids", []) or [])
+        cited_evaluations = tuple(citations.get("evaluation_ids", []) or [])
+    
+        # 2. Rebuild the whole report from persisted rows: every aggregate, the
+        #    ranking section, the suitability verdicts, the provenance, the
+        #    citations and the evidence's roles. Verifying one section and trusting
+        #    the next is what P5F-01, P5F-02 and P5A-04 were.
+        trusted = reconstruct_report(session, body)
+        trusted_roles = set(trusted.evidence.roles)
+        trusted_hashes = set(trusted.evidence.specification_hashes)
+    
+        # 3. The budget follows the evidence - all of it, including the rows the
+        #    provenance chains rest on (P5B-02). This is checked before the
+        #    payload comparisons below because a budget breach is a budget breach
+        #    whatever else is also wrong with the payload, and the accepted
+        #    contract promises TestBudgetExceeded for it.
+        enforce_held_out_budget(
+            session,
+            TrustedEvidence(
+                experiments=(),
+                evaluations=(),
+                roles=frozenset(trusted_roles),
+                specification_hashes=frozenset(trusted_hashes),
+                latest_evidence_at=None,
+            ),
+            settings=settings,
+            specification_hash=specification_hash,
+            purpose="report_generation",
+        )
+        if uses_test_evidence and HELD_OUT_ROLE not in trusted_roles:
+            if not specification_hash:
+                raise ReportError(
+                    "test_budget_unverifiable",
+                    "a test-dependent report must name the specification whose "
+                    "held-out budget it is spending",
+                )
+            authorise_test_consultation(
+                session,
+                specification_hash,
+                settings=settings,
+                purpose="report_generation",
+            )
+    
+        # 4. The as_of bound, from the rows themselves - again including the
+        #    provenance sources, whose periods bound the report exactly as an
+        #    aggregate's windows do (P5F-07, P5B-02).
+        if trusted.latest_evidence_at is not None and payload.as_of < trusted.latest_evidence_at:
+            raise ReportError(
+                SelectionReason.AS_OF_PRECEDES_EVIDENCE.value,
+                f"as_of {utc_text(payload.as_of)} precedes evidence ending "
+                f"{utc_text(trusted.latest_evidence_at)}",
+            )
+        stated_as_of = body.get("as_of")
+        if stated_as_of != utc_text(payload.as_of):
+            raise ReportError(
+                "as_of_disagrees",
+                "the payload's as_of is not the instant the report is filed under",
+            )
+    
+        # 5. Every source claim in the payload must be the claim the record makes,
+        #    compared as *typed JSON* rather than with Python equality. ``True ==
+        #    1`` in Python, so a caller could flip a reconstructed counter to a
+        #    boolean and a dict comparison would call the payload unchanged while
+        #    the stored bytes said ``true`` where the record says ``1`` (P5B-03).
+        if trusted.body is not None and not typed_equal(trusted.body, body):
+>           raise TrustedEvidenceError(
+                TrustReason.METRICS_NOT_REPRODUCIBLE,
+                "the report offered for persistence is not the report its cited "
+                "rows produce",
+            )
+E           app.evaluation.trusted.TrustedEvidenceError: metrics_not_reproducible: the report offered for persistence is not the report its cited rows produce
+
+app\evaluation\report.py:488: TrustedEvidenceError
+---------------------------- Captured stdout setup ----------------------------
+{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:19.234904Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:19.240900Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:19.244425Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "bb2360cc-d8c4-42c2-991e-242345b85368", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:13:19.257422Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "bb2360cc-d8c4-42c2-991e-242345b85368", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:13:19.261423Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:19.265947Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "bb2360cc-d8c4-42c2-991e-242345b85368", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:13:19.266948Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "9cf09117-ca72-4eb6-9105-ea7fb14dc129", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:13:19.275946Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "9cf09117-ca72-4eb6-9105-ea7fb14dc129", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:13:19.279956Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:19.283092Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "9cf09117-ca72-4eb6-9105-ea7fb14dc129", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:13:19.283092Z"}
+----------------------------- Captured log setup ------------------------------
+INFO     app.research.repository:repository.py:178 {'component': 'research', 'event_type': 'hypothesis_recorded', 'status': 'draft', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'event': 'hypothesis_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:19.234904Z'}
+INFO     app.research.repository:repository.py:368 {'component': 'research', 'event_type': 'specification_recorded', 'status': 'accepted', 'timeframe': '1h', 'event': 'specification_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:19.240900Z'}
+INFO     app.research.repository:repository.py:268 {'component': 'research', 'event_type': 'hypothesis_transitioned', 'status': 'validated', 'reason': 'validated', 'event': 'hypothesis_transitioned', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:19.244425Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': 'bb2360cc-d8c4-42c2-991e-242345b85368', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T16:13:19.257422Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': 'bb2360cc-d8c4-42c2-991e-242345b85368', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 0, 'trades': 0, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T16:13:19.261423Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:19.265947Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': 'bb2360cc-d8c4-42c2-991e-242345b85368', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T16:13:19.266948Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '9cf09117-ca72-4eb6-9105-ea7fb14dc129', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T16:13:19.275946Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '9cf09117-ca72-4eb6-9105-ea7fb14dc129', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T16:13:19.279956Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:19.283092Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '9cf09117-ca72-4eb6-9105-ea7fb14dc129', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T16:13:19.283092Z'}
+---------------------------- Captured stdout call -----------------------------
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "98f8b713-b2c2-4191-9f07-544ba364c8c7", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:13:19.297100Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "98f8b713-b2c2-4191-9f07-544ba364c8c7", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:13:19.300104Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:13:19.302628Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "98f8b713-b2c2-4191-9f07-544ba364c8c7", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:13:19.303626Z"}
+{"component": "evaluation", "event_type": "test_consultation_authorised", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "reason": "report_generation", "event": "test_consultation_authorised", "level": "info", "logger": "app.evaluation.selection", "timestamp": "2026-09-22T16:13:19.346356Z"}
+------------------------------ Captured log call ------------------------------
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '98f8b713-b2c2-4191-9f07-544ba364c8c7', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T16:13:19.297100Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '98f8b713-b2c2-4191-9f07-544ba364c8c7', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T16:13:19.300104Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T16:13:19.302628Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '98f8b713-b2c2-4191-9f07-544ba364c8c7', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T16:13:19.303626Z'}
+INFO     app.evaluation.selection:selection.py:202 {'component': 'evaluation', 'event_type': 'test_consultation_authorised', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'reason': 'report_generation', 'event': 'test_consultation_authorised', 'level': 'info', 'logger': 'app.evaluation.selection', 'timestamp': '2026-09-22T16:13:19.346356Z'}
+============================== warnings summary ===============================
+..\..\.venv\Lib\site-packages\starlette\testclient.py:37
+  C:\Users\ABDULRAHMAN\AiBot\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_final_acceptance\provenance-focused-reproduction.xml -
+=========================== short test summary info ===========================
+FAILED ::test_valid_provenance_report_can_persist_complete_trusted_union[sqlite-builder-validation_plus_test]
+FAILED ::test_valid_provenance_report_can_persist_complete_trusted_union[sqlite-builder-provenance_only]
+FAILED ::test_valid_provenance_report_can_persist_complete_trusted_union[sqlite-complete_union-validation_plus_test]
+FAILED ::test_valid_provenance_report_can_persist_complete_trusted_union[sqlite-complete_union-provenance_only]
+4 failed, 1 passed, 47 deselected, 1 warning in 5.57s

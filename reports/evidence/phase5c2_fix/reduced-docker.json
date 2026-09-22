@@ -1,0 +1,468 @@
+{
+  "purpose": "reduced-scope Phase 5 Docker gates; the full acceptance remains BLOCKED by host-memory pressure",
+  "image": "atlas-p5d-frozen:p5d",
+  "project": "atlas-p5d-red-51e10648",
+  "postgres_port": 62576,
+  "api_port": 62577,
+  "steps": [
+    {
+      "step": "image-id",
+      "wrapper_exit": 0,
+      "image_id": "sha256:fb5ee155918648f646fd55b5f2b938be3dbb8ecdf99d09cae07adaac04f033b5"
+    },
+    {
+      "step": "image-carries-frozen-implementation",
+      "wrapper_exit": 0,
+      "host_digest": "c50b2698eeb6c0e81c67458b00d7b39982e3a24f2f21bdd46057afc62fee6297",
+      "image_digest": "c50b2698eeb6c0e81c67458b00d7b39982e3a24f2f21bdd46057afc62fee6297",
+      "match": true
+    },
+    {
+      "step": "compose-up",
+      "wrapper_exit": 0,
+      "log": "reduced-compose-up.log"
+    },
+    {
+      "step": "compose-ps",
+      "wrapper_exit": 0,
+      "log": "reduced-compose-ps.log"
+    },
+    {
+      "step": "http-health",
+      "wrapper_exit": 0,
+      "responses": {
+        "/health": {
+          "status": "ok",
+          "app": "Atlas AI",
+          "version": "0.1.0",
+          "environment": "test"
+        },
+        "/health/ready": {
+          "status": "ok",
+          "version": "0.1.0",
+          "components": {
+            "database": {
+              "status": "ok",
+              "detail": null
+            },
+            "telegram": {
+              "status": "disabled",
+              "detail": null
+            },
+            "llm": {
+              "status": "disabled",
+              "detail": null
+            }
+          }
+        },
+        "/info": {
+          "app": "Atlas AI",
+          "version": "0.1.0",
+          "environment": "test",
+          "dry_run_only": true,
+          "live_trading_supported": false,
+          "config": {
+            "app_name": "Atlas AI",
+            "app_version": "0.1.0",
+            "environment": "test",
+            "debug": false,
+            "log_level": "INFO",
+            "log_format": "json",
+            "api_host": "0.0.0.0",
+            "api_port": 8000,
+            "database_url": "postgresql+psycopg://atlas:***@postgres:5432/atlas_reduced",
+            "database_echo": false,
+            "database_pool_size": 5,
+            "database_pool_timeout_seconds": 30,
+            "database_connect_timeout_seconds": 10,
+            "exchange_id": "binance",
+            "market_symbols": [
+              "BTC/USDT",
+              "ETH/USDT"
+            ],
+            "market_timeframes": [
+              "1h"
+            ],
+            "history_days": 30,
+            "ohlcv_page_limit": 1000,
+            "ohlcv_max_pages": 500,
+            "exchange_request_timeout_seconds": 30,
+            "exchange_max_retries": 4,
+            "exchange_retry_backoff_seconds": 1.0,
+            "freshness_tolerance_intervals": 2,
+            "collection_interval_seconds": 900,
+            "backtest_initial_capital": "10000",
+            "backtest_fee_bps": "10",
+            "backtest_slippage_bps": "5",
+            "backtest_min_order_quote": "10",
+            "backtest_position_fraction": "1",
+            "backtest_quantity_precision": 8,
+            "backtest_max_missing_fraction": "0",
+            "max_test_consultations_per_specification": 1,
+            "llm_provider": "disabled",
+            "llm_model": "",
+            "llm_api_key": "***",
+            "llm_request_timeout_seconds": 60,
+            "telegram_enabled": false,
+            "telegram_bot_token": "***",
+            "telegram_chat_id": null,
+            "dry_run_only": true
+          }
+        }
+      }
+    },
+    {
+      "step": "createdb-atlas_reduced_gates",
+      "wrapper_exit": 0,
+      "log": "reduced-createdb-atlas_reduced_gates.log"
+    },
+    {
+      "step": "createdb-atlas_reduced_smoke",
+      "wrapper_exit": 0,
+      "log": "reduced-createdb-atlas_reduced_smoke.log"
+    },
+    {
+      "step": "createdb-atlas_reduced_restart",
+      "wrapper_exit": 0,
+      "log": "reduced-createdb-atlas_reduced_restart.log"
+    },
+    {
+      "step": "qa-directory",
+      "wrapper_exit": 0,
+      "log": "reduced-qa-directory.log"
+    },
+    {
+      "step": "copy-project-tests",
+      "wrapper_exit": 0,
+      "log": "reduced-copy-project-tests.log"
+    },
+    {
+      "step": "copy-test_phase3_review.py",
+      "wrapper_exit": 0,
+      "log": "reduced-copy-test_phase3_review.py.log"
+    },
+    {
+      "step": "copy-test_phase5_independent.py",
+      "wrapper_exit": 0,
+      "log": "reduced-copy-test_phase5_independent.py.log"
+    },
+    {
+      "step": "copy-test_phase5_boundary_matrix.py",
+      "wrapper_exit": 0,
+      "log": "reduced-copy-test_phase5_boundary_matrix.py.log"
+    },
+    {
+      "step": "copy-test_phase5_trusted_edges.py",
+      "wrapper_exit": 0,
+      "log": "reduced-copy-test_phase5_trusted_edges.py.log"
+    },
+    {
+      "step": "copy-test_phase5_reconstruction_boundary.py",
+      "wrapper_exit": 0,
+      "log": "reduced-copy-test_phase5_reconstruction_boundary.py.log"
+    },
+    {
+      "step": "copy-test_phase5_soft_spots.py",
+      "wrapper_exit": 0,
+      "log": "reduced-copy-test_phase5_soft_spots.py.log"
+    },
+    {
+      "step": "copy-test_phase5_typed_claims.py",
+      "wrapper_exit": 0,
+      "log": "reduced-copy-test_phase5_typed_claims.py.log"
+    },
+    {
+      "step": "copy-test_phase5_final_contract.py",
+      "wrapper_exit": 0,
+      "log": "reduced-copy-test_phase5_final_contract.py.log"
+    },
+    {
+      "step": "copy-phase5_restart_probe.py",
+      "wrapper_exit": 0,
+      "log": "reduced-copy-phase5_restart_probe.py.log"
+    },
+    {
+      "step": "gate-phase5-original",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-phase5-original.log"
+    },
+    {
+      "step": "gate-phase5-original-evidence",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-phase5-original-evidence.log"
+    },
+    {
+      "step": "gate-phase5-original-result",
+      "pytest_exit": 0,
+      "tests": 212,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 4,
+      "failed_tests": []
+    },
+    {
+      "step": "gate-trusted-edge",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-trusted-edge.log"
+    },
+    {
+      "step": "gate-trusted-edge-evidence",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-trusted-edge-evidence.log"
+    },
+    {
+      "step": "gate-trusted-edge-result",
+      "pytest_exit": 0,
+      "tests": 46,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    {
+      "step": "gate-reconstruction-boundary",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-reconstruction-boundary.log"
+    },
+    {
+      "step": "gate-reconstruction-boundary-evidence",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-reconstruction-boundary-evidence.log"
+    },
+    {
+      "step": "gate-reconstruction-boundary-result",
+      "pytest_exit": 0,
+      "tests": 38,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    {
+      "step": "gate-soft-spots",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-soft-spots.log"
+    },
+    {
+      "step": "gate-soft-spots-evidence",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-soft-spots-evidence.log"
+    },
+    {
+      "step": "gate-soft-spots-result",
+      "pytest_exit": 0,
+      "tests": 60,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    {
+      "step": "gate-typed-claims",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-typed-claims.log"
+    },
+    {
+      "step": "gate-typed-claims-evidence",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-typed-claims-evidence.log"
+    },
+    {
+      "step": "gate-typed-claims-result",
+      "pytest_exit": 0,
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    {
+      "step": "gate-final-contract",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-final-contract.log"
+    },
+    {
+      "step": "gate-final-contract-evidence",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-final-contract-evidence.log"
+    },
+    {
+      "step": "gate-final-contract-result",
+      "pytest_exit": 0,
+      "tests": 52,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    {
+      "step": "gate-contract-alignment",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-contract-alignment.log"
+    },
+    {
+      "step": "gate-contract-alignment-evidence",
+      "wrapper_exit": 0,
+      "log": "reduced-gate-contract-alignment-evidence.log"
+    },
+    {
+      "step": "gate-contract-alignment-result",
+      "pytest_exit": 0,
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    {
+      "step": "smoke-migrate",
+      "wrapper_exit": 0,
+      "log": "reduced-smoke-migrate.log"
+    },
+    {
+      "step": "smoke-backtest_smoke.py",
+      "wrapper_exit": 0,
+      "log": "reduced-smoke-backtest_smoke.py.log"
+    },
+    {
+      "step": "smoke-backtest_smoke.py-result",
+      "script_exit": 0
+    },
+    {
+      "step": "smoke-research_smoke.py",
+      "wrapper_exit": 0,
+      "log": "reduced-smoke-research_smoke.py.log"
+    },
+    {
+      "step": "smoke-research_smoke.py-result",
+      "script_exit": 0
+    },
+    {
+      "step": "smoke-evaluation_smoke.py",
+      "wrapper_exit": 0,
+      "log": "reduced-smoke-evaluation_smoke.py.log"
+    },
+    {
+      "step": "smoke-evaluation_smoke.py-result",
+      "script_exit": 0
+    },
+    {
+      "step": "restart-migrate",
+      "wrapper_exit": 0,
+      "log": "reduced-restart-migrate.log"
+    },
+    {
+      "step": "restart-seed",
+      "wrapper_exit": 0,
+      "log": "reduced-restart-seed.log"
+    },
+    {
+      "step": "compose-restart",
+      "wrapper_exit": 0,
+      "log": "reduced-compose-restart.log"
+    },
+    {
+      "step": "restart-verify",
+      "wrapper_exit": 0,
+      "log": "reduced-restart-verify.log"
+    },
+    {
+      "step": "compose-final-logs",
+      "wrapper_exit": 0,
+      "log": "reduced-compose-final-logs.log"
+    },
+    {
+      "step": "info-endpoint-contract",
+      "wrapper_exit": 0,
+      "dry_run_only": true,
+      "live_trading_supported": false
+    },
+    {
+      "step": "credential-leakage",
+      "wrapper_exit": 0,
+      "synthetic_secret_absent_from_logs": true,
+      "synthetic_secret_absent_from_responses": true,
+      "dry_run_only": true,
+      "live_trading_supported": false,
+      "clean": true
+    },
+    {
+      "step": "reduced-verdict",
+      "wrapper_exit": 0,
+      "verdict": "PASS",
+      "gates": {
+        "phase5-original": {
+          "pytest_exit": 0,
+          "tests": 212,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 4,
+          "failed_tests": []
+        },
+        "trusted-edge": {
+          "pytest_exit": 0,
+          "tests": 46,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "failed_tests": []
+        },
+        "reconstruction-boundary": {
+          "pytest_exit": 0,
+          "tests": 38,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "failed_tests": []
+        },
+        "soft-spots": {
+          "pytest_exit": 0,
+          "tests": 60,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "failed_tests": []
+        },
+        "typed-claims": {
+          "pytest_exit": 0,
+          "tests": 10,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "failed_tests": []
+        },
+        "final-contract": {
+          "pytest_exit": 0,
+          "tests": 52,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "failed_tests": []
+        },
+        "contract-alignment": {
+          "pytest_exit": 0,
+          "tests": 18,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "failed_tests": []
+        }
+      },
+      "smoke": {
+        "backtest_smoke.py": 0,
+        "research_smoke.py": 0,
+        "evaluation_smoke.py": 0
+      }
+    },
+    {
+      "step": "compose-down",
+      "wrapper_exit": 0,
+      "log": "reduced-compose-down.log"
+    },
+    {
+      "step": "cleanup",
+      "wrapper_exit": 0,
+      "env_file_removed": true
+    }
+  ]
+}

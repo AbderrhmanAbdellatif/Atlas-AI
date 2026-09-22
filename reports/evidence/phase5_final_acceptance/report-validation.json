@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "report_links_checked": 83,
+  "raw_totals": {
+    "PASS": 3768,
+    "FAIL": 29,
+    "SKIP": 13,
+    "BLOCKED": 0,
+    "executed": 3797,
+    "selected": 3810
+  },
+  "deliverables_sha256": {
+    "reports\\QA_REPORT_PHASE5_FINAL_ACCEPTANCE.md": "15ac5bff18b87932fdd70fc742ba93d53a67a3353c7dca215253cc78847f1e64",
+    "reports\\QA_REPORT_PHASE5_FINAL_ACCEPTANCE.json": "d3ba1c8cce2c7e6529ee5d75ee1a4140919ffdcece284140ea666f948e00dde5"
+  }
+}

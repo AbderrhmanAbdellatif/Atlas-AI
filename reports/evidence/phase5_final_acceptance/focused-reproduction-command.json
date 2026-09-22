@@ -1,0 +1,17 @@
+{
+  "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_final_acceptance_snapshot",
+  "command": [
+    "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pytest",
+    "../evidence/phase5_final_acceptance/test_phase5_final_contract.py",
+    "-c",
+    "pyproject.toml",
+    "-k",
+    "sqlite and (valid_provenance_report or complete_provenance_with_all_sources)",
+    "--junitxml=../evidence/phase5_final_acceptance/provenance-focused-reproduction.xml"
+  ],
+  "exit_code": 1,
+  "expected": "All supported, within-budget complete provenance reports persist a trusted union.",
+  "actual": "4 failed, 1 passed; provenance-only evidence cannot satisfy both body reconstruction and citation checks."
+}

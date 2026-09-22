@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "image_python": "3.12.14",
+  "locked_packages": 59,
+  "drift": {},
+  "linux_markers_verified": true,
+  "nonroot_uid": 10001
+}

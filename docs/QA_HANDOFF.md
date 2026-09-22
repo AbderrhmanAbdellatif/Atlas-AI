@@ -1007,3 +1007,101 @@ earlier attempts at the complete acceptance were reaped for host memory. The
 Phase 2 collector and Phase 3 determinism probes from those attempts are cited
 in §15.5 as historical evidence from their own image and are not relabelled as
 full-suite passes.
+
+## 18. The citation-union round — P5C-01
+
+One defect, and it was created by the round that fixed P5B-02: provenance rows
+were made to count towards the held-out budget, the specification identity and
+`latest_evidence_at`, but were never added to the citation union the payload is
+checked against. A **valid** report — validation aggregate, complete validation
+provenance, complete held-out provenance, budget remaining — was refused with
+`citations_disagree`. Root cause and the rules that replace it:
+`docs/phase-5.md` §26.
+
+### 18.1 Reproduction, before any change
+
+`reports/evidence/phase5c2_fix/00_reproduction.txt`, suite unmodified
+(`test_phase5_final_contract.py`, sha256 `a9eca575…`): **7 failed, 19 passed,
+26 skipped**. Four are P5C-01, in all four documented forms — validation
+aggregate + validation provenance + TEST provenance, and provenance-only with
+multiple chains, each with builder-derived and complete-union citations — and
+the refusals were `citations_disagree` (2) and `metrics_not_reproducible` (2),
+exactly as the review described.
+
+The other three were a second, unrelated defect the same suite caught:
+`trusted_code_version()` delegated to an `lru_cache`d helper, so a build that
+stamps `ATLAS_CODE_VERSION` after import — or a container that sets it at
+all — had its stamp ignored in favour of whatever the first caller resolved.
+The environment is now read on every call.
+
+### 18.2 What changed
+
+| File | Change |
+|---|---|
+| `app/evaluation/trusted.py` | `TrustedCitations`; `rebuild_report_body` writes the union's two id lists into the body it returns; `_without_derived_stamp` also excludes those lists, since they are substituted rather than compared |
+| `app/evaluation/report.py` | `trusted_code_version()` reads the environment on every call; `persist_report` refuses a payload citing **more** than the union and persists the union in both the payload and the indexed columns; `build_payload` orders aggregates, suitability and provenance by canonical content and collapses duplicate chains |
+| `tests/unit/test_phase5_citation_union.py` | **new** — 8 tests: the four required cases on a valid report, over budget, with an early `as_of`, plus order-independence and the subset rule |
+
+No independent QA test was modified: all 31 suite files in
+`reports/evidence/phase5_final_acceptance/` verify byte-for-byte against the
+reviewer's `evidence-sha256.json`.
+
+### 18.3 Results — raw counts, SKIP never counted as PASS
+
+| Suite | PASS | FAIL | SKIP |
+|---|---|---|---|
+| New citation-union tests (Cases 1-4, order, subset) | 8 | 0 | 0 |
+| Project suite + all seven Phase 5 matrices, host | 1463 | 0 | 213 |
+| Seven Phase 5 matrices on PostgreSQL 16.15 | 414 | 0 | 4 |
+| PostgreSQL integration + the new tests, restart enabled | 116 | 0 | 7 |
+| Network, public read-only | 7 | 0 | 0 |
+| Ruff `check` / `pip check` | clean | 0 | 0 |
+| Migration up / check / down / up on PostgreSQL | clean, ends at `0afe4998f42d` | 0 | 0 |
+
+The 4 PostgreSQL skips are the SQLite-only trigger variants; the 7 in the
+integration run are the network tests, run separately. The historical
+raw-Decimal diagnostic remains visible and unchanged in the per-file corpus.
+
+### 18.4 Docker — reduced acceptance PASS
+
+Image `atlas-p5d-frozen:p5d`, id
+`sha256:fb5ee155918648f646fd55b5f2b938be3dbb8ecdf99d09cae07adaac04f033b5`,
+verified to carry this tree before any gate ran. 57 steps, every wrapper exit
+code 0, containerised PostgreSQL, sequential, host memory safety untouched.
+
+| Gate | pytest exit | tests | fail | error | skip |
+|---|---|---|---|---|---|
+| Original Phase 5 matrices | 0 | 212 | 0 | 0 | 4 |
+| Trusted-edge | 0 | 46 | 0 | 0 | 0 |
+| Reconstruction-boundary | 0 | 38 | 0 | 0 | 0 |
+| Soft-spots | 0 | 60 | 0 | 0 | 0 |
+| Typed-claims | 0 | 10 | 0 | 0 | 0 |
+| Final-contract (the reviewer's new suite) | 0 | 52 | 0 | 0 | 0 |
+| Contract-alignment + **the new P5C-01 tests** | 0 | 18 | 0 | 0 | 0 |
+
+**436 tests executed in the image, 0 failed, 4 skipped.** Smoke sequence:
+`backtest_smoke` 0, `research_smoke` 0, `evaluation_smoke` 0.
+Restart/persistence: *"fresh process reconstructs identical Phase 5 bytes/hash
+and durable decision"*. Credential leakage: the synthetic password appears in
+no log and no response. `/info`: `dry_run_only: true`,
+`live_trading_supported: false`. Containers and volumes removed, temporary
+`.env` deleted.
+
+**The full historical Docker corpus remains BLOCKED**, not FAIL — the Phase 1-4
+full independent suites were out of this scope, and no unexecuted suite is
+relabelled as passing.
+
+### 18.5 Remaining limitations
+
+1. **The full historical Docker corpus is still BLOCKED** (§16.4). Four
+   attempts at the complete acceptance have now been reaped for host memory;
+   the reduced scope has passed three times running.
+2. **One historical diagnostic stays FAIL**, unchanged and attributed (§15.3).
+3. **`filters` remains the one caller-owned free-text field.** Provably inert,
+   still unvalidated: a report can carry a misleading description of a query
+   whose numbers are all correct.
+4. **A payload may cite less than the union.** This is deliberate — a builder
+   cannot see what a chain reaches — and safe because the union is what gets
+   persisted. A reviewer should confirm there is no path where the *stored*
+   citations are narrower than the evidence the guards used; the new tests
+   assert the stored row carries the full union on both engines.

@@ -712,6 +712,14 @@ def verify_reference(
 
 
 @dataclass(frozen=True, slots=True)
+class TrustedCitations:
+    """The one canonical union of evidence ids a report rests on."""
+
+    experiment_ids: frozenset[str]
+    evaluation_ids: frozenset[str]
+
+
+@dataclass(frozen=True, slots=True)
 class TrustedReport:
     """A report as the record says it is, rebuilt from persisted rows.
 
@@ -752,13 +760,20 @@ def canonical_typed_json(value: Any) -> str:
 
 
 def _without_derived_stamp(body: Any) -> Any:
-    """A report body without the build stamp the system supplies itself.
+    """A report body without the two sections the system supplies itself.
 
-    ``versions.code_version`` is derived rather than compared: whatever a
-    caller puts there, the reconstruction carries the build that is actually
-    running and that is what gets persisted. Comparing it would turn a
-    substitution into a refusal, and the accepted contract is that a spoofed
-    stamp is *replaced*, not that the report is rejected.
+    Both are *derived and substituted* rather than compared, because comparing
+    a value the record replaces would turn a substitution into a refusal:
+
+    * ``versions.code_version`` - the build that is actually running;
+    * ``citations.experiment_ids`` / ``citations.evaluation_ids`` - the
+      complete trusted union, which legitimately contains rows a correctly
+      built payload does not list, because a builder cannot see the evidence
+      that provenance chains reach (P5C-01).
+
+    What is *not* relaxed: the payload may not cite anything the union does
+    not contain. That check lives in ``persist_report`` and is what still
+    refuses a citation naming another run.
     """
     if not isinstance(body, dict):
         return body
@@ -766,6 +781,10 @@ def _without_derived_stamp(body: Any) -> Any:
     versions = trimmed.get("versions")
     if isinstance(versions, dict):
         versions.pop("code_version", None)
+    citations = trimmed.get("citations")
+    if isinstance(citations, dict):
+        citations.pop("experiment_ids", None)
+        citations.pop("evaluation_ids", None)
     return trimmed
 
 
@@ -1054,6 +1073,10 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
                 aggregates=tuple(aggregates),
                 ranking=trusted_ranking,
                 evidence=collected.as_evidence(),
+                union=TrustedCitations(
+                    experiment_ids=frozenset(collected.experiments),
+                    evaluation_ids=frozenset(collected.evaluations),
+                ),
             ),
         )
 
@@ -1070,6 +1093,10 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
             aggregates=tuple(aggregates),
             ranking=trusted_ranking,
             evidence=collected.as_evidence(),
+            union=TrustedCitations(
+                experiment_ids=frozenset(collected.experiments),
+                evaluation_ids=frozenset(collected.evaluations),
+            ),
         ),
     )
 
@@ -1592,6 +1619,7 @@ def rebuild_report_body(
     aggregates: tuple[Aggregate, ...],
     ranking: Any | None,
     evidence: TrustedEvidence,
+    union: TrustedCitations,
 ) -> dict[str, Any]:
     """Reassemble the canonical payload from trusted parts, and return it.
 
@@ -1632,4 +1660,27 @@ def rebuild_report_body(
         require_complete_provenance=bool(body.get("provenance")),
         code_version=code_version,
     )
-    return rebuilt.body
+
+    # P5C-01: the builder derives citations from the sections it was handed,
+    # which is everything a caller can see - and it cannot see the rows a
+    # provenance chain reaches. The reconstruction can, so the two id lists
+    # are replaced here by the one canonical union, the same accumulator the
+    # budget, the specification identity and ``latest_evidence_at`` are
+    # computed from. One evidence set, one set of citations; there is no
+    # second path where a guard sees rows the citations do not.
+    #
+    # The other three lists - config hashes, dataset fingerprints and
+    # collection run ids - are already derived by ``build_payload`` from these
+    # same trusted parts (the rebuilt aggregates, the rebuilt ranking, the
+    # re-judged suitability and the re-resolved provenance), so they need no
+    # second derivation.
+    #
+    # Sorted, de-duplicated and content-based: the accumulator keys by id, so
+    # the same evidence in any input order - duplicated chains included -
+    # produces the same lists and therefore the same report hash.
+    trusted_body = rebuilt.body
+    citations = trusted_body.get("citations")
+    if isinstance(citations, dict):
+        citations["experiment_ids"] = sorted(union.experiment_ids)
+        citations["evaluation_ids"] = sorted(union.evaluation_ids)
+    return trusted_body

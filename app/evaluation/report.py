@@ -104,8 +104,18 @@ def trusted_code_version() -> str | None:
     version would make two different builds look identical, which is worse
     than an admitted gap - the same reasoning Phase 3 recorded.
     """
+    import os
+
     from app.backtest.repository import code_version
 
+    # Read the environment on every call rather than through the cached
+    # helper. ``code_version()`` memoises, which is right for an experiment
+    # recorded once per process and wrong here: a container that stamps
+    # ATLAS_CODE_VERSION after import, or a test that sets it, must see its
+    # own build recorded rather than whatever the first caller resolved.
+    stamped = os.getenv("ATLAS_CODE_VERSION")
+    if stamped:
+        return stamped[:64]
     return code_version()
 
 
@@ -157,6 +167,23 @@ def canonical_json(payload: dict[str, Any]) -> str:
 def report_hash(payload: dict[str, Any]) -> str:
     """SHA-256 over the canonical JSON of the payload."""
     return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
+
+
+def _canonical_text(value: Any) -> str:
+    """Stable text for ordering a section by its content."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _deduplicate_by_content(entries: list[Any]) -> list[Any]:
+    """Sort by content and drop exact repeats.
+
+    A chain passed twice says nothing a chain passed once does not, and it
+    must not change the report's bytes.
+    """
+    seen: dict[str, Any] = {}
+    for entry in entries:
+        seen.setdefault(_canonical_text(entry.as_dict()), entry)
+    return [seen[key] for key in sorted(seen)]
 
 
 def _latest_evidence(
@@ -239,6 +266,22 @@ def build_payload(
     aggregates = aggregates or []
     suitability = suitability or []
     provenance = provenance or []
+
+    # Evidence sections are ordered by their own content, not by the order a
+    # caller happened to pass them in, and identical provenance chains
+    # collapse. A report's identity is what it rests on; two callers holding
+    # the same evidence must produce the same bytes and the same hash, and a
+    # list built by appending would make the hash depend on iteration order -
+    # the same identity leak Phase 3 removed from decimal spellings.
+    #
+    # ``ranking.ranked`` is deliberately untouched: that order *is* the
+    # ranking, and it is already derived by the tie-break chain.
+    def _by_content(entries: list[Any]) -> list[Any]:
+        return sorted(entries, key=lambda entry: _canonical_text(entry.as_dict()))
+
+    aggregates = _by_content(aggregates)
+    suitability = _by_content(suitability)
+    provenance = _deduplicate_by_content(provenance)
 
     # Every section that carries evidence, not just the aggregates argument.
     # P5-10 was a ranking-only report: its evidence arrived through the
@@ -502,17 +545,22 @@ def persist_report(
     if gaps:
         raise IncompleteProvenanceError(gaps)
 
-    # 7. The citations a report makes must be the union of the evidence it
-    #    rests on - its sections *and* its provenance (P5A-04, P5B-02).
-    for name, actual, rebuilt in (
-        ("experiment_ids", sorted(cited_experiments), trusted.citations["experiment_ids"]),
-        ("evaluation_ids", sorted(cited_evaluations), trusted.citations["evaluation_ids"]),
+    # 7. A report may not cite anything its verified evidence does not
+    #    contain. It may cite *less*: a builder derives citations from the
+    #    sections it was handed and cannot see the rows a provenance chain
+    #    reaches, so a correctly built payload is legitimately a subset of the
+    #    union (P5C-01). The union is what gets written, below, so citing less
+    #    is not a way to hide anything - the stored report names every row.
+    for name, claimed, union in (
+        ("experiment_ids", set(cited_experiments), set(trusted.citations["experiment_ids"])),
+        ("evaluation_ids", set(cited_evaluations), set(trusted.citations["evaluation_ids"])),
     ):
-        if actual != rebuilt:
+        unsupported = claimed - union
+        if unsupported:
             raise TrustedEvidenceError(
                 TrustReason.CITATIONS_DISAGREE,
-                f"the payload's cited {name} are not the rows its verified "
-                "evidence rests on",
+                f"the payload cites {name} its verified evidence does not rest "
+                f"on: {', '.join(sorted(value[:12] for value in unsupported))}",
             )
 
     # 8. What gets written is the reconstruction, not the argument. The two are
@@ -525,14 +573,16 @@ def persist_report(
     digest = report_hash(body)
 
     # 9. The indexed columns must say what the hashed payload says.
+    union_experiments = tuple(trusted.citations["experiment_ids"])
+    union_evaluations = tuple(trusted.citations["evaluation_ids"])
     for name, override, actual in (
-        ("cited_experiment_ids", cited_experiment_ids, cited_experiments),
-        ("cited_evaluation_ids", cited_evaluation_ids, cited_evaluations),
+        ("cited_experiment_ids", cited_experiment_ids, union_experiments),
+        ("cited_evaluation_ids", cited_evaluation_ids, union_evaluations),
     ):
         if override is not None and sorted(override) != sorted(actual):
             raise TrustedEvidenceError(
                 TrustReason.CITATIONS_DISAGREE,
-                f"{name} does not match the canonical payload",
+                f"{name} does not match the trusted citation union",
             )
     row = AnalysisReport(
         report_id=report_id or str(uuid.uuid4()),
@@ -549,8 +599,11 @@ def persist_report(
         code_version=trusted_code_version(),
         # Always the payload's own citations: the columns index the
         # content, they are never a second opinion about it.
-        cited_experiment_ids=list(cited_experiments),
-        cited_evaluation_ids=list(cited_evaluations),
+        # One union, one set of citations: the columns index the trusted
+        # reconstruction's citations, which are the same rows the budget and
+        # the as_of bound were computed over (P5C-01).
+        cited_experiment_ids=list(union_experiments),
+        cited_evaluation_ids=list(union_evaluations),
         simulated=True,
     )
     session.add(row)
