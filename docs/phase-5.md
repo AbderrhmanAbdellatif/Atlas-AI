@@ -1278,10 +1278,10 @@ attach a judgement of `[07:00, 12:00)` — honestly computed, correctly hashed,
 and describing a window from which the problem had been excised — to a report
 that cites that very experiment.
 
-The rule now: **a suitability claim may be broader than the runs a report
-cites, never narrower.** For every cited experiment on the claim's series, if
-the claimed window overlaps that experiment's window it must contain it
-entirely; otherwise the write is refused.
+The rule, as corrected in §25.1: **a suitability claim attached to a cited
+experiment must use that experiment's exact persisted window.** This round
+first allowed a broader window; §25.1 says why that was wrong and narrowed it
+to equality. Everything below about *narrowing* stands unchanged.
 
 Narrowing is the only direction that can flatter, which is why the rule is
 asymmetric rather than an equality. Suitability turns UNUSABLE or IMPERFECT
@@ -1367,7 +1367,7 @@ record's own conclusions:
 | `filters` | A description of the query asked. Never parsed, never read by any guard; the aggregates are recomputed from their own accounting ids, so a mislabelled filter cannot change a metric, a role, a budget or an `as_of` |
 | `report_kind` | Validated against the `ReportKind` enum; selects no code path in the trust boundary |
 | `as_of` | Caller-chosen but **bounded**: refused when it precedes the latest evidence instant of the union, and required to equal the payload's own stated value |
-| `versions.code_version` | A label for the build that produced the report. Read by nothing |
+| ~~`versions.code_version`~~ | **Reclassified in §25.2**: it is a provenance claim, not metadata, and is now derived by the system |
 
 `tests/…/test_phase5_soft_spots.py::test_documented_report_metadata_is_inert`
 is the independent proof of the second column: it writes hostile values into
@@ -1378,3 +1378,73 @@ consultation ledger are unchanged.
 
 There is no third category. A field that could be derived and was not is a
 defect, and the four above are the complete list of what remains.
+
+## 25. Two contract alignments
+
+Both of these correct §24, and both corrections are narrowings: a rule that
+was *defensible* was not the rule the approved contract states.
+
+### 25.1 Exact windows, not merely non-flattering ones
+
+§24.1 allowed an experiment-bound suitability claim to be **broader** than the
+run it describes, on the argument that widening cannot flatter a verdict. The
+argument is sound and the conclusion was still wrong, which is worth keeping
+on the record.
+
+Widening cannot *hide* a defect, because suitability fires on what is present
+in a window. What it can do is **misattribute** one. A REJECTED issue an hour
+outside the run becomes part of the verdict attached to metrics that were
+produced without it — the report then says "the data behind these numbers was
+unusable" about data that was not behind those numbers. A claim that is right
+about the series and wrong about the run is still wrong about the run, and a
+reader cannot tell the difference from the stored payload.
+
+So the rule is equality:
+
+    trusted_start = persisted experiment.period_start
+    trusted_end   = persisted experiment.period_end
+
+A suitability judgement that overlaps a cited experiment must use exactly
+those bounds; narrower, wider and shifted are all refused. The two paths stay
+distinct, and the distinction is now asserted directly in
+`tests/unit/test_phase5_contract_alignment.py`:
+
+| Path | Window |
+|---|---|
+| `judge_suitability(...)` called directly, or `GET /research/aggregates` | any window at all - it is a question about a series, not a claim about a stored run |
+| A judgement inside a report that cites experiments on that series | exactly that experiment's persisted window |
+
+`scripts/evaluation_smoke.py` moved with the rule rather than against it. Its
+free-standing probe still spans every collected candle, because it claims
+nothing; the judgements it *attaches to the report* are now one per cited
+development run, each using that run's own window.
+
+### 25.2 `code_version` is provenance, and provenance is not caller metadata
+
+§24.4 listed `versions.code_version` as caller-owned inert metadata. It is
+not metadata. It is a **provenance claim**: it says which build turned these
+rows into these numbers, and a reader uses it to decide whether two reports
+are comparable and which code to go and read. A caller-supplied provenance
+claim is not provenance at all.
+
+It is now derived, from the same source the Phase 3 experiment record has
+always used - `ATLAS_CODE_VERSION` if a build stamped one, else the git
+revision, else `None`, because a made-up version would make two different
+builds look identical. Both the hashed payload and the indexed column carry
+it, so they cannot make two different provenance claims. `build_payload`
+stamps it regardless of the argument it is handed, and `persist_report`
+derives the column rather than taking the `code_version=` keyword.
+
+A spoofed value is **replaced, not refused**: the reconstruction carries the
+true build, and that is what gets persisted. The comparison therefore excludes
+this one field, because comparing a value the system substitutes would turn a
+substitution into a rejection.
+
+The caller-owned list is down to three, and `filters` is the only free-text
+one left:
+
+| Field | Why it cannot affect anything |
+|---|---|
+| `filters` | A description of the query asked. Never parsed, never read by any guard; every number is recomputed from its own accounting ids |
+| `report_kind` | Validated against the `ReportKind` enum; selects no code path in the trust boundary |
+| `as_of` | Caller-chosen but bounded: refused when it precedes the latest evidence instant of the union, and required to equal the payload's stated value |

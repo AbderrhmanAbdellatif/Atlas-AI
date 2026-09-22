@@ -751,9 +751,29 @@ def canonical_typed_json(value: Any) -> str:
     )
 
 
+def _without_derived_stamp(body: Any) -> Any:
+    """A report body without the build stamp the system supplies itself.
+
+    ``versions.code_version`` is derived rather than compared: whatever a
+    caller puts there, the reconstruction carries the build that is actually
+    running and that is what gets persisted. Comparing it would turn a
+    substitution into a refusal, and the accepted contract is that a spoofed
+    stamp is *replaced*, not that the report is rejected.
+    """
+    if not isinstance(body, dict):
+        return body
+    trimmed = copy.deepcopy(body)
+    versions = trimmed.get("versions")
+    if isinstance(versions, dict):
+        versions.pop("code_version", None)
+    return trimmed
+
+
 def typed_equal(left: Any, right: Any) -> bool:
     """Do two structures agree as *JSON*, types included?"""
-    return canonical_typed_json(left) == canonical_typed_json(right)
+    return canonical_typed_json(_without_derived_stamp(left)) == canonical_typed_json(
+        _without_derived_stamp(right)
+    )
 
 
 def _parse_instant(value: object, *, what: str) -> datetime:
@@ -1375,38 +1395,37 @@ def _authoritative_windows(
     return windows
 
 
-def _windows_cut_into(
+def _windows_misdescribed(
     authoritative: set[tuple[datetime, datetime]],
     start: datetime | None,
     end: datetime | None,
 ) -> set[tuple[datetime, datetime]]:
-    """Which cited experiments does a claimed window describe only part of?
+    """Which cited experiments does a claimed window fail to describe exactly?
 
-    The rule P5B-01 needs, and no more than it needs: **a suitability claim may
-    be broader than the runs a report cites, never narrower.**
+    The rule: **a suitability claim attached to a cited experiment must use
+    that experiment's own persisted window - the exact bounds, not a narrower,
+    wider or shifted one.**
 
-    Narrower is the only direction that can flatter. Suitability turns
-    UNUSABLE or IMPERFECT because of something *present* in the window - a
-    rejected or warning issue, a failed or partial run - or because the window
-    is not covered by candles. Widening a window can therefore only find more
-    reasons to doubt it, never fewer; it also raises the expected candle count,
-    so a wider window is if anything harder to call usable. Narrowing is what
-    drops an inconvenient first bar while still claiming to describe the run
-    (P5B-01), so narrowing is what is refused.
+    Narrower was the original defect (P5B-01): drop the run's bad first bar
+    and the verdict flatters. Wider was allowed for one round on the argument
+    that widening cannot flatter, and that argument was wrong in a way worth
+    recording. It is true that widening cannot *hide* a defect - suitability
+    fires on what is present in a window - but a wider window **misattributes**
+    one: a REJECTED issue an hour outside the run becomes part of the verdict
+    attached to metrics that were produced without it. A claim that is right
+    about the series and wrong about the run is still wrong about the run.
 
-    A claim that does not overlap a cited experiment at all is a different
-    question about the same series, and is left alone - that is the
-    free-standing suitability query the read-only API exists to serve.
+    So the comparison is equality. A claim that overlaps no cited experiment
+    is a different question about the same series and is left alone - that is
+    the free-standing suitability query ``judge_suitability`` and the
+    read-only API exist to serve, and it may use any window at all.
     """
-    cut: set[tuple[datetime, datetime]] = set()
+    off: set[tuple[datetime, datetime]] = set()
     for begin, finish in authoritative:
         overlaps = (start is None or start < finish) and (end is None or end > begin)
-        if not overlaps:
-            continue
-        covers = (start is None or start <= begin) and (end is None or end >= finish)
-        if not covers:
-            cut.add((begin, finish))
-    return cut
+        if overlaps and (start, end) != (begin, finish):
+            off.add((begin, finish))
+    return off
 
 
 def _rejudge_suitability(
@@ -1463,17 +1482,18 @@ def _rejudge_suitability(
         # free-standing suitability query - one whose series no cited
         # experiment covers - keeps its own window, which is what the
         # read-only API endpoint is for.
-        clipped = _windows_cut_into(
+        misdescribed = _windows_misdescribed(
             _authoritative_windows(evidence, scope), window_start, window_end
         )
-        if clipped:
-            cut = ", ".join(
-                f"[{_text(begin)}, {_text(finish)})" for begin, finish in sorted(clipped)
+        if misdescribed:
+            exact = ", ".join(
+                f"[{_text(begin)}, {_text(finish)})"
+                for begin, finish in sorted(misdescribed)
             )
             raise TrustedEvidenceError(
                 TrustReason.METRICS_NOT_REPRODUCIBLE,
-                "a suitability judgement that overlaps a cited experiment may not "
-                f"describe less of it than the record does; it cuts into {cut}",
+                "a suitability judgement attached to a cited experiment must use "
+                f"that experiment's own persisted window; the record has {exact}",
             )
 
         rebuilt.append(
@@ -1535,13 +1555,14 @@ def _reresolve_provenance(session: Session, body: dict[str, Any]) -> list[Any]:
 
 
 #: The only values in a report payload this module does not derive, and why.
-#: Both state what was *asked*, not what the record says, so there is nothing
-#: in the database to compare them with. Everything else is rebuilt.
+#: Each states what was *asked*, not what the record says, so there is nothing
+#: in the database to compare it with. Everything else is rebuilt - including
+#: ``versions.code_version``, which used to be listed here and is not caller
+#: metadata at all but a provenance claim, now supplied by the system.
 CALLER_OWNED_REPORT_FIELDS = {
     "filters": "the query the report answers; a question, not a claim about rows",
     "report_kind": "which kind of report was requested",
     "as_of": "the instant the report commits to, bounded below by the evidence",
-    "versions.code_version": "the build that produced the report, supplied by it",
 }
 
 

@@ -90,6 +90,25 @@ class IncompleteProvenanceError(ReportError):
         )
 
 
+def trusted_code_version() -> str | None:
+    """The build that is producing this report, as the system knows it.
+
+    ``code_version`` is a **provenance claim**: it says which code turned
+    these rows into these numbers, and a reader uses it to decide whether two
+    reports are comparable and which build to go and read. A caller-supplied
+    provenance claim is not provenance, so this is derived exactly where the
+    Phase 3 experiment record derives it - ``ATLAS_CODE_VERSION`` if a build
+    stamped one, else the git revision of the working tree, else ``None``.
+
+    ``None`` is the honest answer when neither is available. A made-up
+    version would make two different builds look identical, which is worse
+    than an admitted gap - the same reasoning Phase 3 recorded.
+    """
+    from app.backtest.repository import code_version
+
+    return code_version()
+
+
 def utc_text(value: datetime) -> str:
     """One spelling per instant: RFC 3339 in UTC, always ``+00:00``.
 
@@ -329,7 +348,11 @@ def build_payload(
         "versions": {
             "aggregator_version": AGGREGATOR_VERSION,
             "schema_version": REPORT_SCHEMA_VERSION,
-            "code_version": code_version,
+            # Not the argument: the build the system is actually running. The
+            # parameter is kept for call compatibility and is deliberately
+            # ignored, because a caller-supplied provenance claim is not
+            # provenance.
+            "code_version": trusted_code_version(),
         },
         "disclaimer": DISCLAIMER,
     }
@@ -521,7 +544,9 @@ def persist_report(
         payload=body,
         report_hash=digest,
         aggregator_version=AGGREGATOR_VERSION,
-        code_version=code_version,
+        # Derived, never the caller's: the column and the hashed payload
+        # must make the same provenance claim, and it must be the true one.
+        code_version=trusted_code_version(),
         # Always the payload's own citations: the columns index the
         # content, they are never a second opinion about it.
         cited_experiment_ids=list(cited_experiments),

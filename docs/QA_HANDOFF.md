@@ -882,19 +882,83 @@ To finish, on a machine with memory to spare:
    no in-container evidence. Three consecutive rounds have ended this way; the
    next review that needs container evidence should run Docker first.
 2. **One historical diagnostic stays FAIL**, unchanged and attributed.
-3. **A suitability claim may still be broader than the runs it cites.** That
-   is deliberate — widening can only find more reasons to doubt a window, and
-   `scripts/evaluation_smoke.py` legitimately judges the whole collected range
-   at once — but it means a report can attach a series-wide verdict to a
-   specific run. A reviewer should ask whether a *broader* window can ever be
-   more flattering than a narrower one; the argument that it cannot is in
+3. ~~**A suitability claim may still be broader than the runs it cites.**~~
+   **Corrected in §17**: broader is refused too. The question this limitation
+   posed has been answered — a wider window misattributes a defect even though
+   it cannot hide one. The superseded reasoning, kept for the record: widening
+   can only find more reasons to doubt a window, and the argument was in
    `docs/phase-5.md` §24.1 and rests on suitability's causes being triggered
    by presence rather than absence.
-4. **`filters` and `code_version` remain caller-owned and unvalidated.** They
-   are now provably inert (§24.4 and the independent
-   `test_documented_report_metadata_is_inert`), but they are still free text
-   inside a hashed payload: a report can carry a misleading *description* of a
-   query whose numbers are all correct.
+4. **`filters` remains caller-owned and unvalidated.** It is provably inert
+   (§24.4 and the independent `test_documented_report_metadata_is_inert`), but
+   it is still free text inside a hashed payload: a report can carry a
+   misleading *description* of a query whose numbers are all correct.
+   `code_version` was on this list and is **no longer caller-owned at all** —
+   §17 explains why it never should have been.
 5. **The evidence-byte caveats of §14.6 still stand** for the
    `phase5_final_independent` directory. Nothing in this round wrote into a
    reviewer directory.
+
+## 17. Contract alignment — exact suitability windows, derived `code_version`
+
+Two corrections to §16, both narrowings, both made before any Docker rerun as
+instructed. Reasoning: `docs/phase-5.md` §25.
+
+**1. An experiment-bound suitability claim uses the experiment's exact
+persisted window.** §16 allowed a *broader* window on the argument that
+widening cannot flatter a verdict. True, and beside the point: widening
+**misattributes** — a REJECTED issue outside the run enters the verdict
+attached to metrics produced without it. Narrower, wider and shifted are all
+refused now. The free-standing `judge_suitability` API still takes any window,
+because it claims nothing about a stored run.
+
+**2. `code_version` is derived, not caller-owned.** It is a provenance claim —
+which build turned these rows into these numbers — so the system supplies it
+from `ATLAS_CODE_VERSION`, else the git revision, else `None`. Both the hashed
+payload and the indexed column carry the derived value; a spoofed one is
+replaced rather than refused. The caller-owned list is down to three:
+`filters`, `report_kind` and the bounded `as_of`.
+
+### 17.1 Files changed
+
+| File | Change |
+|---|---|
+| `app/evaluation/trusted.py` | `_windows_misdescribed` replaces the containment helper — equality, not coverage; `code_version` dropped from `CALLER_OWNED_REPORT_FIELDS`; `_without_derived_stamp` excludes it from the typed comparison |
+| `app/evaluation/report.py` | `trusted_code_version()`; `build_payload` stamps it regardless of its argument; `persist_report` derives the column instead of taking the keyword |
+| `scripts/evaluation_smoke.py` | the report's judgements are one per **cited** development run, each on that run's own window; the free-standing probe still spans everything |
+| `tests/unit/test_phase5_contract_alignment.py` | **new** — 10 tests stating both rules |
+| `docs/phase-5.md` | §25, and §24 reconciled so it cannot be read as still permitting a broader window |
+
+### 17.2 Verification
+
+Every item the correction asked for, each run after both changes:
+
+| Check | Result |
+|---|---|
+| Narrower experiment window (start and end variants) | refused, nothing written |
+| Wider experiment window (start and end variants) | refused, nothing written |
+| Shifted experiment window | refused, nothing written |
+| Exact experiment window | accepted, hash verifies |
+| Free-standing arbitrary window (3 shapes, incl. wholly outside the run) | still allowed |
+| A claim about another series, overlapping nothing cited | accepted and stored unchanged |
+| Caller spoofs `versions.code_version` and the `code_version=` column keyword | both replaced by the trusted value; the forged string appears nowhere in the row |
+| `build_payload(code_version=…)` | argument ignored; the trusted value is stamped |
+
+| Suite | PASS | FAIL | SKIP |
+|---|---|---|---|
+| New contract-alignment tests | 10 | 0 | 0 |
+| Project suite + soft-spots + typed-claims, host | 1285 | 0 | 35 |
+| Project suite + all six Phase 5 matrices, host | 1429 | 0 | 187 |
+| Six Phase 5 matrices on PostgreSQL 16.15 | 362 | 0 | 4 |
+| PostgreSQL integration, restart enabled, incl. the smoke sequence | 108 | 0 | 0 |
+| Deployment smoke sequence on a clean database | 3 scripts exit 0 | 0 | 0 |
+| Ruff `check` | clean | 0 | 0 |
+| `pip check` | clean | 0 | 0 |
+
+The project's own smoke regression caught the first version of this change
+within two minutes — `evaluation_smoke.py` was attaching a series-wide
+judgement to a report citing individual runs — which is the second time that
+regression has paid for itself since it was added in §15.
+
+Docker was **not** rerun: the correction said not to until these commits
+landed. Both Docker statuses remain as recorded in §16.4.

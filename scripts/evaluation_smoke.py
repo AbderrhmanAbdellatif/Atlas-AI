@@ -99,6 +99,12 @@ def main() -> int:  # noqa: PLR0915 - a smoke test is a sequence of checks
         record("registry-reads-evaluations", True, evaluations=len(evaluation_rows))
 
         # --- 2. suitability ----------------------------------------------
+        # A judgement that a report attaches to runs it cites must use each
+        # run's own persisted window - not the span of all of them. The span
+        # would attribute an issue lying between two runs to both, and Phase 5
+        # refuses a claim that describes a window the record does not have
+        # (P5B-01). A free-standing question about any window is still
+        # available, and the `empty` probe below is one.
         window_start = min(run.period_start for run in runs if run.period_start)
         window_end = max(run.period_end for run in runs if run.period_end)
         judgement = judge_suitability(
@@ -297,6 +303,32 @@ def main() -> int:  # noqa: PLR0915 - a smoke test is a sequence of checks
             )
 
         # --- 6. the deterministic report ---------------------------------
+        # One judgement per cited run, using that run's own persisted window.
+        # The free-standing probe above may span everything because it claims
+        # nothing about a stored run; a judgement inside a report does, and
+        # Phase 5 requires it to describe exactly the run it is attached to
+        # (P5B-01). Deriving these from `development` rather than from every
+        # experiment in the registry is the whole point: the report cites the
+        # development aggregate, so those are the runs it may speak for.
+        cited_windows = sorted(
+            {
+                (run.period_start, run.period_end)
+                for run, _ in development
+                if run.period_start and run.period_end
+            }
+        )
+        judgements = [
+            judge_suitability(
+                session,
+                exchange=EXCHANGE,
+                symbol=SYMBOL,
+                timeframe=TIMEFRAME,
+                window_start=begin,
+                window_end=finish,
+            )
+            for begin, finish in cited_windows
+        ]
+
         filters = tracking.ExperimentFilter(
             exchange=EXCHANGE, symbol=SYMBOL, split_role="development"
         ).as_dict()
@@ -305,14 +337,14 @@ def main() -> int:  # noqa: PLR0915 - a smoke test is a sequence of checks
             as_of=AS_OF,
             filters=filters,
             aggregates=[aggregate] if aggregate else [],
-            suitability=[judgement],
+            suitability=judgements,
         )
         again = build_payload(
             kind=ReportKind.WALK_FORWARD_SUMMARY,
             as_of=AS_OF,
             filters=filters,
             aggregates=[aggregate] if aggregate else [],
-            suitability=[judgement],
+            suitability=judgements,
         )
         record(
             "report-is-deterministic",
