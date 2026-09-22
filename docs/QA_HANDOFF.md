@@ -229,6 +229,7 @@ Four things, all recorded rather than quietly fixed:
 | Implementation | `f0b7f4b9e7558d1e74a5f9ff5460203cfbb240b7` |
 | Phase 5 remediation (P5-01 … P5-11), frozen as tested | `4773e035e7ccf570eb0b0f0c24cffc848afb30cd` |
 | Trusted-evidence round (P5F-01 … P5F-08) | `2914d66ffe19cacd27aaa834d7c4ae9c2229ade8` |
+| Reconstruction round (P5A-01 … P5A-06) | `a552a55d05301cbe2d2318b1f88b0989655339c1` |
 
 ## 10. Falsification instructions for Astra Codex
 
