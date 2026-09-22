@@ -1142,3 +1142,115 @@ other way round: held-out evidence offered in the validation slot must raise
 `TestBudgetExceeded`, not a role error, so the budget check runs **before**
 the role check in `reconstruct_decision` — the order is load-bearing and is
 commented as such.
+
+## 23. The reconstruction round — P5A-01 … P5A-06
+
+§22 built two entry points that rebuild an artefact before it is written.
+This round is about what "the artefact" means. Five of the six defects are
+the same shape as §22's, one level further in: a *part* of a report or a
+decision that the reconstruction did not reach. The sixth is not a boundary
+defect at all — it is a deployment script that was filing a claim the record
+could not confirm, and the boundary was right to refuse it.
+
+| # | Defect | Root cause | Fixed in |
+|---|---|---|---|
+| P5A-01 | A held-out experiment in the development slot, with its evaluation handle removed, carried no role on the decision path | Discovery on the decision path still started from the *citations*; only the report path started from the experiments | `trusted.py` |
+| P5A-02 | One rule's metrics could be ranked under another real, accepted rule's hash | The hash resolved and the metrics recomputed — separately. Nothing compared the evidence's own specification hash with the candidate's | `trusted.py` |
+| P5A-03 | A transport candidate stripped of its validation evidence still received the ranked candidate's decision metadata | Membership in the ranking was tested by specification hash, and a hash names a rule rather than an evidence set | `trusted.py`, `selection.py` |
+| P5A-04 | Suitability verdicts, the comparability key, the config/dataset/collection citations and provenance link detail were caller-owned | The reconstruction covered the metrics and the ids, and stopped there. A correct `report_hash` over a tampered source claim is a correct hash of a false claim | `trusted.py`, `report.py` |
+| P5A-05 | An exclusion could be justified by a window one bar too long | `_require_unusable` added `timeframe_delta` — the persistence-side twin of the API bug fixed as P5F-05 | `trusted.py` |
+| P5A-06 | `scripts/evaluation_smoke.py` could not file a decision | The script ranked under `key_of(runs[0])`, a Phase 3 experiment's comparability key with no Phase 4 specification identity, while the candidate was built from its own validation aggregate | `scripts/evaluation_smoke.py`, `tests/integration/test_smoke_sequence.py` |
+
+### 23.1 Derived, or explicitly caller-owned — the whole policy
+
+The rule from §22 is unchanged. What this round adds is that it is now
+*complete*, and that completeness is written down rather than assumed. Every
+evidence-bearing field in both write paths is derived from persisted rows.
+The exceptions are enumerated in code, with a reason each, in
+`CALLER_OWNED_REPORT_FIELDS` and `CALLER_OWNED_DECISION_FIELDS`:
+
+**A report carries four caller-owned values.** `filters` and `report_kind`
+say which question was asked; `as_of` is the instant the report commits to,
+bounded below by the evidence it cites; `versions.code_version` is the build
+that produced it. None of them is a claim about rows, so there is nothing in
+the record to compare them with. Everything else — the aggregates, the whole
+ranking section, the suitability verdicts, the comparability key, the
+config-hash, dataset-fingerprint and collection-run citations, the provenance
+chains and their link detail, the experiment and evaluation ids — is rebuilt
+by `rebuild_report_body`, which reassembles the canonical payload through
+`build_payload` from trusted parts and requires the submitted body to equal
+it byte for byte.
+
+**A decision carries eight**, and every one records a judgement or an act
+rather than a fact about rows: what was decided, the reason code and note,
+by whom, the approver and approval time, the report cited (verified to exist)
+and the explicit `uses_test_evidence` declaration. The evidence dict, the
+comparison count, the criterion, the `as_of`, the selection hash and the
+consultation count all come from the reconstruction.
+
+The test to apply to any new field is the one the review asked for: *can this
+be derived from persisted Atlas records?* If yes, derive it. If no, validate
+it explicitly and name it in one of those two dictionaries.
+
+### 23.2 Discovery starts from experiments, not citations
+
+P5A-01 is worth stating plainly because it is the second time the same
+mistake appeared in a different slot. §22 fixed hidden held-out evidence on
+the **report** path by reverse-resolving the evaluations the record attaches
+to each cited experiment. The **decision** path kept verifying only what the
+caller cited — so moving the held-out experiment into
+`Candidate.development` and dropping its evaluation id hid the role again.
+
+An aggregate that reports a run must name that run: the experiment ids are
+the handles a caller cannot omit while still making a claim. So discovery on
+both paths now starts there, walks to the evaluations through the database,
+and takes the roles, the specification hashes and the budget from those rows.
+The budget is then enforced before any row exists, at every budget value.
+
+### 23.3 A hash names a rule; it does not name an evidence set
+
+P5A-02 and P5A-03 are two halves of one confusion. A `specification_hash`
+identifies *which rule* a number is about. It does not identify *which
+evidence* was used, and it does not make two candidates the same candidate.
+
+* P5A-02: the evidence's own specification hash, read off the persisted
+  evaluation rows, must equal the candidate's. A real, accepted rule paired
+  with another rule's metrics is refused — cross-rule attribution is not a
+  bookkeeping slip, it is a false statement about which rule performed.
+* P5A-03: after `rebuild_ranking`, the ranked candidate is *located* and the
+  transport candidate must equal it field for field, with only the ledger
+  reading exempt. The decision is then written from the rebuilt ranked
+  candidate, so `candidate=replace(real, validation=None)` cannot collect the
+  real candidate's audit trail.
+
+### 23.4 One window definition, now everywhere
+
+`[start, end)` was already the contract, and the API was corrected in
+P5F-05. `_require_unusable` — the persistence-side check that an exclusion
+claiming "Phase 2 says this is unusable" is telling the truth — still added
+one timeframe to the end. Both sides now pass `period_end` exactly, and both
+sides are permanently covered: `test_api_judges_actual_half_open_window_without_extra_bar`
+for the read path and `test_persisted_exclusion_uses_same_half_open_window_as_api`
+for the write path.
+
+### 23.5 The script was wrong, not the boundary
+
+P5A-06 is the one defect in this round that is not a trust boundary failure,
+and the temptation it creates is worth naming: the fastest way to make
+`evaluation_smoke.py` exit 0 would have been to relax the ranking
+reconstruction. That would have deleted the check that P5F-03 exists to
+provide.
+
+The script filed a ranking under `key_of(runs[0])`. That is the comparability
+key of a Phase 3 experiment, which carries no Phase 4 specification identity,
+while the candidate it ranked was built from its own validation aggregate.
+The reconstruction rebuilt the ranking from the candidate's evidence, the two
+keys disagreed, and the decision was refused — correctly. The script now
+derives the key from the same trusted evidence the candidate is built from.
+
+Nothing caught this because the three deployment scripts had never been run
+*in sequence against a real database* by the test suite. That gap is now
+closed permanently by `tests/integration/test_smoke_sequence.py`, which runs
+`backtest_smoke.py`, `research_smoke.py` and `evaluation_smoke.py` in order
+on a freshly migrated disposable PostgreSQL database and requires each to
+exit 0.

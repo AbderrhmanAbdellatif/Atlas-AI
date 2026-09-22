@@ -1,0 +1,11 @@
+{"event": "Started server process [38276]", "color_message": "Started server process [\u001b[36m%d\u001b[0m]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T05:08:52.056811Z"}
+{"event": "Waiting for application startup.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T05:08:52.057828Z"}
+{"app": "Atlas AI", "version": "0.1.0", "environment": "test", "dry_run_only": true, "event": "application_starting", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:08:52.057828Z"}
+{"dialect": "sqlite", "host": null, "port": null, "database": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\pytest-of-ABDULRAHMAN\\pytest-374\\qa_final_http0\\http.sqlite3", "event": "database_engine_created", "level": "info", "logger": "app.database.session", "timestamp": "2026-09-22T05:08:52.067439Z"}
+{"event": "database_reachable", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:08:52.070452Z"}
+{"event": "Application startup complete.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T05:08:52.070452Z"}
+{"event": "Uvicorn running on http://127.0.0.1:52253 (Press CTRL+C to quit)", "color_message": "Uvicorn running on \u001b[1m%s://%s:%d\u001b[0m (Press CTRL+C to quit)", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T05:08:52.071447Z"}
+{"status_code": 200, "duration_ms": 2.74, "event": "request_completed", "method": "GET", "path": "/health", "request_id": "129d5801828d45138b86e9a38bd13277", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:08:53.055042Z"}
+{"event": "127.0.0.1:52395 - \"GET /health HTTP/1.1\" 200", "method": "GET", "path": "/health", "request_id": "129d5801828d45138b86e9a38bd13277", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:08:53.056043Z"}
+{"status_code": 200, "duration_ms": 2.24, "event": "request_completed", "method": "GET", "path": "/health/ready", "request_id": "14d99aa286c748dd86ab88efc60803a2", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:08:53.416886Z"}
+{"event": "127.0.0.1:52397 - \"GET /health/ready HTTP/1.1\" 200", "method": "GET", "path": "/health/ready", "request_id": "14d99aa286c748dd86ab88efc60803a2", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:08:53.417885Z"}

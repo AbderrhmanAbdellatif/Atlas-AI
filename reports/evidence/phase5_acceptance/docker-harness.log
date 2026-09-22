@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_acceptance\run_docker_acceptance.py", line 268, in <module>
+    run('docker-evaluation-smoke',compose+['exec','-T','api','python','-'],input=research_prefix+"import runpy; runpy.run_path('scripts/evaluation_smoke.py',run_name='__main__')\n")
+  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_acceptance\run_docker_acceptance.py", line 83, in run
+    raise RuntimeError(name+' failed; inspect log')
+RuntimeError: docker-evaluation-smoke failed; inspect log

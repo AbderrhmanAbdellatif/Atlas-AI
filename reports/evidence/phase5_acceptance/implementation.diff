@@ -1,0 +1,1378 @@
+diff --git a/app/api/routes/research.py b/app/api/routes/research.py
+index ed1984f..145100d 100644
+--- a/app/api/routes/research.py
++++ b/app/api/routes/research.py
+@@ -32,7 +32,6 @@ from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
+ from app.api.dependencies import get_db
+-from app.collectors.timeframes import timeframe_delta
+ from app.database.models import AnalysisReport, SelectionDecision
+ from app.evaluation.aggregate import AggregationError, aggregate_runs
+ from app.evaluation.report import verify_report
+@@ -317,8 +316,14 @@ def get_aggregate(
+                     symbol=experiment.symbol,
+                     timeframe=experiment.timeframe,
+                     window_start=experiment.period_start,
+-                    window_end=experiment.period_end
+-                    + timeframe_delta(experiment.timeframe),
++                    # The experiment's period is already half-open - [start,
++                    # end) - and so is the window suitability judges, so the
++                    # end is passed exactly. Adding one timeframe here asked
++                    # for a bar the experiment never claimed, which made a
++                    # correctly covered window UNUSABLE for want of the next
++                    # candle, and let an issue at the next window's first
++                    # instant exclude this one (P5F-05).
++                    window_end=experiment.period_end,
+                 )
+                 if judgement.blocks_analysis:
+                     unusable.add(experiment.experiment_id)
+diff --git a/app/backtest/config.py b/app/backtest/config.py
+index 783519b..c65bbb5 100644
+--- a/app/backtest/config.py
++++ b/app/backtest/config.py
+@@ -19,6 +19,7 @@ import json
+ from collections.abc import Iterator
+ from contextlib import contextmanager
+ from dataclasses import dataclass
++from datetime import UTC, datetime
+ from decimal import (
+     ROUND_DOWN,
+     ROUND_HALF_EVEN,
+@@ -123,6 +124,28 @@ def quantize_quote(value: Decimal) -> Decimal:
+         return value.quantize(QUOTE_QUANTUM, rounding=ROUND_HALF_UP)
+ 
+ 
++def canonical_utc_text(value: datetime) -> str:
++    """One canonical spelling for an instant that takes part in an identity.
++
++    The sibling of :func:`canonical_decimal_text`, and it exists for the same
++    reason: an identity must not depend on how its inputs were spelled.
++    ``isoformat()`` preserves whatever offset it is handed, so one instant
++    written ``+00:00`` and the same instant written ``+03:00`` produced two
++    payloads, two ``selection_hash`` values and two ``report_hash`` values
++    (P5-09 for the report's own ``as_of``, P5F-06 everywhere else - inside a
++    nested ranking, in aggregate windows, in suitability windows and in
++    provenance timestamps).
++
++    A naive value is read as UTC rather than converted from the host's local
++    zone. ``astimezone`` on a naive datetime assumes local time, which would
++    make a hash depend on the machine that computed it - and SQLite hands
++    back naive datetimes, so this is a real path, not a defensive one.
++    """
++    if value.tzinfo is None:
++        return value.replace(tzinfo=UTC).isoformat()
++    return value.astimezone(UTC).isoformat()
++
++
+ def canonical_decimal_text(value: Decimal) -> str:
+     """One canonical spelling for a Decimal that takes part in an identity.
+ 
+diff --git a/app/evaluation/aggregate.py b/app/evaluation/aggregate.py
+index f57d325..3aca13d 100644
+--- a/app/evaluation/aggregate.py
++++ b/app/evaluation/aggregate.py
+@@ -37,7 +37,7 @@ from decimal import Decimal
+ from enum import StrEnum
+ from typing import Any
+ 
+-from app.backtest.config import canonical_decimal_text, deterministic
++from app.backtest.config import canonical_decimal_text, canonical_utc_text, deterministic
+ from app.database.models import Experiment, ExperimentStatus, HypothesisEvaluation, ResearchVerdict
+ 
+ #: Aggregator contract version. Bumped when a formula changes, because a
+@@ -290,8 +290,12 @@ class WindowPoint:
+         return {
+             "split_index": self.split_index,
+             "split_role": self.split_role,
+-            "period_start": None if self.period_start is None else self.period_start.isoformat(),
+-            "period_end": None if self.period_end is None else self.period_end.isoformat(),
++            "period_start": (
++                None if self.period_start is None else canonical_utc_text(self.period_start)
++            ),
++            "period_end": (
++                None if self.period_end is None else canonical_utc_text(self.period_end)
++            ),
+             "experiment_id": self.experiment_id,
+             "evaluation_id": self.evaluation_id,
+             "total_return": text(self.total_return),
+diff --git a/app/evaluation/report.py b/app/evaluation/report.py
+index 1a9c9e8..63e2e00 100644
+--- a/app/evaluation/report.py
++++ b/app/evaluation/report.py
+@@ -29,11 +29,12 @@ import hashlib
+ import json
+ import uuid
+ from dataclasses import dataclass
+-from datetime import UTC, datetime
++from datetime import datetime
+ from typing import Any
+ 
+ from sqlalchemy.orm import Session
+ 
++from app.backtest.config import canonical_utc_text
+ from app.config import Settings
+ from app.database.models import AnalysisReport, ReportKind
+ from app.evaluation.aggregate import AGGREGATOR_VERSION, Aggregate
+@@ -51,8 +52,8 @@ from app.evaluation.trusted import (
+     TrustedEvidenceError,
+     TrustReason,
+     enforce_held_out_budget,
+-    load_evidence,
+-    verify_aggregate_payload,
++    provenance_gaps,
++    reconstruct_report,
+ )
+ from app.observability import get_logger
+ from app.tracking.provenance import ProvenanceChain
+@@ -96,7 +97,7 @@ def utc_text(value: datetime) -> str:
+     therefore a different identity. An instant is an instant; the offset is
+     presentation, and presentation must not enter a hash.
+     """
+-    return value.astimezone(UTC).isoformat()
++    return canonical_utc_text(value)
+ 
+ 
+ def canonical_json(payload: dict[str, Any]) -> str:
+@@ -249,6 +250,10 @@ def build_payload(
+                 covered_experiments.add(str(chain.subject["experiment_id"]))
+             if chain.subject.get("evaluation_id"):
+                 covered_evaluations.add(str(chain.subject["evaluation_id"]))
++        # Every section that carries evidence, not just the aggregates
++        # argument. A ranking-only report's evidence arrives through its
++        # candidates, so a chain covering some other result satisfied a gate
++        # that was looking at an empty list (P5F-04).
+         cited_experiments = {
+             value
+             for aggregate in aggregates
+@@ -259,10 +264,15 @@ def build_payload(
+             for aggregate in aggregates
+             for value in aggregate.included_evaluation_ids
+         }
+-        uncovered = (cited_experiments - covered_experiments) and (
++        if ranking is not None:
++            cited_experiments.update(ranking.cited_experiment_ids)
++            cited_evaluations.update(ranking.cited_evaluation_ids)
++        # Either kind of uncovered citation is a gap. ``and`` here meant a
++        # report escaped the check whenever one of the two sets happened to be
++        # fully covered, which for a ranking-only report was always.
++        if (cited_experiments - covered_experiments) or (
+             cited_evaluations - covered_evaluations
+-        )
+-        if uncovered:
++        ):
+             raise IncompleteProvenanceError(("cited_evidence_not_covered",))
+ 
+     cited_experiments: set[str] = set()
+@@ -344,23 +354,39 @@ def persist_report(
+     specification_hash: str | None = None,
+     settings: Settings | None = None,
+ ) -> AnalysisReport:
+-    """Append one report row, verified against the record.
++    """Append one report row, rebuilt from the record rather than trusted.
+ 
+-    This is the boundary P5-01 and P5-02 were missing. In order:
++    This is the authoritative write boundary for reports. In order:
+ 
+     1. **revalidate the body** (P5-09) - the dictionary may have been mutated
+        since it was built, so the float check and the canonical encoding run
+        again here, on the bytes about to be stored, and the hash is recomputed
+        from them rather than taken on trust;
+-    2. **recompute every aggregate in the payload** from the rows its own
+-       accounting cites (P5-02) - a metric of 999 with genuine citations is
+-       refused, and so is an evaluation vouching for an experiment it does
+-       not cite;
+-    3. **derive the roles** of that evidence and enforce the held-out budget
+-       on what the evidence *is* (P5-01) - there is no flag to forget and no
+-       caller-supplied hash to redirect the check;
+-    4. **require the citation columns to agree** with the canonical payload,
+-       so the indexed columns and the hashed content cannot tell two stories.
++    2. **rebuild the whole report** from persisted rows (:func:`trusted.reconstruct_report`) -
++       every aggregate is recomputed from the rows its own accounting cites,
++       the ranking section is recomputed from trusted candidates so its
++       criterion value, order, ``candidates_compared`` and ``selection_hash``
++       are derived rather than read, and the evidence's roles are widened by
++       the evaluations the record attaches to the cited experiments, whether
++       or not they were cited (P5F-01, P5F-02);
++    3. **rebuild the citations** from the evidence the sections actually used
++       and refuse any disagreement, so the payload cannot cite one set of rows
++       while resting on another (P5F-02);
++    4. **revalidate ``as_of``** against the latest instant those rows cover,
++       because the bound checked when the payload was built says nothing about
++       the dictionary being written now (P5F-07);
++    5. **re-resolve provenance** against the database as it is, and require
++       every cited row to be covered by a chain that still resolves - a
++       reading taken at build time is not a fact at write time (P5F-04);
++    6. **enforce the held-out budget** on the derived roles, re-reading the
++       ledger inside this transaction (P5-01);
++    7. **require the citation columns to agree** with the canonical payload, so
++       the indexed columns and the hashed content cannot tell two stories.
++
++    What is stored is the caller's body only because every section of it was
++    required to *equal* the reconstruction. Where they disagree the write is
++    refused rather than silently corrected: a report is a claim, and quietly
++    rewriting a claim would hide that it was ever made.
+ 
+     ``uses_test_evidence`` survives as an explicit declaration - an explicit
+     spend is still a spend - but it is no longer how the check is triggered.
+@@ -374,33 +400,55 @@ def persist_report(
+     cited_experiments = tuple(citations.get("experiment_ids", []) or [])
+     cited_evaluations = tuple(citations.get("evaluation_ids", []) or [])
+ 
+-    # 2. Recompute every aggregate the *payload* carries. The payload is the
+-    #    artefact, so the payload is what gets verified; the caller's objects
+-    #    are not consulted.
+-    trusted_roles: set[str] = set()
+-    trusted_hashes: set[str] = set()
+-    stored_aggregates = body.get("aggregates") or []
+-    for entry in stored_aggregates:
+-        if not isinstance(entry, dict):
++    # 2. Rebuild the whole report from persisted rows: every aggregate, the
++    #    ranking section, the citations and the evidence's roles. Verifying
++    #    one section and trusting the next is what P5F-01 and P5F-02 were.
++    trusted = reconstruct_report(session, body)
++    trusted_roles = set(trusted.evidence.roles)
++    trusted_hashes = set(trusted.evidence.specification_hashes)
++
++    # 3. The citations a report makes must be the evidence it used. Rebuilt
++    #    from the sections rather than compared field by field, so a citation
++    #    naming another run cannot ride along beside genuine numbers (P5F-02).
++    for name, actual, rebuilt in (
++        ("experiment_ids", sorted(cited_experiments), trusted.citations["experiment_ids"]),
++        ("evaluation_ids", sorted(cited_evaluations), trusted.citations["evaluation_ids"]),
++    ):
++        if actual != rebuilt:
+             raise TrustedEvidenceError(
+-                TrustReason.METRICS_NOT_REPRODUCIBLE, "an aggregate is not a mapping"
++                TrustReason.CITATIONS_DISAGREE,
++                f"the payload's cited {name} are not the rows its verified "
++                "evidence rests on",
+             )
+-        evidence = verify_aggregate_payload(session, entry)
+-        trusted_roles |= set(evidence.roles)
+-        trusted_hashes |= set(evidence.specification_hashes)
+-    if not stored_aggregates and (cited_experiments or cited_evaluations):
+-        # A report with no aggregate section - a ranking, say - still cites
+-        # rows. Load them so the budget rests on the record rather than on
+-        # the payload's word.
+-        evidence = load_evidence(
+-            session,
+-            experiment_ids=cited_experiments,
+-            evaluation_ids=cited_evaluations,
++
++    # 4. The as_of bound, recomputed from the rows themselves. The value the
++    #    payload was built with proves nothing about the dictionary being
++    #    written now (P5F-07).
++    if trusted.latest_evidence_at is not None and payload.as_of < trusted.latest_evidence_at:
++        raise ReportError(
++            SelectionReason.AS_OF_PRECEDES_EVIDENCE.value,
++            f"as_of {utc_text(payload.as_of)} precedes evidence ending "
++            f"{utc_text(trusted.latest_evidence_at)}",
++        )
++    stated_as_of = body.get("as_of")
++    if stated_as_of != utc_text(payload.as_of):
++        raise ReportError(
++            "as_of_disagrees",
++            "the payload's as_of is not the instant the report is filed under",
+         )
+-        trusted_roles |= set(evidence.roles)
+-        trusted_hashes |= set(evidence.specification_hashes)
+ 
+-    # 3. The budget follows the evidence.
++    # 5. Provenance, resolved again from the database as it is now. A chain
++    #    that was complete when it was read may not be complete now (P5F-04).
++    gaps = provenance_gaps(
++        session,
++        body,
++        experiment_ids=tuple(trusted.citations["experiment_ids"]),
++        evaluation_ids=tuple(trusted.citations["evaluation_ids"]),
++    )
++    if gaps:
++        raise IncompleteProvenanceError(gaps)
++
++    # 6. The budget follows the evidence.
+     enforce_held_out_budget(
+         session,
+         TrustedEvidence(
+@@ -428,7 +476,7 @@ def persist_report(
+             purpose="report_generation",
+         )
+ 
+-    # 4. The indexed columns must say what the hashed payload says.
++    # 7. The indexed columns must say what the hashed payload says.
+     for name, override, actual in (
+         ("cited_experiment_ids", cited_experiment_ids, cited_experiments),
+         ("cited_evaluation_ids", cited_evaluation_ids, cited_evaluations),
+diff --git a/app/evaluation/selection.py b/app/evaluation/selection.py
+index f27b0d1..0d8902f 100644
+--- a/app/evaluation/selection.py
++++ b/app/evaluation/selection.py
+@@ -39,7 +39,7 @@ from typing import Any
+ 
+ from sqlalchemy.orm import Session
+ 
+-from app.backtest.config import canonical_decimal_text
++from app.backtest.config import canonical_decimal_text, canonical_utc_text
+ from app.config import Settings, get_settings
+ from app.database.models import (
+     AnalysisReport,
+@@ -51,7 +51,7 @@ from app.database.models import (
+ from app.evaluation.aggregate import Aggregate, ComparabilityKey
+ from app.evaluation.trusted import (
+     enforce_held_out_budget,
+-    verify_candidate,
++    reconstruct_decision,
+     verify_reference,
+ )
+ from app.observability import get_logger
+@@ -432,7 +432,7 @@ class Ranking:
+ 
+     def as_dict(self) -> dict[str, Any]:
+         return {
+-            "as_of": self.as_of.isoformat(),
++            "as_of": canonical_utc_text(self.as_of),
+             "criterion": self.criterion,
+             "comparability_key": self.comparability_key.as_dict(),
+             "candidates_compared": self.candidates_compared,
+@@ -627,7 +627,7 @@ def rank_candidates(
+     )
+ 
+     identity = {
+-        "as_of": as_of.isoformat(),
++        "as_of": canonical_utc_text(as_of),
+         "criterion": criterion,
+         "comparability_key": comparability_key.as_dict(),
+         "order": [
+@@ -708,9 +708,16 @@ def record_decision(
+         specification_version=candidate.specification_version,
+         specification_hash=candidate.specification_hash,
+     )
+-    # 2. Recompute the candidate's evidence from the record and require
+-    #    agreement; this also establishes the roles and hashes below.
+-    trusted = verify_candidate(session, candidate)
++    # 2. Rebuild the candidate *and the ranking* from persisted rows. The
++    #    ranking's metadata is the decision's audit trail, so it is recomputed
++    #    rather than copied: criterion, comparison count, as_of and
++    #    selection_hash all come from the reconstruction (P5F-03), and the
++    #    chosen candidate must be one the rebuilt ranking contains.
++    reconstruction = reconstruct_decision(
++        session, ranking=ranking, candidate=candidate, settings=settings
++    )
++    trusted = reconstruction.evidence
++    ranking = reconstruction.ranking
+     # 3. The budget follows the evidence, not the caller's flag.
+     enforce_held_out_budget(
+         session,
+diff --git a/app/evaluation/suitability.py b/app/evaluation/suitability.py
+index 3fbca26..c69508d 100644
+--- a/app/evaluation/suitability.py
++++ b/app/evaluation/suitability.py
+@@ -33,6 +33,7 @@ from typing import Any
+ from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
++from app.backtest.config import canonical_utc_text
+ from app.collectors.timeframes import timeframe_delta
+ from app.database.models import CollectionRun, CollectionStatus, DataQualityIssue
+ from app.tracking.provenance import candle_count
+@@ -119,8 +120,12 @@ class SuitabilityJudgement:
+                 "symbol": self.symbol,
+                 "timeframe": self.timeframe,
+             },
+-            "window_start": None if self.window_start is None else self.window_start.isoformat(),
+-            "window_end": None if self.window_end is None else self.window_end.isoformat(),
++            "window_start": (
++                None if self.window_start is None else canonical_utc_text(self.window_start)
++            ),
++            "window_end": (
++                None if self.window_end is None else canonical_utc_text(self.window_end)
++            ),
+             "candles": self.candles,
+             "expected_candles": self.expected_candles,
+             "citations": {
+diff --git a/app/evaluation/trusted.py b/app/evaluation/trusted.py
+index 7519a0b..ddd8b8e 100644
+--- a/app/evaluation/trusted.py
++++ b/app/evaluation/trusted.py
+@@ -28,14 +28,67 @@ The boundary, in order:
+ 6. only then let the caller write.
+ 
+ Nothing here writes. It raises, or it hands back trusted values.
++
++There is exactly one supported rule in this module, and P5F-01 … P5F-08 were
++each a place where it held for one section of an artefact and not the next:
++
++    **Persisted rows are authoritative. A derived caller object - an
++    Aggregate, a Candidate, a Ranking, a ReportPayload, a ProvenanceChain -
++    is a transport object only.**
++
++A transport object says what a caller would like recorded. It never becomes
++authoritative by having passed a builder function, because a builder proves
++something about the object at the moment it was built and a payload can be
++edited afterwards, a database link can be dropped afterwards, and a ledger
++can advance afterwards.
++
++Which function to reach for, and what it promises:
++
++*Trusted reconstructions - safe to persist. Each returns values rebuilt from
++persisted rows and refuses rather than repairing:*
++
++``reconstruct_report``
++    The whole report: every aggregate, the ranking section, the citations,
++    the evidence's roles and the latest evidence instant. Use this before any
++    report write.
++``reconstruct_decision``
++    The whole decision: the candidate's validation role, and the ranking's
++    criterion, comparison count, ``as_of`` and ``selection_hash``. Use this
++    before any decision write.
++``rebuild_ranking``
++    One ranking section, recomputed from trusted candidates.
++``rebuild_aggregate_payload``
++    One aggregate payload, recomputed from the rows its accounting cites.
++``discover_related_evidence``
++    The evaluations the record attaches to a set of experiments, whether or
++    not they were cited. Role and budget discovery must start here, never
++    from a citation list.
++``provenance_gaps``
++    Provenance re-resolved against current rows; empty means it still holds.
++
++*Guards - they refuse, but they return nothing you may persist:*
++``load_evidence``, ``verify_aggregate``, ``verify_aggregate_payload``,
++``verify_candidate``, ``require_validation_evidence``,
++``enforce_held_out_budget``, ``verify_reference``.
++
++*Unsafe to persist directly, by construction:* anything a caller handed in.
++In particular ``Aggregate``, ``Candidate``, ``Ranking`` and ``ReportPayload``
++instances, and any value read out of ``ReportPayload.body`` - including
++metrics, citation lists, ``as_of`` and ``selection_hash`` - until a
++reconstruction above has agreed with it.
++
++The one field exempted from equality is a candidate's ``test_consultations``;
++:func:`_without_ledger_reading` says why, and the count that is *written* is
++still re-read inside the write transaction.
+ """
+ 
+ from __future__ import annotations
+ 
++import copy
+ from dataclasses import dataclass
+-from datetime import datetime
++from datetime import UTC, datetime
+ from enum import StrEnum
+-from typing import TYPE_CHECKING
++from typing import TYPE_CHECKING, Any
+ 
+ from sqlalchemy import select
+ from sqlalchemy.orm import Session
+@@ -276,6 +329,18 @@ def verify_aggregate(
+ def verify_aggregate_payload(
+     session: Session, body: dict[str, object]
+ ) -> TrustedEvidence:
++    """The evidence behind a verified aggregate payload.
++
++    Thin wrapper over :func:`rebuild_aggregate_payload` for callers that need
++    only the evidence; the reconstruction itself is what persistence uses.
++    """
++    _, evidence = rebuild_aggregate_payload(session, body)
++    return evidence
++
++
++def rebuild_aggregate_payload(
++    session: Session, body: dict[str, object]
++) -> tuple[Aggregate, TrustedEvidence]:
+     """Recompute an aggregate from the citations in its own payload.
+ 
+     The persisted artefact is the *payload*, so the payload is what gets
+@@ -347,7 +412,7 @@ def verify_aggregate_payload(
+             "the aggregate offered for persistence is not the aggregate its "
+             "cited rows produce",
+         )
+-    return evidence
++    return recomputed, evidence
+ 
+ 
+ def _requested_bounds(body: dict[str, object]) -> tuple[datetime | None, datetime | None]:
+@@ -410,6 +475,31 @@ def _require_unusable(
+             )
+ 
+ 
++def _require_hypothesis_relationship(
++    specification: SpecificationRecord, hypothesis_id: str, hypothesis_version: int
++) -> None:
++    """The specification's stored relationship is the whole relationship.
++
++    Checking ``hypothesis_id`` alone accepted a reference to the right
++    hypothesis at the *wrong version* (P5F-08): specification v1 is derived
++    from hypothesis v1, and once hypothesis v2 exists a caller could file a
++    decision claiming v2's reasoning while citing v1's rule. The pair is
++    stored on the specification row precisely so the relationship is a fact
++    about the record, so both halves are compared against it.
++    """
++    if specification.hypothesis_id != hypothesis_id:
++        raise TrustedEvidenceError(
++            TrustReason.SPECIFICATION_MISMATCH,
++            "the specification belongs to a different hypothesis",
++        )
++    if specification.hypothesis_version != hypothesis_version:
++        raise TrustedEvidenceError(
++            TrustReason.SPECIFICATION_MISMATCH,
++            f"the specification is derived from hypothesis "
++            f"v{specification.hypothesis_version}, not v{hypothesis_version}",
++        )
++
++
+ def verify_candidate(session: Session, candidate: Candidate) -> TrustedEvidence:
+     """Verify a candidate's identity and evidence against the record.
+ 
+@@ -445,11 +535,9 @@ def verify_candidate(session: Session, candidate: Candidate) -> TrustedEvidence:
+             TrustReason.REFERENCE_ABSENT,
+             f"specification v{candidate.specification_version} does not exist",
+         )
+-    if specification.hypothesis_id != candidate.hypothesis_id:
+-        raise TrustedEvidenceError(
+-            TrustReason.SPECIFICATION_MISMATCH,
+-            "the specification belongs to a different hypothesis",
+-        )
++    _require_hypothesis_relationship(
++        specification, candidate.hypothesis_id, candidate.hypothesis_version
++    )
+     if specification.specification_hash != candidate.specification_hash:
+         raise TrustedEvidenceError(
+             TrustReason.SPECIFICATION_MISMATCH,
+@@ -580,13 +668,450 @@ def verify_reference(
+             TrustReason.REFERENCE_ABSENT,
+             f"specification v{specification_version} does not exist",
+         )
+-    if specification.hypothesis_id != hypothesis_id:
+-        raise TrustedEvidenceError(
+-            TrustReason.SPECIFICATION_MISMATCH,
+-            "the specification belongs to a different hypothesis",
+-        )
++    _require_hypothesis_relationship(specification, hypothesis_id, hypothesis_version)
+     if specification.specification_hash != specification_hash:
+         raise TrustedEvidenceError(
+             TrustReason.SPECIFICATION_MISMATCH,
+             "the specification hash does not match the stored row",
+         )
++
++
++# --------------------------------------------------------------------------
++# The authoritative write boundary.
++#
++# Everything above verifies one object at a time, which left the shape P5F-01
++# through P5F-08 all exploited: a report has several sections, and verifying
++# some of them is not verifying the report. A caller could hand over genuine
++# aggregates and a forged ranking, genuine citations and a hidden held-out
++# evaluation, or a provenance chain that was complete when it was built and
++# broken by the time it was stored.
++#
++# So the rule below is whole-artefact, not per-object: nothing is persisted
++# that was not rebuilt here from persisted rows. The functions return trusted
++# reconstructions; the write paths persist those and never their arguments.
++# --------------------------------------------------------------------------
++
++
++@dataclass(frozen=True, slots=True)
++class TrustedReport:
++    """A report as the record says it is, rebuilt from persisted rows.
++
++    ``citations`` are derived from the evidence every section actually used,
++    so the indexed columns, the hashed payload and the rows can never tell
++    three stories. ``latest_evidence_at`` comes from the loaded rows rather
++    than from any value the payload carried, which is what makes the ``as_of``
++    bound survive a payload edited after it was built (P5F-07).
++    """
++
++    aggregates: tuple[Aggregate, ...]
++    ranking_body: dict[str, Any] | None
++    citations: dict[str, list[str]]
++    evidence: TrustedEvidence
++    latest_evidence_at: datetime | None
++
++
++def _parse_instant(value: object, *, what: str) -> datetime:
++    """Read a timestamp out of a payload, or refuse it."""
++    if not isinstance(value, str):
++        raise TrustedEvidenceError(
++            TrustReason.METRICS_NOT_REPRODUCIBLE, f"{what} is not a timestamp"
++        )
++    try:
++        parsed = datetime.fromisoformat(value)
++    except ValueError as error:
++        raise TrustedEvidenceError(
++            TrustReason.METRICS_NOT_REPRODUCIBLE, f"{what} is not a timestamp"
++        ) from error
++    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
++
++
++def discover_related_evidence(
++    session: Session, experiment_ids: tuple[str, ...]
++) -> TrustedEvidence:
++    """The evaluations the *record* attaches to a set of experiments.
++
++    P5F-01 was that role discovery started from the caller's citation list.
++    Omit the reverse link - cite the experiment, not the held-out evaluation
++    that judged it - and the write looked validation-only while spending the
++    held-out window. The relationship is persisted, so it is read from the
++    database: any evaluation whose ``experiment_id`` names a cited experiment
++    is part of what this report rests on, whether or not it was cited.
++    """
++    if not experiment_ids:
++        return TrustedEvidence(
++            experiments=(),
++            evaluations=(),
++            roles=frozenset(),
++            specification_hashes=frozenset(),
++            latest_evidence_at=None,
++        )
++    rows = list(
++        session.execute(
++            select(HypothesisEvaluation).where(
++                HypothesisEvaluation.experiment_id.in_(sorted(set(experiment_ids)))
++            )
++        ).scalars()
++    )
++    latest: datetime | None = None
++    for row in rows:
++        latest = _latest(latest, row.period_end)
++    return TrustedEvidence(
++        experiments=(),
++        evaluations=tuple(rows),
++        roles=frozenset(row.split_role for row in rows if row.split_role),
++        specification_hashes=frozenset(
++            row.specification_hash for row in rows if row.specification_hash
++        ),
++        latest_evidence_at=latest,
++    )
++
++
++class _Accumulator:
++    """Collects the evidence every verified section rested on."""
++
++    def __init__(self) -> None:
++        self.experiments: dict[str, Experiment] = {}
++        self.evaluations: dict[str, HypothesisEvaluation] = {}
++        self.roles: set[str] = set()
++        self.hashes: set[str] = set()
++        self.latest: datetime | None = None
++
++    def absorb(self, evidence: TrustedEvidence) -> None:
++        for row in evidence.experiments:
++            self.experiments[row.experiment_id] = row
++        for row in evidence.evaluations:
++            self.evaluations[row.evaluation_id] = row
++        self.roles |= set(evidence.roles)
++        self.hashes |= set(evidence.specification_hashes)
++        self.latest = _latest(self.latest, evidence.latest_evidence_at)
++
++    def as_evidence(self) -> TrustedEvidence:
++        return TrustedEvidence(
++            experiments=tuple(self.experiments[key] for key in sorted(self.experiments)),
++            evaluations=tuple(self.evaluations[key] for key in sorted(self.evaluations)),
++            roles=frozenset(self.roles),
++            specification_hashes=frozenset(self.hashes),
++            latest_evidence_at=self.latest,
++        )
++
++
++def rebuild_ranking(session: Session, body: dict[str, Any]) -> tuple[Any, TrustedEvidence]:
++    """Recompute a whole ranking section from persisted rows.
++
++    Every number a ranking reports is derived: the criterion value is the
++    validation aggregate's excess return, the order is the tie-break chain,
++    ``candidates_compared`` is how many candidates there were, and
++    ``selection_hash`` is a hash of all of it. So none of them is read from
++    the payload - each candidate's aggregates are recomputed from the rows
++    its own accounting cites, its identity is resolved from the
++    specification record, and the ranking is then computed again from those
++    trusted candidates (P5F-02).
++
++    The caller still chooses the ``as_of`` and the ``criterion``, because
++    those are the question being asked rather than an answer; both are
++    validated by :func:`rank_candidates`, which refuses a criterion the
++    evidence's roles do not permit and an ``as_of`` that precedes the
++    evidence it ranks.
++    """
++    from app.evaluation.selection import candidate_from_hash, rank_candidates
++
++    collected = _Accumulator()
++    entries = list(body.get("ranked") or []) + list(body.get("unrankable") or [])
++    if not entries:
++        raise TrustedEvidenceError(
++            TrustReason.NO_EVIDENCE, "the ranking section lists no candidates"
++        )
++
++    candidates = []
++    key = None
++    for entry in entries:
++        if not isinstance(entry, dict):
++            raise TrustedEvidenceError(
++                TrustReason.METRICS_NOT_REPRODUCIBLE, "a ranking entry is not a mapping"
++            )
++        rebuilt: dict[str, Aggregate | None] = {}
++        for name, section in (
++            ("validation", entry.get("validation")),
++            ("development", entry.get("development_diagnostics")),
++        ):
++            if section is None:
++                rebuilt[name] = None
++                continue
++            if not isinstance(section, dict):
++                raise TrustedEvidenceError(
++                    TrustReason.METRICS_NOT_REPRODUCIBLE,
++                    f"a ranking entry's {name} evidence is not a mapping",
++                )
++            aggregate, evidence = rebuild_aggregate_payload(session, section)
++            collected.absorb(evidence)
++            rebuilt[name] = aggregate
++            if key is None:
++                key = aggregate.comparability_key
++
++        digest = entry.get("specification_hash")
++        if not isinstance(digest, str) or not digest:
++            raise TrustedEvidenceError(
++                TrustReason.REFERENCE_ABSENT, "a ranking entry names no specification"
++            )
++        # Identity from the record, never from the entry: candidate_from_hash
++        # resolves the specification and hypothesis versions and re-reads the
++        # consultation ledger.
++        candidates.append(
++            candidate_from_hash(
++                session,
++                digest,
++                validation=rebuilt["validation"],
++                development=rebuilt["development"],
++            )
++        )
++
++    if key is None:
++        raise TrustedEvidenceError(
++            TrustReason.NO_EVIDENCE,
++            "the ranking cites no aggregate, so its comparability cannot be "
++            "established from the record",
++        )
++
++    ranking = rank_candidates(
++        candidates,
++        as_of=_parse_instant(body.get("as_of"), what="the ranking's as_of"),
++        comparability_key=key,
++        criterion=str(body.get("criterion") or ""),
++    )
++    return ranking, collected.as_evidence()
++
++
++def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
++    """Rebuild every section of a report from persisted rows, or refuse.
++
++    The single authoritative step the Phase 5 write paths were missing. In
++    order: each aggregate is recomputed from the rows its accounting cites;
++    the ranking section is recomputed from trusted candidates; the roles are
++    widened by the evaluations the *record* attaches to the cited experiments
++    (P5F-01); the citations are rebuilt from the evidence actually used
++    (P5F-02); and the latest evidence instant is taken from those rows so the
++    ``as_of`` bound rests on the record rather than on a cached value
++    (P5F-07).
++    """
++    collected = _Accumulator()
++
++    section = body.get("aggregates") or []
++    if not isinstance(section, list):
++        raise TrustedEvidenceError(
++            TrustReason.METRICS_NOT_REPRODUCIBLE, "the aggregates section is not a list"
++        )
++    aggregates: list[Aggregate] = []
++    for entry in section:
++        if not isinstance(entry, dict):
++            raise TrustedEvidenceError(
++                TrustReason.METRICS_NOT_REPRODUCIBLE, "an aggregate is not a mapping"
++            )
++        aggregate, evidence = rebuild_aggregate_payload(session, entry)
++        collected.absorb(evidence)
++        aggregates.append(aggregate)
++
++    ranking_body = body.get("ranking")
++    trusted_ranking_body: dict[str, Any] | None = None
++    if ranking_body is not None:
++        if not isinstance(ranking_body, dict):
++            raise TrustedEvidenceError(
++                TrustReason.METRICS_NOT_REPRODUCIBLE, "the ranking section is not a mapping"
++            )
++        ranking, evidence = rebuild_ranking(session, ranking_body)
++        collected.absorb(evidence)
++        trusted_ranking_body = ranking.as_dict()
++        if trusted_ranking_body != ranking_body:
++            raise TrustedEvidenceError(
++                TrustReason.METRICS_NOT_REPRODUCIBLE,
++                "the ranking offered for persistence is not the ranking its "
++                "cited rows produce",
++            )
++
++    # Citations are rebuilt before the reverse lookup widens the evidence:
++    # what a report cites is what its sections used, and a relationship the
++    # record adds is a fact about the budget, not a citation the caller made.
++    citations = {
++        "experiment_ids": sorted(collected.experiments),
++        "evaluation_ids": sorted(collected.evaluations),
++    }
++    cited_experiments = tuple(collected.experiments)
++
++    if not collected.experiments and not collected.evaluations:
++        # A report citing no rows at all cites nothing to widen or bound.
++        return TrustedReport(
++            aggregates=tuple(aggregates),
++            ranking_body=trusted_ranking_body,
++            citations=citations,
++            evidence=collected.as_evidence(),
++            latest_evidence_at=collected.latest,
++        )
++
++    collected.absorb(discover_related_evidence(session, cited_experiments))
++    return TrustedReport(
++        aggregates=tuple(aggregates),
++        ranking_body=trusted_ranking_body,
++        citations=citations,
++        evidence=collected.as_evidence(),
++        latest_evidence_at=collected.latest,
++    )
++
++
++def provenance_gaps(
++    session: Session,
++    body: dict[str, Any],
++    *,
++    experiment_ids: tuple[str, ...],
++    evaluation_ids: tuple[str, ...],
++) -> tuple[str, ...]:
++    """Re-resolve a payload's provenance against the database as it is now.
++
++    A ``ProvenanceChain`` is a reading taken at a moment. P5F-04 was that the
++    reading was trusted afterwards: a chain that resolved completely at build
++    time was stored unchallenged even though the candle-to-collection-run link
++    it rested on had since been dropped. So every chain the payload carries is
++    resolved again here, from current rows, and every cited row must be
++    covered by a chain that actually resolved - a complete chain for some
++    other result proves nothing about this one.
++
++    Returns the missing link names, empty when the provenance still holds.
++    """
++    from app.tracking.provenance import resolve_provenance
++
++    chains = body.get("provenance") or []
++    if not isinstance(chains, list) or not chains:
++        return ()
++
++    gaps: set[str] = set()
++    covered_experiments: set[str] = set()
++    covered_evaluations: set[str] = set()
++    for chain in chains:
++        if not isinstance(chain, dict):
++            gaps.add("provenance_not_readable")
++            continue
++        subject = chain.get("subject") or {}
++        if not isinstance(subject, dict):
++            gaps.add("provenance_not_readable")
++            continue
++        experiment_id = subject.get("experiment_id")
++        evaluation_id = subject.get("evaluation_id")
++        if not experiment_id and not evaluation_id:
++            gaps.add("provenance_subject_absent")
++            continue
++        resolved = resolve_provenance(
++            session,
++            experiment_id=str(experiment_id) if experiment_id else None,
++            evaluation_id=str(evaluation_id) if evaluation_id else None,
++        )
++        if not resolved.complete:
++            gaps.update(resolved.missing or ("unknown",))
++            continue
++        if resolved.subject.get("experiment_id"):
++            covered_experiments.add(str(resolved.subject["experiment_id"]))
++        if resolved.subject.get("evaluation_id"):
++            covered_evaluations.add(str(resolved.subject["evaluation_id"]))
++
++    if set(experiment_ids) - covered_experiments or set(evaluation_ids) - covered_evaluations:
++        gaps.add("cited_evidence_not_covered")
++    return tuple(sorted(gaps))
++
++
++def _without_ledger_reading(body: dict[str, Any]) -> dict[str, Any]:
++    """A ranking body without its candidates' consultation counts.
++
++    ``test_consultations`` is the one value in a candidate that is a *reading*
++    rather than a derivation: it is how many times the held-out window had
++    been consulted when the candidate was built, and the ledger legitimately
++    advances between building a ranking and filing a decision from it. P5-01
++    settled what happens then - the count stored is re-read inside the write
++    transaction - so a transport object carrying the older reading is honest,
++    not forged, and refusing it would contradict that rule.
++
++    Every other field is compared, and the decision is written from the
++    reconstruction, so nothing here is taken on trust; only this field is
++    allowed to have moved.
++    """
++    trimmed = copy.deepcopy(body)
++    for section in ("ranked", "unrankable"):
++        for entry in trimmed.get(section) or []:
++            if isinstance(entry, dict):
++                entry.pop("test_consultations", None)
++    return trimmed
++
++
++@dataclass(frozen=True, slots=True)
++class TrustedDecision:
++    """The values a decision may be written from, all recomputed."""
++
++    candidate: Any
++    ranking: Any
++    evidence: TrustedEvidence
++    test_consultations: int
++
++
++def reconstruct_decision(
++    session: Session,
++    *,
++    ranking: Any,
++    candidate: Any,
++    settings: Settings | None = None,
++) -> TrustedDecision:
++    """Rebuild a decision's candidate and ranking from persisted rows.
++
++    P5F-03 was that ``record_decision`` verified the *candidate* and then
++    stored the **ranking's** metadata - criterion, comparison count, as_of and
++    ``selection_hash`` - straight from the caller's object. Those four fields
++    are the decision's audit trail, so they are recomputed here from the
++    ranking the trusted candidates produce, and the chosen candidate must be
++    one of them.
++
++    ``require_validation_evidence`` runs on the production path, not only in
++    the builder: a development-role aggregate placed in the validation slot
++    after a legitimate ranking was built is refused here (P5F-03).
++    """
++    from app.evaluation.selection import SelectionError, SelectionReason
++
++    trusted_candidate_evidence = verify_candidate(session, candidate)
++
++    # The budget comes before the role check, and the order is load-bearing.
++    # Held-out evidence offered as validation evidence is a *budget* breach
++    # first: P5-01 settled that this raises TestBudgetExceeded, and putting
++    # the role check first shadowed it with a role_mismatch, which is a
++    # different refusal class than the accepted contract promises.
++    enforce_held_out_budget(
++        session,
++        trusted_candidate_evidence,
++        settings=settings,
++        specification_hash=candidate.specification_hash,
++        purpose="selection_decision",
++    )
++    # The chosen candidate must rest on genuine validation-role evidence.
++    require_validation_evidence(session, candidate)
++
++    rebuilt, evidence = rebuild_ranking(session, ranking.as_dict())
++    if _without_ledger_reading(rebuilt.as_dict()) != _without_ledger_reading(
++        ranking.as_dict()
++    ):
++        raise TrustedEvidenceError(
++            TrustReason.METRICS_NOT_REPRODUCIBLE,
++            "the ranking offered for the decision is not the ranking its cited "
++            "rows produce",
++        )
++
++    members = {
++        entry.candidate.specification_hash for entry in rebuilt.ranked + rebuilt.unrankable
++    }
++    if candidate.specification_hash not in members:
++        raise SelectionError(
++            SelectionReason.NO_QUALIFYING_EVIDENCE,
++            "the chosen candidate is not part of the ranking it cites",
++        )
++
++    combined = _Accumulator()
++    combined.absorb(evidence)
++    combined.absorb(trusted_candidate_evidence)
++    return TrustedDecision(
++        candidate=candidate,
++        ranking=rebuilt,
++        evidence=combined.as_evidence(),
++        test_consultations=candidate.test_consultations,
++    )
+diff --git a/app/tracking/provenance.py b/app/tracking/provenance.py
+index 040ad8b..160826d 100644
+--- a/app/tracking/provenance.py
++++ b/app/tracking/provenance.py
+@@ -36,6 +36,7 @@ from typing import Any
+ from sqlalchemy import func, select
+ from sqlalchemy.orm import Session
+ 
++from app.backtest.config import canonical_utc_text
+ from app.database.models import (
+     CollectionRun,
+     DataQualityIssue,
+@@ -106,7 +107,7 @@ class ProvenanceChain:
+ 
+ 
+ def _iso(value: datetime | None) -> str | None:
+-    return None if value is None else value.isoformat()
++    return None if value is None else canonical_utc_text(value)
+ 
+ 
+ def _candle_links(
+diff --git a/app/tracking/repository.py b/app/tracking/repository.py
+index be6e97d..3153f04 100644
+--- a/app/tracking/repository.py
++++ b/app/tracking/repository.py
+@@ -24,6 +24,7 @@ from typing import Any
+ from sqlalchemy import Select, select
+ from sqlalchemy.orm import Session
+ 
++from app.backtest.config import canonical_utc_text
+ from app.database.models import (
+     Experiment,
+     ExperimentStatus,
+@@ -50,7 +51,7 @@ def _canonical(value: Any) -> Any:
+     if value is None:
+         return None
+     if isinstance(value, datetime):
+-        return value.isoformat()
++        return canonical_utc_text(value)
+     if isinstance(value, frozenset | set):
+         return sorted(str(item) for item in value)
+     if isinstance(value, tuple | list):
+diff --git a/docs/QA_HANDOFF.md b/docs/QA_HANDOFF.md
+index 555d4f3..9f4c3ed 100644
+--- a/docs/QA_HANDOFF.md
++++ b/docs/QA_HANDOFF.md
+@@ -343,3 +343,196 @@ Please attack these specifically:
+ | earlier rounds | Prior evidence — untouched | No |
+ 
+ **Not merged. Phase 6 not started.** Independent verification comes first.
++
++## 14. The trusted-evidence round — P5F-01 … P5F-08
++
++Astra Codex reviewed `4773e035e7ccf570eb0b0f0c24cffc848afb30cd` and returned
++**FAIL** with eight defects. The original eleven (§21 of `docs/phase-5.md`)
++stayed fixed; these eight are the sections of the same artefacts that were
++still resting on a caller's object.
++
++### 14.1 Root causes
++
++Full table in `docs/phase-5.md` §22. The one-sentence version: `trusted.py`
++was built for the *aggregate* section of a report, and every other section —
++the ranking, the citations, the `as_of`, the provenance, the hypothesis
++version — was still taken on trust. The architecture answer is two entry
++points, `reconstruct_report` and `reconstruct_decision`, which rebuild an
++entire artefact from persisted rows and refuse any disagreement.
++
++| Defect | One-line cause |
++|---|---|
++| P5F-01 | Role discovery started from the caller's citation list, so the reverse evaluation link in the database was never read |
++| P5F-02 | The ranking section was never recomputed; citations were compared to the payload instead of rebuilt from evidence |
++| P5F-03 | `record_decision` verified the candidate and copied the ranking's criterion, count, `as_of` and `selection_hash` |
++| P5F-04 | Provenance was resolved once at build time; the coverage test used `and` over two sets and ignored ranking candidates |
++| P5F-05 | `period_end + timeframe_delta` asked for a candle beyond an already half-open window |
++| P5F-06 | `isoformat()` on `Ranking.as_of`, the `selection_hash` inputs, and aggregate/suitability/provenance timestamps |
++| P5F-07 | The `as_of` bound was checked at build time against a cached value |
++| P5F-08 | Only `hypothesis_id` was compared, not the `(id, version)` pair the specification row stores |
++
++### 14.2 Files changed
++
++| File | Change |
++|---|---|
++| `app/evaluation/trusted.py` | `reconstruct_report`, `reconstruct_decision`, `rebuild_ranking`, `rebuild_aggregate_payload`, `discover_related_evidence`, `provenance_gaps`, `_require_hypothesis_relationship`, `_without_ledger_reading`; the module docstring now states the one rule and classifies every public function |
++| `app/evaluation/report.py` | `persist_report` rebuilds the whole report, rebuilds citations, revalidates `as_of` against persisted rows and re-resolves provenance; `build_payload`'s provenance coverage now includes ranking candidates and refuses on either uncovered set |
++| `app/evaluation/selection.py` | `record_decision` writes from the reconstruction; `Ranking.as_dict` and the `selection_hash` identity use canonical UTC |
++| `app/backtest/config.py` | `canonical_utc_text` — the one canonical spelling for an instant |
++| `app/evaluation/aggregate.py` | aggregate window bounds through `canonical_utc_text` |
++| `app/evaluation/suitability.py` | suitability window bounds through `canonical_utc_text` |
++| `app/tracking/provenance.py` | provenance timestamps through `canonical_utc_text` |
++| `app/tracking/repository.py` | payload filter timestamps through `canonical_utc_text` |
++| `app/api/routes/research.py` | passes `period_end` exactly; the unused `timeframe_delta` import is gone |
++| `docs/phase-5.md` | §22 |
++| `docs/QA_HANDOFF.md` | this section |
++
++No test file was modified, in this repository or in the reviewer's evidence:
++all 27 independent QA suite files verify byte-for-byte against the reviewer's
++own `evidence-sha256.json`, and the trusted-edge suite hashes to
++`cd151d66f711f1816d17a3c8728edb11430557dbf46bfffa7623d7925da88c05` — the same
++value recorded when the defects were first reproduced.
++
++### 14.3 Results — raw counts, SKIP never counted as PASS
++
++Reproduction first, on `4773e035e7ccf570eb0b0f0c24cffc848afb30cd`, before any
++implementation change (`reports/evidence/phase5f_fix/00_reproduction.txt`,
++mapping in `01_defect_mapping.txt`): **19 failed, 4 passed, 23 skipped**. The
++19 are P5F-01 … P5F-08; the 4 that already passed are the genuine-path and
++top-level-tampering sanity cases, and they still pass.
++
++| Suite | PASS | FAIL | SKIP | BLOCKED |
++|---|---|---|---|---|
++| Trusted-edge matrix, SQLite (unmodified) | 23 | 0 | 23 (PostgreSQL variants) | 0 |
++| Trusted-edge matrix, PostgreSQL 16.15 (unmodified, both engine variants) | 46 | 0 | 0 | 0 |
++| Project suite, host (`-m 'not integration and not network'`) | 1240 | 0 | 0 | 0 |
++| Phase 5 project regressions + acceptance | 106 | 0 | 0 | 0 |
++| Phase 1–4 project regressions | 380 | 0 | 0 | 0 |
++| PostgreSQL 16.15 integration | 106 | 0 | 1 | 0 |
++| PostgreSQL restart persistence (`ATLAS_PG_ALLOW_RESTART=1`) | 1 | 0 | 0 | 0 |
++| Network, public read-only (`ATLAS_ALLOW_NETWORK_TESTS=1`) | 7 | 0 | 0 | 0 |
++| Independent corpus, per file on a fresh database | 26 files exit 0 | 1 file exit 1 | — | 0 |
++| In-container independent (Phase 2/3/4, boundaries, identity, trust) | 617 | 1 | 0 | 0 |
++| In-container Phase 5 matrices | — | — | — | run cut short |
++| In-container trusted-edge matrix | — | — | — | **not reached** |
++
++114 host tests are deselected by the default marker policy (the whole
++`tests/integration` directory); 107 of them were run separately against
++PostgreSQL and 7 are the network tests, also run separately. Nothing is
++counted twice in the table above and no SKIP is reported as a PASS.
++
++**The one FAIL, twice over, is not a P5F defect.**
++`test_raw_decimal_parameters_are_outside_documented_json_storage_contract[postgres]`
++expects `StatementError` and gets a bare `TypeError`, because psycopg
++serialises JSON client-side and refuses a `Decimal` before the statement is
++sent. Three independent facts attribute it:
++
++* it reproduces on `4773e03` with every change in this round stashed;
++* `app/backtest` is unchanged from the accepted Phase 4 baseline
++  (`git diff 9b01322 4773e03 -- app/backtest` → empty, which the reviewer
++  recorded in `historical-diagnostic-verification.json`);
++* the reviewer classified it themselves: *"Two raw-Decimal exception-type
++  mismatches … Kept FAIL in raw counts, not mandatory Phase 5 blockers."*
++
++It is left visible in the raw counts rather than excluded.
++
++### 14.4 PostgreSQL
++
++Disposable PostgreSQL **16.15** in a container, never a user database, dropped
++afterwards. Verified: the trusted report reconstruction and the trusted
++decision reconstruction (the full 46-test matrix on this engine), the held-out
++budget, the persistence-time provenance re-check, the `as_of` re-check, the
++composite `(hypothesis_id, hypothesis_version)` verification, append-only
++enforcement, rollback, restart persistence, and the migration cycle
++`upgrade head → check (no drift) → downgrade base → upgrade head` ending at
++`0afe4998f42d` (`reports/evidence/phase5f_fix/04_migrations.txt`).
++
++### 14.5 Docker — incomplete, and what that means
++
++The containerised run is **not complete for this round**, and the gate that
++matters most for P5F is the one it did not reach. The run was stopped by the
++development harness when the host ran critically low on memory, not by a
++failure in the run; its containers and volumes were torn down cleanly
++afterwards.
++
++What it did verify, from `reports/evidence/phase5f_fix/` (38 steps, exit codes
++beside each log):
++
++* `--no-cache` image build from this working tree, `pip check`, `import app`,
++  non-root user, Compose up with both services healthy;
++* migrations in-container: `up`, `check`, `down`, `up again`;
++* the Phase 2/3/4 + boundary + identity + trust independent suites, in the
++  image, against containerised PostgreSQL: **617 passed, 1 failed** — the
++  historical diagnostic above;
++* the Phase 5 matrices were running when the run was stopped; the
++  **trusted-edge matrix inside the container was not reached**.
++
++So P5F-01 … P5F-08 are proved on the host and on disposable PostgreSQL 16.15,
++and are **unproved inside the image**. The command to finish it, unchanged:
++
++```powershell
++.venv/Scripts/python.exe reports/evidence/phase5f_fix/run_docker_acceptance.py
++```
++
++That runner is derived from the reviewer's with three deliberate differences,
++listed at the top of the file: it reads their suites and probe scripts but
++writes only into `reports/evidence/phase5f_fix/`, and it builds the working
++tree rather than their frozen snapshot — building the snapshot would test the
++unfixed code.
++
++### 14.6 Remaining limitations of this round
++
++1. **The trusted-edge matrix is unproved inside the image.** It passes on the
++   host and on disposable PostgreSQL 16.15; §14.5 says how to finish the
++   containerised run and why it stopped.
++2. **One historical diagnostic stays FAIL** in the raw counts
++   (`test_raw_decimal_parameters_are_outside_documented_json_storage_contract[postgres]`),
++   attributed three ways in §14.3 and unchanged from accepted Phase 4 code.
++3. **A report must state the current consultation count.** For reports the
++   ranking comparison is strict, so a payload built before the held-out ledger
++   advanced and persisted after it is refused rather than silently updated.
++   That is deliberate — a report is a dated claim about the record — but it
++   means a long-lived `ReportPayload` can expire. Decisions are not affected
++   (§22.2 of `docs/phase-5.md`).
++4. **A ranking whose candidates carry no aggregate cannot be persisted.** Its
++   comparability key cannot be established from persisted rows, so
++   `reconstruct_report` refuses instead of accepting a caller's key. No
++   supported path produces such a report; a reviewer looking for a false
++   refusal should start here.
++5. **`canonical_utc_text` reads a naive datetime as UTC.** That is correct for
++   every producer in this codebase and for SQLite's return values, but it is a
++   convention, not a detection: a genuinely local-time naive value handed in
++   from outside would be recorded as though it were UTC.
++6. **Evidence-byte caveats in the reviewer's directory, caused by this round.**
++   `reports/evidence/phase5_final_independent/` is untracked, and two of my
++   actions wrote into it: a first containerised run used the reviewer's own
++   runner, whose output directory is theirs (8 files overwritten, all restored
++   from the stash object and `docker-acceptance.json` confirmed to hold their
++   original FAIL verdict), and a `git stash -u` round-trip rewrote text files
++   with CRLF (104 restored to manifest-exact bytes). **53 files still do not
++   match their `evidence-sha256.json`**: all live-process logs
++   (`postgres-server.log`, `pg-restart.log`, `tcp-server.log`), plus
++   `final_verify.py` and three migration logs. Neither their LF nor their CRLF
++   form matches the manifest, which indicates the manifest was sealed before
++   those files' final bytes were written rather than damage from this round —
++   but that is an inference, not a proof, and it is recorded here rather than
++   glossed. What *is* proved: all 27 independent QA suite files are
++   byte-identical to the manifest, so no QA test was modified.
++7. **Committing this evidence normalises its line endings.** `core.autocrlf`
++   is on, so text files under `reports/` are stored with LF and restored as
++   CRLF on a fresh checkout. The bytes in this working tree are the bytes that
++   were produced; a later clone's are not. Preserving them across checkouts
++   would need a `.gitattributes` marking those paths binary, which this round
++   did not add on its own initiative.
++
++### 14.7 The rules a reviewer should attack next
++
++1. **Persisted rows are authoritative; derived objects are transport only.**
++   Find a section of a report or decision that still reaches persistence
++   without being rebuilt.
++2. **Never `isoformat()` a timestamp that enters an identity.** Find one that
++   still does.
++3. **Provenance is a reading, not a fact.** Find a path where a chain's
++   completeness is trusted after the rows behind it changed.
++4. **A relationship is all of its columns.** Find a reference check that
++   compares part of a composite key.
+diff --git a/docs/phase-5.md b/docs/phase-5.md
+index 6fc2aed..7ca1cd6 100644
+--- a/docs/phase-5.md
++++ b/docs/phase-5.md
+@@ -1012,3 +1012,133 @@ asserted a provenance reason set that the finer link semantics made more
+ specific, and one built an ORM clone in a way the append-only guard rightly
+ refused.
+ 
++## 22. The trusted-evidence round — P5F-01 … P5F-08
++
++Eight defects, and unlike §21 they are not four groups: they are **one**
++defect found in eight places. §21 built `trusted.py` and routed the *aggregate*
++section of a report through it. P5F-01 … P5F-08 are every other section that
++was left holding a caller's object — the ranking, the citations, the `as_of`,
++the provenance, the hypothesis version, and the window arithmetic beside them.
++
++| # | Defect | Root cause | Fixed in |
++|---|---|---|---|
++| P5F-01 | Held-out evidence hid by omitting the evaluation, or by moving to another section | Role discovery started from the caller's citation list, so the reverse link the database holds was never read | `trusted.py`, `report.py` |
++| P5F-02 | A ranking metric of `999`, and top-level citations disagreeing with the verified aggregate | The ranking section was never recomputed, and citations were compared against the payload rather than rebuilt from the evidence used | `trusted.py`, `report.py` |
++| P5F-03 | `record_decision` stored a caller's ranking metadata, and development evidence in the validation slot | The candidate was verified; the ranking's criterion, count, `as_of` and `selection_hash` were copied | `trusted.py`, `selection.py` |
++| P5F-04 | A stale complete-provenance reading was trusted, and a ranking-only report escaped coverage entirely | The chain was resolved once at build time; the coverage test used `and` over two sets and looked only at the aggregates argument | `trusted.py`, `report.py` |
++| P5F-05 | The API asked for one candle beyond the window, making a covered window unusable | `period_end + timeframe_delta` on an already half-open period | `routes/research.py` |
++| P5F-06 | The same instant as UTC and as `+03:00` produced two ranking identities | `isoformat()` on `Ranking.as_of` and on the `selection_hash` inputs, plus aggregate, suitability and provenance timestamps | `config.py`, `selection.py`, `aggregate.py`, `suitability.py`, `provenance.py`, `repository.py` |
++| P5F-07 | `as_of` could be pushed below the evidence after the payload was built | The bound was checked at build time against a cached value | `report.py`, `trusted.py` |
++| P5F-08 | A decision could cite hypothesis v2 while its specification was derived from v1 | Only `hypothesis_id` was compared; the version half of the stored relationship was not | `trusted.py` |
++
++### 22.1 The authoritative write boundary
++
++The rule `trusted.py` now states in its own docstring, and the only rule it
++supports:
++
++> **Persisted rows are authoritative. A derived caller object — an
++> `Aggregate`, a `Candidate`, a `Ranking`, a `ReportPayload`, a
++> `ProvenanceChain` — is a transport object only.**
++
++A transport object says what a caller would like recorded. It does not become
++authoritative by having passed a builder function, because a builder proves
++something about an object *at the moment it was built*, and afterwards a
++payload can be edited, a database link can be dropped, and a ledger can
++advance. §21 accepted that argument for metrics and then left five other
++sections of the same report resting on it.
++
++There are now exactly two entry points, one per write, and both rebuild
++before they let anything through.
++
++**`reconstruct_report`** — called by `persist_report` before any report row:
++
++1. recompute every aggregate from the rows its own accounting cites;
++2. recompute the **ranking** section: each entry's aggregates are rebuilt,
++   each candidate's identity is resolved from the specification record, and
++   the ranking is computed again from those trusted candidates — so the
++   criterion value, the order, `candidates_compared` and `selection_hash` are
++   all derived, never read;
++3. widen the evidence with the evaluations the **record** attaches to the
++   cited experiments, whether or not they were cited (P5F-01);
++4. rebuild the citations from the evidence the sections actually used, and
++   refuse any disagreement with the payload (P5F-02);
++5. take the latest evidence instant from those rows and require `as_of` not
++   to precede it (P5F-07);
++6. re-resolve every provenance chain against current rows and require each
++   cited row to be covered by a chain that still resolves (P5F-04);
++7. enforce the held-out budget on the derived roles, re-reading the ledger
++   inside the transaction.
++
++**`reconstruct_decision`** — called by `record_decision` before any decision
++row: recompute the candidate's aggregates, enforce the budget, require
++genuine validation-role evidence on the production path, rebuild the ranking
++from trusted candidates, require the chosen candidate to be a member of it,
++and take criterion, `candidates_compared`, `as_of` and `selection_hash` from
++the reconstruction.
++
++Nothing is written that was not rebuilt. Where the payload is the artefact —
++a report body is hashed, so its bytes are the record — the reconstruction is
++required to *equal* the payload rather than silently replacing it: a report
++that disagrees with the record is refused, not quietly corrected.
++
++### 22.2 The one field allowed to move, and why
++
++A candidate's `test_consultations` is the single value exempt from the
++equality check, and the exemption is narrow and deliberate. It is a *reading*
++of the consultation ledger rather than a derivation from evidence, and the
++ledger legitimately advances between building a ranking and filing a decision
++from it. P5-01 already settled what happens then: the count **stored** is
++re-read inside the write transaction. Comparing the transport object's older
++reading would therefore refuse an honest decision — and did, in
++`test_p5_01_a_stale_consultation_count_is_not_stored`, when this round first
++compared every field. Every other field is compared; this one is dropped from
++the comparison and recomputed for the row.
++
++### 22.3 Canonical UTC, in one function
++
++`canonical_utc_text` now lives beside `canonical_decimal_text` in
++`app/backtest/config.py`, because they are the same rule: *an identity must
++not depend on how its inputs were spelled.* Every timestamp that enters a
++hashed payload or an identity goes through it — the report's `as_of`, the
++ranking's `as_of` and its `selection_hash` inputs, aggregate window bounds,
++suitability window bounds, provenance timestamps, and the tracking
++repository's payload filter.
++
++A naive datetime is read **as UTC**, not converted from the host's local
++zone. `astimezone` on a naive value assumes local time, which would make a
++hash depend on the machine that computed it; SQLite hands back naive
++datetimes, so that path is real rather than defensive.
++
++The rule for new code is one line: **never call `isoformat()` on a timestamp
++that takes part in an identity.** Error messages may spell a time however
++reads best; payloads may not.
++
++### 22.4 Persistence-time provenance
++
++`require_complete_provenance` is no longer a claim about the past. A payload
++that carries provenance has every chain re-resolved from current rows at
++persistence, and every cited experiment and evaluation must be covered by a
++chain that still resolves. Two consequences worth stating: a chain that was
++complete when it was read but whose candle-to-collection-run link has since
++been dropped now refuses the write, and a complete chain belonging to another
++result has never satisfied this report — the coverage test is over the ids the
++report actually cites, including a ranking-only report's candidates, which the
++old `and` between two set differences let through whenever either set happened
++to be covered.
++
++### 22.5 The version half of a relationship
++
++`(hypothesis_id, hypothesis_version)` is stored on the specification row, so
++the relationship is a fact about the record and both halves are compared
++against it. Checking the id alone accepted a reference to the right hypothesis
++at the wrong version: specification v1 is derived from hypothesis v1, and once
++v2 exists, a decision could claim v2's reasoning while citing v1's rule.
++
++### 22.6 What this round did not change
++
++No accepted Phase 1–4 behaviour was reopened. The independent QA suites were
++run unmodified. One accepted expectation constrained the fix rather than the
++other way round: held-out evidence offered in the validation slot must raise
++`TestBudgetExceeded`, not a role error, so the budget check runs **before**
++the role check in `reconstruct_decision` — the order is load-bearing and is
++commented as such.

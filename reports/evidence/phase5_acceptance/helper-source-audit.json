@@ -1,0 +1,166 @@
+[
+  {
+    "name": "deep_replay_seed.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "deep_replay_verify.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "docker_phase3.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "docker_phase3_verify.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "docker_zero_collect.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "docker_zero_verify.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "hypothesis_restart_probe.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "hypothesis_restart_seed.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "hypothesis_restart_verify.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "phase5_http_probe.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "phase5_migration_probe.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "phase5_restart_probe.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "research_restart_seed.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "research_restart_verify.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_boundaries_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_collection_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_corrected_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_decimal_stored_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_determinism_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_disposable_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_docker_acceptance.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_final_matrix_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_followup_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_hypothesis_restart.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_hypothesis_trust_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_local.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_lossless_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_migration_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_phase4_followup_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_phase4_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_phase5_boundary.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_phase5_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_phase5_restart.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_regressions.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_remediation_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_research_restart.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_review_postgres.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_sqlite_process.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "run_trusted_edges.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "security_probe.py",
+    "original_matches_prior_seal_after_eol_only": true
+  },
+  {
+    "name": "summarize_results.py",
+    "original_matches_prior_seal_after_eol_only": true
+  }
+]

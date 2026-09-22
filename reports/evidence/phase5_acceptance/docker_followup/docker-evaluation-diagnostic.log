@@ -1,0 +1,21 @@
+2026-09-22 05:26:16 [info     ] database_engine_created        database=atlas_qa_research dialect=postgresql+psycopg host=postgres port=5432
+2026-09-22 05:26:16 [info     ] test_consultation_authorised   component=evaluation event_type=test_consultation_authorised reason=smoke specification_hash=c3bd868025148ed890127edd1f11c717f5c734f1d1f374015bd9d79b011b867a
+2026-09-22 05:26:16 [info     ] analysis_report_recorded       component=evaluation event_type=analysis_report_recorded report_hash=c13c45a7b3ed172f1c30a1db1406163746c41629f3619f7bc0c1f10ebe7dfe10 report_kind=walk_forward_summary
+QA_RANKING_DIFFERENCES={"comparability_key": {"reconstructed": {"compiler_version": "1.0.0", "config_hash": "13b27af9fd50959629b587aca950e814d884a68410dff91bb473958516b02291", "dataset_lineage": "d71730a057f45a9f3a2e4280dd292e8a020164f283db15d15f1a35bc09b2bdb9", "engine": "atlas-native-v1", "exchange": "smoketest", "fee_bps": "10", "slippage_bps": "5", "specification_hash": "c3bd868025148ed890127edd1f11c717f5c734f1d1f374015bd9d79b011b867a", "symbol": "BTC/USDT", "timeframe": "1h", "validator_version": "1.0.0"}, "submitted": {"compiler_version": null, "config_hash": "670d3e89058abbc8d95df7e8689cb3dff7bbf90e1c03f912d4e6c1acee18e406", "dataset_lineage": "0dc801b91ce47f9f17aacb3c7c281dff0409149a82b39b658289dfe15e97c978", "engine": "atlas-native-v1", "exchange": "smoketest", "fee_bps": "10", "slippage_bps": "5", "specification_hash": null, "symbol": "BTC/USDT", "timeframe": "1h", "validator_version": null}}, "selection_hash": {"reconstructed": "c5f0973176a9415977608267bbffe21989231c04a500d0afd269f33395428d86", "submitted": "dd4c802bf6dfb4f85e37e5bdb0258a130426f473171e9f836078308066094930"}}
+Traceback (most recent call last):
+  File "<stdin>", line 18, in <module>
+  File "<frozen runpy>", line 287, in run_path
+  File "<frozen runpy>", line 98, in _run_module_code
+  File "<frozen runpy>", line 88, in _run_code
+  File "scripts/evaluation_smoke.py", line 407, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "scripts/evaluation_smoke.py", line 334, in main
+    decision = record_decision(
+               ^^^^^^^^^^^^^^^^
+  File "/app/app/evaluation/selection.py", line 716, in record_decision
+    reconstruction = reconstruct_decision(
+                     ^^^^^^^^^^^^^^^^^^^^^
+  File "/app/app/evaluation/trusted.py", line 1094, in reconstruct_decision
+    raise TrustedEvidenceError(
+app.evaluation.trusted.TrustedEvidenceError: metrics_not_reproducible: the ranking offered for the decision is not the ranking its cited rows produce

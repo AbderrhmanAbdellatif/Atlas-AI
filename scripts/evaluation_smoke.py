@@ -230,8 +230,21 @@ def main() -> int:  # noqa: PLR0915 - a smoke test is a sequence of checks
                 development=aggregate,
                 settings=settings,
             )
+            # The comparability key has to come from the same trusted evidence
+            # the candidate is built from. ``key_of(runs[0])`` was a Phase 3
+            # experiment's key, which carries no Phase 4 specification
+            # identity, so the ranking the record rebuilds from the candidate's
+            # own aggregates disagreed with the one filed here and the trusted
+            # reconstruction refused the decision (P5A-06). The script was
+            # wrong; the boundary was right.
+            evidence_for_key = validation if validation is not None else aggregate
+            ranking_key = (
+                evidence_for_key.comparability_key
+                if evidence_for_key is not None
+                else key_of(runs[0])
+            )
             ranking = rank_candidates(
-                [candidate], as_of=AS_OF, comparability_key=key_of(runs[0])
+                [candidate], as_of=AS_OF, comparability_key=ranking_key
             )
             record(
                 "ranking-uses-validation",
@@ -251,7 +264,7 @@ def main() -> int:  # noqa: PLR0915 - a smoke test is a sequence of checks
                 rank_candidates(
                     [candidate],
                     as_of=AS_OF,
-                    comparability_key=key_of(runs[0]),
+                    comparability_key=ranking_key,
                     criterion="test_compounded_excess_return",
                 )
             except SelectionError as error:

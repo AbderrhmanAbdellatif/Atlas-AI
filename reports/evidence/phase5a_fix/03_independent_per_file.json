@@ -1,0 +1,196 @@
+{
+  "per_file": [
+    {
+      "file": "test_additional_edges.py",
+      "exit_code": 0,
+      "summary": "........                                                                 [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_binary_boundaries.py",
+      "exit_code": 0,
+      "summary": "......                                                                   [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_corrected_acceptance.py",
+      "exit_code": 0,
+      "summary": "......................................................................   [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_decimal_stored_path.py",
+      "exit_code": 0,
+      "summary": "..                                                                       [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_decimal_zero.py",
+      "exit_code": 0,
+      "summary": "....                                                                     [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_exception_contract.py",
+      "exit_code": 0,
+      "summary": "....                                                                     [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_final_acceptance_boundaries.py",
+      "exit_code": 1,
+      "summary": "FAILED reports/evidence/phase5_acceptance/test_final_acceptance_boundaries.py::test_raw_decimal_parameters_are_outside_documented_json_storage_contract[postgres]",
+      "counts": {},
+      "failed_tests": [
+        "FAILED"
+      ]
+    },
+    {
+      "file": "test_final_determinism.py",
+      "exit_code": 0,
+      "summary": ".......................                                                  [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_final_identity_eligibility.py",
+      "exit_code": 0,
+      "summary": "..............................................                           [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_hypothesis_trust_acceptance.py",
+      "exit_code": 0,
+      "summary": "....................................................................     [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_logging_contract.py",
+      "exit_code": 0,
+      "summary": "............                                                             [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_lossless_canonical.py",
+      "exit_code": 0,
+      "summary": "..............................................................           [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_migration_backfill.py",
+      "exit_code": 0,
+      "summary": "..                                                                       [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_phase2_review.py",
+      "exit_code": 0,
+      "summary": "....................................s..s..s..                            [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_phase3_collection_boundary.py",
+      "exit_code": 0,
+      "summary": "..........                                                               [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_phase3_followup.py",
+      "exit_code": 0,
+      "summary": ".......                                                                  [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_phase3_review.py",
+      "exit_code": 0,
+      "summary": "......................................................s.s.               [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_phase4_followup.py",
+      "exit_code": 0,
+      "summary": "...............                                                          [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_phase4_independent.py",
+      "exit_code": 0,
+      "summary": "..........................                                               [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_phase5_boundary_matrix.py",
+      "exit_code": 0,
+      "summary": "..........................ssss........                                   [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_phase5_independent.py",
+      "exit_code": 0,
+      "summary": "..............................                                           [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_phase5_reconstruction_boundary.py",
+      "exit_code": 0,
+      "summary": "......................................                                   [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_phase5_trusted_edges.py",
+      "exit_code": 0,
+      "summary": "..............................................                           [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_release_edges.py",
+      "exit_code": 0,
+      "summary": ".......                                                                  [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_remediation_acceptance.py",
+      "exit_code": 0,
+      "summary": "...                                                                      [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_security_review.py",
+      "exit_code": 0,
+      "summary": "......................                                                   [100%]",
+      "counts": {},
+      "failed_tests": []
+    },
+    {
+      "file": "test_zero_acceptance.py",
+      "exit_code": 0,
+      "summary": "..................................                                       [100%]",
+      "counts": {},
+      "failed_tests": []
+    }
+  ],
+  "totals": {}
+}

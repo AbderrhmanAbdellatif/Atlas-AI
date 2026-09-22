@@ -717,7 +717,12 @@ def record_decision(
         session, ranking=ranking, candidate=candidate, settings=settings
     )
     trusted = reconstruction.evidence
+    # From here the reconstruction *is* the decision. Both names are rebound
+    # so that nothing below can reach the caller's objects by accident: the
+    # evidence dict, the comparison count, the criterion, the as_of and the
+    # selection hash are all written from what the record produced (P5A-03).
     ranking = reconstruction.ranking
+    candidate = reconstruction.candidate
     # 3. The budget follows the evidence, not the caller's flag.
     enforce_held_out_budget(
         session,

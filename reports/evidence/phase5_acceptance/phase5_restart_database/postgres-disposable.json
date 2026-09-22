@@ -1,0 +1,210 @@
+{
+  "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-smx6g7l8",
+  "port": 58236,
+  "isolated": true,
+  "commands": [
+    {
+      "name": "pg-version",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+        "--version"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-init",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+        "-D",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-smx6g7l8\\data",
+        "-U",
+        "qa_phase2",
+        "--pwfile",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-smx6g7l8\\init-password.txt",
+        "--auth-host=scram-sha-256",
+        "--auth-local=scram-sha-256",
+        "--encoding=UTF8",
+        "--locale=C"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-start",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+        "-D",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-smx6g7l8\\data",
+        "-l",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-smx6g7l8\\server.log",
+        "-o",
+        "-h 127.0.0.1 -p 58236",
+        "-w",
+        "start"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-createdb",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+        "-h",
+        "127.0.0.1",
+        "-p",
+        "58236",
+        "-U",
+        "qa_phase2",
+        "atlas_phase2_test"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-upgrade",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "alembic",
+        "upgrade",
+        "head"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-check",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "alembic",
+        "check"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-downgrade",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "alembic",
+        "downgrade",
+        "base"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-upgrade-again",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "alembic",
+        "upgrade",
+        "head"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "phase5-migration-survival",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "\"\"\"New QA check: actual revision reversibility and transactional DDL failure.\"\"\"\n\nimport json\n\nimport os\n\nimport subprocess\n\nimport sys\n\nfrom sqlalchemy import create_engine, text, inspect\n\nfrom sqlalchemy.orm import Session\n\nfrom app.config import get_settings\n\nfrom tests.phase5_helpers import research_history, add_collection_run\n\n\n\nengine=create_engine(get_settings().database_url)\n\n\n\ndef migrate(*args,expected=0):\n\n    p=subprocess.run([sys.executable,'-m','alembic',*args],capture_output=True,text=True)\n\n    # No environment/DSN printed; synthetic isolated DB is set by our cluster harness.\n\n    print(json.dumps({'alembic':list(args),'exit_code':p.returncode,'expected':expected}))\n\n    assert p.returncode==expected,p.stdout+p.stderr\n\n\n\ndef snapshot():\n\n    with engine.connect() as con:\n\n        tables=sorted(t for t in inspect(con).get_table_names() if t not in ['analysis_reports','selection_decisions','alembic_version'])\n\n        return {t: [dict(r) for r in con.execute(text('SELECT * FROM '+t+' ORDER BY id')).mappings()] for t in tables}\n\n\n\nmigrate('downgrade','d28f2cabc5e3')\n\nwith Session(engine) as s:\n\n    research_history(s);add_collection_run(s);s.commit()\n\nbefore=snapshot()\n\nassert before['experiments'] and before['hypothesis_evaluations'] and before['ohlcv_candles']\n\nmigrate('upgrade','head');migrate('check')\n\nassert before==snapshot()\n\nmigrate('downgrade','d28f2cabc5e3')\n\nassert before==snapshot()\n\nwith engine.begin() as con:\n\n    assert not inspect(con).has_table('analysis_reports')\n\n    con.execute(text('CREATE TABLE selection_decisions (qa_collision int)'))\n\nmigrate('upgrade','head',expected=1)\n\nwith engine.begin() as con:\n\n    assert not inspect(con).has_table('analysis_reports'),'failed upgrade left first table behind'\n\n    assert con.scalar(text('SELECT version_num FROM alembic_version'))=='d28f2cabc5e3'\n\n    con.execute(text('DROP TABLE selection_decisions'))\n\nassert before==snapshot()\n\nmigrate('upgrade','head');migrate('check')\n\nassert before==snapshot()\n\nwith engine.connect() as con:\n\n    assert len(con.execute(text(\"SELECT tgname FROM pg_trigger WHERE tgname IN ('analysis_reports_immutable','selection_decisions_immutable')\")).all())==2\n\nprint('PASS accepted Phase 1-4 rows preserved byte-for-value; new-table downgrade/upgrade; failed migration atomic; triggers restored')\n\n"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "phase5-clean-new-database",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+        "-h",
+        "127.0.0.1",
+        "-p",
+        "58236",
+        "-U",
+        "qa_phase2",
+        "atlas_phase5_restart"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "phase5-restart-upgrade",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "alembic",
+        "upgrade",
+        "head"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "phase5-seed",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "import sys;sys.path.insert(0,'C:\\\\Users\\\\ABDULRAHMAN\\\\AiBot\\\\reports\\\\evidence\\\\phase5_acceptance')\nimport phase5_restart_probe as probe\nprobe.seed()"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "phase5-fresh-process",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "import sys;sys.path.insert(0,'C:\\\\Users\\\\ABDULRAHMAN\\\\AiBot\\\\reports\\\\evidence\\\\phase5_acceptance')\nimport phase5_restart_probe as probe\nprobe.verify()"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-persistence-insert",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-restart",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+        "-D",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-smx6g7l8\\data",
+        "-m",
+        "fast",
+        "-w",
+        "restart"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "phase5-reconstruct-after-restart",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "import sys;sys.path.insert(0,'C:\\\\Users\\\\ABDULRAHMAN\\\\AiBot\\\\reports\\\\evidence\\\\phase5_acceptance')\nimport phase5_restart_probe as probe\nprobe.verify()"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-persistence-verify",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-stop",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+        "-D",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-smx6g7l8\\data",
+        "-m",
+        "fast",
+        "-w",
+        "stop"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "server_stopped": true
+}

@@ -407,7 +407,21 @@ def persist_report(
     trusted_roles = set(trusted.evidence.roles)
     trusted_hashes = set(trusted.evidence.specification_hashes)
 
-    # 3. The citations a report makes must be the evidence it used. Rebuilt
+    # 3. Every source claim in the payload must be the claim the record makes.
+    #    The whole canonical body is reassembled from the trusted parts - the
+    #    aggregates and ranking from their reconstructions, the suitability
+    #    verdicts re-judged, the provenance walked again, and the comparability
+    #    key and the config/dataset/collection citations derived from those -
+    #    and the payload has to equal it. A correct report_hash over tampered
+    #    source metadata is a correct hash of a false claim (P5A-04).
+    if trusted.body is not None and trusted.body != body:
+        raise TrustedEvidenceError(
+            TrustReason.METRICS_NOT_REPRODUCIBLE,
+            "the report offered for persistence is not the report its cited "
+            "rows produce",
+        )
+
+    # 4. The citations a report makes must be the evidence it used. Rebuilt
     #    from the sections rather than compared field by field, so a citation
     #    naming another run cannot ride along beside genuine numbers (P5F-02).
     for name, actual, rebuilt in (

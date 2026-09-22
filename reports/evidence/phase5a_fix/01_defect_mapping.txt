@@ -1,0 +1,20 @@
+Reproduction baseline, HEAD 09ecff79d59593b3c68d940c68ed55ae5772bb82
+Implementation under test 2914d66ffe19cacd27aaa834d7c4ae9c2229ade8
+Suite: reports/evidence/phase5_acceptance/test_phase5_reconstruction_boundary.py
+  sha256 e06507df1cd4d7c2f5456b75caeff24b70c2590fe791b9a0c1bb6e348f7a62c3 (unmodified)
+Local result: 12 failed, 7 passed, 19 skipped (PostgreSQL variants need a live server)
+
+P5A-01  test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[budget=0]
+P5A-01  test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[budget=1]
+P5A-01  test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[budget=3]
+P5A-02  test_ranking_report_cannot_attribute_one_rules_metrics_to_another_real_rule
+P5A-03  test_selected_candidate_matches_ranked_evidence_not_just_specification_hash
+P5A-04  test_every_source_claim_in_a_report_is_verified_or_rebuilt[suitability]
+P5A-04  test_every_source_claim_in_a_report_is_verified_or_rebuilt[comparability_key]
+P5A-04  test_every_source_claim_in_a_report_is_verified_or_rebuilt[config_citation]
+P5A-04  test_every_source_claim_in_a_report_is_verified_or_rebuilt[dataset_citation]
+P5A-04  test_every_source_claim_in_a_report_is_verified_or_rebuilt[collection_citation]
+P5A-04  test_every_source_claim_in_a_report_is_verified_or_rebuilt[provenance_detail]
+P5A-05  test_persisted_exclusion_uses_same_half_open_window_as_api
+
+Passing before any change (must stay passing): 7 sqlite cases in the same file.
