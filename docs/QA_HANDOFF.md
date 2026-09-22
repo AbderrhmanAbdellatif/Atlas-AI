@@ -686,12 +686,73 @@ writes only into `reports/evidence/phase5a_fix/`, and it builds the working
 tree rather than their frozen snapshot — building the snapshot would test the
 unfixed code.
 
-### 15.6 Remaining limitations of this round
+### 15.6 Reduced-scope Docker verification — PASS
 
-1. **Nothing in this round is proved inside the image** (§15.5). Two
-   consecutive rounds have now ended with the containerised gate unfinished
-   for host-memory reasons; if the next review needs Docker evidence, that
-   run has to come first, on a machine with memory to spare.
+The full Docker acceptance **remains BLOCKED** by host-memory pressure: two
+consecutive runs were reaped mid-flight. This is a narrower run that covers
+only the gates that acceptance never reached, and it is not a substitute for
+it. Evidence: `reports/evidence/phase5a_fix/reduced-docker.json`, per-step
+logs `reduced-*.log`, and three JUnit files.
+
+| Field | Value |
+|---|---|
+| Implementation under test | `a552a55d05301cbe2d2318b1f88b0989655339c1` |
+| HEAD | `152b2ec28a68d93b11128171467e47a119931144` (documentation only) |
+| Image | `atlas-p5a-frozen:p5a`, id `sha256:43e77d7dd9d338d373b9c8b775d9bfb4522a075130979e55690abeccd5fca178` |
+| Compose project | `atlas-p5a-red-815dd812`, containerised PostgreSQL |
+| Steps | 41, every wrapper exit code 0 |
+
+| Gate | pytest exit | tests | fail | error | skip |
+|---|---|---|---|---|---|
+| Phase 5 original matrices (`test_phase5_independent` + `test_phase5_boundary_matrix`) | 0 | 212 | 0 | 0 | 4 |
+| Trusted-edge matrix | 0 | 46 | 0 | 0 | 0 |
+| Reconstruction-boundary matrix | 0 | 38 | 0 | 0 | 0 |
+| Smoke sequence — `backtest_smoke`, `research_smoke`, `evaluation_smoke` | script exits 0, 0, 0 | — | — | — | — |
+| Restart / persistence | — | — | — | — | — |
+| Credential and log leakage | — | — | — | — | — |
+
+Restart/persistence: seed → `compose restart api postgres` → verify, which
+reported *"fresh process reconstructs identical Phase 5 bytes/hash and durable
+decision"*. Credential leakage: the synthetic disposable password appears in
+neither the container logs nor any HTTP response, and `/info` reports
+`dry_run_only: true`, `live_trading_supported: false`.
+
+**Every in-container pytest exit code is recorded separately from its
+wrapper's.** The inner process prints `PYTEST_EXIT=<code>` and exits 0, so a
+transport success can never be read as a test success, nor the reverse.
+
+Two honest qualifications on this run:
+
+1. **The image was built with the layer cache, not `--no-cache`.** The
+   `--no-cache` build of this tree was already proved in the reaped run
+   (`docker-build` exit 0); rebuilding cleanly here would have re-exposed the
+   run to the memory pressure that killed it twice, for no gain, since
+   `requirements.lock.txt` is unchanged. Before any gate ran, the image was
+   verified to carry the frozen implementation: the SHA-256 of every
+   `app/**.py` and `scripts/**.py` inside it was compared with this working
+   tree's, and they match.
+2. **The first attempt at this run aborted on that very check**, and it was
+   right to. The image left over from the reaped acceptance predated a
+   docstring edit to `app/evaluation/trusted.py` made while that build was
+   running — 17 documentation lines, with the executable code AST-identical
+   once docstrings are stripped. Rather than reason about whether a docstring
+   can matter, the image was rebuilt from the frozen tree and re-verified.
+
+Still not proved inside the image, and still BLOCKED: the Phase 1–4 full
+independent corpora. Those were deliberately excluded here — they are what
+the reaped runs died inside, and this round changed nothing they cover. The
+Phase 2 collector probe and the Phase 3 determinism/immutability probe from
+the reaped run are cited in §15.5 as historical evidence from that image and
+are **not** relabelled as full-suite passes.
+
+### 15.7 Remaining limitations of this round
+
+1. **The full Docker acceptance is still BLOCKED** by host-memory pressure
+   (§15.5). The Phase 5 gates it never reached were since proved in a
+   reduced-scope run (§15.6); what remains unproved in the image is the
+   Phase 1-4 full independent corpora, which this round did not touch. If the
+   next review needs the complete acceptance, that run has to come first, on
+   a machine with memory to spare.
 2. **One historical diagnostic stays FAIL**, unchanged and attributed (§15.3).
 3. **`filters` and `code_version` in a report are caller-owned and inert.**
    They are carried into the hashed payload without validation because

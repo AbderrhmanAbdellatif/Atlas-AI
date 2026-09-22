@@ -1,0 +1,26 @@
+2026-09-22 07:33:24 [info     ] database_engine_created        database=atlas_reduced_smoke dialect=postgresql+psycopg host=postgres port=5432
+2026-09-22 07:33:25 [info     ] test_consultation_authorised   component=evaluation event_type=test_consultation_authorised reason=smoke specification_hash=c3bd868025148ed890127edd1f11c717f5c734f1d1f374015bd9d79b011b867a
+2026-09-22 07:33:25 [info     ] analysis_report_recorded       component=evaluation event_type=analysis_report_recorded report_hash=326e1b79777b293e44ed1eaaac92cf744b07e209740cb692b4188beb07146fca report_kind=walk_forward_summary
+2026-09-22 07:33:25 [info     ] selection_decision_recorded    component=evaluation event_type=selection_decision_recorded reason=held_pending_validation_evidence specification_hash=c3bd868025148ed890127edd1f11c717f5c734f1d1f374015bd9d79b011b867a status=held
+PASS  registry-reads-experiments
+PASS  registry-reads-evaluations
+PASS  suitability-classified
+PASS  unknown-cause-not-guessed
+PASS  one-rule-selected-for-aggregation
+PASS  aggregate-balances-its-books
+PASS  comparability-mismatch-refused
+PASS  ranking-uses-validation
+PASS  no-validation-means-unrankable
+PASS  test-criterion-refused
+PASS  budget-derived-from-ledger
+PASS  budget-enforced
+PASS  report-is-deterministic
+PASS  report-hash-verifies
+PASS  provenance-resolves-or-says-why
+PASS  provenance-never-guesses
+PASS  decision-cites-source-rows
+PASS  decision-recorded
+PASS  reports-are-append-only
+PASS  decisions-are-append-only
+PASS  accepted-tables-unmodified
+SCRIPT_EXIT=0
