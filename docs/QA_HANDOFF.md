@@ -963,3 +963,47 @@ regression has paid for itself since it was added in §15.
 
 Docker was **not** rerun: the correction said not to until these commits
 landed. Both Docker statuses remain as recorded in §16.4.
+
+### 17.3 Reduced-scope Docker acceptance — PASS
+
+Run against the frozen implementation `05a53c1b…` at HEAD `e0be28ec…`, on
+containerised PostgreSQL, sequentially, with the host memory safety left on.
+
+| Field | Value |
+|---|---|
+| Image | `atlas-p5c-frozen:p5c`, id `sha256:df5a7fb05f95b7c2dd15034b5360a844ef1d28ccc893bfa5ec5eaf363d914995` |
+| Compose project | `atlas-p5c-red-2139348e` |
+| Steps | 53, every wrapper exit code 0 |
+
+| Gate | pytest exit | tests | fail | error | skip |
+|---|---|---|---|---|---|
+| Original Phase 5 matrices | 0 | 212 | 0 | 0 | 4 |
+| Trusted-edge | 0 | 46 | 0 | 0 | 0 |
+| Reconstruction-boundary | 0 | 38 | 0 | 0 | 0 |
+| Soft-spots | 0 | 60 | 0 | 0 | 0 |
+| Typed-claims | 0 | 10 | 0 | 0 | 0 |
+| Contract-alignment (the seven new checks) | 0 | 10 | 0 | 0 | 0 |
+
+Smoke sequence in-container: `backtest_smoke` 0, `research_smoke` 0,
+`evaluation_smoke` 0. Restart/persistence: seed → `compose restart api
+postgres` → verify, reporting *"fresh process reconstructs identical Phase 5
+bytes/hash and durable decision"*. Credential leakage: the synthetic
+disposable password appears in no log and no HTTP response. `/info`:
+`dry_run_only: true`, `live_trading_supported: false`.
+
+**376 tests executed in the image, 0 failed, 4 skipped** — the four
+SQLite-only trigger variants in the boundary matrix, by design and not
+counted as passes. Every in-container pytest exit code is recorded separately
+from its wrapper's. Containers and volumes were removed and the temporary
+`.env` deleted.
+
+The image was verified to carry the frozen implementation before any gate
+ran, by comparing the SHA-256 of every `app/**.py` and `scripts/**.py` inside
+it with this working tree.
+
+**The full historical Docker corpus remains BLOCKED**, not FAIL: the Phase 1-4
+full independent suites were deliberately excluded from this scope, and three
+earlier attempts at the complete acceptance were reaped for host memory. The
+Phase 2 collector and Phase 3 determinism probes from those attempts are cited
+in §15.5 as historical evidence from their own image and are not relabelled as
+full-suite passes.
