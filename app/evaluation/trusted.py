@@ -100,6 +100,7 @@ If yes, derive it. If no, validate it explicitly and name it there.
 from __future__ import annotations
 
 import copy
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -731,6 +732,30 @@ class TrustedReport:
     body: dict[str, Any] | None = None
 
 
+def canonical_typed_json(value: Any) -> str:
+    """Canonical JSON, used only for *comparison* inside this module.
+
+    ``report.canonical_json`` is the authority on the bytes a report hashes
+    over; this is the same shape with the same flags, defined here so the
+    trust boundary can compare typed values without importing the module that
+    imports it.
+
+    Its whole purpose is that ``json.dumps`` distinguishes what ``==`` does
+    not. In Python ``True == 1`` and ``False == 0``, so a caller could flip a
+    reconstructed integer counter to a boolean and a ``dict ==`` comparison
+    would call the payload unchanged - while the stored canonical bytes said
+    ``true`` where the record says ``1`` (P5B-03).
+    """
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
+
+
+def typed_equal(left: Any, right: Any) -> bool:
+    """Do two structures agree as *JSON*, types included?"""
+    return canonical_typed_json(left) == canonical_typed_json(right)
+
+
 def _parse_instant(value: object, *, what: str) -> datetime:
     """Read a timestamp out of a payload, or refuse it."""
     if not isinstance(value, str):
@@ -979,14 +1004,21 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
                 "cited rows produce",
             )
 
-    # Citations are rebuilt before the reverse lookup widens the evidence:
-    # what a report cites is what its sections used, and a relationship the
+    # P5B-02: the provenance chains rest on persisted rows, so those rows are
+    # evidence like any other - they count towards the budget, the
+    # specification identity, the latest evidence instant and the citations.
+    sections_only = dict(collected.experiments), dict(collected.evaluations)
+    collected.absorb(provenance_sources(session, body))
+
+    # Citations are rebuilt from the union of everything the report actually
+    # rests on, before the reverse lookup widens it further: a relationship the
     # record adds is a fact about the budget, not a citation the caller made.
     citations = {
         "experiment_ids": sorted(collected.experiments),
         "evaluation_ids": sorted(collected.evaluations),
     }
     cited_experiments = tuple(collected.experiments)
+    del sections_only
 
     if not collected.experiments and not collected.evaluations:
         # A report citing no rows at all cites nothing to widen or bound.
@@ -997,7 +1029,11 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
             evidence=collected.as_evidence(),
             latest_evidence_at=collected.latest,
             body=rebuild_report_body(
-                session, body, aggregates=tuple(aggregates), ranking=trusted_ranking
+                session,
+                body,
+                aggregates=tuple(aggregates),
+                ranking=trusted_ranking,
+                evidence=collected.as_evidence(),
             ),
         )
 
@@ -1009,9 +1045,92 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
         evidence=collected.as_evidence(),
         latest_evidence_at=collected.latest,
         body=rebuild_report_body(
-            session, body, aggregates=tuple(aggregates), ranking=trusted_ranking
+            session,
+            body,
+            aggregates=tuple(aggregates),
+            ranking=trusted_ranking,
+            evidence=collected.as_evidence(),
         ),
     )
+
+
+def provenance_sources(session: Session, body: dict[str, Any]) -> TrustedEvidence:
+    """The persisted evidence a payload's provenance chains actually rest on.
+
+    P5B-02 was that provenance was treated as descriptive JSON. A chain names
+    an experiment and an evaluation, and its links carry that evaluation's
+    split role, its specification hash and its period boundaries - every input
+    the held-out budget, the specification identity and the ``as_of`` bound are
+    computed from. A report whose *provenance* rests on held-out evidence is
+    held-out-dependent, whatever its aggregates and its citation lists say.
+
+    The ids are taken from the chain subjects and then **loaded from the
+    database**, so the roles and hashes come from the rows rather than from the
+    detail the chain happens to carry. The reverse relationships are discovered
+    too, exactly as on the other paths.
+    """
+    chains = body.get("provenance") or []
+    if not isinstance(chains, list) or not chains:
+        return TrustedEvidence(
+            experiments=(),
+            evaluations=(),
+            roles=frozenset(),
+            specification_hashes=frozenset(),
+            latest_evidence_at=None,
+        )
+
+    experiment_ids: set[str] = set()
+    evaluation_ids: set[str] = set()
+    for chain in chains:
+        if not isinstance(chain, dict):
+            continue
+        subject = chain.get("subject")
+        if not isinstance(subject, dict):
+            continue
+        if subject.get("experiment_id"):
+            experiment_ids.add(str(subject["experiment_id"]))
+        if subject.get("evaluation_id"):
+            evaluation_ids.add(str(subject["evaluation_id"]))
+        for link in chain.get("links") or []:
+            if not isinstance(link, dict):
+                continue
+            detail = link.get("detail")
+            if not isinstance(detail, dict):
+                continue
+            if detail.get("experiment_id"):
+                experiment_ids.add(str(detail["experiment_id"]))
+            if detail.get("evaluation_id"):
+                evaluation_ids.add(str(detail["evaluation_id"]))
+
+    collected = _Accumulator()
+    if experiment_ids or evaluation_ids:
+        # Load without the ownership cross-check: a provenance chain legitimately
+        # names an evaluation and the experiment it cites, and that pairing is
+        # the chain's own subject rather than a citation list being audited.
+        for experiment_id in sorted(experiment_ids):
+            row = session.execute(
+                select(Experiment).where(Experiment.experiment_id == experiment_id)
+            ).scalar_one_or_none()
+            if row is not None:
+                collected.experiments[row.experiment_id] = row
+                collected.latest = _latest(collected.latest, row.period_end)
+        for evaluation_id in sorted(evaluation_ids):
+            row = session.execute(
+                select(HypothesisEvaluation).where(
+                    HypothesisEvaluation.evaluation_id == evaluation_id
+                )
+            ).scalar_one_or_none()
+            if row is not None:
+                collected.evaluations[row.evaluation_id] = row
+                collected.latest = _latest(collected.latest, row.period_end)
+                if row.split_role:
+                    collected.roles.add(row.split_role)
+                if row.specification_hash:
+                    collected.hashes.add(row.specification_hash)
+        collected.absorb(
+            discover_related_evidence(session, tuple(sorted(collected.experiments)))
+        )
+    return collected.as_evidence()
 
 
 def provenance_gaps(
@@ -1238,7 +1357,61 @@ def reconstruct_decision(
     )
 
 
-def _rejudge_suitability(session: Session, body: dict[str, Any]) -> list[Any]:
+def _text(value: datetime | None) -> str:
+    return "unbounded" if value is None else value.isoformat()
+
+
+def _authoritative_windows(
+    evidence: TrustedEvidence, series: tuple[str, str, str]
+) -> set[tuple[datetime, datetime]]:
+    """The windows the record has for one series, from the cited experiments."""
+    windows: set[tuple[datetime, datetime]] = set()
+    for row in evidence.experiments:
+        if (row.exchange, row.symbol, row.timeframe) != series:
+            continue
+        if row.period_start is None or row.period_end is None:
+            continue
+        windows.add((row.period_start, row.period_end))
+    return windows
+
+
+def _windows_cut_into(
+    authoritative: set[tuple[datetime, datetime]],
+    start: datetime | None,
+    end: datetime | None,
+) -> set[tuple[datetime, datetime]]:
+    """Which cited experiments does a claimed window describe only part of?
+
+    The rule P5B-01 needs, and no more than it needs: **a suitability claim may
+    be broader than the runs a report cites, never narrower.**
+
+    Narrower is the only direction that can flatter. Suitability turns
+    UNUSABLE or IMPERFECT because of something *present* in the window - a
+    rejected or warning issue, a failed or partial run - or because the window
+    is not covered by candles. Widening a window can therefore only find more
+    reasons to doubt it, never fewer; it also raises the expected candle count,
+    so a wider window is if anything harder to call usable. Narrowing is what
+    drops an inconvenient first bar while still claiming to describe the run
+    (P5B-01), so narrowing is what is refused.
+
+    A claim that does not overlap a cited experiment at all is a different
+    question about the same series, and is left alone - that is the
+    free-standing suitability query the read-only API exists to serve.
+    """
+    cut: set[tuple[datetime, datetime]] = set()
+    for begin, finish in authoritative:
+        overlaps = (start is None or start < finish) and (end is None or end > begin)
+        if not overlaps:
+            continue
+        covers = (start is None or start <= begin) and (end is None or end >= finish)
+        if not covers:
+            cut.add((begin, finish))
+    return cut
+
+
+def _rejudge_suitability(
+    session: Session, body: dict[str, Any], evidence: TrustedEvidence
+) -> list[Any]:
     """Re-judge every suitability claim from Phase 2 evidence.
 
     A suitability verdict is a claim *about the record* - "Phase 2 says this
@@ -1268,20 +1441,49 @@ def _rejudge_suitability(session: Session, body: dict[str, Any]) -> list[Any]:
                 TrustReason.METRICS_NOT_REPRODUCIBLE,
                 "a suitability entry names no series, so it cannot be re-judged",
             )
+        scope = (
+            str(series.get("exchange") or ""),
+            str(series.get("symbol") or ""),
+            str(series.get("timeframe") or ""),
+        )
         start = entry.get("window_start")
         end = entry.get("window_end")
+        window_start = (
+            None if start is None else _parse_instant(start, what="a suitability window_start")
+        )
+        window_end = (
+            None if end is None else _parse_instant(end, what="a suitability window_end")
+        )
+
+        # P5B-01: when the report cites an experiment on this series, the
+        # window is not the caller's to choose. A judgement attached to that
+        # experiment must be the judgement of *its* window; narrowing or
+        # shifting the window to drop a bad first bar describes a different
+        # question while still claiming to describe the cited run. A
+        # free-standing suitability query - one whose series no cited
+        # experiment covers - keeps its own window, which is what the
+        # read-only API endpoint is for.
+        clipped = _windows_cut_into(
+            _authoritative_windows(evidence, scope), window_start, window_end
+        )
+        if clipped:
+            cut = ", ".join(
+                f"[{_text(begin)}, {_text(finish)})" for begin, finish in sorted(clipped)
+            )
+            raise TrustedEvidenceError(
+                TrustReason.METRICS_NOT_REPRODUCIBLE,
+                "a suitability judgement that overlaps a cited experiment may not "
+                f"describe less of it than the record does; it cuts into {cut}",
+            )
+
         rebuilt.append(
             judge_suitability(
                 session,
-                exchange=str(series.get("exchange") or ""),
-                symbol=str(series.get("symbol") or ""),
-                timeframe=str(series.get("timeframe") or ""),
-                window_start=None
-                if start is None
-                else _parse_instant(start, what="a suitability window_start"),
-                window_end=None
-                if end is None
-                else _parse_instant(end, what="a suitability window_end"),
+                exchange=scope[0],
+                symbol=scope[1],
+                timeframe=scope[2],
+                window_start=window_start,
+                window_end=window_end,
             )
         )
     return rebuilt
@@ -1368,6 +1570,7 @@ def rebuild_report_body(
     *,
     aggregates: tuple[Aggregate, ...],
     ranking: Any | None,
+    evidence: TrustedEvidence,
 ) -> dict[str, Any]:
     """Reassemble the canonical payload from trusted parts, and return it.
 
@@ -1403,7 +1606,7 @@ def rebuild_report_body(
         filters=filters,
         aggregates=list(aggregates),
         ranking=ranking,
-        suitability=_rejudge_suitability(session, body),
+        suitability=_rejudge_suitability(session, body, evidence),
         provenance=_reresolve_provenance(session, body),
         require_complete_provenance=bool(body.get("provenance")),
         code_version=code_version,

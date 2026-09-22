@@ -771,3 +771,129 @@ are **not** relabelled as full-suite passes.
    only to its own, and all 28 QA suite files in
    `reports/evidence/phase5_acceptance/` verify byte-for-byte against that
    round's `evidence-sha256.json`.
+
+## 16. The trust-boundary round — P5B-01 … P5B-03
+
+Astra Codex reviewed implementation `a552a55d…` at HEAD `37b740d0…` and
+returned **FAIL** with three mandatory defects. Two of them were the soft
+spots §15.6 of this document had named: the caller-owned suitability window
+and the loose Python comparison. Writing a weakness down is not closing it.
+
+Root causes and the rules that replace them: `docs/phase-5.md` §24.
+
+| Defect | One-line cause |
+|---|---|
+| P5B-01 | Suitability was re-judged from the window the *payload stated*, so a caller could narrow or shift it to drop a bad bar from a run the report cites |
+| P5B-02 | Provenance was re-resolved for coverage but its rows never entered the evidence accumulator, so held-out evidence reachable only through provenance escaped the budget and the `as_of` bound |
+| P5B-03 | The payload was compared with the reconstruction using Python `dict ==`, and `True == 1`, so a reconstructed integer counter could be stored as a JSON boolean |
+
+### 16.1 Files changed
+
+| File | Change |
+|---|---|
+| `app/evaluation/trusted.py` | `_windows_cut_into` and the containment rule in `_rejudge_suitability` (P5B-01); `provenance_sources`, folded into the accumulator by `reconstruct_report` (P5B-02); `canonical_typed_json` and `typed_equal` (P5B-03); `CALLER_OWNED_REPORT_FIELDS` narrowed to the final four |
+| `app/evaluation/report.py` | `persist_report` reordered — budget and `as_of` before the payload comparisons — compares with `typed_equal`, and **persists the reconstruction rather than the argument** |
+| `tests/unit/test_phase5_acceptance.py` | two persisted-suitability windows widened from `PERIODS[0].end - 1h` to the cited experiment's own `PERIODS[0].end` |
+| `tests/integration/test_phase5_postgres.py` | the same, in `_report` |
+| `docs/phase-5.md` | §24 |
+| `docs/QA_HANDOFF.md` | this section |
+
+**Two of the project's own tests were changed, and it is worth being exact
+about why.** They built a suitability judgement over a window one hour
+narrower than the experiment they cited — an arbitrary choice when the file
+was written, unrelated to what those tests assert (which tables are written,
+that the aggregator version is recorded, that both tables are append-only).
+Under the new contract a report's suitability claim may not describe less of a
+cited run than the record does, so those payloads are now refused and the
+tests were updated to state the experiment's own window. No assertion was
+weakened and no independent QA test was touched: all 30 suite files in
+`reports/evidence/phase5_reacceptance/` verify byte-for-byte against the
+reviewer's `evidence-sha256.json`, and the two new matrices still hash to
+`2ae61a7f…` and `083dd61d…`, the values recorded at reproduction.
+
+The free-standing `judge_suitability` tests in the same file were deliberately
+**not** changed. They call the function directly with arbitrary windows and
+persist nothing, which is exactly the distinction the new rule draws.
+
+### 16.2 Results — raw counts, SKIP never counted as PASS
+
+Reproduction first, before any implementation change
+(`reports/evidence/phase5b_fix/00_reproduction.txt`, mapping in
+`01_defect_mapping.txt`): **24 failed, 11 passed, 35 skipped** — 12 for
+P5B-01, 8 for P5B-02, 4 for P5B-03.
+
+| Suite | PASS | FAIL | SKIP | BLOCKED |
+|---|---|---|---|---|
+| Soft-spots + typed-claims matrices, SQLite (unmodified) | 35 | 0 | 35 (PostgreSQL variants) | 0 |
+| Six Phase 5 matrices on PostgreSQL 16.15 — soft-spots, typed-claims, reconstruction-boundary, trusted-edge, independent, boundary | 362 | 0 | 4 | 0 |
+| Project suite + all six matrices, host | 1419 | 0 | 187 | 0 |
+| Project suite alone, host (`-m 'not integration and not network'`) | 1240 | 0 | 0 | 0 |
+| PostgreSQL 16.15 integration, restart enabled, incl. the smoke-sequence regression | 108 | 0 | 0 | 0 |
+| Network, public read-only | 7 | 0 | 0 | 0 |
+| Independent corpus, per file on a fresh database | 29 files exit 0 | 1 file exit 1 | — | 0 |
+| Ruff `check` | clean | 0 | 0 | 0 |
+| Migration up / check / down / up on PostgreSQL | clean, ends at `0afe4998f42d` | 0 | 0 | 0 |
+
+The one FAIL is the historical raw-Decimal diagnostic, unchanged, kept visible
+as §6 of the review requires, and attributed in §15.3.
+
+### 16.3 PostgreSQL
+
+Disposable PostgreSQL **16.15**, never a user database, dropped afterwards.
+The §7 checklist: experiment-bound suitability, provenance → TEST budget,
+provenance → `as_of`, and strict JSON typing are the 362-test matrix run above
+on this engine; report atomicity, append-only, rollback and restart
+persistence are the 108-test integration suite; the migration cycle is
+`05_migrations.txt`.
+
+### 16.4 Docker — reduced run incomplete, full corpus still BLOCKED
+
+Both Docker statuses are **BLOCKED by host-memory pressure**, not FAIL. This
+is now the third consecutive reaping, and the first time it has taken the
+reduced run as well.
+
+What the reduced run proved before it was stopped — 30 steps, every wrapper
+exit code 0, image `atlas-p5b-frozen:p5b` verified to carry this tree's
+implementation by comparing the SHA-256 of every `app/**.py` and
+`scripts/**.py` inside it:
+
+| Gate | pytest exit | tests | fail | error | skip |
+|---|---|---|---|---|---|
+| Phase 5 original matrices | 0 | 212 | 0 | 0 | 4 |
+| Trusted-edge matrix | 0 | 46 | 0 | 0 | 0 |
+| Reconstruction-boundary matrix | 0 | 38 | 0 | 0 | 0 |
+| **Soft-spots matrix** (P5B-01, P5B-02) | 0 | 60 | 0 | 0 | 0 |
+
+Not reached: the **typed-claims matrix** (P5B-03's in-container proof), the
+smoke sequence, restart/persistence and the credential-leakage check. All four
+pass on the host and on disposable PostgreSQL 16.15; none is proved in the
+image. Containers and volumes were removed and the temporary `.env` deleted.
+
+To finish, on a machine with memory to spare:
+
+```powershell
+.venv/Scripts/python.exe reports/evidence/phase5b_fix/run_reduced_docker.py
+```
+
+### 16.5 Remaining limitations of this round
+
+1. **Docker is unfinished in both scopes** (§16.4). P5B-03 in particular has
+   no in-container evidence. Three consecutive rounds have ended this way; the
+   next review that needs container evidence should run Docker first.
+2. **One historical diagnostic stays FAIL**, unchanged and attributed.
+3. **A suitability claim may still be broader than the runs it cites.** That
+   is deliberate — widening can only find more reasons to doubt a window, and
+   `scripts/evaluation_smoke.py` legitimately judges the whole collected range
+   at once — but it means a report can attach a series-wide verdict to a
+   specific run. A reviewer should ask whether a *broader* window can ever be
+   more flattering than a narrower one; the argument that it cannot is in
+   `docs/phase-5.md` §24.1 and rests on suitability's causes being triggered
+   by presence rather than absence.
+4. **`filters` and `code_version` remain caller-owned and unvalidated.** They
+   are now provably inert (§24.4 and the independent
+   `test_documented_report_metadata_is_inert`), but they are still free text
+   inside a hashed payload: a report can carry a misleading *description* of a
+   query whose numbers are all correct.
+5. **The evidence-byte caveats of §14.6 still stand** for the
+   `phase5_final_independent` directory. Nothing in this round wrote into a
+   reviewer directory.

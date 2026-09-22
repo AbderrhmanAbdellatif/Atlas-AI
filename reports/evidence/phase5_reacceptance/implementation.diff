@@ -1,0 +1,957 @@
+diff --git a/app/evaluation/report.py b/app/evaluation/report.py
+index 63e2e00..64cb633 100644
+--- a/app/evaluation/report.py
++++ b/app/evaluation/report.py
+@@ -407,7 +407,21 @@ def persist_report(
+     trusted_roles = set(trusted.evidence.roles)
+     trusted_hashes = set(trusted.evidence.specification_hashes)
+ 
+-    # 3. The citations a report makes must be the evidence it used. Rebuilt
++    # 3. Every source claim in the payload must be the claim the record makes.
++    #    The whole canonical body is reassembled from the trusted parts - the
++    #    aggregates and ranking from their reconstructions, the suitability
++    #    verdicts re-judged, the provenance walked again, and the comparability
++    #    key and the config/dataset/collection citations derived from those -
++    #    and the payload has to equal it. A correct report_hash over tampered
++    #    source metadata is a correct hash of a false claim (P5A-04).
++    if trusted.body is not None and trusted.body != body:
++        raise TrustedEvidenceError(
++            TrustReason.METRICS_NOT_REPRODUCIBLE,
++            "the report offered for persistence is not the report its cited "
++            "rows produce",
++        )
++
++    # 4. The citations a report makes must be the evidence it used. Rebuilt
+     #    from the sections rather than compared field by field, so a citation
+     #    naming another run cannot ride along beside genuine numbers (P5F-02).
+     for name, actual, rebuilt in (
+diff --git a/app/evaluation/selection.py b/app/evaluation/selection.py
+index 0d8902f..686ae35 100644
+--- a/app/evaluation/selection.py
++++ b/app/evaluation/selection.py
+@@ -717,7 +717,12 @@ def record_decision(
+         session, ranking=ranking, candidate=candidate, settings=settings
+     )
+     trusted = reconstruction.evidence
++    # From here the reconstruction *is* the decision. Both names are rebound
++    # so that nothing below can reach the caller's objects by accident: the
++    # evidence dict, the comparison count, the criterion, the as_of and the
++    # selection hash are all written from what the record produced (P5A-03).
+     ranking = reconstruction.ranking
++    candidate = reconstruction.candidate
+     # 3. The budget follows the evidence, not the caller's flag.
+     enforce_held_out_budget(
+         session,
+diff --git a/app/evaluation/trusted.py b/app/evaluation/trusted.py
+index ddd8b8e..8ff83a6 100644
+--- a/app/evaluation/trusted.py
++++ b/app/evaluation/trusted.py
+@@ -57,12 +57,20 @@ persisted rows and refuses rather than repairing:*
+     before any decision write.
+ ``rebuild_ranking``
+     One ranking section, recomputed from trusted candidates.
++``rebuild_report_body``
++    The whole canonical payload, reassembled from trusted parts: the
++    aggregates and ranking from their reconstructions, the suitability
++    verdicts re-judged, the provenance walked again, and the comparability
++    key and the config/dataset/collection citations derived from those. A
++    report may be persisted only when its own body equals this (P5A-04).
+ ``rebuild_aggregate_payload``
+     One aggregate payload, recomputed from the rows its accounting cites.
+ ``discover_related_evidence``
+     The evaluations the record attaches to a set of experiments, whether or
+     not they were cited. Role and budget discovery must start here, never
+-    from a citation list.
++    from a citation list - on **both** write paths. P5A-01 was that the
++    decision path still started from the citations, so a held-out experiment
++    in the development slot with its evaluation id dropped carried no role.
+ ``provenance_gaps``
+     Provenance re-resolved against current rows; empty means it still holds.
+ 
+@@ -80,6 +88,13 @@ reconstruction above has agreed with it.
+ The one field exempted from equality is a candidate's ``test_consultations``;
+ :func:`_without_ledger_reading` says why, and the count that is *written* is
+ still re-read inside the write transaction.
++
++Everything else a write path persists is derived. The complete list of values
++that are **not** - four in a report, eight in a decision, each a question or
++an act rather than a claim about rows - is
++:data:`CALLER_OWNED_REPORT_FIELDS` and :data:`CALLER_OWNED_DECISION_FIELDS`.
++The test for any new field: can it be derived from persisted Atlas records?
++If yes, derive it. If no, validate it explicitly and name it there.
+ """
+ 
+ from __future__ import annotations
+@@ -443,7 +458,6 @@ def _require_unusable(
+     would be a way to drop an inconvenient run while appearing to account
+     for it.
+     """
+-    from app.collectors.timeframes import timeframe_delta
+     from app.evaluation.suitability import Suitability, judge_suitability
+ 
+     by_id = {row.experiment_id: row for row in evidence.experiments}
+@@ -463,9 +477,13 @@ def _require_unusable(
+             symbol=experiment.symbol,
+             timeframe=experiment.timeframe,
+             window_start=experiment.period_start,
+-            # The experiment's period_end is the last bar's *open* time, and
+-            # suitability takes a half-open window.
+-            window_end=experiment.period_end + timeframe_delta(experiment.timeframe),
++            # One window definition everywhere: [start, end). The experiment's
++            # period is already half-open and so is the window suitability
++            # judges, so the end is passed exactly. Adding one timeframe here
++            # asked for a bar beyond the window, which let a run be excluded as
++            # "unusable" for want of the *next* window's first candle - the
++            # persistence-side twin of the API bug in P5F-05 (P5A-05).
++            window_end=experiment.period_end,
+         )
+         if judgement.judgement is not Suitability.UNUSABLE:
+             raise TrustedEvidenceError(
+@@ -708,6 +726,9 @@ class TrustedReport:
+     citations: dict[str, list[str]]
+     evidence: TrustedEvidence
+     latest_evidence_at: datetime | None
++    #: The whole canonical payload, reassembled from the trusted parts. A
++    #: report may be persisted only when its own body equals this (P5A-04).
++    body: dict[str, Any] | None = None
+ 
+ 
+ def _parse_instant(value: object, *, what: str) -> datetime:
+@@ -795,6 +816,28 @@ class _Accumulator:
+         )
+ 
+ 
++def _require_specification_owns_evidence(
++    digest: str, sections: list[TrustedEvidence]
++) -> None:
++    """A rule may only be ranked on evidence that belongs to it.
++
++    P5A-02: ``candidate_from_hash(other_hash, validation=these_metrics)``
++    produced a candidate whose identity was a real, accepted specification and
++    whose numbers were another rule's. Every check passed individually - the
++    hash resolved, the metrics recomputed from their own cited rows - because
++    nothing compared the two. The evaluation rows carry the specification hash
++    they were filed under, so the comparison is against the record.
++    """
++    for evidence in sections:
++        hashes = set(evidence.specification_hashes)
++        if hashes and hashes != {digest}:
++            raise TrustedEvidenceError(
++                TrustReason.SPECIFICATION_MISMATCH,
++                f"evidence filed under {', '.join(sorted(h[:12] for h in hashes))} "
++                f"cannot be ranked as specification {digest[:12]}",
++            )
++
++
+ def rebuild_ranking(session: Session, body: dict[str, Any]) -> tuple[Any, TrustedEvidence]:
+     """Recompute a whole ranking section from persisted rows.
+ 
+@@ -830,6 +873,7 @@ def rebuild_ranking(session: Session, body: dict[str, Any]) -> tuple[Any, Truste
+                 TrustReason.METRICS_NOT_REPRODUCIBLE, "a ranking entry is not a mapping"
+             )
+         rebuilt: dict[str, Aggregate | None] = {}
++        entry_evidence: list[TrustedEvidence] = []
+         for name, section in (
+             ("validation", entry.get("validation")),
+             ("development", entry.get("development_diagnostics")),
+@@ -845,6 +889,7 @@ def rebuild_ranking(session: Session, body: dict[str, Any]) -> tuple[Any, Truste
+             aggregate, evidence = rebuild_aggregate_payload(session, section)
+             collected.absorb(evidence)
+             rebuilt[name] = aggregate
++            entry_evidence.append(evidence)
+             if key is None:
+                 key = aggregate.comparability_key
+ 
+@@ -853,6 +898,11 @@ def rebuild_ranking(session: Session, body: dict[str, Any]) -> tuple[Any, Truste
+             raise TrustedEvidenceError(
+                 TrustReason.REFERENCE_ABSENT, "a ranking entry names no specification"
+             )
++        # A rule must own the metrics it is ranked on. The evidence's
++        # specification hash is read off the persisted evaluation rows, so
++        # pairing one rule's metrics with another rule's - genuine, accepted
++        # hash included - is refused rather than recorded (P5A-02).
++        _require_specification_owns_evidence(digest, entry_evidence)
+         # Identity from the record, never from the entry: candidate_from_hash
+         # resolves the specification and hypothesis versions and re-reads the
+         # consultation ledger.
+@@ -912,6 +962,7 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
+ 
+     ranking_body = body.get("ranking")
+     trusted_ranking_body: dict[str, Any] | None = None
++    trusted_ranking: Any | None = None
+     if ranking_body is not None:
+         if not isinstance(ranking_body, dict):
+             raise TrustedEvidenceError(
+@@ -919,6 +970,7 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
+             )
+         ranking, evidence = rebuild_ranking(session, ranking_body)
+         collected.absorb(evidence)
++        trusted_ranking = ranking
+         trusted_ranking_body = ranking.as_dict()
+         if trusted_ranking_body != ranking_body:
+             raise TrustedEvidenceError(
+@@ -944,6 +996,9 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
+             citations=citations,
+             evidence=collected.as_evidence(),
+             latest_evidence_at=collected.latest,
++            body=rebuild_report_body(
++                session, body, aggregates=tuple(aggregates), ranking=trusted_ranking
++            ),
+         )
+ 
+     collected.absorb(discover_related_evidence(session, cited_experiments))
+@@ -953,6 +1008,9 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
+         citations=citations,
+         evidence=collected.as_evidence(),
+         latest_evidence_at=collected.latest,
++        body=rebuild_report_body(
++            session, body, aggregates=tuple(aggregates), ranking=trusted_ranking
++        ),
+     )
+ 
+ 
+@@ -1015,6 +1073,13 @@ def provenance_gaps(
+     return tuple(sorted(gaps))
+ 
+ 
++def _without_ledger_reading_candidate(body: dict[str, Any]) -> dict[str, Any]:
++    """A candidate body without its consultation count, for the same reason."""
++    trimmed = copy.deepcopy(body)
++    trimmed.pop("test_consultations", None)
++    return trimmed
++
++
+ def _without_ledger_reading(body: dict[str, Any]) -> dict[str, Any]:
+     """A ranking body without its candidates' consultation counts.
+ 
+@@ -1048,6 +1113,25 @@ class TrustedDecision:
+     test_consultations: int
+ 
+ 
++def _experiment_ids_of(candidate: Any) -> tuple[str, ...]:
++    """Every experiment a candidate references, in either slot.
++
++    P5A-01: role discovery on the decision path started from the evaluation
++    ids a caller cited, so a held-out experiment placed in the development
++    slot with its evaluation handle removed carried no role at all. The
++    experiments are the handles that cannot be omitted - an aggregate that
++    reports a run has to name it - so discovery starts from them and the
++    evaluations come from the record.
++    """
++    found: set[str] = set()
++    for aggregate in (candidate.validation, candidate.development):
++        if aggregate is None:
++            continue
++        found.update(aggregate.included_experiment_ids)
++        found.update(aggregate.excluded_experiment_ids)
++    return tuple(sorted(found))
++
++
+ def reconstruct_decision(
+     session: Session,
+     *,
+@@ -1057,37 +1141,36 @@ def reconstruct_decision(
+ ) -> TrustedDecision:
+     """Rebuild a decision's candidate and ranking from persisted rows.
+ 
+-    P5F-03 was that ``record_decision`` verified the *candidate* and then
+-    stored the **ranking's** metadata - criterion, comparison count, as_of and
+-    ``selection_hash`` - straight from the caller's object. Those four fields
+-    are the decision's audit trail, so they are recomputed here from the
+-    ranking the trusted candidates produce, and the chosen candidate must be
+-    one of them.
+-
+-    ``require_validation_evidence`` runs on the production path, not only in
+-    the builder: a development-role aggregate placed in the validation slot
+-    after a legitimate ranking was built is refused here (P5F-03).
++    The decision path now discovers evidence exactly as the report path does,
++    and selects the *rebuilt* ranked candidate rather than anything the caller
++    handed in. In order:
++
++    1. rebuild the ranking from trusted candidates, which recomputes every
++       aggregate in it from the rows its own accounting cites and requires each
++       rule to own the evidence it is ranked on (P5F-03, P5A-02);
++    2. **discover** the evaluations the record attaches to every experiment the
++       candidate or the ranking references, whether or not the caller cited
++       them, and take the roles and specification hashes from those rows
++       (P5A-01);
++    3. enforce the held-out budget on that discovered evidence, re-reading the
++       ledger now - before any row is written, whatever the budget is;
++    4. find the ranked candidate the caller claims to be selecting and require
++       the transport candidate to *be* it, field for field, rather than merely
++       to share its specification hash (P5A-03);
++    5. require the trusted ranked candidate's evidence to be validation-role;
++    6. hand back the trusted candidate and ranking, which is what the row is
++       written from.
++
++    The budget comes before the role check, and the order is load-bearing.
++    Held-out evidence offered as validation evidence is a *budget* breach
++    first: P5-01 settled that this raises ``TestBudgetExceeded``, and putting
++    the role check first shadowed it with a ``role_mismatch``, which is a
++    different refusal class than the accepted contract promises.
+     """
+     from app.evaluation.selection import SelectionError, SelectionReason
+ 
+-    trusted_candidate_evidence = verify_candidate(session, candidate)
+-
+-    # The budget comes before the role check, and the order is load-bearing.
+-    # Held-out evidence offered as validation evidence is a *budget* breach
+-    # first: P5-01 settled that this raises TestBudgetExceeded, and putting
+-    # the role check first shadowed it with a role_mismatch, which is a
+-    # different refusal class than the accepted contract promises.
+-    enforce_held_out_budget(
+-        session,
+-        trusted_candidate_evidence,
+-        settings=settings,
+-        specification_hash=candidate.specification_hash,
+-        purpose="selection_decision",
+-    )
+-    # The chosen candidate must rest on genuine validation-role evidence.
+-    require_validation_evidence(session, candidate)
+-
+-    rebuilt, evidence = rebuild_ranking(session, ranking.as_dict())
++    # 1. The ranking, recomputed from the record.
++    rebuilt, ranking_evidence = rebuild_ranking(session, ranking.as_dict())
+     if _without_ledger_reading(rebuilt.as_dict()) != _without_ledger_reading(
+         ranking.as_dict()
+     ):
+@@ -1097,21 +1180,232 @@ def reconstruct_decision(
+             "rows produce",
+         )
+ 
+-    members = {
+-        entry.candidate.specification_hash for entry in rebuilt.ranked + rebuilt.unrankable
+-    }
+-    if candidate.specification_hash not in members:
++    # 2. Discovery, from the experiments rather than from the citations.
++    collected = _Accumulator()
++    collected.absorb(ranking_evidence)
++    collected.absorb(verify_candidate(session, candidate))
++    referenced: set[str] = set(_experiment_ids_of(candidate))
++    for entry in rebuilt.ranked + rebuilt.unrankable:
++        referenced.update(_experiment_ids_of(entry.candidate))
++    collected.absorb(discover_related_evidence(session, tuple(sorted(referenced))))
++
++    # 3. The budget, on what the record says the evidence is.
++    enforce_held_out_budget(
++        session,
++        collected.as_evidence(),
++        settings=settings,
++        specification_hash=candidate.specification_hash,
++        purpose="selection_decision",
++    )
++
++    # 4. The selected candidate is the rebuilt ranked one, and the transport
++    #    object has to match it. Sharing a specification hash is not being the
++    #    same candidate: a hash names a rule, not an evidence set (P5A-03).
++    entries = [
++        entry
++        for entry in rebuilt.ranked + rebuilt.unrankable
++        if entry.candidate.specification_hash == candidate.specification_hash
++    ]
++    if not entries:
+         raise SelectionError(
+             SelectionReason.NO_QUALIFYING_EVIDENCE,
+             "the chosen candidate is not part of the ranking it cites",
+         )
++    if len(entries) > 1:
++        raise TrustedEvidenceError(
++            TrustReason.METRICS_NOT_REPRODUCIBLE,
++            "the ranking lists one specification more than once, so the "
++            "selected candidate is ambiguous",
++        )
++    trusted_candidate = entries[0].candidate
++    if _without_ledger_reading_candidate(
++        trusted_candidate.as_dict()
++    ) != _without_ledger_reading_candidate(candidate.as_dict()):
++        raise TrustedEvidenceError(
++            TrustReason.METRICS_NOT_REPRODUCIBLE,
++            "the candidate offered for the decision is not the ranked candidate "
++            "it claims to be",
++        )
++
++    # 5. The ranked candidate must rest on genuine validation-role evidence.
++    require_validation_evidence(session, trusted_candidate)
+ 
+-    combined = _Accumulator()
+-    combined.absorb(evidence)
+-    combined.absorb(trusted_candidate_evidence)
+     return TrustedDecision(
+-        candidate=candidate,
++        candidate=trusted_candidate,
+         ranking=rebuilt,
+-        evidence=combined.as_evidence(),
+-        test_consultations=candidate.test_consultations,
++        evidence=collected.as_evidence(),
++        test_consultations=trusted_candidate.test_consultations,
++    )
++
++
++def _rejudge_suitability(session: Session, body: dict[str, Any]) -> list[Any]:
++    """Re-judge every suitability claim from Phase 2 evidence.
++
++    A suitability verdict is a claim *about the record* - "Phase 2 says this
++    window is usable" - so it is derived, never carried. P5A-04 was that a
++    payload could state ``unusable`` for a window the record calls usable, and
++    the report still hashed correctly over the false claim.
++
++    The window and the series are read from the entry, because they say which
++    question was asked; the answer comes from the database.
++    """
++    from app.evaluation.suitability import judge_suitability
++
++    section = body.get("suitability") or []
++    if not isinstance(section, list):
++        raise TrustedEvidenceError(
++            TrustReason.METRICS_NOT_REPRODUCIBLE, "the suitability section is not a list"
++        )
++    rebuilt = []
++    for entry in section:
++        if not isinstance(entry, dict):
++            raise TrustedEvidenceError(
++                TrustReason.METRICS_NOT_REPRODUCIBLE, "a suitability entry is not a mapping"
++            )
++        series = entry.get("series")
++        if not isinstance(series, dict):
++            raise TrustedEvidenceError(
++                TrustReason.METRICS_NOT_REPRODUCIBLE,
++                "a suitability entry names no series, so it cannot be re-judged",
++            )
++        start = entry.get("window_start")
++        end = entry.get("window_end")
++        rebuilt.append(
++            judge_suitability(
++                session,
++                exchange=str(series.get("exchange") or ""),
++                symbol=str(series.get("symbol") or ""),
++                timeframe=str(series.get("timeframe") or ""),
++                window_start=None
++                if start is None
++                else _parse_instant(start, what="a suitability window_start"),
++                window_end=None
++                if end is None
++                else _parse_instant(end, what="a suitability window_end"),
++            )
++        )
++    return rebuilt
++
++
++def _reresolve_provenance(session: Session, body: dict[str, Any]) -> list[Any]:
++    """Resolve every provenance chain again, from current rows.
++
++    The chains a payload carries are a reading taken at build time; the links,
++    their details and the fingerprints inside them are all facts about rows
++    this system can walk to now. P5A-04 was that the *detail* inside a
++    resolved link - a dataset fingerprint, say - was never compared with what
++    the walk produces.
++    """
++    from app.tracking.provenance import resolve_provenance
++
++    section = body.get("provenance") or []
++    if not isinstance(section, list):
++        raise TrustedEvidenceError(
++            TrustReason.METRICS_NOT_REPRODUCIBLE, "the provenance section is not a list"
++        )
++    rebuilt = []
++    for chain in section:
++        if not isinstance(chain, dict):
++            raise TrustedEvidenceError(
++                TrustReason.METRICS_NOT_REPRODUCIBLE, "a provenance chain is not a mapping"
++            )
++        subject = chain.get("subject")
++        if not isinstance(subject, dict):
++            raise TrustedEvidenceError(
++                TrustReason.METRICS_NOT_REPRODUCIBLE, "a provenance chain names no subject"
++            )
++        experiment_id = subject.get("experiment_id")
++        evaluation_id = subject.get("evaluation_id")
++        if not experiment_id and not evaluation_id:
++            raise TrustedEvidenceError(
++                TrustReason.METRICS_NOT_REPRODUCIBLE,
++                "a provenance chain names neither an experiment nor an evaluation",
++            )
++        rebuilt.append(
++            resolve_provenance(
++                session,
++                experiment_id=str(experiment_id) if experiment_id else None,
++                evaluation_id=str(evaluation_id) if evaluation_id else None,
++                metric=subject.get("metric") if isinstance(subject.get("metric"), str) else None,
++            )
++        )
++    return rebuilt
++
++
++#: The only values in a report payload this module does not derive, and why.
++#: Both state what was *asked*, not what the record says, so there is nothing
++#: in the database to compare them with. Everything else is rebuilt.
++CALLER_OWNED_REPORT_FIELDS = {
++    "filters": "the query the report answers; a question, not a claim about rows",
++    "report_kind": "which kind of report was requested",
++    "as_of": "the instant the report commits to, bounded below by the evidence",
++    "versions.code_version": "the build that produced the report, supplied by it",
++}
++
++
++#: The only values in a decision row this module does not derive, and why.
++#: Each records a *judgement or an act*, which no query can reproduce: what
++#: was decided, why, by whom, when it was approved, and which report it cites.
++#: ``report_id`` is verified to exist before the write; the rest are inert
++#: metadata. Every evidence-bearing field - the evidence dict, the comparison
++#: count, the criterion, the as_of, the selection hash and the consultation
++#: count - comes from :func:`reconstruct_decision`.
++CALLER_OWNED_DECISION_FIELDS = {
++    "decision": "which decision a human or the system reached",
++    "reason_code": "the stable code for why",
++    "reason_note": "free text accompanying the reason, never parsed",
++    "decided_by": "system or human",
++    "approver_id": "who approved it",
++    "approved_at": "when it was approved",
++    "report_id": "the report cited; verified to exist, not derivable",
++    "uses_test_evidence": "an explicit declaration of spend, honoured as well as derived",
++}
++
++
++def rebuild_report_body(
++    session: Session,
++    body: dict[str, Any],
++    *,
++    aggregates: tuple[Aggregate, ...],
++    ranking: Any | None,
++) -> dict[str, Any]:
++    """Reassemble the canonical payload from trusted parts, and return it.
++
++    Every evidence-bearing section is rebuilt: the aggregates and the ranking
++    by their own reconstructions, the suitability verdicts by re-judging, the
++    provenance by walking the chains again, and the comparability key, the
++    config-hash, dataset-fingerprint and collection-run citations by
++    :func:`build_payload` deriving them from those trusted parts - which is
++    exactly how a genuine report is assembled, so agreement is the test.
++
++    The four values in :data:`CALLER_OWNED_REPORT_FIELDS` are carried through
++    from the payload because nothing in the record can produce them; each is
++    validated elsewhere (``as_of`` against the evidence, ``report_kind``
++    against the enum) or is inert (``filters``, ``code_version``).
++    """
++    from app.database.models import ReportKind
++    from app.evaluation.report import build_payload
++
++    versions = body.get("versions")
++    code_version = None
++    if isinstance(versions, dict) and isinstance(versions.get("code_version"), str):
++        code_version = versions["code_version"]
++
++    filters = body.get("filters")
++    if not isinstance(filters, dict):
++        raise TrustedEvidenceError(
++            TrustReason.METRICS_NOT_REPRODUCIBLE, "the report states no filters"
++        )
++
++    rebuilt = build_payload(
++        kind=ReportKind(str(body.get("report_kind"))),
++        as_of=_parse_instant(body.get("as_of"), what="the report's as_of"),
++        filters=filters,
++        aggregates=list(aggregates),
++        ranking=ranking,
++        suitability=_rejudge_suitability(session, body),
++        provenance=_reresolve_provenance(session, body),
++        require_complete_provenance=bool(body.get("provenance")),
++        code_version=code_version,
+     )
++    return rebuilt.body
+diff --git a/docs/QA_HANDOFF.md b/docs/QA_HANDOFF.md
+index 0cc39cc..2efb67b 100644
+--- a/docs/QA_HANDOFF.md
++++ b/docs/QA_HANDOFF.md
+@@ -538,3 +538,174 @@ unfixed code.
+    completeness is trusted after the rows behind it changed.
+ 4. **A relationship is all of its columns.** Find a reference check that
+    compares part of a composite key.
++
++## 15. The reconstruction round — P5A-01 … P5A-06
++
++Astra Codex reviewed HEAD `09ecff79d59593b3c68d940c68ed55ae5772bb82`
++(implementation `2914d66ffe19cacd27aaa834d7c4ae9c2229ade8`) and returned
++**FAIL** with five mandatory defects plus one documented deployment failure.
++The trusted-edge matrix from the previous round stayed green throughout.
++
++Root causes and the architecture answer: `docs/phase-5.md` §23. In one
++sentence — §22 built two entry points that rebuild an artefact before a
++write, and this round is about what "the artefact" means: five of the six
++defects are a *part* of a report or a decision the reconstruction did not
++reach, and the sixth is a deployment script that was filing a claim the
++record could not confirm.
++
++| Defect | One-line cause |
++|---|---|
++| P5A-01 | Decision-path discovery started from citations, so a held-out experiment in the development slot with its evaluation id dropped carried no role |
++| P5A-02 | Nothing compared the evidence's own specification hash with the candidate's, so one rule's metrics could be ranked under another real rule |
++| P5A-03 | Ranking membership was tested by specification hash, and a hash names a rule rather than an evidence set |
++| P5A-04 | Suitability verdicts, comparability key, config/dataset/collection citations and provenance link detail were never rebuilt |
++| P5A-05 | `_require_unusable` added `timeframe_delta`, so an exclusion could be justified by a window one bar too long |
++| P5A-06 | `evaluation_smoke.py` ranked under `key_of(runs[0])` — a Phase 3 key with no Phase 4 specification identity |
++
++### 15.1 Files changed
++
++| File | Change |
++|---|---|
++| `app/evaluation/trusted.py` | `rebuild_report_body` (whole-payload reconstruction: suitability re-judged, provenance walked again, comparability key and config/dataset/collection citations derived); `_experiment_ids_of` and decision-path discovery; `_require_specification_owns_evidence`; `_without_ledger_reading_candidate`; `reconstruct_decision` rewritten to locate and select the rebuilt ranked candidate; `_require_unusable` passes `period_end` exactly; `CALLER_OWNED_REPORT_FIELDS` and `CALLER_OWNED_DECISION_FIELDS` |
++| `app/evaluation/report.py` | `persist_report` requires the payload to equal the reassembled canonical body |
++| `app/evaluation/selection.py` | `record_decision` rebinds both the ranking and the candidate to the reconstruction, so nothing below can reach a caller object |
++| `scripts/evaluation_smoke.py` | the comparability key is derived from the same trusted evidence the candidate is built from |
++| `tests/integration/test_smoke_sequence.py` | **new** — the three smoke scripts in order on a freshly migrated disposable PostgreSQL, each required to exit 0 |
++| `docs/phase-5.md` | §23 |
++| `docs/QA_HANDOFF.md` | this section |
++
++No independent QA test was modified. The reconstruction-boundary suite still
++hashes to
++`e06507df1cd4d7c2f5456b75caeff24b70c2590fe791b9a0c1bb6e348f7a62c3`, the value
++recorded when the defects were first reproduced.
++
++### 15.2 The derived-vs-caller-owned policy, in full
++
++Every evidence-bearing field on both write paths is derived from persisted
++rows. The exceptions are enumerated in code with a reason each:
++
++* **Report (4)** — `filters` and `report_kind` (which question was asked),
++  `as_of` (the instant committed to, bounded below by the evidence) and
++  `versions.code_version` (the build that produced it).
++* **Decision (8)** — `decision`, `reason_code`, `reason_note`, `decided_by`,
++  `approver_id`, `approved_at`, `report_id` (verified to exist) and
++  `uses_test_evidence` (an explicit declaration, honoured as well as derived).
++
++Everything else is rebuilt: aggregates, the whole ranking section, suitability
++verdicts, the comparability key, config-hash / dataset-fingerprint /
++collection-run citations, provenance chains and their link detail, experiment
++and evaluation ids, the evidence dict, the comparison count, the criterion,
++the selection hash and the consultation count.
++
++### 15.3 Results — raw counts, SKIP never counted as PASS
++
++Reproduction first, on HEAD `09ecff79`, before any implementation change
++(`reports/evidence/phase5a_fix/00_reproduction.txt`, mapping in
++`01_defect_mapping.txt`): **12 failed, 7 passed, 19 skipped**. The 12 are
++P5A-01 … P5A-05; the 7 already passing still pass. P5A-06 was reproduced
++separately as a clean deployment sequence on a fresh disposable PostgreSQL
++database: `backtest_smoke` exit 0, `research_smoke` exit 0,
++`evaluation_smoke` **exit 1** with
++`metrics_not_reproducible: the ranking offered for the decision is not the
++ranking its cited rows produce`.
++
++| Suite | PASS | FAIL | SKIP | BLOCKED |
++|---|---|---|---|---|
++| Reconstruction-boundary matrix, SQLite (unmodified) | 19 | 0 | 19 (PostgreSQL variants) | 0 |
++| Four Phase 5 matrices together on PostgreSQL 16.15 — reconstruction-boundary, trusted-edge, independent, boundary | 292 | 0 | 4 | 0 |
++| Project suite, host (`-m 'not integration and not network'`) | 1240 | 0 | 0 | 0 |
++| PostgreSQL 16.15 integration, restart enabled (includes the new smoke-sequence regression) | 108 | 0 | 0 | 0 |
++| Deployment smoke sequence on a clean disposable database | 3 scripts exit 0 | 0 | 0 | 0 |
++| Network, public read-only (`ATLAS_ALLOW_NETWORK_TESTS=1`) | 7 | 0 | 0 | 0 |
++| Independent corpus, per file on a fresh database | 26 files exit 0 | 1 file exit 1 | — | 0 |
++| Ruff `check` | clean | 0 | 0 | 0 |
++| `pip check`, in-container | clean | 0 | 0 | 0 |
++| In-container Phase 2/3/4 suites | — | — | — | run cut short |
++| In-container Phase 5 matrices, trusted-edge, reconstruction-boundary, smoke sequence | — | — | — | **not reached** |
++
++115 host tests are deselected by the default marker policy (the whole
++`tests/integration` directory, one more than last round because the new
++smoke-sequence regression is integration-marked); 108 of them were run
++against PostgreSQL and 7 are the network tests, also run separately.
++
++**The one FAIL is the historical raw-Decimal diagnostic, unchanged and kept
++visible** as §9 of the review requires:
++`test_raw_decimal_parameters_are_outside_documented_json_storage_contract[postgres]`.
++It reproduces on the previous commit with this round's changes stashed,
++`app/backtest` is unchanged from the accepted Phase 4 baseline, and the
++reviewer classified it themselves as "not mandatory Phase 5 blockers".
++
++### 15.4 PostgreSQL
++
++Disposable PostgreSQL **16.15** in a container, never a user database,
++dropped afterwards. The §10 checklist, and where each is proved:
++
++| Requirement | Evidence |
++|---|---|
++| TEST ledger discovery | `test_decision_discovers_omitted_test_evaluation_in_development_diagnostics` at budgets 0, 1 and 3, on both engines |
++| Cross-spec metric rejection | `test_ranking_report_cannot_attribute_one_rules_metrics_to_another_real_rule` |
++| Trusted ranked-candidate selection | `test_selected_candidate_matches_ranked_evidence_not_just_specification_hash` |
++| Complete source-claim reconstruction | `test_every_source_claim_in_a_report_is_verified_or_rebuilt`, six sections |
++| Half-open suitability | `test_persisted_exclusion_uses_same_half_open_window_as_api` plus the API twin |
++| Report and decision write atomicity | `nothing_written` after every refusal in the matrix; `test_genuine_report_hash_and_citations_match_after_commit_and_fresh_session` |
++| Append-only triggers, rollback | the PostgreSQL integration suite, 108 passed |
++| Migration up / check / down / up | `06_migrations.txt`, ending at `0afe4998f42d`, no drift |
++| Restart persistence | the restart test, run with `ATLAS_PG_ALLOW_RESTART=1` |
++
++### 15.5 Docker — incomplete for the second round, same cause
++
++The containerised run is **not complete**, and the four gates that matter
++most for this round are among the ones it did not reach. It was stopped by
++the development harness when the host ran critically low on memory — not by
++a failure in the run — at the same point as last round, and its containers
++and volumes were torn down cleanly afterwards.
++
++What it verified before stopping: **37 steps, every one exit 0** —
++`--no-cache` image build from this working tree, `pip check`, `import app`,
++non-root user, Compose up with both services healthy, in-container
++migrations `up` / `check` / `down` / `up again`, the Phase 3 and
++zero-collection probes, and every QA suite copied into the image. It was
++inside `docker-remediation-tests` when it stopped.
++
++Not reached, and therefore **unproved inside the image**: the Phase 2/3/4
++independent suites' result, the original Phase 5 acceptance matrices, the
++trusted-edge suite, **the reconstruction-boundary suite**, the in-container
++smoke sequence, and the restart/credential-leakage checks.
++
++So P5A-01 … P5A-06 are proved on the host and on disposable PostgreSQL
++16.15, and unproved in the image. The command to finish it, unchanged:
++
++```powershell
++.venv/Scripts/python.exe reports/evidence/phase5a_fix/run_docker_acceptance.py
++```
++
++That runner is derived from the reviewer's with three deliberate differences,
++listed at the top of the file: it reads their suites and probe scripts but
++writes only into `reports/evidence/phase5a_fix/`, and it builds the working
++tree rather than their frozen snapshot — building the snapshot would test the
++unfixed code.
++
++### 15.6 Remaining limitations of this round
++
++1. **Nothing in this round is proved inside the image** (§15.5). Two
++   consecutive rounds have now ended with the containerised gate unfinished
++   for host-memory reasons; if the next review needs Docker evidence, that
++   run has to come first, on a machine with memory to spare.
++2. **One historical diagnostic stays FAIL**, unchanged and attributed (§15.3).
++3. **`filters` and `code_version` in a report are caller-owned and inert.**
++   They are carried into the hashed payload without validation because
++   nothing in the record can produce them. A caller can therefore record a
++   misleading *description* of a query whose numbers are all correct. Naming
++   this is the honest position; validating it would require a record of what
++   was queried, which Phase 5 does not keep.
++4. **Suitability is re-judged from the payload's own stated window.** The
++   window says which question was asked, so a payload can ask about a window
++   that no experiment used; the *answer* is always the record's. A reviewer
++   looking for a gap here should look at whether a stated window can be made
++   to flatter a run.
++5. **The evidence-byte caveats from the previous round still stand** for
++   `reports/evidence/phase5_final_independent/`, recorded in §14.6. Nothing
++   in this round wrote into a reviewer directory: the runner above writes
++   only to its own, and all 28 QA suite files in
++   `reports/evidence/phase5_acceptance/` verify byte-for-byte against that
++   round's `evidence-sha256.json`.
+diff --git a/docs/phase-5.md b/docs/phase-5.md
+index 7ca1cd6..cc8daa3 100644
+--- a/docs/phase-5.md
++++ b/docs/phase-5.md
+@@ -1142,3 +1142,115 @@ other way round: held-out evidence offered in the validation slot must raise
+ `TestBudgetExceeded`, not a role error, so the budget check runs **before**
+ the role check in `reconstruct_decision` — the order is load-bearing and is
+ commented as such.
++
++## 23. The reconstruction round — P5A-01 … P5A-06
++
++§22 built two entry points that rebuild an artefact before it is written.
++This round is about what "the artefact" means. Five of the six defects are
++the same shape as §22's, one level further in: a *part* of a report or a
++decision that the reconstruction did not reach. The sixth is not a boundary
++defect at all — it is a deployment script that was filing a claim the record
++could not confirm, and the boundary was right to refuse it.
++
++| # | Defect | Root cause | Fixed in |
++|---|---|---|---|
++| P5A-01 | A held-out experiment in the development slot, with its evaluation handle removed, carried no role on the decision path | Discovery on the decision path still started from the *citations*; only the report path started from the experiments | `trusted.py` |
++| P5A-02 | One rule's metrics could be ranked under another real, accepted rule's hash | The hash resolved and the metrics recomputed — separately. Nothing compared the evidence's own specification hash with the candidate's | `trusted.py` |
++| P5A-03 | A transport candidate stripped of its validation evidence still received the ranked candidate's decision metadata | Membership in the ranking was tested by specification hash, and a hash names a rule rather than an evidence set | `trusted.py`, `selection.py` |
++| P5A-04 | Suitability verdicts, the comparability key, the config/dataset/collection citations and provenance link detail were caller-owned | The reconstruction covered the metrics and the ids, and stopped there. A correct `report_hash` over a tampered source claim is a correct hash of a false claim | `trusted.py`, `report.py` |
++| P5A-05 | An exclusion could be justified by a window one bar too long | `_require_unusable` added `timeframe_delta` — the persistence-side twin of the API bug fixed as P5F-05 | `trusted.py` |
++| P5A-06 | `scripts/evaluation_smoke.py` could not file a decision | The script ranked under `key_of(runs[0])`, a Phase 3 experiment's comparability key with no Phase 4 specification identity, while the candidate was built from its own validation aggregate | `scripts/evaluation_smoke.py`, `tests/integration/test_smoke_sequence.py` |
++
++### 23.1 Derived, or explicitly caller-owned — the whole policy
++
++The rule from §22 is unchanged. What this round adds is that it is now
++*complete*, and that completeness is written down rather than assumed. Every
++evidence-bearing field in both write paths is derived from persisted rows.
++The exceptions are enumerated in code, with a reason each, in
++`CALLER_OWNED_REPORT_FIELDS` and `CALLER_OWNED_DECISION_FIELDS`:
++
++**A report carries four caller-owned values.** `filters` and `report_kind`
++say which question was asked; `as_of` is the instant the report commits to,
++bounded below by the evidence it cites; `versions.code_version` is the build
++that produced it. None of them is a claim about rows, so there is nothing in
++the record to compare them with. Everything else — the aggregates, the whole
++ranking section, the suitability verdicts, the comparability key, the
++config-hash, dataset-fingerprint and collection-run citations, the provenance
++chains and their link detail, the experiment and evaluation ids — is rebuilt
++by `rebuild_report_body`, which reassembles the canonical payload through
++`build_payload` from trusted parts and requires the submitted body to equal
++it byte for byte.
++
++**A decision carries eight**, and every one records a judgement or an act
++rather than a fact about rows: what was decided, the reason code and note,
++by whom, the approver and approval time, the report cited (verified to exist)
++and the explicit `uses_test_evidence` declaration. The evidence dict, the
++comparison count, the criterion, the `as_of`, the selection hash and the
++consultation count all come from the reconstruction.
++
++The test to apply to any new field is the one the review asked for: *can this
++be derived from persisted Atlas records?* If yes, derive it. If no, validate
++it explicitly and name it in one of those two dictionaries.
++
++### 23.2 Discovery starts from experiments, not citations
++
++P5A-01 is worth stating plainly because it is the second time the same
++mistake appeared in a different slot. §22 fixed hidden held-out evidence on
++the **report** path by reverse-resolving the evaluations the record attaches
++to each cited experiment. The **decision** path kept verifying only what the
++caller cited — so moving the held-out experiment into
++`Candidate.development` and dropping its evaluation id hid the role again.
++
++An aggregate that reports a run must name that run: the experiment ids are
++the handles a caller cannot omit while still making a claim. So discovery on
++both paths now starts there, walks to the evaluations through the database,
++and takes the roles, the specification hashes and the budget from those rows.
++The budget is then enforced before any row exists, at every budget value.
++
++### 23.3 A hash names a rule; it does not name an evidence set
++
++P5A-02 and P5A-03 are two halves of one confusion. A `specification_hash`
++identifies *which rule* a number is about. It does not identify *which
++evidence* was used, and it does not make two candidates the same candidate.
++
++* P5A-02: the evidence's own specification hash, read off the persisted
++  evaluation rows, must equal the candidate's. A real, accepted rule paired
++  with another rule's metrics is refused — cross-rule attribution is not a
++  bookkeeping slip, it is a false statement about which rule performed.
++* P5A-03: after `rebuild_ranking`, the ranked candidate is *located* and the
++  transport candidate must equal it field for field, with only the ledger
++  reading exempt. The decision is then written from the rebuilt ranked
++  candidate, so `candidate=replace(real, validation=None)` cannot collect the
++  real candidate's audit trail.
++
++### 23.4 One window definition, now everywhere
++
++`[start, end)` was already the contract, and the API was corrected in
++P5F-05. `_require_unusable` — the persistence-side check that an exclusion
++claiming "Phase 2 says this is unusable" is telling the truth — still added
++one timeframe to the end. Both sides now pass `period_end` exactly, and both
++sides are permanently covered: `test_api_judges_actual_half_open_window_without_extra_bar`
++for the read path and `test_persisted_exclusion_uses_same_half_open_window_as_api`
++for the write path.
++
++### 23.5 The script was wrong, not the boundary
++
++P5A-06 is the one defect in this round that is not a trust boundary failure,
++and the temptation it creates is worth naming: the fastest way to make
++`evaluation_smoke.py` exit 0 would have been to relax the ranking
++reconstruction. That would have deleted the check that P5F-03 exists to
++provide.
++
++The script filed a ranking under `key_of(runs[0])`. That is the comparability
++key of a Phase 3 experiment, which carries no Phase 4 specification identity,
++while the candidate it ranked was built from its own validation aggregate.
++The reconstruction rebuilt the ranking from the candidate's evidence, the two
++keys disagreed, and the decision was refused — correctly. The script now
++derives the key from the same trusted evidence the candidate is built from.
++
++Nothing caught this because the three deployment scripts had never been run
++*in sequence against a real database* by the test suite. That gap is now
++closed permanently by `tests/integration/test_smoke_sequence.py`, which runs
++`backtest_smoke.py`, `research_smoke.py` and `evaluation_smoke.py` in order
++on a freshly migrated disposable PostgreSQL database and requires each to
++exit 0.
+diff --git a/scripts/evaluation_smoke.py b/scripts/evaluation_smoke.py
+index 096d1f9..5861fc3 100644
+--- a/scripts/evaluation_smoke.py
++++ b/scripts/evaluation_smoke.py
+@@ -230,8 +230,21 @@ def main() -> int:  # noqa: PLR0915 - a smoke test is a sequence of checks
+                 development=aggregate,
+                 settings=settings,
+             )
++            # The comparability key has to come from the same trusted evidence
++            # the candidate is built from. ``key_of(runs[0])`` was a Phase 3
++            # experiment's key, which carries no Phase 4 specification
++            # identity, so the ranking the record rebuilds from the candidate's
++            # own aggregates disagreed with the one filed here and the trusted
++            # reconstruction refused the decision (P5A-06). The script was
++            # wrong; the boundary was right.
++            evidence_for_key = validation if validation is not None else aggregate
++            ranking_key = (
++                evidence_for_key.comparability_key
++                if evidence_for_key is not None
++                else key_of(runs[0])
++            )
+             ranking = rank_candidates(
+-                [candidate], as_of=AS_OF, comparability_key=key_of(runs[0])
++                [candidate], as_of=AS_OF, comparability_key=ranking_key
+             )
+             record(
+                 "ranking-uses-validation",
+@@ -251,7 +264,7 @@ def main() -> int:  # noqa: PLR0915 - a smoke test is a sequence of checks
+                 rank_candidates(
+                     [candidate],
+                     as_of=AS_OF,
+-                    comparability_key=key_of(runs[0]),
++                    comparability_key=ranking_key,
+                     criterion="test_compounded_excess_return",
+                 )
+             except SelectionError as error:
+diff --git a/tests/integration/test_smoke_sequence.py b/tests/integration/test_smoke_sequence.py
+new file mode 100644
+index 0000000..b8692bf
+--- /dev/null
++++ b/tests/integration/test_smoke_sequence.py
+@@ -0,0 +1,56 @@
++"""The deployment smoke sequence, end to end on a disposable PostgreSQL.
++
++P5A-06 was a script, not a boundary: ``scripts/evaluation_smoke.py`` filed a
++ranking under ``key_of(runs[0])`` - a Phase 3 experiment's comparability key,
++which carries no Phase 4 specification identity - while the candidate was
++built from its own validation aggregate. The trusted reconstruction rebuilt
++the ranking from the candidate's evidence, the two keys disagreed, and the
++decision was refused. The refusal was correct; the smoke script was wrong.
++
++Nothing caught it because the three scripts had never been run *in sequence
++against a real database* by the suite. They are a deployment check, so this
++is the only place where "it works" means anything: a clean migrated schema,
++the three scripts in order, each exiting 0.
++"""
++
++from __future__ import annotations
++
++import os
++import subprocess
++import sys
++from pathlib import Path
++
++import pytest
++from sqlalchemy.engine import Engine
++
++pytestmark = pytest.mark.integration
++
++PROJECT_ROOT = Path(__file__).resolve().parents[2]
++
++#: Order matters: each script builds the history the next one reads.
++SEQUENCE = ("backtest_smoke.py", "research_smoke.py", "evaluation_smoke.py")
++
++
++def test_the_deployment_smoke_sequence_runs_clean(pg_schema: Engine) -> None:
++    """All three scripts exit 0, in order, on a freshly migrated database."""
++    url = pg_schema.url.render_as_string(hide_password=False)
++    environment = dict(os.environ, DATABASE_URL=url)
++    # The scripts read DATABASE_URL through Settings. A stray test-database
++    # variable in the ambient environment must not redirect them, and a
++    # developer's .env must not either - hence an explicit, complete value.
++    environment.pop("ATLAS_TEST_DATABASE_URL", None)
++
++    for name in SEQUENCE:
++        completed = subprocess.run(
++            [sys.executable, str(PROJECT_ROOT / "scripts" / name)],
++            cwd=str(PROJECT_ROOT),
++            env=environment,
++            capture_output=True,
++            text=True,
++            timeout=900,
++        )
++        assert completed.returncode == 0, (
++            f"{name} exited {completed.returncode}\n"
++            f"--- stdout tail ---\n{completed.stdout[-3000:]}\n"
++            f"--- stderr tail ---\n{completed.stderr[-3000:]}"
++        )

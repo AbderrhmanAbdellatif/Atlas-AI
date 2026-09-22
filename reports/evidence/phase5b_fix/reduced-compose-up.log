@@ -1,0 +1,96 @@
+ Image atlas-p5b-red-6f8ad0ff-api Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 529B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.87kB 0.0s done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.12-slim
+#3 DONE 0.3s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 148B done
+#4 DONE 0.0s
+
+#5 [ 1/12] FROM docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9
+#5 resolve docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9 0.0s done
+#5 DONE 0.1s
+
+#6 [internal] load build context
+#6 transferring context: 10.31kB 0.0s done
+#6 DONE 0.0s
+
+#7 [ 9/12] RUN useradd --create-home --uid 10001 atlas
+#7 CACHED
+
+#8 [10/12] COPY alembic.ini ./
+#8 CACHED
+
+#9 [11/12] COPY scripts ./scripts
+#9 CACHED
+
+#10 [ 4/12] COPY requirements.lock.txt ./
+#10 CACHED
+
+#11 [ 5/12] RUN pip install --no-cache-dir -r requirements.lock.txt
+#11 CACHED
+
+#12 [ 3/12] RUN apt-get update     && apt-get install -y --no-install-recommends curl     && rm -rf /var/lib/apt/lists/*
+#12 CACHED
+
+#13 [ 8/12] RUN pip install --no-cache-dir --no-deps .     && pip check
+#13 CACHED
+
+#14 [ 2/12] WORKDIR /app
+#14 CACHED
+
+#15 [ 6/12] COPY pyproject.toml ./
+#15 CACHED
+
+#16 [ 7/12] COPY app ./app
+#16 CACHED
+
+#17 [12/12] RUN chown -R atlas:atlas /app
+#17 CACHED
+
+#18 exporting to image
+#18 exporting layers done
+#18 exporting manifest sha256:6413a6bddf88188f4f993a62fa73a36ce9594f8415ec78aedea7b9cb0d79b1d9 0.0s done
+#18 exporting config sha256:b45604bf1ecbb3e1caba8ff7469bc9448505c1955ea594f35dd52a3d6ea19e0b 0.0s done
+#18 exporting attestation manifest sha256:40a855062331baa04620ee9bd1efb308683b5cc8ec712997a3d22744a22d8ed5 0.0s done
+#18 exporting manifest list sha256:90d8027628d68bcfdf4de56df3883a8348dfa48a5f37f5a387cf86ee95e2ed4f 0.0s done
+#18 naming to docker.io/library/atlas-p5b-red-6f8ad0ff-api:latest done
+#18 unpacking to docker.io/library/atlas-p5b-red-6f8ad0ff-api:latest 0.0s done
+#18 DONE 0.3s
+
+#19 resolving provenance for metadata file
+#19 DONE 0.0s
+ Image atlas-p5b-red-6f8ad0ff-api Built 
+ Network atlas-p5b-red-6f8ad0ff_default Creating 
+ Volume atlas-p5b-red-6f8ad0ff_postgres_data Creating 
+ Volume atlas-p5b-red-6f8ad0ff_atlas_data Creating 
+ Network atlas-p5b-red-6f8ad0ff_default Creating 
+ Volume atlas-p5b-red-6f8ad0ff_postgres_data Creating 
+ Volume atlas-p5b-red-6f8ad0ff_atlas_data Creating 
+ Volume atlas-p5b-red-6f8ad0ff_postgres_data Created 
+ Volume atlas-p5b-red-6f8ad0ff_postgres_data Created 
+ Volume atlas-p5b-red-6f8ad0ff_atlas_data Created 
+ Volume atlas-p5b-red-6f8ad0ff_atlas_data Created 
+ Network atlas-p5b-red-6f8ad0ff_default Created 
+ Network atlas-p5b-red-6f8ad0ff_default Created 
+ Container atlas-p5b-red-6f8ad0ff-postgres-1 Creating 
+ Container atlas-p5b-red-6f8ad0ff-postgres-1 Created 
+ Container atlas-p5b-red-6f8ad0ff-api-1 Creating 
+ Container atlas-p5b-red-6f8ad0ff-api-1 Created 
+ Container atlas-p5b-red-6f8ad0ff-postgres-1 Starting 
+ Container atlas-p5b-red-6f8ad0ff-postgres-1 Started 
+ Container atlas-p5b-red-6f8ad0ff-postgres-1 Waiting 
+ Container atlas-p5b-red-6f8ad0ff-postgres-1 Healthy 
+ Container atlas-p5b-red-6f8ad0ff-api-1 Starting 
+ Container atlas-p5b-red-6f8ad0ff-api-1 Started 
+ Container atlas-p5b-red-6f8ad0ff-postgres-1 Waiting 
+ Container atlas-p5b-red-6f8ad0ff-api-1 Waiting 
+ Container atlas-p5b-red-6f8ad0ff-postgres-1 Healthy 
+ Container atlas-p5b-red-6f8ad0ff-api-1 Healthy 

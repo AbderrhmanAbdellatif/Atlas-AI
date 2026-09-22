@@ -1,0 +1,1173 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="40" skipped="0" tests="60" time="45.854" timestamp="2026-09-22T10:49:49.009539+03:00" hostname="Taha"><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-aggregate-narrow-warning]" time="0.305"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'imperfect'&#10;  &#10;  - imperfect&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x00000198928DC810&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='e95239f3-e633-4a26-9766-08c4d218330c')], ...})
+kind = 'warning', window = 'narrow', shape = 'aggregate'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'imperfect'
+E             
+E             - imperfect
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-aggregate-narrow-rejected]" time="0.295"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019892831550&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='d9295651-3460-4ab0-b73a-bf3fc43907ec')], ...})
+kind = 'rejected', window = 'narrow', shape = 'aggregate'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-aggregate-narrow-missing]" time="0.206"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019892BF0290&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='a983503f-bd25-4e24-a99f-c9a555968880')], ...})
+kind = 'missing', window = 'narrow', shape = 'aggregate'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-aggregate-shifted-warning]" time="0.227"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'imperfect'&#10;  &#10;  - imperfect&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019892A06CD0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='91e34739-3e70-4e3f-93d9-e98e1534406b')], ...})
+kind = 'warning', window = 'shifted', shape = 'aggregate'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'imperfect'
+E             
+E             - imperfect
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-aggregate-shifted-rejected]" time="0.219"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019892D1A5D0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='94da1a43-483e-4cd8-8707-391241c4dd41')], ...})
+kind = 'rejected', window = 'shifted', shape = 'aggregate'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-aggregate-shifted-missing]" time="0.206"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019892E2BA50&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='8c596a10-e997-48cf-9715-d5197e498837')], ...})
+kind = 'missing', window = 'shifted', shape = 'aggregate'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-ranking_only-narrow-warning]" time="0.196"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'imperfect'&#10;  &#10;  - imperfect&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019892E5EDD0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='2623224f-f5b1-4736-8c68-cd96f62ad727')], ...})
+kind = 'warning', window = 'narrow', shape = 'ranking_only'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'imperfect'
+E             
+E             - imperfect
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-ranking_only-narrow-rejected]" time="0.202"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x00000198930214D0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='0a9f8584-6501-40a6-9f5b-a6852d5fe198')], ...})
+kind = 'rejected', window = 'narrow', shape = 'ranking_only'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-ranking_only-narrow-missing]" time="0.224"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x00000198930D3E90&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='6f3dbb4a-93b7-4643-a0b4-71d713d95afe')], ...})
+kind = 'missing', window = 'narrow', shape = 'ranking_only'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-ranking_only-shifted-warning]" time="0.228"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'imperfect'&#10;  &#10;  - imperfect&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x00000198935D1410&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='a4338660-63be-4cbb-87b9-08214158cab8')], ...})
+kind = 'warning', window = 'shifted', shape = 'ranking_only'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'imperfect'
+E             
+E             - imperfect
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-ranking_only-shifted-rejected]" time="0.217"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019893653750&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='af61b06d-ac7f-4f74-a1da-0a56ff65cedb')], ...})
+kind = 'rejected', window = 'shifted', shape = 'ranking_only'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-ranking_only-shifted-missing]" time="0.209"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x000001988F16C790&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='6941a76e-40c9-46c4-8994-c5e2d4c1d49d')], ...})
+kind = 'missing', window = 'shifted', shape = 'ranking_only'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-aggregate-narrow-warning]" time="1.370"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'imperfect'&#10;  &#10;  - imperfect&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x000001988F18C4D0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='0006f3d5-022d-4d42-851a-a13889003e69')], ...})
+kind = 'warning', window = 'narrow', shape = 'aggregate'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'imperfect'
+E             
+E             - imperfect
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-aggregate-narrow-rejected]" time="1.075"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019893BE4C90&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='0c97d7a4-d964-4759-97bf-6fd3f8461fc1')], ...})
+kind = 'rejected', window = 'narrow', shape = 'aggregate'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-aggregate-narrow-missing]" time="1.244"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019893D25910&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='21cf6cbb-301d-4e8d-914e-9d2a4596b631')], ...})
+kind = 'missing', window = 'narrow', shape = 'aggregate'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-aggregate-shifted-warning]" time="1.052"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'imperfect'&#10;  &#10;  - imperfect&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019892EC3190&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='75b136e8-74d6-4c74-a645-9384246e5655')], ...})
+kind = 'warning', window = 'shifted', shape = 'aggregate'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'imperfect'
+E             
+E             - imperfect
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-aggregate-shifted-rejected]" time="1.096"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019892906F10&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='545834bc-0450-40b3-a5e4-83e605ba6f20')], ...})
+kind = 'rejected', window = 'shifted', shape = 'aggregate'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-aggregate-shifted-missing]" time="1.133"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x000001988F17BF10&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='0cf275f1-04c9-4a3f-92f6-a25b03c7db96')], ...})
+kind = 'missing', window = 'shifted', shape = 'aggregate'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-ranking_only-narrow-warning]" time="1.176"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'imperfect'&#10;  &#10;  - imperfect&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019895018510&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='7ba751c3-28fa-45d8-9827-05ab7aae53e6')], ...})
+kind = 'warning', window = 'narrow', shape = 'ranking_only'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'imperfect'
+E             
+E             - imperfect
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-ranking_only-narrow-rejected]" time="1.089"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019895101910&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='a07357c1-ffec-443a-b6b6-e81ea01273f7')], ...})
+kind = 'rejected', window = 'narrow', shape = 'ranking_only'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-ranking_only-narrow-missing]" time="1.164"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019895170F50&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='a6dd3421-1578-4100-a762-e41a4f6d0c5f')], ...})
+kind = 'missing', window = 'narrow', shape = 'ranking_only'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-ranking_only-shifted-warning]" time="1.080"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'imperfect'&#10;  &#10;  - imperfect&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019894EF1290&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='f16eff9d-2cd7-419a-bed8-53161c9f7f2e')], ...})
+kind = 'warning', window = 'shifted', shape = 'ranking_only'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'imperfect'
+E             
+E             - imperfect
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-ranking_only-shifted-rejected]" time="1.078"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019892AF1C10&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='72e2c36e-9f99-45ac-af73-752024adebca')], ...})
+kind = 'rejected', window = 'shifted', shape = 'ranking_only'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-ranking_only-shifted-missing]" time="1.060"><failure message="AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment&#10;assert 'usable' == 'unusable'&#10;  &#10;  - unusable&#10;  ? --&#10;  + usable">case = (&lt;sqlalchemy.orm.session.Session object at 0x00000198938631D0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='040ce383-8c4d-4295-b4cd-172e1799c1f3')], ...})
+kind = 'missing', window = 'shifted', shape = 'ranking_only'
+
+    @pytest.mark.parametrize('kind',['warning','rejected','missing'])
+    @pytest.mark.parametrize('window',['narrow','shifted'])
+    @pytest.mark.parametrize('shape',['aggregate','ranking_only'])
+    def test_suitability_window_cannot_flatter_the_same_persisted_experiment(case,kind,window,shape):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0];defect(s,kind,ex)
+        full=judge(s,ex.period_start,ex.period_end)
+        assert full.judgement.value==('imperfect' if kind=='warning' else 'unusable')
+        flattering=judge(s,ex.period_start+timedelta(hours=1),ex.period_end+(timedelta(hours=1) if window=='shifted' else timedelta(0)))
+        assert flattering.judgement.value=='usable'
+        p=report(s,h,c,shape,full);p.body['suitability']=[flattering.as_dict()]
+        original_citations=copy.deepcopy(p.body['citations'])
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved) and saved.payload['citations']==original_citations
+            assert ex.experiment_id in saved.payload['citations']['experiment_ids']
+            claimed=saved.payload['suitability'][0]
+            print(json.dumps({'case':'suitability_window','dialect':s.get_bind().dialect.name,'shape':shape,'defect':kind,'window':window,'experiment_id':ex.experiment_id,'full':full.as_dict(),'stored':claimed,'stored_report_hash_valid':True},sort_keys=True))
+&gt;           assert claimed['judgement']==full.judgement.value,'A flattering caller window changed the judgement for the unchanged cited experiment'
+E           AssertionError: A flattering caller window changed the judgement for the unchanged cited experiment
+E           assert 'usable' == 'unusable'
+E             
+E             - unusable
+E             ? --
+E             + usable
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:65: AssertionError</failure></testcase><testcase classname="" name="test_genuine_full_window_judgement_survives_persistence[sqlite-warning]" time="0.162" /><testcase classname="" name="test_genuine_full_window_judgement_survives_persistence[sqlite-rejected]" time="0.177" /><testcase classname="" name="test_genuine_full_window_judgement_survives_persistence[sqlite-missing]" time="0.170" /><testcase classname="" name="test_genuine_full_window_judgement_survives_persistence[postgres-warning]" time="1.275" /><testcase classname="" name="test_genuine_full_window_judgement_survives_persistence[postgres-rejected]" time="1.066" /><testcase classname="" name="test_genuine_full_window_judgement_survives_persistence[postgres-missing]" time="1.106" /><testcase classname="" name="test_documented_report_metadata_is_inert[sqlite-filters]" time="0.202" /><testcase classname="" name="test_documented_report_metadata_is_inert[sqlite-code_version]" time="0.202" /><testcase classname="" name="test_documented_report_metadata_is_inert[sqlite-both]" time="0.211" /><testcase classname="" name="test_documented_report_metadata_is_inert[sqlite-column_overrides]" time="0.197" /><testcase classname="" name="test_documented_report_metadata_is_inert[postgres-filters]" time="1.089" /><testcase classname="" name="test_documented_report_metadata_is_inert[postgres-code_version]" time="1.164" /><testcase classname="" name="test_documented_report_metadata_is_inert[postgres-both]" time="1.332" /><testcase classname="" name="test_documented_report_metadata_is_inert[postgres-column_overrides]" time="1.126" /><testcase classname="" name="test_metadata_cannot_relax_a_discovered_test_budget[sqlite]" time="0.186" /><testcase classname="" name="test_metadata_cannot_relax_a_discovered_test_budget[postgres]" time="1.009" /><testcase classname="" name="test_decision_annotations_do_not_override_trusted_evidence[sqlite-system]" time="0.178" /><testcase classname="" name="test_decision_annotations_do_not_override_trusted_evidence[sqlite-human]" time="0.164" /><testcase classname="" name="test_decision_annotations_do_not_override_trusted_evidence[postgres-system]" time="1.127" /><testcase classname="" name="test_decision_annotations_do_not_override_trusted_evidence[postgres-human]" time="1.096" /><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[sqlite-validation_and_provenance-0]" time="0.230"><failure message="Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted">case = (&lt;sqlalchemy.orm.session.Session object at 0x00000198935A5F10&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='15803004-ab79-46b0-b471-9a3fa56c131c')], ...})
+budget = 0, shape = 'validation_and_provenance'
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_held_out_provenance_evidence_cannot_escape_report_budget(case,budget,shape):
+        s,h=case
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        linked(s);c=candidate(s,h);_,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert all(chain.complete for chain in chains)
+        assert any(link.name=='evaluation' and link.detail['split_role']=='test' for link in chains[1].links)
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,uses_test_evidence=False,settings=settings)
+        except BudgetError:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            stored_test=next(x for x in saved.payload['provenance'] if x['subject']['evaluation_id']==test.evaluation_id)
+            test_link=next(x for x in stored_test['links'] if x['name']=='evaluation')
+            print(json.dumps({'case':'provenance_budget','dialect':s.get_bind().dialect.name,'shape':shape,'budget':budget,'used':consultation_budget(fresh,h['specification_hash'],settings=settings).used,'stored_test_evaluation':test_link['detail'],'top_citations':saved.payload['citations'],'stored_report_hash_valid':True},sort_keys=True))
+&gt;           pytest.fail('A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted')
+E           Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:144: Failed</failure></testcase><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[sqlite-validation_and_provenance-1]" time="0.233"><failure message="Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019895534B50&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='a6f30492-2975-4188-8aa5-1cd7425020cd')], ...})
+budget = 1, shape = 'validation_and_provenance'
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_held_out_provenance_evidence_cannot_escape_report_budget(case,budget,shape):
+        s,h=case
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        linked(s);c=candidate(s,h);_,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert all(chain.complete for chain in chains)
+        assert any(link.name=='evaluation' and link.detail['split_role']=='test' for link in chains[1].links)
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,uses_test_evidence=False,settings=settings)
+        except BudgetError:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            stored_test=next(x for x in saved.payload['provenance'] if x['subject']['evaluation_id']==test.evaluation_id)
+            test_link=next(x for x in stored_test['links'] if x['name']=='evaluation')
+            print(json.dumps({'case':'provenance_budget','dialect':s.get_bind().dialect.name,'shape':shape,'budget':budget,'used':consultation_budget(fresh,h['specification_hash'],settings=settings).used,'stored_test_evaluation':test_link['detail'],'top_citations':saved.payload['citations'],'stored_report_hash_valid':True},sort_keys=True))
+&gt;           pytest.fail('A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted')
+E           Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:144: Failed</failure></testcase><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[sqlite-validation_and_provenance-3]" time="0.454"><failure message="Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019895C2A350&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='6f7e73aa-9144-4556-b618-250ea049bb6d')], ...})
+budget = 3, shape = 'validation_and_provenance'
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_held_out_provenance_evidence_cannot_escape_report_budget(case,budget,shape):
+        s,h=case
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        linked(s);c=candidate(s,h);_,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert all(chain.complete for chain in chains)
+        assert any(link.name=='evaluation' and link.detail['split_role']=='test' for link in chains[1].links)
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,uses_test_evidence=False,settings=settings)
+        except BudgetError:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            stored_test=next(x for x in saved.payload['provenance'] if x['subject']['evaluation_id']==test.evaluation_id)
+            test_link=next(x for x in stored_test['links'] if x['name']=='evaluation')
+            print(json.dumps({'case':'provenance_budget','dialect':s.get_bind().dialect.name,'shape':shape,'budget':budget,'used':consultation_budget(fresh,h['specification_hash'],settings=settings).used,'stored_test_evaluation':test_link['detail'],'top_citations':saved.payload['citations'],'stored_report_hash_valid':True},sort_keys=True))
+&gt;           pytest.fail('A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted')
+E           Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:144: Failed</failure></testcase><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[sqlite-provenance_only-0]" time="0.206"><failure message="Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019895E07590&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='18196214-68d1-4f37-8cbb-7dc9c23cf7f1')], ...})
+budget = 0, shape = 'provenance_only'
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_held_out_provenance_evidence_cannot_escape_report_budget(case,budget,shape):
+        s,h=case
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        linked(s);c=candidate(s,h);_,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert all(chain.complete for chain in chains)
+        assert any(link.name=='evaluation' and link.detail['split_role']=='test' for link in chains[1].links)
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,uses_test_evidence=False,settings=settings)
+        except BudgetError:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            stored_test=next(x for x in saved.payload['provenance'] if x['subject']['evaluation_id']==test.evaluation_id)
+            test_link=next(x for x in stored_test['links'] if x['name']=='evaluation')
+            print(json.dumps({'case':'provenance_budget','dialect':s.get_bind().dialect.name,'shape':shape,'budget':budget,'used':consultation_budget(fresh,h['specification_hash'],settings=settings).used,'stored_test_evaluation':test_link['detail'],'top_citations':saved.payload['citations'],'stored_report_hash_valid':True},sort_keys=True))
+&gt;           pytest.fail('A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted')
+E           Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:144: Failed</failure></testcase><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[sqlite-provenance_only-1]" time="0.194"><failure message="Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019895C5EB50&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='e65c13fd-ed2a-4352-b0a7-92c66ae93aff')], ...})
+budget = 1, shape = 'provenance_only'
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_held_out_provenance_evidence_cannot_escape_report_budget(case,budget,shape):
+        s,h=case
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        linked(s);c=candidate(s,h);_,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert all(chain.complete for chain in chains)
+        assert any(link.name=='evaluation' and link.detail['split_role']=='test' for link in chains[1].links)
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,uses_test_evidence=False,settings=settings)
+        except BudgetError:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            stored_test=next(x for x in saved.payload['provenance'] if x['subject']['evaluation_id']==test.evaluation_id)
+            test_link=next(x for x in stored_test['links'] if x['name']=='evaluation')
+            print(json.dumps({'case':'provenance_budget','dialect':s.get_bind().dialect.name,'shape':shape,'budget':budget,'used':consultation_budget(fresh,h['specification_hash'],settings=settings).used,'stored_test_evaluation':test_link['detail'],'top_citations':saved.payload['citations'],'stored_report_hash_valid':True},sort_keys=True))
+&gt;           pytest.fail('A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted')
+E           Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:144: Failed</failure></testcase><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[sqlite-provenance_only-3]" time="0.234"><failure message="Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019895A73810&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='65d6d5fd-1f10-4908-9b4b-96edc578c4af')], ...})
+budget = 3, shape = 'provenance_only'
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_held_out_provenance_evidence_cannot_escape_report_budget(case,budget,shape):
+        s,h=case
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        linked(s);c=candidate(s,h);_,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert all(chain.complete for chain in chains)
+        assert any(link.name=='evaluation' and link.detail['split_role']=='test' for link in chains[1].links)
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,uses_test_evidence=False,settings=settings)
+        except BudgetError:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            stored_test=next(x for x in saved.payload['provenance'] if x['subject']['evaluation_id']==test.evaluation_id)
+            test_link=next(x for x in stored_test['links'] if x['name']=='evaluation')
+            print(json.dumps({'case':'provenance_budget','dialect':s.get_bind().dialect.name,'shape':shape,'budget':budget,'used':consultation_budget(fresh,h['specification_hash'],settings=settings).used,'stored_test_evaluation':test_link['detail'],'top_citations':saved.payload['citations'],'stored_report_hash_valid':True},sort_keys=True))
+&gt;           pytest.fail('A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted')
+E           Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:144: Failed</failure></testcase><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[postgres-validation_and_provenance-0]" time="1.187"><failure message="Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted">case = (&lt;sqlalchemy.orm.session.Session object at 0x000001988F1AAF50&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='25255f3b-7362-4317-95f5-8af3496957f8')], ...})
+budget = 0, shape = 'validation_and_provenance'
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_held_out_provenance_evidence_cannot_escape_report_budget(case,budget,shape):
+        s,h=case
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        linked(s);c=candidate(s,h);_,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert all(chain.complete for chain in chains)
+        assert any(link.name=='evaluation' and link.detail['split_role']=='test' for link in chains[1].links)
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,uses_test_evidence=False,settings=settings)
+        except BudgetError:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            stored_test=next(x for x in saved.payload['provenance'] if x['subject']['evaluation_id']==test.evaluation_id)
+            test_link=next(x for x in stored_test['links'] if x['name']=='evaluation')
+            print(json.dumps({'case':'provenance_budget','dialect':s.get_bind().dialect.name,'shape':shape,'budget':budget,'used':consultation_budget(fresh,h['specification_hash'],settings=settings).used,'stored_test_evaluation':test_link['detail'],'top_citations':saved.payload['citations'],'stored_report_hash_valid':True},sort_keys=True))
+&gt;           pytest.fail('A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted')
+E           Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:144: Failed</failure></testcase><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[postgres-validation_and_provenance-1]" time="1.179"><failure message="Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted">case = (&lt;sqlalchemy.orm.session.Session object at 0x00000198950B8890&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='cf7fafe6-e70a-419d-aa74-9fc8be87331d')], ...})
+budget = 1, shape = 'validation_and_provenance'
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_held_out_provenance_evidence_cannot_escape_report_budget(case,budget,shape):
+        s,h=case
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        linked(s);c=candidate(s,h);_,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert all(chain.complete for chain in chains)
+        assert any(link.name=='evaluation' and link.detail['split_role']=='test' for link in chains[1].links)
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,uses_test_evidence=False,settings=settings)
+        except BudgetError:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            stored_test=next(x for x in saved.payload['provenance'] if x['subject']['evaluation_id']==test.evaluation_id)
+            test_link=next(x for x in stored_test['links'] if x['name']=='evaluation')
+            print(json.dumps({'case':'provenance_budget','dialect':s.get_bind().dialect.name,'shape':shape,'budget':budget,'used':consultation_budget(fresh,h['specification_hash'],settings=settings).used,'stored_test_evaluation':test_link['detail'],'top_citations':saved.payload['citations'],'stored_report_hash_valid':True},sort_keys=True))
+&gt;           pytest.fail('A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted')
+E           Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:144: Failed</failure></testcase><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[postgres-validation_and_provenance-3]" time="1.263"><failure message="Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019893D8DA10&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='8427d7e9-76be-44cc-84b2-5d2c13e003cd')], ...})
+budget = 3, shape = 'validation_and_provenance'
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_held_out_provenance_evidence_cannot_escape_report_budget(case,budget,shape):
+        s,h=case
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        linked(s);c=candidate(s,h);_,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert all(chain.complete for chain in chains)
+        assert any(link.name=='evaluation' and link.detail['split_role']=='test' for link in chains[1].links)
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,uses_test_evidence=False,settings=settings)
+        except BudgetError:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            stored_test=next(x for x in saved.payload['provenance'] if x['subject']['evaluation_id']==test.evaluation_id)
+            test_link=next(x for x in stored_test['links'] if x['name']=='evaluation')
+            print(json.dumps({'case':'provenance_budget','dialect':s.get_bind().dialect.name,'shape':shape,'budget':budget,'used':consultation_budget(fresh,h['specification_hash'],settings=settings).used,'stored_test_evaluation':test_link['detail'],'top_citations':saved.payload['citations'],'stored_report_hash_valid':True},sort_keys=True))
+&gt;           pytest.fail('A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted')
+E           Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:144: Failed</failure></testcase><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[postgres-provenance_only-0]" time="1.162"><failure message="Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019895F7F8D0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='59630410-04ec-4b38-a0d0-85d9149fde22')], ...})
+budget = 0, shape = 'provenance_only'
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_held_out_provenance_evidence_cannot_escape_report_budget(case,budget,shape):
+        s,h=case
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        linked(s);c=candidate(s,h);_,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert all(chain.complete for chain in chains)
+        assert any(link.name=='evaluation' and link.detail['split_role']=='test' for link in chains[1].links)
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,uses_test_evidence=False,settings=settings)
+        except BudgetError:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            stored_test=next(x for x in saved.payload['provenance'] if x['subject']['evaluation_id']==test.evaluation_id)
+            test_link=next(x for x in stored_test['links'] if x['name']=='evaluation')
+            print(json.dumps({'case':'provenance_budget','dialect':s.get_bind().dialect.name,'shape':shape,'budget':budget,'used':consultation_budget(fresh,h['specification_hash'],settings=settings).used,'stored_test_evaluation':test_link['detail'],'top_citations':saved.payload['citations'],'stored_report_hash_valid':True},sort_keys=True))
+&gt;           pytest.fail('A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted')
+E           Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:144: Failed</failure></testcase><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[postgres-provenance_only-1]" time="1.147"><failure message="Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019895698F90&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='3bd12561-fa73-4a2c-843d-4a87798a4caa')], ...})
+budget = 1, shape = 'provenance_only'
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_held_out_provenance_evidence_cannot_escape_report_budget(case,budget,shape):
+        s,h=case
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        linked(s);c=candidate(s,h);_,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert all(chain.complete for chain in chains)
+        assert any(link.name=='evaluation' and link.detail['split_role']=='test' for link in chains[1].links)
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,uses_test_evidence=False,settings=settings)
+        except BudgetError:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            stored_test=next(x for x in saved.payload['provenance'] if x['subject']['evaluation_id']==test.evaluation_id)
+            test_link=next(x for x in stored_test['links'] if x['name']=='evaluation')
+            print(json.dumps({'case':'provenance_budget','dialect':s.get_bind().dialect.name,'shape':shape,'budget':budget,'used':consultation_budget(fresh,h['specification_hash'],settings=settings).used,'stored_test_evaluation':test_link['detail'],'top_citations':saved.payload['citations'],'stored_report_hash_valid':True},sort_keys=True))
+&gt;           pytest.fail('A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted')
+E           Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:144: Failed</failure></testcase><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[postgres-provenance_only-3]" time="1.517"><failure message="Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted">case = (&lt;sqlalchemy.orm.session.Session object at 0x00000198960F52D0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='5dcb1f83-4b7e-4a21-b17b-d20dcffe4b02')], ...})
+budget = 3, shape = 'provenance_only'
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_held_out_provenance_evidence_cannot_escape_report_budget(case,budget,shape):
+        s,h=case
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        linked(s);c=candidate(s,h);_,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert all(chain.complete for chain in chains)
+        assert any(link.name=='evaluation' and link.detail['split_role']=='test' for link in chains[1].links)
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=AS_OF,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,uses_test_evidence=False,settings=settings)
+        except BudgetError:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            stored_test=next(x for x in saved.payload['provenance'] if x['subject']['evaluation_id']==test.evaluation_id)
+            test_link=next(x for x in stored_test['links'] if x['name']=='evaluation')
+            print(json.dumps({'case':'provenance_budget','dialect':s.get_bind().dialect.name,'shape':shape,'budget':budget,'used':consultation_budget(fresh,h['specification_hash'],settings=settings).used,'stored_test_evaluation':test_link['detail'],'top_citations':saved.payload['citations'],'stored_report_hash_valid':True},sort_keys=True))
+&gt;           pytest.fail('A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted')
+E           Failed: A report with persisted TEST provenance and verdict was written after its consultation budget was exhausted
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:144: Failed</failure></testcase><testcase classname="" name="test_provenance_evidence_bounds_report_as_of[sqlite-validation_and_provenance]" time="0.209"><failure message="AssertionError: Stored as_of precedes the TEST evaluation actually included in provenance&#10;assert datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) &gt;= datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc)&#10; +  where datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) = &lt;AnalysisReport walk_forward_summary e30b20fd-5305-4c9c-9ef2-c02e221b3e7e 2613ff6d2b3f&gt;.as_of&#10; +  and   datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc) = &lt;HypothesisEvaluation 2d41f922-c107-4bd4-8c7e-dba546ffa0b1 v2 test insufficient_data&gt;.period_end">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019896304B90&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='5ba052a9-02c7-49c3-b82f-31cc2d5cd9d1')], ...})
+shape = 'validation_and_provenance'
+
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_provenance_evidence_bounds_report_as_of(case,shape):
+        s,h=case;held_out(s,h);s.commit();linked(s);c=candidate(s,h)
+        ex,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert ex.period_end&lt;test.period_end and all(chain.complete for chain in chains)
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=ex.period_end,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,settings=Settings(_env_file=None,max_test_consultations_per_specification=100))
+        except ReportError as error:
+            assert error.reason=='as_of_precedes_evidence';nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print(json.dumps({'case':'provenance_as_of','dialect':s.get_bind().dialect.name,'shape':shape,'as_of':saved.payload['as_of'],'test_evidence_end':test.period_end.isoformat(),'hash_valid':True}))
+&gt;           assert saved.as_of&gt;=test.period_end,'Stored as_of precedes the TEST evaluation actually included in provenance'
+E           AssertionError: Stored as_of precedes the TEST evaluation actually included in provenance
+E           assert datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) &gt;= datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc)
+E            +  where datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) = &lt;AnalysisReport walk_forward_summary e30b20fd-5305-4c9c-9ef2-c02e221b3e7e 2613ff6d2b3f&gt;.as_of
+E            +  and   datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc) = &lt;HypothesisEvaluation 2d41f922-c107-4bd4-8c7e-dba546ffa0b1 v2 test insufficient_data&gt;.period_end
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:163: AssertionError</failure></testcase><testcase classname="" name="test_provenance_evidence_bounds_report_as_of[sqlite-provenance_only]" time="0.171"><failure message="AssertionError: Stored as_of precedes the TEST evaluation actually included in provenance&#10;assert datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) &gt;= datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc)&#10; +  where datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) = &lt;AnalysisReport walk_forward_summary 44c18347-9c11-4915-b05a-93f9499cbd98 6ef844676885&gt;.as_of&#10; +  and   datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc) = &lt;HypothesisEvaluation 7f55f206-cac0-4146-9a2b-b9a1891e9b05 v2 test insufficient_data&gt;.period_end">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019895FDA3D0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='5c263fcd-8491-4f64-81e6-20959b383d41')], ...})
+shape = 'provenance_only'
+
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_provenance_evidence_bounds_report_as_of(case,shape):
+        s,h=case;held_out(s,h);s.commit();linked(s);c=candidate(s,h)
+        ex,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert ex.period_end&lt;test.period_end and all(chain.complete for chain in chains)
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=ex.period_end,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,settings=Settings(_env_file=None,max_test_consultations_per_specification=100))
+        except ReportError as error:
+            assert error.reason=='as_of_precedes_evidence';nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print(json.dumps({'case':'provenance_as_of','dialect':s.get_bind().dialect.name,'shape':shape,'as_of':saved.payload['as_of'],'test_evidence_end':test.period_end.isoformat(),'hash_valid':True}))
+&gt;           assert saved.as_of&gt;=test.period_end,'Stored as_of precedes the TEST evaluation actually included in provenance'
+E           AssertionError: Stored as_of precedes the TEST evaluation actually included in provenance
+E           assert datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) &gt;= datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc)
+E            +  where datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) = &lt;AnalysisReport walk_forward_summary 44c18347-9c11-4915-b05a-93f9499cbd98 6ef844676885&gt;.as_of
+E            +  and   datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc) = &lt;HypothesisEvaluation 7f55f206-cac0-4146-9a2b-b9a1891e9b05 v2 test insufficient_data&gt;.period_end
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:163: AssertionError</failure></testcase><testcase classname="" name="test_provenance_evidence_bounds_report_as_of[postgres-validation_and_provenance]" time="1.216"><failure message="AssertionError: Stored as_of precedes the TEST evaluation actually included in provenance&#10;assert datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) &gt;= datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc)&#10; +  where datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) = &lt;AnalysisReport walk_forward_summary 9acae8d0-118b-43a6-9c66-18c223c6e609 d4c638c729d8&gt;.as_of&#10; +  and   datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc) = &lt;HypothesisEvaluation 41714320-b281-42dc-9269-f477e406c534 v2 test insufficient_data&gt;.period_end">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019895356B50&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='02b74251-ed8e-4732-97b3-b90d76d8f6f6')], ...})
+shape = 'validation_and_provenance'
+
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_provenance_evidence_bounds_report_as_of(case,shape):
+        s,h=case;held_out(s,h);s.commit();linked(s);c=candidate(s,h)
+        ex,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert ex.period_end&lt;test.period_end and all(chain.complete for chain in chains)
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=ex.period_end,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,settings=Settings(_env_file=None,max_test_consultations_per_specification=100))
+        except ReportError as error:
+            assert error.reason=='as_of_precedes_evidence';nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print(json.dumps({'case':'provenance_as_of','dialect':s.get_bind().dialect.name,'shape':shape,'as_of':saved.payload['as_of'],'test_evidence_end':test.period_end.isoformat(),'hash_valid':True}))
+&gt;           assert saved.as_of&gt;=test.period_end,'Stored as_of precedes the TEST evaluation actually included in provenance'
+E           AssertionError: Stored as_of precedes the TEST evaluation actually included in provenance
+E           assert datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) &gt;= datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc)
+E            +  where datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) = &lt;AnalysisReport walk_forward_summary 9acae8d0-118b-43a6-9c66-18c223c6e609 d4c638c729d8&gt;.as_of
+E            +  and   datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc) = &lt;HypothesisEvaluation 41714320-b281-42dc-9269-f477e406c534 v2 test insufficient_data&gt;.period_end
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:163: AssertionError</failure></testcase><testcase classname="" name="test_provenance_evidence_bounds_report_as_of[postgres-provenance_only]" time="1.143"><failure message="AssertionError: Stored as_of precedes the TEST evaluation actually included in provenance&#10;assert datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) &gt;= datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc)&#10; +  where datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) = &lt;AnalysisReport walk_forward_summary dbaae5d1-e4ec-45ac-af42-b241391b646a 4d193f70cde7&gt;.as_of&#10; +  and   datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc) = &lt;HypothesisEvaluation 65feff0b-0aa3-4cf5-9ee2-e99bb6b08b0e v2 test insufficient_data&gt;.period_end">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000019893BF5790&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='d1deacdd-f04d-4f92-bc32-0c1953ccbd19')], ...})
+shape = 'provenance_only'
+
+    @pytest.mark.parametrize('shape',['validation_and_provenance','provenance_only'])
+    def test_provenance_evidence_bounds_report_as_of(case,shape):
+        s,h=case;held_out(s,h);s.commit();linked(s);c=candidate(s,h)
+        ex,validation=pairs(s,h)[0];_,test=pairs(s,h,'test')[0]
+        chains=[resolve_provenance(s,evaluation_id=e.evaluation_id) for e in (validation,test)]
+        assert ex.period_end&lt;test.period_end and all(chain.complete for chain in chains)
+        p=build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY,as_of=ex.period_end,filters={},
+            aggregates=[c.validation] if shape=='validation_and_provenance' else [],provenance=chains,require_complete_provenance=True)
+        try:row=persist_report(s,p,settings=Settings(_env_file=None,max_test_consultations_per_specification=100))
+        except ReportError as error:
+            assert error.reason=='as_of_precedes_evidence';nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print(json.dumps({'case':'provenance_as_of','dialect':s.get_bind().dialect.name,'shape':shape,'as_of':saved.payload['as_of'],'test_evidence_end':test.period_end.isoformat(),'hash_valid':True}))
+&gt;           assert saved.as_of&gt;=test.period_end,'Stored as_of precedes the TEST evaluation actually included in provenance'
+E           AssertionError: Stored as_of precedes the TEST evaluation actually included in provenance
+E           assert datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) &gt;= datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc)
+E            +  where datetime.datetime(2026, 1, 1, 12, 0, tzinfo=datetime.timezone.utc) = &lt;AnalysisReport walk_forward_summary dbaae5d1-e4ec-45ac-af42-b241391b646a 4d193f70cde7&gt;.as_of
+E            +  and   datetime.datetime(2026, 1, 1, 18, 0, tzinfo=datetime.timezone.utc) = &lt;HypothesisEvaluation 65feff0b-0aa3-4cf5-9ee2-e99bb6b08b0e v2 test insufficient_data&gt;.period_end
+
+..\evidence\phase5_reacceptance\test_phase5_soft_spots.py:163: AssertionError</failure></testcase></testsuite></testsuites>

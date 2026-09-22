@@ -1254,3 +1254,127 @@ closed permanently by `tests/integration/test_smoke_sequence.py`, which runs
 `backtest_smoke.py`, `research_smoke.py` and `evaluation_smoke.py` in order
 on a freshly migrated disposable PostgreSQL database and requires each to
 exit 0.
+
+## 24. The trust-boundary round — P5B-01 … P5B-03
+
+Three defects, and two of them were written down as soft spots in
+`docs/QA_HANDOFF.md` §15.6 by the round that shipped them. Naming a weakness
+is not the same as closing it; the reviewer read the list and attacked the
+list.
+
+| # | Defect | Root cause | Fixed in |
+|---|---|---|---|
+| P5B-01 | A caller could narrow or shift a suitability window to drop a bad first bar from a run the report cites | Suitability was re-judged from the window the *payload stated*, so the answer was trustworthy for a question the caller chose | `trusted.py` |
+| P5B-02 | Held-out evidence reachable only through provenance escaped the budget and the `as_of` bound | Provenance was re-resolved for *coverage* but its rows never entered the evidence accumulator - it was treated as descriptive JSON | `trusted.py`, `report.py` |
+| P5B-03 | A reconstructed integer counter could be persisted as a JSON boolean | The payload was compared with the reconstruction using Python `dict ==`, and in Python `True == 1` | `trusted.py`, `report.py` |
+
+### 24.1 P5B-01 — the window belongs to the run, not to the question
+
+Suitability answers "what does Phase 2 say about this window". §23 made the
+*answer* derived: the verdict is always re-judged from the record. It left the
+*question* caller-owned, and that was enough. Given an experiment over
+`[06:00, 12:00)` whose first bar carries a REJECTED issue, a caller could
+attach a judgement of `[07:00, 12:00)` — honestly computed, correctly hashed,
+and describing a window from which the problem had been excised — to a report
+that cites that very experiment.
+
+The rule now: **a suitability claim may be broader than the runs a report
+cites, never narrower.** For every cited experiment on the claim's series, if
+the claimed window overlaps that experiment's window it must contain it
+entirely; otherwise the write is refused.
+
+Narrowing is the only direction that can flatter, which is why the rule is
+asymmetric rather than an equality. Suitability turns UNUSABLE or IMPERFECT
+because of something *present* in the window — a rejected or warning issue, a
+failed or partial run — or because candles do not cover it. Widening can only
+find more reasons to doubt, and it raises the expected candle count, so a
+wider window is if anything harder to call usable. This matters practically:
+`scripts/evaluation_smoke.py` legitimately judges the whole collected range at
+once, and a strict equality rule refused it — the project's own smoke
+regression caught that within minutes of the first attempt.
+
+A claim that does not overlap any cited experiment is a different question
+about the same series and is left alone. That is the distinction the review
+asked to be explicit, and it is now structural:
+
+* **free-standing query** — `GET /research/aggregates`, `judge_suitability`
+  called directly, any window: unconstrained, because it claims nothing about
+  a stored run;
+* **attached claim** — a judgement inside a report that cites experiments on
+  that series: may not describe less of any of them than the record does.
+
+### 24.2 P5B-02 — provenance is evidence, not decoration
+
+A provenance chain names an experiment and an evaluation and carries that
+evaluation's split role, specification hash and period boundaries. Those are
+precisely the inputs the held-out budget, the specification identity and the
+`as_of` bound are computed from. §22 re-resolved the chains to check they
+still held, and then threw the rows away.
+
+So a report could rest on held-out evidence through provenance alone — no
+held-out aggregate, no held-out ranking, no held-out id in the citation
+lists — and spend nothing against a budget that was already exhausted, while
+claiming an `as_of` earlier than the held-out window it cited.
+
+`provenance_sources` now takes the ids out of every chain subject and every
+resolved link, **loads those rows from the database**, discovers their reverse
+relationships, and folds them into the same accumulator the aggregates and the
+ranking feed. The budget, the specification identity, the latest evidence
+instant and the top-level citations are all computed over that union.
+
+The order of checks in `persist_report` is load-bearing and is commented as
+such: the budget and the `as_of` bound are evaluated *before* the body,
+citation and provenance comparisons, because a budget breach is a budget
+breach whatever else is wrong with a payload, and the accepted contract
+promises `TestBudgetExceeded` for it rather than some other refusal.
+
+### 24.3 P5B-03 — `True == 1`, and what that cost
+
+`reconstruct_report` rebuilt the canonical body and `persist_report` required
+the payload to equal it. The comparison was `dict !=`. In Python `True == 1`
+and `False == 0`, so flipping `candidate_count` from `1` to `true` left the
+two dictionaries equal — and the caller's body, the one with the boolean, was
+what got stored and hashed. The report verified against its own payload
+perfectly. It just said `true` where the record says `1`.
+
+Two changes, either of which would have been sufficient; both are in place
+because the second is the architecture the review asked for:
+
+1. the comparison is now `typed_equal`, which compares canonical JSON text
+   rather than Python objects, so `1` and `true` are different values;
+2. **what gets written is the reconstruction, not the argument.** Once the two
+   are required to agree as typed JSON, persisting the rebuilt body rather
+   than the caller's removes the whole class of defect where a value that
+   compares equal is not the value the record produced.
+
+### 24.4 The final classification — derived, or inert
+
+Every field in a persisted report is now one of exactly two things.
+
+**A. Derived from persisted records** — rebuilt by `rebuild_report_body` and
+persisted from the reconstruction: `aggregates`, `ranking` (and every value
+inside it, including all integer counters), `suitability`, `provenance`,
+`citations`, `comparability_key`, `schema_version`, `versions.aggregator_version`,
+`versions.schema_version`, `disclaimer`, and the `cited_experiment_ids` /
+`cited_evaluation_ids` columns.
+
+**B. Caller-owned inert metadata** — four values, each carried through because
+nothing in the record can produce it, and each provably unable to affect the
+record's own conclusions:
+
+| Field | Why it cannot affect anything |
+|---|---|
+| `filters` | A description of the query asked. Never parsed, never read by any guard; the aggregates are recomputed from their own accounting ids, so a mislabelled filter cannot change a metric, a role, a budget or an `as_of` |
+| `report_kind` | Validated against the `ReportKind` enum; selects no code path in the trust boundary |
+| `as_of` | Caller-chosen but **bounded**: refused when it precedes the latest evidence instant of the union, and required to equal the payload's own stated value |
+| `versions.code_version` | A label for the build that produced the report. Read by nothing |
+
+`tests/…/test_phase5_soft_spots.py::test_documented_report_metadata_is_inert`
+is the independent proof of the second column: it writes hostile values into
+`filters` and `code_version` — a `split_role` of `test`, a
+`test_consultations` of 0, unrelated experiment ids, a `criterion_value` of
+999 — and asserts that every derived section, the citation columns and the
+consultation ledger are unchanged.
+
+There is no third category. A field that could be derived and was not is a
+defect, and the four above are the complete list of what remains.

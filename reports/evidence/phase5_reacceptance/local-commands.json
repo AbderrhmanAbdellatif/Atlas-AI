@@ -1,0 +1,81 @@
+[
+  {
+    "name": "project",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "--junitxml=../evidence/phase5_reacceptance/project.xml",
+      "--cov=app",
+      "--cov-report=term-missing",
+      "--cov-report=json:../evidence/phase5_reacceptance/coverage.json"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "independent",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "reports/qa_tests/test_independent.py",
+      "../evidence/phase5_reacceptance/test_release_edges.py",
+      "../evidence/phase5_reacceptance/test_additional_edges.py",
+      "../evidence/phase5_reacceptance/test_security_review.py",
+      "../evidence/phase5_reacceptance/test_logging_contract.py",
+      "../evidence/phase5_reacceptance/test_binary_boundaries.py",
+      "../evidence/phase5_reacceptance/test_exception_contract.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_reacceptance/independent.xml"
+    ],
+    "exit_code": 1
+  },
+  {
+    "name": "live-http",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_reacceptance/test_live_http.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_reacceptance/live-http.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "ruff",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "ruff",
+      "check",
+      "."
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "pip-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pip",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "network",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "-m",
+      "network",
+      "-rs",
+      "--junitxml=../evidence/phase5_reacceptance/network.xml"
+    ],
+    "exit_code": 0
+  }
+]

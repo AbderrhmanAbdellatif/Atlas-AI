@@ -121,7 +121,12 @@ def _payload(session: Session, history: dict):  # noqa: ANN202
         symbol=SYMBOL,
         timeframe=TIMEFRAME,
         window_start=PERIODS[0].start,
-        window_end=PERIODS[0].end - timedelta(hours=1),
+        # The cited experiment's own window (P5B-01): a suitability claim
+        # attached to a persisted experiment must describe that experiment's
+        # window. The free-standing judge_suitability tests further down keep
+        # their arbitrary windows, which is exactly the distinction the rule
+        # draws - a query about any window is not a claim about a run.
+        window_end=PERIODS[0].end,
     )
     return build_payload(
         kind=ReportKind.WALK_FORWARD_SUMMARY,
@@ -207,7 +212,7 @@ def test_criterion_01_identical_across_a_fresh_process(
         "    aggregate = aggregate_runs(pairs)\n"
         "    judgement = judge_suitability(session, exchange=EXCHANGE, symbol=SYMBOL,\n"
         "        timeframe=TIMEFRAME, window_start=PERIODS[0].start,\n"
-        "        window_end=PERIODS[0].end - timedelta(hours=1))\n"
+        "        window_end=PERIODS[0].end)\n"
         "    payload = build_payload(kind=ReportKind.WALK_FORWARD_SUMMARY, as_of=AS_OF,\n"
         "        filters=tracking.ExperimentFilter(exchange=EXCHANGE, symbol=SYMBOL).as_dict(),\n"
         "        aggregates=[aggregate], suitability=[judgement])\n"

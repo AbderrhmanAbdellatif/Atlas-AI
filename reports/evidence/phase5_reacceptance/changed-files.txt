@@ -1,0 +1,7 @@
+M	app/evaluation/report.py
+M	app/evaluation/selection.py
+M	app/evaluation/trusted.py
+M	docs/QA_HANDOFF.md
+M	docs/phase-5.md
+M	scripts/evaluation_smoke.py
+A	tests/integration/test_smoke_sequence.py

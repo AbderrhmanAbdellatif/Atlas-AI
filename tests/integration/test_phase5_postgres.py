@@ -15,7 +15,6 @@ What only PostgreSQL can prove, and SQLite therefore cannot:
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
 
 import pytest
 from sqlalchemy import Engine, inspect, select, text
@@ -53,7 +52,8 @@ def _report(session: Session, history: dict) -> AnalysisReport:
         symbol=SYMBOL,
         timeframe=TIMEFRAME,
         window_start=PERIODS[0].start,
-        window_end=PERIODS[0].end - timedelta(hours=1),
+        # The cited experiment's own window (P5B-01).
+        window_end=PERIODS[0].end,
     )
     payload = build_payload(
         kind=ReportKind.WALK_FORWARD_SUMMARY,

@@ -54,6 +54,7 @@ from app.evaluation.trusted import (
     enforce_held_out_budget,
     provenance_gaps,
     reconstruct_report,
+    typed_equal,
 )
 from app.observability import get_logger
 from app.tracking.provenance import ProvenanceChain
@@ -394,75 +395,24 @@ def persist_report(
     # 1. The body as it stands now, not as it was when it was built.
     body = copy.deepcopy(payload.body)
     canonical_json(body)  # raises on a float, anywhere in the structure
-    digest = report_hash(body)
 
     citations = body.get("citations", {})
     cited_experiments = tuple(citations.get("experiment_ids", []) or [])
     cited_evaluations = tuple(citations.get("evaluation_ids", []) or [])
 
     # 2. Rebuild the whole report from persisted rows: every aggregate, the
-    #    ranking section, the citations and the evidence's roles. Verifying
-    #    one section and trusting the next is what P5F-01 and P5F-02 were.
+    #    ranking section, the suitability verdicts, the provenance, the
+    #    citations and the evidence's roles. Verifying one section and trusting
+    #    the next is what P5F-01, P5F-02 and P5A-04 were.
     trusted = reconstruct_report(session, body)
     trusted_roles = set(trusted.evidence.roles)
     trusted_hashes = set(trusted.evidence.specification_hashes)
 
-    # 3. Every source claim in the payload must be the claim the record makes.
-    #    The whole canonical body is reassembled from the trusted parts - the
-    #    aggregates and ranking from their reconstructions, the suitability
-    #    verdicts re-judged, the provenance walked again, and the comparability
-    #    key and the config/dataset/collection citations derived from those -
-    #    and the payload has to equal it. A correct report_hash over tampered
-    #    source metadata is a correct hash of a false claim (P5A-04).
-    if trusted.body is not None and trusted.body != body:
-        raise TrustedEvidenceError(
-            TrustReason.METRICS_NOT_REPRODUCIBLE,
-            "the report offered for persistence is not the report its cited "
-            "rows produce",
-        )
-
-    # 4. The citations a report makes must be the evidence it used. Rebuilt
-    #    from the sections rather than compared field by field, so a citation
-    #    naming another run cannot ride along beside genuine numbers (P5F-02).
-    for name, actual, rebuilt in (
-        ("experiment_ids", sorted(cited_experiments), trusted.citations["experiment_ids"]),
-        ("evaluation_ids", sorted(cited_evaluations), trusted.citations["evaluation_ids"]),
-    ):
-        if actual != rebuilt:
-            raise TrustedEvidenceError(
-                TrustReason.CITATIONS_DISAGREE,
-                f"the payload's cited {name} are not the rows its verified "
-                "evidence rests on",
-            )
-
-    # 4. The as_of bound, recomputed from the rows themselves. The value the
-    #    payload was built with proves nothing about the dictionary being
-    #    written now (P5F-07).
-    if trusted.latest_evidence_at is not None and payload.as_of < trusted.latest_evidence_at:
-        raise ReportError(
-            SelectionReason.AS_OF_PRECEDES_EVIDENCE.value,
-            f"as_of {utc_text(payload.as_of)} precedes evidence ending "
-            f"{utc_text(trusted.latest_evidence_at)}",
-        )
-    stated_as_of = body.get("as_of")
-    if stated_as_of != utc_text(payload.as_of):
-        raise ReportError(
-            "as_of_disagrees",
-            "the payload's as_of is not the instant the report is filed under",
-        )
-
-    # 5. Provenance, resolved again from the database as it is now. A chain
-    #    that was complete when it was read may not be complete now (P5F-04).
-    gaps = provenance_gaps(
-        session,
-        body,
-        experiment_ids=tuple(trusted.citations["experiment_ids"]),
-        evaluation_ids=tuple(trusted.citations["evaluation_ids"]),
-    )
-    if gaps:
-        raise IncompleteProvenanceError(gaps)
-
-    # 6. The budget follows the evidence.
+    # 3. The budget follows the evidence - all of it, including the rows the
+    #    provenance chains rest on (P5B-02). This is checked before the
+    #    payload comparisons below because a budget breach is a budget breach
+    #    whatever else is also wrong with the payload, and the accepted
+    #    contract promises TestBudgetExceeded for it.
     enforce_held_out_budget(
         session,
         TrustedEvidence(
@@ -490,7 +440,68 @@ def persist_report(
             purpose="report_generation",
         )
 
-    # 7. The indexed columns must say what the hashed payload says.
+    # 4. The as_of bound, from the rows themselves - again including the
+    #    provenance sources, whose periods bound the report exactly as an
+    #    aggregate's windows do (P5F-07, P5B-02).
+    if trusted.latest_evidence_at is not None and payload.as_of < trusted.latest_evidence_at:
+        raise ReportError(
+            SelectionReason.AS_OF_PRECEDES_EVIDENCE.value,
+            f"as_of {utc_text(payload.as_of)} precedes evidence ending "
+            f"{utc_text(trusted.latest_evidence_at)}",
+        )
+    stated_as_of = body.get("as_of")
+    if stated_as_of != utc_text(payload.as_of):
+        raise ReportError(
+            "as_of_disagrees",
+            "the payload's as_of is not the instant the report is filed under",
+        )
+
+    # 5. Every source claim in the payload must be the claim the record makes,
+    #    compared as *typed JSON* rather than with Python equality. ``True ==
+    #    1`` in Python, so a caller could flip a reconstructed counter to a
+    #    boolean and a dict comparison would call the payload unchanged while
+    #    the stored bytes said ``true`` where the record says ``1`` (P5B-03).
+    if trusted.body is not None and not typed_equal(trusted.body, body):
+        raise TrustedEvidenceError(
+            TrustReason.METRICS_NOT_REPRODUCIBLE,
+            "the report offered for persistence is not the report its cited "
+            "rows produce",
+        )
+
+    # 6. Provenance, resolved again from the database as it is now. A chain
+    #    that was complete when it was read may not be complete now (P5F-04).
+    gaps = provenance_gaps(
+        session,
+        body,
+        experiment_ids=tuple(trusted.citations["experiment_ids"]),
+        evaluation_ids=tuple(trusted.citations["evaluation_ids"]),
+    )
+    if gaps:
+        raise IncompleteProvenanceError(gaps)
+
+    # 7. The citations a report makes must be the union of the evidence it
+    #    rests on - its sections *and* its provenance (P5A-04, P5B-02).
+    for name, actual, rebuilt in (
+        ("experiment_ids", sorted(cited_experiments), trusted.citations["experiment_ids"]),
+        ("evaluation_ids", sorted(cited_evaluations), trusted.citations["evaluation_ids"]),
+    ):
+        if actual != rebuilt:
+            raise TrustedEvidenceError(
+                TrustReason.CITATIONS_DISAGREE,
+                f"the payload's cited {name} are not the rows its verified "
+                "evidence rests on",
+            )
+
+    # 8. What gets written is the reconstruction, not the argument. The two are
+    #    already required to be equal as typed JSON; persisting the rebuilt
+    #    body rather than the caller's removes the whole class of defect where
+    #    a value that compares equal is not the value the record produced
+    #    (P5B-03, and the architecture the review asked for).
+    if trusted.body is not None:
+        body = trusted.body
+    digest = report_hash(body)
+
+    # 9. The indexed columns must say what the hashed payload says.
     for name, override, actual in (
         ("cited_experiment_ids", cited_experiment_ids, cited_experiments),
         ("cited_evaluation_ids", cited_evaluation_ids, cited_evaluations),

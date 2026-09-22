@@ -1,0 +1,41 @@
+{
+  "directory": "C:\\Users\\ABDULR~1\\AppData\\Local\\Temp\\atlas-qa-phase5-sqlite-1h7ya9mi",
+  "commands": [
+    {
+      "name": "phase5-sqlite-schema",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "from sqlalchemy import create_engine; from app.config import get_settings; from app.database.base import Base; import app.database.models; Base.metadata.create_all(create_engine(get_settings().database_url))"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "phase5-sqlite-seed",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "import phase5_restart_probe as p;p.seed()"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "phase5-sqlite-fresh-process",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "import phase5_restart_probe as p;p.verify()"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "phase5-sqlite-http",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "import runpy;runpy.run_path('C:\\\\Users\\\\ABDULRAHMAN\\\\AiBot\\\\reports\\\\evidence\\\\phase5_reacceptance\\\\phase5_http_probe.py')"
+      ],
+      "exit_code": 0
+    }
+  ]
+}
