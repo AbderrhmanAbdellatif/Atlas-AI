@@ -1,0 +1,324 @@
+{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.120257Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.136871Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.142588Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "a4007065-ba9a-403e-bca3-df3a01fd8b0d", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T17:21:16.170344Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "a4007065-ba9a-403e-bca3-df3a01fd8b0d", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T17:21:16.231605Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.241254Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "a4007065-ba9a-403e-bca3-df3a01fd8b0d", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T17:21:16.242261Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "0a69624d-71f7-4cfd-a85a-a724aabf8c0f", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T17:21:16.257633Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "0a69624d-71f7-4cfd-a85a-a724aabf8c0f", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T17:21:16.269687Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.274261Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "0a69624d-71f7-4cfd-a85a-a724aabf8c0f", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T17:21:16.275307Z"}
+.{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.421601Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.431617Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.436733Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "b835dd78-be54-46c6-a4b8-18715e7c9015", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T17:21:16.461276Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "b835dd78-be54-46c6-a4b8-18715e7c9015", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T17:21:16.468163Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.478697Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "b835dd78-be54-46c6-a4b8-18715e7c9015", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T17:21:16.479695Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "53b420ce-7c83-48ef-9a31-4836664cfa02", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T17:21:16.494694Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "53b420ce-7c83-48ef-9a31-4836664cfa02", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T17:21:16.502698Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.506711Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "53b420ce-7c83-48ef-9a31-4836664cfa02", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T17:21:16.507711Z"}
+.{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.620655Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.630369Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.634636Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "66764525-2d62-4fb9-b619-ee02b292b5bd", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T17:21:16.661166Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "66764525-2d62-4fb9-b619-ee02b292b5bd", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T17:21:16.797967Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.807500Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "66764525-2d62-4fb9-b619-ee02b292b5bd", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T17:21:16.808498Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "278dc8b1-acc0-4edc-98e8-253b73165197", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T17:21:16.823250Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "278dc8b1-acc0-4edc-98e8-253b73165197", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T17:21:16.831263Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.836264Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "278dc8b1-acc0-4edc-98e8-253b73165197", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T17:21:16.837265Z"}
+.{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.941589Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.950896Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.955347Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "2033c204-9e41-43f9-8e23-1ab32c458316", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T17:21:16.978544Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "2033c204-9e41-43f9-8e23-1ab32c458316", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T17:21:16.984543Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:16.993549Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "2033c204-9e41-43f9-8e23-1ab32c458316", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T17:21:16.994549Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "a8ce4455-6fea-4543-800f-2830c1d18834", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T17:21:17.009071Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "a8ce4455-6fea-4543-800f-2830c1d18834", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T17:21:17.015768Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:17.020349Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "a8ce4455-6fea-4543-800f-2830c1d18834", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T17:21:17.021346Z"}
+.{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:17.144403Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:17.153414Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:17.158412Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "40943c3b-c2f4-421a-8d9b-b3c44211ba1f", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T17:21:17.180963Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "40943c3b-c2f4-421a-8d9b-b3c44211ba1f", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T17:21:17.187966Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:17.196982Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "40943c3b-c2f4-421a-8d9b-b3c44211ba1f", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T17:21:17.197979Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "5b68808e-1a49-40af-88a3-4d1e2aa631e7", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T17:21:17.212514Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "5b68808e-1a49-40af-88a3-4d1e2aa631e7", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T17:21:17.221261Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T17:21:17.225261Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "5b68808e-1a49-40af-88a3-4d1e2aa631e7", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T17:21:17.226275Z"}
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.........INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+....INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+...INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+...INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.....INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+..INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+..INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.
+============================== warnings summary ===============================
+..\..\.venv\Lib\site-packages\starlette\testclient.py:37
+  C:\Users\ABDULRAHMAN\AiBot\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_union_acceptance\final-contract.xml -
+52 passed, 1 warning in 37.32s

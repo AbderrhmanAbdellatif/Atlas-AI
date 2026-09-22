@@ -27,9 +27,11 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import subprocess
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from functools import lru_cache
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -90,6 +92,29 @@ class IncompleteProvenanceError(ReportError):
         )
 
 
+@lru_cache(maxsize=1)
+def _checked_out_revision() -> str | None:
+    """The git revision of this working tree, or ``None`` - never a guess.
+
+    Cached because a checkout does not move under a running process, and
+    deliberately separate from the Phase 3 helper's memo so that an
+    environment stamp appearing or disappearing cannot poison it.
+    """
+    try:
+        completed = subprocess.run(  # noqa: S603 - fixed argv, no shell
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):  # pragma: no cover - environment dependent
+        return None
+    if completed.returncode != 0:
+        return None
+    return completed.stdout.strip()[:64] or None
+
+
 def trusted_code_version() -> str | None:
     """The build that is producing this report, as the system knows it.
 
@@ -106,17 +131,17 @@ def trusted_code_version() -> str | None:
     """
     import os
 
-    from app.backtest.repository import code_version
-
-    # Read the environment on every call rather than through the cached
-    # helper. ``code_version()`` memoises, which is right for an experiment
-    # recorded once per process and wrong here: a container that stamps
-    # ATLAS_CODE_VERSION after import, or a test that sets it, must see its
-    # own build recorded rather than whatever the first caller resolved.
+    # The environment is read on every call, and the fallback never goes
+    # through ``app.backtest.repository.code_version``. That helper memoises,
+    # which is right for an experiment recorded once per process and wrong
+    # here twice over: a build that stamps ATLAS_CODE_VERSION after import
+    # would be ignored, and - the subtler one - a stamp that is *removed*
+    # would leave the memo holding it, so the fallback would return a build
+    # that is no longer claimed rather than the revision actually checked out.
     stamped = os.getenv("ATLAS_CODE_VERSION")
     if stamped:
         return stamped[:64]
-    return code_version()
+    return _checked_out_revision()
 
 
 def utc_text(value: datetime) -> str:
@@ -462,9 +487,9 @@ def persist_report(
     body = copy.deepcopy(payload.body)
     canonical_json(body)  # raises on a float, anywhere in the structure
 
+    # The payload's own citation block, kept only to check membership against
+    # the trusted union below. It never becomes the persisted authority.
     citations = body.get("citations", {})
-    cited_experiments = tuple(citations.get("experiment_ids", []) or [])
-    cited_evaluations = tuple(citations.get("evaluation_ids", []) or [])
 
     # 2. Rebuild the whole report from persisted rows: every aggregate, the
     #    ranking section, the suitability verdicts, the provenance, the
@@ -536,11 +561,12 @@ def persist_report(
 
     # 6. Provenance, resolved again from the database as it is now. A chain
     #    that was complete when it was read may not be complete now (P5F-04).
+    scope_experiments, scope_evaluations = trusted.provenance_scope
     gaps = provenance_gaps(
         session,
         body,
-        experiment_ids=tuple(trusted.citations["experiment_ids"]),
-        evaluation_ids=tuple(trusted.citations["evaluation_ids"]),
+        experiment_ids=scope_experiments,
+        evaluation_ids=scope_evaluations,
     )
     if gaps:
         raise IncompleteProvenanceError(gaps)
@@ -551,16 +577,25 @@ def persist_report(
     #    reaches, so a correctly built payload is legitimately a subset of the
     #    union (P5C-01). The union is what gets written, below, so citing less
     #    is not a way to hide anything - the stored report names every row.
-    for name, claimed, union in (
-        ("experiment_ids", set(cited_experiments), set(trusted.citations["experiment_ids"])),
-        ("evaluation_ids", set(cited_evaluations), set(trusted.citations["evaluation_ids"])),
+    #    All five lists are checked the same way, by membership rather than by
+    #    sequence: they are sets, and a caller's ordering of a set carries no
+    #    meaning (P5D-03).
+    for name in (
+        "experiment_ids",
+        "evaluation_ids",
+        "config_hashes",
+        "dataset_fingerprints",
+        "collection_run_ids",
     ):
+        claimed = set(citations.get(name) or [])
+        union = set(trusted.citations.get(name) or [])
         unsupported = claimed - union
         if unsupported:
+            shown = ", ".join(sorted(str(value)[:12] for value in unsupported))
             raise TrustedEvidenceError(
                 TrustReason.CITATIONS_DISAGREE,
                 f"the payload cites {name} its verified evidence does not rest "
-                f"on: {', '.join(sorted(value[:12] for value in unsupported))}",
+                f"on: {shown}",
             )
 
     # 8. What gets written is the reconstruction, not the argument. The two are
@@ -573,8 +608,8 @@ def persist_report(
     digest = report_hash(body)
 
     # 9. The indexed columns must say what the hashed payload says.
-    union_experiments = tuple(trusted.citations["experiment_ids"])
-    union_evaluations = tuple(trusted.citations["evaluation_ids"])
+    union_experiments = tuple(trusted.citations.get("experiment_ids") or ())
+    union_evaluations = tuple(trusted.citations.get("evaluation_ids") or ())
     for name, override, actual in (
         ("cited_experiment_ids", cited_experiment_ids, union_experiments),
         ("cited_evaluation_ids", cited_evaluation_ids, union_evaluations),

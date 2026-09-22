@@ -1536,3 +1536,85 @@ against the budget, still bounds `as_of`, and now also **appears in the stored
 citations** — so a reader of the row can see the held-out window was involved.
 Refusing the report, or quietly dropping the chain's rows from the union,
 would both have hidden that.
+
+## 27. The union-finalisation round — P5D-01 … P5D-03
+
+Three defects, all in the same seam: §26 built one union, and then read it at
+three different moments. The evidence set is allowed to grow during
+reconstruction — reverse discovery is *supposed* to find rows a caller never
+named — but a citation taken while it is still growing is a citation of
+something that no longer exists by the time the row is written.
+
+| # | Defect | Root cause | Fixed in |
+|---|---|---|---|
+| P5D-01 | The payload's citations and the indexed columns named different evidence | The citation snapshot was taken **before** reverse discovery; the body was built **after** it | `trusted.py` |
+| P5D-02 | A ranking-only report cited no configuration and no dataset | Those identities were derived by walking the `aggregates` section, and a ranking-only report has none — though its candidates carry the very same evidence | `trusted.py` |
+| P5D-03 | Reversing a caller's citation arrays changed the canonical bytes | Three of the five lists were still compared as sequences, though all five are sets | `trusted.py`, `report.py` |
+
+### 27.1 The evidence lifecycle, and the one moment the union freezes
+
+The order is now explicit in `reconstruct_report`, and it is the whole fix:
+
+1. rebuild the aggregates and the ranking from persisted rows, collecting
+   their evidence;
+2. **capture the provenance coverage scope** — what the report's own sections
+   rest on (§27.2 says why this is not a citation snapshot);
+3. load the rows behind every provenance chain and fold them in;
+4. run reverse discovery over every cited experiment, folding in the
+   evaluations the record attaches;
+5. **freeze one union.** From here nothing grows;
+6. derive the body, the five citation lists, the indexed columns, the guards
+   and the hash from that single frozen snapshot.
+
+No earlier snapshot survives. `TrustedReport.citations` *is* the body's
+citation block — the same object the columns are written from and the
+membership guards are checked against — so the three cannot disagree by
+construction rather than by care.
+
+### 27.2 Coverage scope is not a citation snapshot
+
+One value is still captured early, and it is worth naming so a reviewer does
+not read it as the defect returning: the set of rows a provenance chain must
+*explain*.
+
+A chain covers its own subject by construction, and a row that reverse
+discovery attaches afterwards was never claimed by the caller at all.
+Requiring a chain for either would refuse an honest report — an aggregate
+citing an experiment whose evaluation the record supplies would need
+provenance for an evaluation the author never mentioned. So coverage is
+checked against what the report's sections cite, while the citations, the
+budget, the `as_of` bound and the hash all use the final frozen union.
+
+### 27.3 Ranking-only reports name their configuration
+
+A ranked candidate is evidence. Its experiment rows carry the `config_hash`
+and the `dataset_fingerprint` that produced the numbers being ranked, and a
+ranking-only report has no `aggregates` section for the builder to walk — so
+those two lists came out empty, and the report ranked a rule without naming
+the configuration it ran under.
+
+They are now taken from the trusted rows themselves, which is where they
+always were. No fake aggregate and no fake provenance is required to populate
+them.
+
+### 27.4 All five lists are sets
+
+`experiment_ids`, `evaluation_ids`, `config_hashes`, `dataset_fingerprints`
+and `collection_run_ids` are trusted sets, not caller-defined sequences. Every
+one is deduplicated, sorted and type-correct (run ids stay integers), and none
+is compared in the caller's order. What *is* checked, for all five, is
+membership: a payload may cite less than the union — a builder cannot see what
+a chain reaches or what discovery finds — and may never cite more.
+
+`ranking.ranked` remains untouched. That order is the ranking.
+
+### 27.5 The build stamp, and a cache that could go stale
+
+The review flagged a low-severity edge as non-blocking, and the independent
+suite tests it, so it is fixed rather than documented: `trusted_code_version`
+used to fall back to the Phase 3 helper, which memoises. If
+`ATLAS_CODE_VERSION` was set when that helper first ran and later removed, the
+memo still held the old stamp — so the fallback returned a build that was no
+longer claimed instead of the revision actually checked out. The environment
+is read on every call now, and the git fallback has its own cache that an
+environment variable cannot poison.

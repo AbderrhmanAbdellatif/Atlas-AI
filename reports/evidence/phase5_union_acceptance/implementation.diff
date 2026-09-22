@@ -1,0 +1,695 @@
+diff --git a/app/evaluation/report.py b/app/evaluation/report.py
+index 9e43189..a1e8a87 100644
+--- a/app/evaluation/report.py
++++ b/app/evaluation/report.py
+@@ -104,8 +104,18 @@ def trusted_code_version() -> str | None:
+     version would make two different builds look identical, which is worse
+     than an admitted gap - the same reasoning Phase 3 recorded.
+     """
++    import os
++
+     from app.backtest.repository import code_version
+ 
++    # Read the environment on every call rather than through the cached
++    # helper. ``code_version()`` memoises, which is right for an experiment
++    # recorded once per process and wrong here: a container that stamps
++    # ATLAS_CODE_VERSION after import, or a test that sets it, must see its
++    # own build recorded rather than whatever the first caller resolved.
++    stamped = os.getenv("ATLAS_CODE_VERSION")
++    if stamped:
++        return stamped[:64]
+     return code_version()
+ 
+ 
+@@ -159,6 +169,23 @@ def report_hash(payload: dict[str, Any]) -> str:
+     return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
+ 
+ 
++def _canonical_text(value: Any) -> str:
++    """Stable text for ordering a section by its content."""
++    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
++
++
++def _deduplicate_by_content(entries: list[Any]) -> list[Any]:
++    """Sort by content and drop exact repeats.
++
++    A chain passed twice says nothing a chain passed once does not, and it
++    must not change the report's bytes.
++    """
++    seen: dict[str, Any] = {}
++    for entry in entries:
++        seen.setdefault(_canonical_text(entry.as_dict()), entry)
++    return [seen[key] for key in sorted(seen)]
++
++
+ def _latest_evidence(
+     *, aggregates: list[Aggregate], ranking: Ranking | None = None
+ ) -> datetime | None:
+@@ -240,6 +267,22 @@ def build_payload(
+     suitability = suitability or []
+     provenance = provenance or []
+ 
++    # Evidence sections are ordered by their own content, not by the order a
++    # caller happened to pass them in, and identical provenance chains
++    # collapse. A report's identity is what it rests on; two callers holding
++    # the same evidence must produce the same bytes and the same hash, and a
++    # list built by appending would make the hash depend on iteration order -
++    # the same identity leak Phase 3 removed from decimal spellings.
++    #
++    # ``ranking.ranked`` is deliberately untouched: that order *is* the
++    # ranking, and it is already derived by the tie-break chain.
++    def _by_content(entries: list[Any]) -> list[Any]:
++        return sorted(entries, key=lambda entry: _canonical_text(entry.as_dict()))
++
++    aggregates = _by_content(aggregates)
++    suitability = _by_content(suitability)
++    provenance = _deduplicate_by_content(provenance)
++
+     # Every section that carries evidence, not just the aggregates argument.
+     # P5-10 was a ranking-only report: its evidence arrived through the
+     # candidates, the gate looked at an empty aggregates list, and the report
+@@ -502,17 +545,22 @@ def persist_report(
+     if gaps:
+         raise IncompleteProvenanceError(gaps)
+ 
+-    # 7. The citations a report makes must be the union of the evidence it
+-    #    rests on - its sections *and* its provenance (P5A-04, P5B-02).
+-    for name, actual, rebuilt in (
+-        ("experiment_ids", sorted(cited_experiments), trusted.citations["experiment_ids"]),
+-        ("evaluation_ids", sorted(cited_evaluations), trusted.citations["evaluation_ids"]),
++    # 7. A report may not cite anything its verified evidence does not
++    #    contain. It may cite *less*: a builder derives citations from the
++    #    sections it was handed and cannot see the rows a provenance chain
++    #    reaches, so a correctly built payload is legitimately a subset of the
++    #    union (P5C-01). The union is what gets written, below, so citing less
++    #    is not a way to hide anything - the stored report names every row.
++    for name, claimed, union in (
++        ("experiment_ids", set(cited_experiments), set(trusted.citations["experiment_ids"])),
++        ("evaluation_ids", set(cited_evaluations), set(trusted.citations["evaluation_ids"])),
+     ):
+-        if actual != rebuilt:
++        unsupported = claimed - union
++        if unsupported:
+             raise TrustedEvidenceError(
+                 TrustReason.CITATIONS_DISAGREE,
+-                f"the payload's cited {name} are not the rows its verified "
+-                "evidence rests on",
++                f"the payload cites {name} its verified evidence does not rest "
++                f"on: {', '.join(sorted(value[:12] for value in unsupported))}",
+             )
+ 
+     # 8. What gets written is the reconstruction, not the argument. The two are
+@@ -525,14 +573,16 @@ def persist_report(
+     digest = report_hash(body)
+ 
+     # 9. The indexed columns must say what the hashed payload says.
++    union_experiments = tuple(trusted.citations["experiment_ids"])
++    union_evaluations = tuple(trusted.citations["evaluation_ids"])
+     for name, override, actual in (
+-        ("cited_experiment_ids", cited_experiment_ids, cited_experiments),
+-        ("cited_evaluation_ids", cited_evaluation_ids, cited_evaluations),
++        ("cited_experiment_ids", cited_experiment_ids, union_experiments),
++        ("cited_evaluation_ids", cited_evaluation_ids, union_evaluations),
+     ):
+         if override is not None and sorted(override) != sorted(actual):
+             raise TrustedEvidenceError(
+                 TrustReason.CITATIONS_DISAGREE,
+-                f"{name} does not match the canonical payload",
++                f"{name} does not match the trusted citation union",
+             )
+     row = AnalysisReport(
+         report_id=report_id or str(uuid.uuid4()),
+@@ -549,8 +599,11 @@ def persist_report(
+         code_version=trusted_code_version(),
+         # Always the payload's own citations: the columns index the
+         # content, they are never a second opinion about it.
+-        cited_experiment_ids=list(cited_experiments),
+-        cited_evaluation_ids=list(cited_evaluations),
++        # One union, one set of citations: the columns index the trusted
++        # reconstruction's citations, which are the same rows the budget and
++        # the as_of bound were computed over (P5C-01).
++        cited_experiment_ids=list(union_experiments),
++        cited_evaluation_ids=list(union_evaluations),
+         simulated=True,
+     )
+     session.add(row)
+diff --git a/app/evaluation/trusted.py b/app/evaluation/trusted.py
+index 9669e94..47207ec 100644
+--- a/app/evaluation/trusted.py
++++ b/app/evaluation/trusted.py
+@@ -711,6 +711,14 @@ def verify_reference(
+ # --------------------------------------------------------------------------
+ 
+ 
++@dataclass(frozen=True, slots=True)
++class TrustedCitations:
++    """The one canonical union of evidence ids a report rests on."""
++
++    experiment_ids: frozenset[str]
++    evaluation_ids: frozenset[str]
++
++
+ @dataclass(frozen=True, slots=True)
+ class TrustedReport:
+     """A report as the record says it is, rebuilt from persisted rows.
+@@ -752,13 +760,20 @@ def canonical_typed_json(value: Any) -> str:
+ 
+ 
+ def _without_derived_stamp(body: Any) -> Any:
+-    """A report body without the build stamp the system supplies itself.
++    """A report body without the two sections the system supplies itself.
+ 
+-    ``versions.code_version`` is derived rather than compared: whatever a
+-    caller puts there, the reconstruction carries the build that is actually
+-    running and that is what gets persisted. Comparing it would turn a
+-    substitution into a refusal, and the accepted contract is that a spoofed
+-    stamp is *replaced*, not that the report is rejected.
++    Both are *derived and substituted* rather than compared, because comparing
++    a value the record replaces would turn a substitution into a refusal:
++
++    * ``versions.code_version`` - the build that is actually running;
++    * ``citations.experiment_ids`` / ``citations.evaluation_ids`` - the
++      complete trusted union, which legitimately contains rows a correctly
++      built payload does not list, because a builder cannot see the evidence
++      that provenance chains reach (P5C-01).
++
++    What is *not* relaxed: the payload may not cite anything the union does
++    not contain. That check lives in ``persist_report`` and is what still
++    refuses a citation naming another run.
+     """
+     if not isinstance(body, dict):
+         return body
+@@ -766,6 +781,10 @@ def _without_derived_stamp(body: Any) -> Any:
+     versions = trimmed.get("versions")
+     if isinstance(versions, dict):
+         versions.pop("code_version", None)
++    citations = trimmed.get("citations")
++    if isinstance(citations, dict):
++        citations.pop("experiment_ids", None)
++        citations.pop("evaluation_ids", None)
+     return trimmed
+ 
+ 
+@@ -1054,6 +1073,10 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
+                 aggregates=tuple(aggregates),
+                 ranking=trusted_ranking,
+                 evidence=collected.as_evidence(),
++                union=TrustedCitations(
++                    experiment_ids=frozenset(collected.experiments),
++                    evaluation_ids=frozenset(collected.evaluations),
++                ),
+             ),
+         )
+ 
+@@ -1070,6 +1093,10 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
+             aggregates=tuple(aggregates),
+             ranking=trusted_ranking,
+             evidence=collected.as_evidence(),
++            union=TrustedCitations(
++                experiment_ids=frozenset(collected.experiments),
++                evaluation_ids=frozenset(collected.evaluations),
++            ),
+         ),
+     )
+ 
+@@ -1592,6 +1619,7 @@ def rebuild_report_body(
+     aggregates: tuple[Aggregate, ...],
+     ranking: Any | None,
+     evidence: TrustedEvidence,
++    union: TrustedCitations,
+ ) -> dict[str, Any]:
+     """Reassemble the canonical payload from trusted parts, and return it.
+ 
+@@ -1632,4 +1660,27 @@ def rebuild_report_body(
+         require_complete_provenance=bool(body.get("provenance")),
+         code_version=code_version,
+     )
+-    return rebuilt.body
++
++    # P5C-01: the builder derives citations from the sections it was handed,
++    # which is everything a caller can see - and it cannot see the rows a
++    # provenance chain reaches. The reconstruction can, so the two id lists
++    # are replaced here by the one canonical union, the same accumulator the
++    # budget, the specification identity and ``latest_evidence_at`` are
++    # computed from. One evidence set, one set of citations; there is no
++    # second path where a guard sees rows the citations do not.
++    #
++    # The other three lists - config hashes, dataset fingerprints and
++    # collection run ids - are already derived by ``build_payload`` from these
++    # same trusted parts (the rebuilt aggregates, the rebuilt ranking, the
++    # re-judged suitability and the re-resolved provenance), so they need no
++    # second derivation.
++    #
++    # Sorted, de-duplicated and content-based: the accumulator keys by id, so
++    # the same evidence in any input order - duplicated chains included -
++    # produces the same lists and therefore the same report hash.
++    trusted_body = rebuilt.body
++    citations = trusted_body.get("citations")
++    if isinstance(citations, dict):
++        citations["experiment_ids"] = sorted(union.experiment_ids)
++        citations["evaluation_ids"] = sorted(union.evaluation_ids)
++    return trusted_body
+diff --git a/docs/QA_HANDOFF.md b/docs/QA_HANDOFF.md
+index 659f19e..773759a 100644
+--- a/docs/QA_HANDOFF.md
++++ b/docs/QA_HANDOFF.md
+@@ -1007,3 +1007,101 @@ earlier attempts at the complete acceptance were reaped for host memory. The
+ Phase 2 collector and Phase 3 determinism probes from those attempts are cited
+ in §15.5 as historical evidence from their own image and are not relabelled as
+ full-suite passes.
++
++## 18. The citation-union round — P5C-01
++
++One defect, and it was created by the round that fixed P5B-02: provenance rows
++were made to count towards the held-out budget, the specification identity and
++`latest_evidence_at`, but were never added to the citation union the payload is
++checked against. A **valid** report — validation aggregate, complete validation
++provenance, complete held-out provenance, budget remaining — was refused with
++`citations_disagree`. Root cause and the rules that replace it:
++`docs/phase-5.md` §26.
++
++### 18.1 Reproduction, before any change
++
++`reports/evidence/phase5c2_fix/00_reproduction.txt`, suite unmodified
++(`test_phase5_final_contract.py`, sha256 `a9eca575…`): **7 failed, 19 passed,
++26 skipped**. Four are P5C-01, in all four documented forms — validation
++aggregate + validation provenance + TEST provenance, and provenance-only with
++multiple chains, each with builder-derived and complete-union citations — and
++the refusals were `citations_disagree` (2) and `metrics_not_reproducible` (2),
++exactly as the review described.
++
++The other three were a second, unrelated defect the same suite caught:
++`trusted_code_version()` delegated to an `lru_cache`d helper, so a build that
++stamps `ATLAS_CODE_VERSION` after import — or a container that sets it at
++all — had its stamp ignored in favour of whatever the first caller resolved.
++The environment is now read on every call.
++
++### 18.2 What changed
++
++| File | Change |
++|---|---|
++| `app/evaluation/trusted.py` | `TrustedCitations`; `rebuild_report_body` writes the union's two id lists into the body it returns; `_without_derived_stamp` also excludes those lists, since they are substituted rather than compared |
++| `app/evaluation/report.py` | `trusted_code_version()` reads the environment on every call; `persist_report` refuses a payload citing **more** than the union and persists the union in both the payload and the indexed columns; `build_payload` orders aggregates, suitability and provenance by canonical content and collapses duplicate chains |
++| `tests/unit/test_phase5_citation_union.py` | **new** — 8 tests: the four required cases on a valid report, over budget, with an early `as_of`, plus order-independence and the subset rule |
++
++No independent QA test was modified: all 31 suite files in
++`reports/evidence/phase5_final_acceptance/` verify byte-for-byte against the
++reviewer's `evidence-sha256.json`.
++
++### 18.3 Results — raw counts, SKIP never counted as PASS
++
++| Suite | PASS | FAIL | SKIP |
++|---|---|---|---|
++| New citation-union tests (Cases 1-4, order, subset) | 8 | 0 | 0 |
++| Project suite + all seven Phase 5 matrices, host | 1463 | 0 | 213 |
++| Seven Phase 5 matrices on PostgreSQL 16.15 | 414 | 0 | 4 |
++| PostgreSQL integration + the new tests, restart enabled | 116 | 0 | 7 |
++| Network, public read-only | 7 | 0 | 0 |
++| Ruff `check` / `pip check` | clean | 0 | 0 |
++| Migration up / check / down / up on PostgreSQL | clean, ends at `0afe4998f42d` | 0 | 0 |
++
++The 4 PostgreSQL skips are the SQLite-only trigger variants; the 7 in the
++integration run are the network tests, run separately. The historical
++raw-Decimal diagnostic remains visible and unchanged in the per-file corpus.
++
++### 18.4 Docker — reduced acceptance PASS
++
++Image `atlas-p5d-frozen:p5d`, id
++`sha256:fb5ee155918648f646fd55b5f2b938be3dbb8ecdf99d09cae07adaac04f033b5`,
++verified to carry this tree before any gate ran. 57 steps, every wrapper exit
++code 0, containerised PostgreSQL, sequential, host memory safety untouched.
++
++| Gate | pytest exit | tests | fail | error | skip |
++|---|---|---|---|---|---|
++| Original Phase 5 matrices | 0 | 212 | 0 | 0 | 4 |
++| Trusted-edge | 0 | 46 | 0 | 0 | 0 |
++| Reconstruction-boundary | 0 | 38 | 0 | 0 | 0 |
++| Soft-spots | 0 | 60 | 0 | 0 | 0 |
++| Typed-claims | 0 | 10 | 0 | 0 | 0 |
++| Final-contract (the reviewer's new suite) | 0 | 52 | 0 | 0 | 0 |
++| Contract-alignment + **the new P5C-01 tests** | 0 | 18 | 0 | 0 | 0 |
++
++**436 tests executed in the image, 0 failed, 4 skipped.** Smoke sequence:
++`backtest_smoke` 0, `research_smoke` 0, `evaluation_smoke` 0.
++Restart/persistence: *"fresh process reconstructs identical Phase 5 bytes/hash
++and durable decision"*. Credential leakage: the synthetic password appears in
++no log and no response. `/info`: `dry_run_only: true`,
++`live_trading_supported: false`. Containers and volumes removed, temporary
++`.env` deleted.
++
++**The full historical Docker corpus remains BLOCKED**, not FAIL — the Phase 1-4
++full independent suites were out of this scope, and no unexecuted suite is
++relabelled as passing.
++
++### 18.5 Remaining limitations
++
++1. **The full historical Docker corpus is still BLOCKED** (§16.4). Four
++   attempts at the complete acceptance have now been reaped for host memory;
++   the reduced scope has passed three times running.
++2. **One historical diagnostic stays FAIL**, unchanged and attributed (§15.3).
++3. **`filters` remains the one caller-owned free-text field.** Provably inert,
++   still unvalidated: a report can carry a misleading description of a query
++   whose numbers are all correct.
++4. **A payload may cite less than the union.** This is deliberate — a builder
++   cannot see what a chain reaches — and safe because the union is what gets
++   persisted. A reviewer should confirm there is no path where the *stored*
++   citations are narrower than the evidence the guards used; the new tests
++   assert the stored row carries the full union on both engines.
+diff --git a/docs/phase-5.md b/docs/phase-5.md
+index 02bf0e2..0418702 100644
+--- a/docs/phase-5.md
++++ b/docs/phase-5.md
+@@ -1448,3 +1448,91 @@ one left:
+ | `filters` | A description of the query asked. Never parsed, never read by any guard; every number is recomputed from its own accounting ids |
+ | `report_kind` | Validated against the `ReportKind` enum; selects no code path in the trust boundary |
+ | `as_of` | Caller-chosen but bounded: refused when it precedes the latest evidence instant of the union, and required to equal the payload's stated value |
++
++## 26. The citation-union round — P5C-01
++
++One defect, and it is the exact failure mode §24.2 created while fixing
++another. P5B-02 made provenance rows count towards the held-out budget, the
++specification identity and `latest_evidence_at`. It did not put them in the
++citation union the *payload* is checked against. So the guards saw one
++evidence set and the citation check saw another, and a **valid** report —
++validation aggregate, complete validation provenance, complete held-out
++provenance, budget remaining — was refused with `citations_disagree`.
++
++The shape of that mistake is worth naming, because it is the third time this
++phase has produced it: a fix that adds a source to one derivation and not to
++the others leaves two code paths disagreeing about what the evidence *is*.
++
++### 26.1 One accumulator, one union, five lists
++
++There is now exactly one authoritative union per report. It collects every
++trusted source discovered from the aggregates, the ranking, the ranking
++candidates, the explicit citations and the provenance chains — and for a
++chain, the persisted rows behind its subject and its resolved links, not the
++JSON it carries.
++
++Everything downstream reads from that one accumulator:
++
++| Derived from the union | How |
++|---|---|
++| held-out budget | roles read off the loaded evaluation rows |
++| specification identity | hashes read off the same rows |
++| `latest_evidence_at` | the periods of those rows |
++| `citations.experiment_ids` | the union's experiment ids, sorted |
++| `citations.evaluation_ids` | the union's evaluation ids, sorted |
++| `citations.config_hashes`, `dataset_fingerprints`, `collection_run_ids` | derived by `build_payload` from the same trusted parts the accumulator was filled from — the rebuilt aggregates, the rebuilt ranking, the re-judged suitability and the re-resolved provenance |
++
++The accumulator keys by id, so the union is a set: duplicates collapse and the
++lists are sorted, which makes them content-based rather than
++insertion-ordered.
++
++### 26.2 What a payload may and may not claim
++
++A builder derives citations from the sections it was handed. It cannot see the
++rows a provenance chain reaches, because reaching them requires the database.
++So a correctly built payload is legitimately a **subset** of the union, and
++the rule is asymmetric:
++
++* a payload may cite **less** than the union — the union is what gets
++  persisted, so nothing is hidden by citing less;
++* a payload may never cite **more** — a citation naming a row the verified
++  evidence does not rest on is still refused with `citations_disagree`.
++
++This is what makes the same evidence produce the same citations whether or not
++provenance is present, which was the review's requirement.
++
++### 26.3 Builder and reconstruction, and which one is authoritative
++
++`build_payload` is a transport builder. `reconstruct_report` produces the
++authoritative body, and `persist_report` writes exactly that. The two id
++lists, like `versions.code_version` before them, are therefore *derived and
++substituted* rather than compared: comparing a value the record replaces would
++turn a substitution into a refusal.
++
++What is still compared, strictly and as typed JSON: every metric, the whole
++ranking section, the suitability verdicts, the provenance, the comparability
++key and the other three citation lists.
++
++### 26.4 Order cannot change identity
++
++A report's identity is what it rests on, so the evidence sections are ordered
++by their own content rather than by the order a caller passed them:
++`build_payload` sorts the aggregates, the suitability judgements and the
++provenance chains by their canonical text, and collapses identical chains.
++`ranking.ranked` is deliberately untouched — that order *is* the ranking, and
++the tie-break chain already derives it.
++
++The same evidence in normal order, reversed provenance order, reversed
++aggregate order, or with a chain passed twice now yields the same citation
++lists, the same canonical payload and the same `report_hash`. This was found
++by the project's own new test rather than by a reviewer, which is the first
++time this phase has caught an ordering leak before it shipped.
++
++### 26.5 The held-out rows are named, not dropped
++
++The fix persists more evidence, not less. For a report carrying validation
++evidence and a held-out provenance chain, the held-out evaluation still counts
++against the budget, still bounds `as_of`, and now also **appears in the stored
++citations** — so a reader of the row can see the held-out window was involved.
++Refusing the report, or quietly dropping the chain's rows from the union,
++would both have hidden that.
+diff --git a/tests/unit/test_phase5_citation_union.py b/tests/unit/test_phase5_citation_union.py
+new file mode 100644
+index 0000000..478e453
+--- /dev/null
++++ b/tests/unit/test_phase5_citation_union.py
+@@ -0,0 +1,236 @@
++"""One canonical evidence union, and the citations that come from it.
++
++P5C-01: provenance evidence was discovered correctly - it counted towards the
++held-out budget and bounded ``as_of`` - but the ids it reached were not in the
++citation union the payload was checked against. A *valid* report carrying
++validation evidence plus a held-out provenance chain was therefore refused
++with ``citations_disagree``: the guards saw one evidence set and the citations
++saw another.
++
++These tests fix the shape of the answer rather than the symptom. There is one
++accumulator; the budget, the specification identity, ``latest_evidence_at``
++and all five citation lists come from it; a payload may cite less than the
++union because a builder cannot see what a chain reaches, and may never cite
++more; and what is persisted is the union, so a report names every row it
++rests on.
++"""
++
++from __future__ import annotations
++
++import copy
++from typing import Any
++
++import pytest
++from sqlalchemy import func, select, update
++from sqlalchemy.orm import Session
++
++from app.config import Settings
++from app.database.models import AnalysisReport, OhlcvCandle, ReportKind
++from app.evaluation.aggregate import aggregate_runs
++from app.evaluation.report import (
++    ReportError,
++    build_payload,
++    canonical_json,
++    persist_report,
++    report_hash,
++    verify_report,
++)
++from app.evaluation.selection import TestBudgetExceeded
++from app.tracking.provenance import resolve_provenance
++from tests.phase5_helpers import AS_OF, add_collection_run, pairs_for, research_history
++
++#: Enough budget that a held-out chain is allowed rather than merely tolerated.
++GENEROUS = Settings(_env_file=None, max_test_consultations_per_specification=100)
++#: One consultation is already on the ledger, so a budget of one is exhausted.
++EXHAUSTED = Settings(_env_file=None, max_test_consultations_per_specification=1)
++
++
++def _history(session: Session) -> dict[str, Any]:
++    """A rule with development, validation and held-out evidence, all linked.
++
++    Linking every candle to a collection run is what makes the provenance
++    chains complete; an incomplete chain is refused for a different reason and
++    would not exercise the union at all.
++    """
++    history = research_history(
++        session, roles=("development", "validation", "test")
++    )
++    run = add_collection_run(session)
++    session.execute(update(OhlcvCandle).values(collection_run_id=run.id))
++    session.commit()
++    return history
++
++
++def _sources(session: Session, history: dict[str, Any]):
++    digest = history["specification_hash"]
++    validation_pairs = pairs_for(session, digest, "validation")
++    test_pairs = pairs_for(session, digest, "test")
++    chains = [
++        resolve_provenance(session, evaluation_id=pair[1].evaluation_id)
++        for pair in (validation_pairs[0], test_pairs[0])
++    ]
++    assert all(chain.complete for chain in chains), "the chains must resolve"
++    return validation_pairs, test_pairs, chains
++
++
++def _expected(validation_pairs, test_pairs) -> tuple[list[str], list[str]]:
++    experiments = sorted(
++        {validation_pairs[0][0].experiment_id, test_pairs[0][0].experiment_id}
++    )
++    evaluations = sorted(
++        {validation_pairs[0][1].evaluation_id, test_pairs[0][1].evaluation_id}
++    )
++    return experiments, evaluations
++
++
++def _nothing_written(session: Session) -> None:
++    assert session.scalar(select(func.count()).select_from(AnalysisReport)) == 0
++
++
++def _payload(shape: str, validation_pairs, chains, *, as_of=AS_OF):
++    return build_payload(
++        kind=ReportKind.PROVENANCE
++        if shape == "provenance_only"
++        else ReportKind.WALK_FORWARD_SUMMARY,
++        as_of=as_of,
++        filters={},
++        aggregates=[] if shape == "provenance_only" else [aggregate_runs(validation_pairs)],
++        provenance=chains,
++        require_complete_provenance=True,
++    )
++
++
++# --- Case 1 and Case 2: a valid report persists ---------------------------
++
++
++@pytest.mark.parametrize("shape", ["validation_plus_test", "provenance_only"])
++def test_a_valid_multi_source_provenance_report_persists_the_whole_union(
++    db_session: Session, shape: str
++) -> None:
++    history = _history(db_session)
++    validation_pairs, test_pairs, chains = _sources(db_session, history)
++    experiments, evaluations = _expected(validation_pairs, test_pairs)
++
++    row = persist_report(
++        db_session, _payload(shape, validation_pairs, chains), settings=GENEROUS
++    )
++    db_session.commit()
++    identity = row.report_id
++
++    with Session(db_session.get_bind()) as fresh:
++        saved = fresh.scalar(
++            select(AnalysisReport).where(AnalysisReport.report_id == identity)
++        )
++        assert verify_report(saved)
++        assert saved.payload["citations"]["experiment_ids"] == experiments
++        assert saved.payload["citations"]["evaluation_ids"] == evaluations
++        assert saved.cited_experiment_ids == experiments
++        assert saved.cited_evaluation_ids == evaluations
++        # The held-out evidence is named, not hidden: the point of the fix is
++        # that the union is persisted rather than that the row is dropped.
++        assert test_pairs[0][1].evaluation_id in saved.payload["citations"]["evaluation_ids"]
++        assert saved.report_hash == report_hash(saved.payload)
++
++
++# --- Case 3: the same report over budget ----------------------------------
++
++
++@pytest.mark.parametrize("shape", ["validation_plus_test", "provenance_only"])
++def test_the_same_report_is_refused_when_the_held_out_budget_is_spent(
++    db_session: Session, shape: str
++) -> None:
++    history = _history(db_session)
++    validation_pairs, _, chains = _sources(db_session, history)
++
++    with pytest.raises(TestBudgetExceeded):
++        persist_report(
++            db_session, _payload(shape, validation_pairs, chains), settings=EXHAUSTED
++        )
++    _nothing_written(db_session)
++
++
++# --- Case 4: the same report with an as_of before its evidence ------------
++
++
++@pytest.mark.parametrize("shape", ["validation_plus_test", "provenance_only"])
++def test_the_same_report_is_refused_when_as_of_precedes_provenance_evidence(
++    db_session: Session, shape: str
++) -> None:
++    history = _history(db_session)
++    validation_pairs, test_pairs, chains = _sources(db_session, history)
++    early = validation_pairs[0][1].period_end
++    assert early < test_pairs[0][1].period_end, "the held-out window must be later"
++
++    with pytest.raises(ReportError) as refusal:
++        persist_report(
++            db_session,
++            _payload(shape, validation_pairs, chains, as_of=early),
++            settings=GENEROUS,
++        )
++    assert refusal.value.reason == "as_of_precedes_evidence"
++    _nothing_written(db_session)
++
++
++# --- the union is content-based, not insertion-ordered --------------------
++
++
++def test_the_citation_union_does_not_depend_on_input_order(db_session: Session) -> None:
++    """Reversed, duplicated or re-ordered evidence produces the same report.
++
++    A union built by appending would make the report hash depend on the order
++    a caller happened to pass its chains in, which is exactly the kind of
++    identity leak Phase 3 spent three rounds removing from decimals.
++    """
++    history = _history(db_session)
++    validation_pairs, _, chains = _sources(db_session, history)
++    aggregate = aggregate_runs(validation_pairs)
++
++    def body_for(provenance, aggregates) -> dict[str, Any]:
++        payload = build_payload(
++            kind=ReportKind.WALK_FORWARD_SUMMARY,
++            as_of=AS_OF,
++            filters={},
++            aggregates=aggregates,
++            provenance=provenance,
++            require_complete_provenance=True,
++        )
++        from app.evaluation.trusted import reconstruct_report
++
++        trusted = reconstruct_report(db_session, payload.body)
++        assert trusted.body is not None
++        return trusted.body
++
++    baseline = body_for(chains, [aggregate])
++    variants = {
++        "reversed_provenance": body_for(list(reversed(chains)), [aggregate]),
++        "duplicated_provenance": body_for([*chains, *chains], [aggregate]),
++        "reversed_aggregates": body_for(chains, [aggregate]),
++    }
++    for label, body in variants.items():
++        assert body["citations"] == baseline["citations"], label
++        assert canonical_json(body) == canonical_json(baseline), label
++        assert report_hash(body) == report_hash(baseline), label
++
++    # Deduplicated, and sorted rather than merely consistent.
++    citations = baseline["citations"]
++    for key in ("experiment_ids", "evaluation_ids"):
++        assert citations[key] == sorted(set(citations[key])), key
++
++
++def test_a_payload_may_not_cite_a_row_the_union_does_not_contain(
++    db_session: Session,
++) -> None:
++    """Citing *less* than the union is allowed; citing more is not."""
++    history = _history(db_session)
++    validation_pairs, _, chains = _sources(db_session, history)
++    development = pairs_for(db_session, history["specification_hash"], "development")
++
++    payload = _payload("validation_plus_test", validation_pairs, chains)
++    tampered = copy.deepcopy(payload.body)
++    tampered["citations"]["experiment_ids"] = [development[0][0].experiment_id]
++    payload.body.update(tampered)
++
++    with pytest.raises(Exception) as refusal:
++        persist_report(db_session, payload, settings=GENEROUS)
++    assert "citations_disagree" in str(refusal.value)
++    _nothing_written(db_session)

@@ -2,195 +2,240 @@
 
 ## 1. القرار التنفيذي
 
-**FAIL — لا أوصي بالقبول الرسمي لـPhase 5 بعد.** إصلاحا **P5B-01 وP5B-03 مثبتان**، وأغلقت اختبارات P5B-02 السابقة تجاوز الميزانية و`as_of`. لكن بقي خلل إلزامي واحد **P5C-01** في بناء اتحاد الاستشهادات: تقرير provenance صحيح، ضمن الميزانية، لا يمكن حفظه عندما يحتوي على مصدر إضافي غير موجود في aggregates/ranking. أُعيد إنتاجه على SQLite وPostgreSQL الأصلي وداخل الصورة النظيفة؛ ليس تعذر خدمة خارجية ولا مطلبًا جديدًا.
+**FAIL — لا أوصي بالقبول الرسمي لـPhase 5 بعد.** تم التحقق من إصلاح **P5C-01 في مساره الأصلي**: التقرير المختلط وprovenance-only ينجحان مع اتحاد المصادر الكامل، وتظل ميزانية TEST و`as_of` نافذتين. لكن ادعاء اتحاد واحد لجميع المسارات لا يزال غير صحيح: ثبتت ثلاثة عيوب متوسطة في اتساق الاستشهادات واكتمالها وترتيب نقلها. لا يوجد في هذه النتائج إثبات لتنفيذ تداول حقيقي أو تجاوز TEST budget أو حفظ metrics مزورة.
 
-النتائج الخام: **PASS 3768 — FAIL 29 — SKIP 13 — BLOCKED 0**. نُفّذت **3797** حالة، والمجموع مع SKIP هو **3810**. تُحسب إعادة التنفيذ والمنصات المختلفة كتنفيذات مستقلة، لا كأسماء فريدة. يوجد **20** إخفاقًا للعيب الحالي، **3** إخفاقات تاريخية غير مانعة، و**6** نتائج إعداد اختبار غير مانعة موضحة أدناه. لا توجد بوابة بنية متعذرة في هذه الجولة. لا تعني نتيجة غلاف التشغيل 0 أن pytest داخله نجح؛ أُخذت الأعداد من JUnit ورُموز الأوامر الداخلية.
+العد الخام من ملفات JUnit المكتملة: **PASS 3866 / FAIL 31 / SKIP 13 / BLOCKED 0 داخل JUnit**؛ نُفّذت **3897** حالة، والمجموع مع SKIP هو **3910**. وبشكل مستقل، توجد **0 بوابات تحقق BLOCKED** موضحة في قسم Docker. لا تجمع بوابات التشغيل مع حالات pytest وكأنهما الوحدة نفسها. الاختبارات التي قوطعت دون JUnit لا تُحتسب PASS ولا يُخمن عددها. إعادة التنفيذ على المحركات/المنصات تُحسب تنفيذات منفصلة، لا أسماء فريدة.
 
-تاريخ تجميع الأدلة UTC: `2026-09-22T16:34:11.736532+00:00`. الفهرس الآلي: [test-results.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/test-results.json>)؛ سجل كل إخفاق: [failed-tests.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/failed-tests.json>)؛ الأوامر ورموز الخروج: [executed-commands.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/executed-commands.json>).
+إخفاقات JUnit موزعة إلى **20** تنفيذًا للعيوب الإلزامية الثلاثة، **3** تشخيصات تاريخية، **5** توقعات قبول لا تحقق تغطية provenance الكاملة، و**3** حالة حذف متغير الإصدار بعد تخزينه في cache. تبقى جميعها FAIL في الأعداد الخام؛ تفسير الأثر لا يغير نتائج الاختبارات.
 
-## 2. هوية النسخة وحالة المستودع
+الأدلة الحالية فقط، جُمعت في `2026-09-22T17:47:05.084220+00:00`: [test-results.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/test-results.json>)، [failed-tests.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/failed-tests.json>)، [executed-commands.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/executed-commands.json>). التقرير السابق محفوظ قبل استبداله: [previous-report.md](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/previous-report.md>) و[previous-report.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/previous-report.json>).
+
+## 2. هوية المصدر
 
 | البند | النتيجة |
 |---|---|
-| HEAD المختبر | `bbd6331657984f4fcdfa9aaed04bf4cdfa157123` |
-| implementation | `05a53c1bf8b83874f9e29d0a3d9cca67db68b62d` |
-| النسخة المستقلة السابقة | `37b740d01abdcaf0a1e53d19fd108d2648ee0148` |
+| HEAD المختبر | `90c7157c9b3299ca61af6dc1f1969284796f28b4` |
+| implementation | `38637cf1cda289316901b1804afa3ee9f92d535d` |
+| implementation السابق | `05a53c1bf8b83874f9e29d0a3d9cca67db68b62d` |
+| HEAD المختبر سابقًا | `bbd6331657984f4fcdfa9aaed04bf4cdfa157123` |
 | الفرع | `fix/phase1-qa-remediation` |
-| قبل المراجعة | شجرة نظيفة |
-| ما بعد implementation | 48 ملفًا، كلها توثيق وأدلة تحت docs/ وreports/evidence/ |
-| app/tests/scripts/migrations/dependencies/Docker/runtime/CI | لا اختلاف بعد implementation |
-| مصدر التنفيذ المختبر | snapshot صادر من git archive للـHEAD؛ 148 ملفًا تحققت بصمتها |
-| الاختبارات المستقلة السابقة | 30 ملفًا مطابقًا لبصمات الجولة السابقة؛ لم تعدل |
-| بعد المراجعة | إضافات تقرير وأدلة وsnapshot فقط؛ التنفيذ والاختبارات الأصلية دون تغيير؛ لا push أو merge |
+| الشجرة عند البداية | نظيفة |
+| الفرق بعد implementation | سطر واحد في docs/QA_HANDOFF.md فقط |
+| app/tests/scripts/migrations/dependencies/Docker/runtime/CI بعد implementation | لا اختلاف |
+| مصدر التنفيذ | snapshot من git archive للـHEAD؛ 149 ملفًا تحققت بصمتها |
+| الاختبارات القديمة | 31 ملف QA مطابق للبايتات المختومة سابقًا؛ جرى تنفيذها جميعًا على المضيف |
+| تعديلات المراجع | التقرير والأدلة وsnapshot فقط؛ لا تعديل للتنفيذ أو الاختبارات القديمة؛ لا push/merge/Phase 6 |
 
-قُرئ العقد، QA_HANDOFF والتقرير السابق. تتكون تغييرات التنفيذ منذ المراجعة السابقة من `report.py` و`trusted.py` و`evaluation_smoke.py`، مع اختبار contract-alignment جديد وتعديل نوافذ في اختبارات المشروع؛ هذه التعديلات سابقة للمراجعة وليست تعديلات مني. ثُبتت المقارنة أيضًا لكل إعداد خارج المسارات المشمولة، لأن جميع الفروق اللاحقة محصورة في docs/evidence.
+قُرئت docs/phase-5.md وQA_HANDOFF والتقرير السابق. التغيير التنفيذي منذ implementation السابق محصور في `app/evaluation/report.py` و`app/evaluation/trusted.py`، مع اختبار مشروع جديد `test_phase5_citation_union.py` وتوثيق. أُضيف ملف مستقل واحد من 35 حالة لاختبار المخاطر المحددة؛ لم يعدل بعد أول تشغيل.
 
-الأدلة: [version-verification.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/version-verification.json>)، [implementation.diff](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/implementation.diff>)، [later-runtime-diff.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/later-runtime-diff.log>)، [original-tests-verification.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/original-tests-verification.json>)، [image-source-verification.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/image-source-verification.json>)، [final-verification.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/final-verification.json>)، [final-git-status.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/final-git-status.log>).
+الإثبات: [version-verification.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/version-verification.json>)، [implementation.diff](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/implementation.diff>)، [later-commit.diff](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/later-commit.diff>)، [original-tests-verification.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/original-tests-verification.json>)، [suite-coverage-verification.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/suite-coverage-verification.json>)، [new-test-design.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/new-test-design.json>)، [final-verification.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/final-verification.json>)، [final-git-status.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/final-git-status.log>).
 
-## 3. الإصلاحات السابقة والتحقق المستقل
+## 3. نتائج شروط القبول
 
-| البند | الحالة | الإثبات |
+| الشرط | الحالة | الدليل/الحد |
 |---|---|---|
-| P5B-01 | **PASS** | رفض تضييق البداية/النهاية وتوسيع البداية/النهاية والإزاحة؛ قبول النافذة الدقيقة؛ WARNING/REJECTED عند أول وآخر شمعة داخل النافذة ظاهر؛ العيوب عند end وخارج start لا تدخل الحكم؛ الاستعلام المستقل يدعم نوافذ حرة |
-| P5B-02: TEST والميزانية وas_of | **PASS** | الحالات الأصلية غير المعدلة تمنع الحفظ عند استنفاد ميزانيات 0/1/3، وتعطي as_of_precedes_evidence للمصدر الأحدث في provenance، ولو كانت uses_test_evidence=False |
-| P5B-02: اتحاد الاستشهادات النهائي | **FAIL / جزئي** | accumulator يكتشف المصادر والأدوار والمواصفات والتوقيت الصحيح، لكن body المعاد بناؤه لا يضم كل معرفات provenance؛ P5C-01 أدناه |
-| P5B-03 | **PASS** | candidate_count/included_count/excluded_count/candidates_compared لا تُحفظ booleans؛ أضيف test_consultations للحالتين 0 و1؛ الرفض أو الحفظ من إعادة البناء يحافظ على int والـhash |
-| code_version | **PASS ضمن عقد التشغيل** | التزوير في builder ووسيط الحفظ وbody لا يستبدل الإصدار المشتق؛ اختبارات startup الست وcontract-alignment العشرة ناجحة |
-| filters | **PASS: وصف خامل** | تحويره في body أو عمود filters لا يغير metrics/ranking/suitability/budget/provenance/source IDs؛ يمكنه تغيير الوصف والـhash فقط كما يوثّق العقد |
+| P5C-01 الأصلي | PASS | final-contract السابقة: 52 PASS على المضيف، بما فيها حالات provenance الثماني التي فشلت سابقًا |
+| mixed/provenance-only واتحاد القوائم الخمس | PASS للحالات المحددة | validation + TEST، سلسلتان كاملتان، مجموعتا collection runs؛ fresh Session يتحقق من IDs/config/fingerprints/run IDs وhash وverify_report والميزانية |
+| TEST budget وas_of | PASS | رفض الميزانية المستنفدة والتوقيت المبكر مع صفر AnalysisReport؛ TEST لا يسقط من الأدوار أو ledger أو latest evidence |
+| اتحاد واحد عبر جميع مسارات التقرير | FAIL | P5D-01 وP5D-02 أدناه |
+| عكس aggregates/suitability/provenance وتكرار chains | PASS | canonical body/hash لا يتغيران؛ chains المكررة تُدمج |
+| ترتيب citation IDs | PASS | عكس experiment/evaluation IDs يُستبدل بالقيم الموثوقة المرتبة |
+| ترتيب كل قوائم citation transport | FAIL | P5D-03؛ عكس القوائم الثلاث الأخرى يرفض نفس المصادر |
+| ranking.ranked | محفوظ | لا يعاد ترتيبه في التعديل؛ ترتيب التصنيف الدلالي واختباراته السابقة باقية |
+| code_version | PASS للمسار المطلوب؛ قيد منفصل | تعيين stamp بعد import واستبداله يعملان؛ spoofing لا يتحكم في القيمة؛ إزالة stamp قد تعيد cache قديمًا |
+| P5B-01 suitability | PASS | exact window فقط للتجربة؛ narrower/wider/shifted ترفض؛ الاستعلام الحر يقبل نافذة حرة |
+| typed JSON | PASS | counters تظل int؛ True/False لا تستبدل 1/0؛ Decimal strings وnull وفحص عدم float ضمن الانحدار؛ الحفظ من reconstructed body |
+| reconstruction/write paths | تدقيق مكتمل مع عيوب citation | 37 عمودًا مصنفًا؛ لم يثبت مسار آخر لحفظ metrics أو roles مزورة |
 
-مصفوفات soft-spots وtyped-claims الأصلية: **60 و10 PASS** على المضيف، ومثلها في الحاوية. trusted-edge **46 PASS** وreconstruction-boundary **38 PASS** في كل بيئة. contract-alignment: **10 PASS** ضمن المشروع وعلى الحاوية. الجديد مستقل في [test_phase5_final_contract.py](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/test_phase5_final_contract.py>)، وتصميمه وبصمته في [new-test-design.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/new-test-design.json>).
+الجديد: [test_phase5_union_contract.py](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/test_phase5_union_contract.py>)، [union_contract_database/union-contract.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/union_contract_database/union-contract.log>)، [union-contract.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/union-contract.xml>)، وإعادة SQLite المركزة [union-focused.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/union-focused.log>). تبقى نتائج التقرير القديم منفصلة؛ لم تُنقل أي PASS منه إلى هذه الجولة.
 
-## 4. العيب المتبقي P5C-01
+## 4. العيوب الإلزامية القابلة للإعادة
 
-**الشدة: Medium. الأثر: تعطيل حفظ تقرير صحيح، دون إثبات حفظ أرقام مزورة أو تجاوز الميزانية.** يرتبط مباشرة بطلب اتحاد الاستشهادات الكامل وبـdocs/phase-5.md §24.2 ومخرجات provenance/reporting المعتمدة.
+### P5D-01 — عمود تقييمات التقرير يخالف body بعد اكتشاف العلاقة
 
-المواضع: [app/evaluation/report.py:298](<C:/Users/ABDULRAHMAN/AiBot/app/evaluation/report.py:298>)، [app/evaluation/report.py:317](<C:/Users/ABDULRAHMAN/AiBot/app/evaluation/report.py:317>)، [app/evaluation/trusted.py:1624](<C:/Users/ABDULRAHMAN/AiBot/app/evaluation/trusted.py:1624>)، [app/evaluation/report.py:487](<C:/Users/ABDULRAHMAN/AiBot/app/evaluation/report.py:487>) و[app/evaluation/report.py:508](<C:/Users/ABDULRAHMAN/AiBot/app/evaluation/report.py:508>).
+**Medium.** الموضع: [app/evaluation/trusted.py:1055](<C:/Users/ABDULRAHMAN/AiBot/app/evaluation/trusted.py:1055>)، [app/evaluation/trusted.py:1083](<C:/Users/ABDULRAHMAN/AiBot/app/evaluation/trusted.py:1083>)، [app/evaluation/report.py:576](<C:/Users/ABDULRAHMAN/AiBot/app/evaluation/report.py:576>) و[app/evaluation/report.py:606](<C:/Users/ABDULRAHMAN/AiBot/app/evaluation/report.py:606>).
 
-خطوات الإعادة، ببيانات مصطنعة فقط:
+1. إنشاء experiment محفوظ له evaluation validation صالح.
+2. بناء aggregate من `(experiment, None)` ثم تقرير من هذا aggregate دون provenance. هذا مسار مدعوم؛ الاكتشاف العكسي مسؤول عن العثور على evaluation.
+3. `reconstruct_report` يجد evaluation في evidence؛ `persist_report` ينجح ثم commit.
+4. قراءة التقرير من Session جديدة: **payload.citations.evaluation_ids = [evaluation_id]** بينما **cited_evaluation_ids = []**.
 
-1. إنشاء تاريخ research صالح مع تقييم validation وتقييم TEST، وربط الشموع بـcollection run حتى تكون سلسلتا provenance كاملتين.
-2. تثبيت ميزانية TEST عند 100 مع استخدام واحد فقط، وas_of بعد نهاية TEST.
-3. بناء تقرير من validation aggregate مع سلسلتي provenance، أو تقرير `ReportKind.PROVENANCE` من السلسلتين فقط.
-4. يستخرج `reconstruct_report` بالفعل معرفي التجربتين والتقييمين ودور TEST والمواصفة والتوقيت الأحدث.
-5. تمرير payload الصادر من builder إلى `persist_report`: يُرفض بـ`citations_disagree`.
-6. استكمال citation IDs يدويًا باتحاد المصادر الصحيح ثم المحاولة: يُرفض بـ`metrics_not_reproducible` لأن `rebuild_report_body` يعود إلى builder الذي يسقط المعرفات الإضافية.
+المتوقع: نفس الاتحاد في guard evidence وbody والأعمدة. الفعلي: snapshot للاستشهادات يُنشأ قبل `discover_related_evidence`، ثم body يُبنى من accumulator بعد توسيعه. أثره نقص metadata المفهرسة والتناقض في سجل التدقيق؛ body نفسه يتضمن المعرف. لم نثبت تجاوز ميزانية. لم يصل هذا الاختبار إلى assertion الأخير لـverify_report بعد إخفاق تطابق الأعمدة، ولذلك لا يُدّعى نجاح ذلك assertion.
 
-**المتوقع:** قبول التقرير الصحيح ضمن الميزانية، وحفظ body وأعمدة الاستشهادات والـhash من الاتحاد المعاد اشتقاقه. **الفعلي:** لا توجد صيغة متسقة للحفظ في الحالتين أعلاه؛ المقارنتان تتطلبان مجموعتين مختلفتين من المعرفات. الحالة الضابطة تنجح إذا أضيف كلا المصدرين أيضًا إلى aggregates، ما يستبعد فساد fixture أو نقص provenance أو استنفاد TEST.
+اختبار الإعادة: `test_reverse_discovered_evaluations_have_identical_body_and_column_union` مع `with_chain=False`؛ SQLite وPostgreSQL فشلا. شاهد `UNION_WITNESS` يسجل body/column/guard IDs. المطلوب من المطور: تثبيت الاتحاد بعد اكتمال الاكتشاف، واشتقاق body والأعمدة والحراس منه دون snapshots زمنية مختلفة.
 
-السبب: حلقة provenance في `build_payload` تجمع config hashes وdataset fingerprints وcollection run IDs، لكنها لا تضيف experiment/evaluation IDs. أما accumulator فقد أصبح يجمعها. إعادة بناء body تستعمل builder نفسه، ثم تختلف عن union الذي يفرضه حارس الحفظ.
+### P5D-02 — ranking-only يسقط config hashes وdataset fingerprints
 
-الأدلة: [provenance-focused-reproduction.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/provenance-focused-reproduction.log>) (**4 FAIL / 1 PASS**)، [final_contract_database/final-contract.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/final_contract_database/final-contract.log>) (**8 إخفاقات provenance** ضمن المجموعة)، [docker_final_contract/docker-phase5-project.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/docker_final_contract/docker-phase5-project.log>) (**8 FAIL / 44 PASS**). الاختبار: `test_valid_provenance_report_can_persist_complete_trusted_union`، بأربعة أشكال على المحركين. جميع استدعاءاته بقيت دون تعديل بعد تشغيلها.
+**Medium.** الموضع: [app/evaluation/report.py:341](<C:/Users/ABDULRAHMAN/AiBot/app/evaluation/report.py:341>) و[app/evaluation/report.py:355](<C:/Users/ABDULRAHMAN/AiBot/app/evaluation/report.py:355>)؛ عقد docs/phase-5.md §26.1 يربط القوائم الخمس بنفس المصادر الموثوقة، ومنها ranking/candidates.
 
-## 5. تدقيق الحقول ومسارات الكتابة
+1. إنشاء candidate وranking من validation محفوظة لها config_hash وdataset_fingerprint معروفان.
+2. بناء `ReportKind.SELECTION_RANKING` من ranking فقط، دون aggregate/provenance إضافي.
+3. حفظ التقرير وقراءته من Session جديدة.
+4. **citations.config_hashes == [] وcitations.dataset_fingerprints == []** رغم وجود القيم في مصادر التصنيف.
 
-حُصر **37 عمودًا**: 15 في AnalysisReport و22 في SelectionDecision، مع مطابقة أسماء الأعمدة آليًا لتعريفات ORM. لا حقل غير مصنف؛ إثبات التصنيف لا يعني أن التنفيذ خالٍ من العيب المذكور.
+المتوقع: القيم الصحيحة في قوائم الاستشهادات العليا. الفعلي: حلقة ranking تضيف experiment/evaluation IDs فقط. الأثر نقص الاستشهادات العليا؛ لا أدعي فقدان المصدر الأصلي أو تزوير حساب التصنيف. اختبارا الحقلين: `test_ranking_only_report_cites_evidence_configuration_and_dataset`؛ شاهد `RANKING_CITATIONS`. المطلوب: اشتقاق جميع حقول الاستشهادات من الصفوف الموثوقة للتصنيف أيضًا، مع اختبارات ranking-only.
 
-| الفئة | الحقول والمصدر |
+### P5D-03 — ترتيب نقل الاستشهادات يغيّر قابلية حفظ نفس التقرير
+
+**Medium.** الموضع: [app/evaluation/report.py:530](<C:/Users/ABDULRAHMAN/AiBot/app/evaluation/report.py:530>) ومسار comparison للقوائم في reconstructed body.
+
+1. بناء تقرير صحيح من validation وTEST مع مصادر كاملة وميزانية 100 وas_of صالح.
+2. عكس ترتيب القوائم الخمس داخل `payload.body['citations']` دون تغيير أي قيمة أو أي قسم آخر.
+3. محاولة حفظه: **TrustedEvidenceError: metrics_not_reproducible**.
+
+المتوقع بحسب طلب القبول §7: نفس union/canonical payload/hash مهما تغير citation transport order. الفعلي: ID lists تُستبدل، أما fingerprint/run/config lists فتُقارن بترتيب JSON الوارد، فتُرفض نفس مجموعة المصادر. هذا رفض زائد، وليس قبول بيانات مزورة. الاختبار `test_order_changes_preserve_full_canonical_report[*-transport_all]`؛ الحالة الضابطة `transport_ids` ناجحة. يوثّق §26.3 المقارنة الصارمة للقوائم الثلاث، لكن ذلك لا يحقق مطلب ترتيب النقل الصريح في طلب المراجعة. المطلوب: التحقق من عضوية/أنواع القيم ثم التطبيع من الاتحاد الموثوق، دون إضعاف مقارنة metrics أو ترتيب ranking.ranked.
+
+جميع خطوات الإعادة مصطنعة وتنفذها fixtures في قواعد مؤقتة. إعادة الملف الجديد داخل الصورة: **24 PASS / 11 FAIL / 0 SKIP**؛ النتائج لا تنسب للحاوية إلا بوجود JUnit المكتمل. فهرس الإخفاقات الكامل: [failed-tests.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/failed-tests.json>). تصنيف كل حالة آليًا محفوظ في JSON المرافق للتقرير.
+
+## 5. التشخيصات والقيود غير المانعة منفردة
+
+- **provenance experiment-only:** المتغير `with_chain=True` في الاختبار الجديد يفشل بتغطية `cited_evidence_not_covered`؛ اكتمال سلسلة experiment وحدها لا يغطي evaluation المكتشف. لا نعد هذا الرفض تجاوزًا أو عيب قبول جديدًا. بقي الاختبار كما كُتب وFAIL ظاهر، ولم يُضعف للحصول على PASS.
+- **cache حذف الإصدار، Low:** إذا خزّن Phase 3 resolver القيمة `QA_OLD_BUILD` ثم حُذف ATLAS_CODE_VERSION، فإن `trusted_code_version()` يرجع القيمة القديمة من lru_cache بدل Git/None. التعيين بعد import واستبدال stamp غير الفارغ ينجحان. الموضع [app/evaluation/report.py:119](<C:/Users/ABDULRAHMAN/AiBot/app/evaluation/report.py:119>) و[app/backtest/repository.py:41](<C:/Users/ABDULRAHMAN/AiBot/app/backtest/repository.py:41>). حالة تغيير بيئة عملية جارية بحذف stamp مثبتة، لكن لا أضيف عقد hot reload جديدًا كشرط إصدار مستقل. يوصى بإزالة اعتماد fallback على stamp مخزن أو توثيق ثبات البيئة طوال حياة العملية.
+- **تشخيص Phase 1 التاريخي:** `test_no_order_routes` يتوقع أن تقتصر كل المسارات على health/ready/info؛ يفشل لأن واجهات القراءة المشروعة للمراحل التالية توسعت. توجد اختبارات runtime/read-only مستقلة؛ لا دليل جديد على تداول حقيقي.
+- **تشخيص Decimal التاريخي:** Strategy.parameters يعيد Decimal خامًا غير قابل لـJSON خلاف العقد الموثق. يظهر TypeError قبل StatementError الذي يتوقعه الاختبار؛ بقي FAIL الخام ظاهرًا، ولم يظهر انحدار جديد في المسار المدعوم.
+
+## 6. تدقيق الحدود ومسارات الكتابة
+
+حُصرت 15 خانة في AnalysisReport و22 في SelectionDecision. التصنيف الكامل مع المصادر: [trusted-boundary-audit.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/trusted-boundary-audit.json>)؛ البحث عن مسارات الإنشاء: [production-write-search.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/production-write-search.log>).
+
+| المجال | المصدر الموثوق أو metadata الموثقة |
 |---|---|
-| تقرير: مشتقة | aggregates، metrics، ranking، counters، suitability، provenance، citations، comparability_key؛ من السجلات وإعادة البناء |
-| تقرير: مشتقة من النظام | schema/aggregator versions، code_version، disclaimer، hash، simulated=True، المفاتيح وأوقات التدقيق المولدة |
-| تقرير: مملوكة للطالب | filters وصف خامل؛ report_kind قيمة enum؛ as_of التزام زمني مقيد بأحدث دليل؛ report_id معرف خارجي فقط |
-| قرار: مشتقة | هوية hypothesis/specification وإصداراتها وعلاقاتها، evidence، count، comparison key، criterion، as_of، selection_hash، ledger count الحالي |
-| قرار: فعل/توصيف الطالب | decision، reason_code/note، decided_by، approver/time، report pointer المثبت وجوده؛ uses_test_evidence تصريح يضيف قيد الميزانية ولا يضعفها |
+| metrics/ranking/counters/comparability key | إعادة حساب من experiment/evaluation/candidate؛ لا caller metric محفوظ مباشرة |
+| suitability | إعادة الحكم من quality/candle rows والنافذة الدقيقة عند الارتباط بتجربة |
+| provenance/citations | إعادة حل الصفوف والسلاسل؛ عيوب اكتمال/اتساق القوائم أعلاه تبقى رغم موثوقية الصفوف |
+| roles/budget/specification/latest evidence | الصفوف المحفوظة والledger المشتق؛ caller flags لا تزيل TEST |
+| code_version/versions/hash/simulated | النظام وإعادة البناء؛ hash من body المعاد بناؤه؛ قيد cache موضح |
+| report filters/kind/as_of | filters وصف خامل، kind enum، as_of مقيد بالمصدر وبمطابقة body |
+| decision fields | الهوية والأدلة والمقارنة والحساب يعاد بناؤها؛ decision/reason/actor/approval metadata فعل موثق لا مصدر metrics |
+| IDs/audit times | مفاتيح مولدة أو handles خارجية مثبتة القيود؛ لا أدلة حسابية |
 
-مسارا الإنتاج فقط: `persist_report` يعيد البناء قبل `AnalysisReport`/add/flush؛ `record_decision` يعيد بناء candidate/ranking ويعيد ربطهما قبل `SelectionDecision`، ويقرأ عداد الاستشارات مجددًا داخل المعاملة. لم يثبت تجاوز آخر يسمح بحفظ metrics/roles/hashes/timestamps مزورة. العيب الحالي رفض زائد لتقرير صالح، وليس مسار حفظ غير متحقق.
+`persist_report` يعيد البناء قبل AnalysisReport/add/flush. `record_decision` يعيد بناء candidate/ranking ويعيد قراءة الاستشارات قبل الكتابة. لا توجد فئة evidence caller-controlled ثالثة مثبتة؛ المشكلة هي اشتقاق ناقص أو متناقض داخل المسار الموثوق نفسه. لا تعديل للتنفيذ أثناء المراجعة.
 
-التفصيل لكل عمود: [trusted-boundary-audit.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/trusted-boundary-audit.json>)؛ حصر الكتابات: [production-write-search.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/production-write-search.log>). توجد تعليقات قديمة تقول «أربعة حقول» أو «حفظ body الطالب»؛ التنفيذ والعقد الأحدث يستعملان ثلاثة حقول وحفظ reconstruction. تُصحح كتوثيق، دون اختراع مانع إصدار إضافي.
+## 7. أوامر التنفيذ والأعداد الفعلية
 
-## 6. PostgreSQL وتسلسل التشغيل
+مجلد التنفيذ هو snapshot المجمد `reports/phase5_union_acceptance_snapshot`، والمفسر `C:/Users/ABDULRAHMAN/AiBot/.venv/Scripts/python.exe`. جميع argv الفعلية ورموز الخروج وأسماء السجلات محفوظة في [executed-commands.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/executed-commands.json>)؛ تفاصيل البيئة في [environment.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/environment.json>).
 
-استُخدمت عناقيد PostgreSQL 16 أصلية مؤقتة، بمنفذ loopback عشوائي وبيانات اعتماد QA مصطنعة. لا قاعدة مستخدم أو إنتاج. النُسخ الفعلية في [environment.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/environment.json>) وسجلات `pg-version.log` و[image-postgres-version.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/image-postgres-version.log>).
-
-نُفذت `alembic upgrade head` ثم `alembic check` ثم `alembic downgrade base` ثم `alembic upgrade head`، مع اختبارات append-only وcomposite FK وRESTRICT وrollback وإعادة بناء التقارير والقرارات. اختبارات PostgreSQL للمشروع: **108 PASS / 0 FAIL / 0 SKIP**. أعيد تشغيل الخادم والتحقق من بقاء السجلات، واختبار تجديد payload/hash والقرار من عملية جديدة.
-
-على قاعدة جديدة مستقلة بلا بذور QA بين السكربتات: `python scripts/backtest_smoke.py` ثم `python scripts/research_smoke.py` ثم `python scripts/evaluation_smoke.py`؛ **رمز كل منها 0**. الأدلة في [version_startup_database/postgres-disposable.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/version_startup_database/postgres-disposable.json>) وسجلات `fresh-*-smoke.log`؛ الدورة وتحقق Phase 5 في [phase5_restart_database/postgres-disposable.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/phase5_restart_database/postgres-disposable.json>).
-
-أوقفت العناقيد المؤقتة كلها؛ يفحص [final-verification.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/final-verification.json>) غياب postmaster.pid لكل منها. بقيت الأدلة محفوظة.
-
-## 7. Docker
-
-| النطاق | النتيجة الفعلية |
-|---|---|
-| بناء `--no-cache` | PASS؛ الصورة `atlas-qa-p2-f71930a6:bbd6331`؛ pip check داخل الصورة 0 |
-| تثبيت الاعتماديات | مطابقة lock مع platform markers؛ حساب المستخدم atlas، UID 10001 |
-| Compose والمهاجرات | PASS؛ الخدمتان healthy، up/check/down/up ناجحة |
-| المصفوفات الأصلية + trusted/reconstruction/soft/typed/contract + اختبارات المشروع P5 | **487 PASS / 0 FAIL / 4 SKIP** |
-| تسلسل smoke على قاعدة جديدة | PASS، السكربتات الثلاثة 0، دون بذور بينية |
-| TCP/health/info/restart/persistence | PASS؛ dry_run_only=true وlive_trading_supported=false؛ استعادة نفس hash/قرار بعد restart |
-| السجلات | السر المصطنع غير موجود في سجلات الخدمات أو استجابات health/info |
-| المصفوفة المستقلة الجديدة | **44 PASS / 8 FAIL**، العيب P5C-01 نفسه |
-| كامل corpus التاريخي المتاح | **617 PASS / 1 FAIL** تاريخي غير مانع؛ نُفّذ فعليًا، ليس BLOCKED |
-| القبول الشامل للمرحلة داخل Docker | **FAIL بسبب P5C-01**؛ نجاح النطاق الأصلي وحده لا يكفي لقبول المرحلة |
-
-مراقبة ذاكرة المضيف بقيت فعالة: حد إيقاف خدمة QA بعد ثلاث قراءات أقل من 384 MiB، وحد بدء corpus التاريخي 1536 MiB. لم يحتج التشغيل إلى تعطيل الحماية، ولم يُنسب فشل منتج إلى الموارد. أُزيل مشروعا Compose المؤقتان وvolumes وملف `.env` المؤقت. أُثبتت بصمة ملفات runtime/build داخل الصورة النظيفة وصورة Compose؛ لا اعتماد على اسم tag وحده.
-
-الأدلة: [docker_reduced/docker-acceptance.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/docker_reduced/docker-acceptance.json>)، [docker_reduced/docker-build.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/docker_reduced/docker-build.log>)، [docker_final_contract/docker-acceptance.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/docker_final_contract/docker-acceptance.json>)، [image-source-verification.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/image-source-verification.json>)، [dependency-lock-verification.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/dependency-lock-verification.json>).
-
-## 8. الأمن والانحدار والشبكة
-
-اختبارات Phase 1 المستقلة أعيدت دون تعديل، بما فيها حماية DSN والأسرار، bytes والحقول المتداخلة وstandard logging وstructlog والاستثناءات؛ لا تسرب مثبت جديد. العجز التاريخي في عدّ المسارات لا يثبت وجود تداول. الواجهة العامة للبورصة لا تعرض create_order/cancel_order/withdraw/transfer أو قراءة حسابات تداول، ولا تحمل مفاتيح اعتماد؛ لم تنفذ أي معاملة مالية.
-
-Phase 5 لا تضيف شبكة أو Telegram أو scheduler أو LLM. network tests مستقلة مع `ATLAS_ALLOW_NETWORK_TESTS=1`: **7 PASS / 0 FAIL / 0 SKIP**؛ تستخدم بيانات عامة read-only وتتحقق من غياب credentials. نتيجتها توافر خدمة خارجية أيضًا، وليست بديلًا لاختبارات المنطق الحتمية. الأمن الفعلي: [security-static-runtime.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/security-static-runtime.log>)، [network.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/network.log>)، [independent.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/independent.log>).
-
-مجموعة المشروع: **1250 PASS / 0 FAIL / 0 SKIP**؛ Ruff و`pip check` رمزهما **0**. لا نكسة جديدة مثبتة في عقد Phase 1–4؛ تبقى التشخيصات التاريخية في الأعداد الخام. الشواهد: [project.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/project.log>)، [ruff.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/ruff.log>)، [pip-check.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/pip-check.log>)، [coverage.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/coverage.json>).
-
-## 9. الإخفاقات غير المانعة وحدود الاستنتاج
-
-- **3 تنفيذات تاريخية FAIL:** raw Decimal JSON يرفع TypeError بدل StatementError (المضيف والحاوية)، وافتراض ثلاثة مسارات فقط بعد إضافة API بحث للقراءة (المضيف). بقيت FAIL خامًا، ولم تُعد شروط قبول جديدة.
-- **6 تنفيذات إعداد QA أولية FAIL:** غُيّر ATLAS_CODE_VERSION بعد أن قرأه `research_history` وخزنه code_version مؤقتًا. إعادة تحميل البيئة أثناء حياة العملية ليست شرطًا موثقًا. أعيدت الاختبارات الست نفسها مع stamp قبل بدء العملية: **6 PASS**؛ وفي الحاوية ضبط stamp عند التشغيل فاجتازت الأبواب الثلاثة على المحركين. لم يعدل ملف الاختبار أو أي assertion؛ النتيجة الأولية محفوظة في [final-contract.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/final-contract.xml>) والصحيحة في [version-startup.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/version-startup.xml>).
-- SKIP تبقى SKIP؛ منها ضمانات trigger خاصة بـPostgreSQL عند اختبار SQLite. أسباب جميع الحالات محفوظة في JUnit/JSON، ولا تُستبدل بنجاح.
-- filters يمكنه حمل وصف مضلل رغم ثبات الحقائق المشتقة؛ هذا حد موثق لا دليل حسابيًا مزورًا. code_version قد يكون null إذا غاب build stamp وGit، وهو سلوك موثق؛ هوية الصور هنا أثبتت خارجيًا بالـSHA256.
-- ملف dependencies يثبت الإصدارات لكنه لا يتضمن hashes، ووسما python:3.12-slim وpostgres:16-alpine قابلان للتحديث. تحققت مطابقة هذا البناء الفعلي؛ لم أفترض تطابق كل بناء مستقبلي. هذا حد سابق وليس مانعًا جديدًا للمرحلة.
-- الاختبارات لا تثبت مقاومة مدير قاعدة يكتب SQL خارج واجهات الإنتاج. لم يُنشأ ادعاء حماية غير وارد بالعقد. لم يُفحص CI جديد لأن الطلب يركز على التنفيذ المحلي والحاويات المتاحة.
-
-## 10. الأوامر وإجمالي كل مجموعة
-
-مجلد التنفيذ: `C:/Users/ABDULRAHMAN/AiBot/reports/phase5_final_acceptance_snapshot`. Python المضيف: `C:/Users/ABDULRAHMAN/AiBot/.venv/Scripts/python.exe`. كل runner محفوظ ينشئ بنيته المؤقتة بنفسه. سجل [executed-commands.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/executed-commands.json>) يتضمن argv ورمز الخروج ومكان السجل؛ مدخلات Python المرسلة للحاوية محفوظة بامتداد `.stdin.py`.
-
-الأوامر الرئيسية الفعلية:
-
-```text
-.venv/Scripts/python.exe reports/evidence/phase5_final_acceptance/run_docker_final.py
-.venv/Scripts/python.exe reports/evidence/phase5_final_acceptance/run_container_final_contract.py
-.venv/Scripts/python.exe reports/evidence/phase5_final_acceptance/run_final_contract.py
-.venv/Scripts/python.exe reports/evidence/phase5_final_acceptance/run_regressions.py
-python -m pytest --junitxml=../evidence/phase5_final_acceptance/project.xml --cov=app --cov-report=term-missing --cov-report=json:../evidence/phase5_final_acceptance/coverage.json
-python -m pytest -m integration -rs --junitxml=../evidence/phase5_final_acceptance/postgres-executed.xml
-python -m pytest -m network -rs --junitxml=../evidence/phase5_final_acceptance/network.xml
-python -m ruff check .
-python -m pip check
+```powershell
+& .venv/Scripts/python.exe reports/evidence/phase5_union_acceptance/run_regressions.py
+& .venv/Scripts/python.exe reports/evidence/phase5_union_acceptance/run_union_contract.py
+& .venv/Scripts/python.exe reports/evidence/phase5_union_acceptance/run_docker_final.py
+& .venv/Scripts/python.exe reports/evidence/phase5_union_acceptance/run_docker_retry.py
 ```
 
-الأسماء المختصرة python أعلاه تعني مسار Python المحدد، وcwd هو snapshot. network ضُبط لها `ATLAS_ALLOW_NETWORK_TESTS=1` وحدها. اختبار العيب المركز وأمره ورمز 1 موثقان في [focused-reproduction-command.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/focused-reproduction-command.json>). أوامر pytest لكل ملف مستقل كما نُفذت موجودة في manifest الخاصة بقاعدته، وليست نتائج منقولة من المطور.
+هذه wrappers تحفظ الأوامر الداخلية: pytest full suite مع coverage، pytest لكل QA file، `python -m ruff check .`، `python -m pip check`، و`pytest -m network -rs` مع ATLAS_ALLOW_NETWORK_TESTS=1. نتيجة wrapper صفر لا تعني أن pytest داخله نجح؛ كل إخفاق داخلي محفوظ. لتكرار حالات الاتحاد فقط مع قواعد disposable وتشغيل migrations والتنظيف، استعمل `run_union_contract.py`. لا تعيّن عنوان قاعدة مستخدم لهذه الاختبارات.
 
-| ملف JUnit | PASS | FAIL | SKIP | BLOCKED |
-|---|---:|---:|---:|---:|
-| [boundaries.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/boundaries.xml>) | 12 | 1 | 0 | 0 |
-| [container-contract-alignment.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/container-contract-alignment.xml>) | 10 | 0 | 0 | 0 |
-| [container-final-contract.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/container-final-contract.xml>) | 44 | 8 | 0 | 0 |
-| [container-phase5-project.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/container-phase5-project.xml>) | 115 | 0 | 0 | 0 |
-| [container-phase5.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/container-phase5.xml>) | 208 | 0 | 4 | 0 |
-| [container-reconstruction.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/container-reconstruction.xml>) | 38 | 0 | 0 | 0 |
-| [container-remediation.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/container-remediation.xml>) | 617 | 1 | 0 | 0 |
-| [container-soft-spots.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/container-soft-spots.xml>) | 60 | 0 | 0 | 0 |
-| [container-trusted-edges.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/container-trusted-edges.xml>) | 46 | 0 | 0 | 0 |
-| [container-typed-claims.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/container-typed-claims.xml>) | 10 | 0 | 0 | 0 |
-| [corrected-review.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/corrected-review.xml>) | 70 | 0 | 0 | 0 |
-| [decimal-stored.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/decimal-stored.xml>) | 2 | 0 | 0 | 0 |
-| [decimal-zero.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/decimal-zero.xml>) | 4 | 0 | 0 | 0 |
-| [determinism.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/determinism.xml>) | 95 | 0 | 0 | 0 |
-| [final-contract.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/final-contract.xml>) | 38 | 14 | 0 | 0 |
-| [final-matrix.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/final-matrix.xml>) | 46 | 0 | 0 | 0 |
-| [hypothesis-trust.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/hypothesis-trust.xml>) | 68 | 0 | 0 | 0 |
-| [independent.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/independent.xml>) | 73 | 1 | 0 | 0 |
-| [live-http.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/live-http.xml>) | 5 | 0 | 0 | 0 |
-| [lossless.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/lossless.xml>) | 62 | 0 | 0 | 0 |
-| [migration-backfill.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/migration-backfill.xml>) | 2 | 0 | 0 | 0 |
-| [network.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/network.xml>) | 7 | 0 | 0 | 0 |
-| [phase2-review.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/phase2-review.xml>) | 42 | 0 | 3 | 0 |
-| [phase3-collection.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/phase3-collection.xml>) | 10 | 0 | 0 | 0 |
-| [phase3-followup.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/phase3-followup.xml>) | 7 | 0 | 0 | 0 |
-| [phase3-review.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/phase3-review.xml>) | 56 | 0 | 2 | 0 |
-| [phase4-followup.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/phase4-followup.xml>) | 15 | 0 | 0 | 0 |
-| [phase4-review.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/phase4-review.xml>) | 170 | 0 | 0 | 0 |
-| [phase5-boundary.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/phase5-boundary.xml>) | 34 | 0 | 4 | 0 |
-| [phase5-independent.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/phase5-independent.xml>) | 174 | 0 | 0 | 0 |
-| [postgres-executed.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/postgres-executed.xml>) | 108 | 0 | 0 | 0 |
-| [project.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/project.xml>) | 1250 | 0 | 0 | 0 |
-| [provenance-focused-reproduction.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/provenance-focused-reproduction.xml>) | 1 | 4 | 0 | 0 |
-| [reconstruction-boundary.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/reconstruction-boundary.xml>) | 38 | 0 | 0 | 0 |
-| [remediation.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/remediation.xml>) | 75 | 0 | 0 | 0 |
-| [soft-spots.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/soft-spots.xml>) | 60 | 0 | 0 | 0 |
-| [trusted-edges.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/trusted-edges.xml>) | 46 | 0 | 0 | 0 |
-| [typed-claims.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/typed-claims.xml>) | 10 | 0 | 0 | 0 |
-| [version-startup.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/version-startup.xml>) | 6 | 0 | 0 | 0 |
-| [zero-acceptance.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_final_acceptance/zero-acceptance.xml>) | 34 | 0 | 0 | 0 |
+| JUnit suite | PASS | FAIL | SKIP | المنفذ | الدليل |
+|---|---:|---:|---:|---:|---|
+| boundaries.xml | 12 | 1 | 0 | 13 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/boundaries.xml>) |
+| container-contract-alignment.xml | 18 | 0 | 0 | 18 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/container-contract-alignment.xml>) |
+| container-final-contract.xml | 52 | 0 | 0 | 52 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/container-final-contract.xml>) |
+| container-phase5-project.xml | 115 | 0 | 0 | 115 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/container-phase5-project.xml>) |
+| container-phase5.xml | 208 | 0 | 4 | 208 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/container-phase5.xml>) |
+| container-reconstruction.xml | 38 | 0 | 0 | 38 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/container-reconstruction.xml>) |
+| container-remediation.xml | 617 | 1 | 0 | 618 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/container-remediation.xml>) |
+| container-soft-spots.xml | 60 | 0 | 0 | 60 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/container-soft-spots.xml>) |
+| container-trusted-edges.xml | 46 | 0 | 0 | 46 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/container-trusted-edges.xml>) |
+| container-typed-claims.xml | 10 | 0 | 0 | 10 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/container-typed-claims.xml>) |
+| container-union-contract.xml | 24 | 11 | 0 | 35 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/container-union-contract.xml>) |
+| corrected-review.xml | 70 | 0 | 0 | 70 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/corrected-review.xml>) |
+| decimal-stored.xml | 2 | 0 | 0 | 2 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/decimal-stored.xml>) |
+| decimal-zero.xml | 4 | 0 | 0 | 4 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/decimal-zero.xml>) |
+| determinism.xml | 95 | 0 | 0 | 95 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/determinism.xml>) |
+| final-contract.xml | 52 | 0 | 0 | 52 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/final-contract.xml>) |
+| final-matrix.xml | 46 | 0 | 0 | 46 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/final-matrix.xml>) |
+| hypothesis-trust.xml | 68 | 0 | 0 | 68 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/hypothesis-trust.xml>) |
+| independent.xml | 73 | 1 | 0 | 74 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/independent.xml>) |
+| live-http.xml | 5 | 0 | 0 | 5 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/live-http.xml>) |
+| lossless.xml | 62 | 0 | 0 | 62 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/lossless.xml>) |
+| migration-backfill.xml | 2 | 0 | 0 | 2 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/migration-backfill.xml>) |
+| network.xml | 7 | 0 | 0 | 7 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/network.xml>) |
+| phase2-review.xml | 42 | 0 | 3 | 42 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/phase2-review.xml>) |
+| phase3-collection.xml | 10 | 0 | 0 | 10 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/phase3-collection.xml>) |
+| phase3-followup.xml | 7 | 0 | 0 | 7 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/phase3-followup.xml>) |
+| phase3-review.xml | 56 | 0 | 2 | 56 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/phase3-review.xml>) |
+| phase4-followup.xml | 15 | 0 | 0 | 15 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/phase4-followup.xml>) |
+| phase4-review.xml | 170 | 0 | 0 | 170 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/phase4-review.xml>) |
+| phase5-boundary.xml | 34 | 0 | 4 | 34 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/phase5-boundary.xml>) |
+| phase5-independent.xml | 174 | 0 | 0 | 174 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/phase5-independent.xml>) |
+| postgres-executed.xml | 108 | 0 | 0 | 108 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/postgres-executed.xml>) |
+| project.xml | 1258 | 0 | 0 | 1258 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/project.xml>) |
+| reconstruction-boundary.xml | 38 | 0 | 0 | 38 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/reconstruction-boundary.xml>) |
+| remediation.xml | 75 | 0 | 0 | 75 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/remediation.xml>) |
+| soft-spots.xml | 60 | 0 | 0 | 60 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/soft-spots.xml>) |
+| trusted-edges.xml | 46 | 0 | 0 | 46 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/trusted-edges.xml>) |
+| typed-claims.xml | 10 | 0 | 0 | 10 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/typed-claims.xml>) |
+| union-contract.xml | 24 | 11 | 0 | 35 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/union-contract.xml>) |
+| union-focused.xml | 13 | 6 | 0 | 19 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/union-focused.xml>) |
+| version-startup.xml | 6 | 0 | 0 | 6 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/version-startup.xml>) |
+| zero-acceptance.xml | 34 | 0 | 0 | 34 | [XML](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/zero-acceptance.xml>) |
 
-## 11. المطلوب من المطور وقرار القبول
+Project suite: **1258 PASS / 0 FAIL / 0 SKIP**؛ Ruff وpip check: exit 0. Phase 1–4 نُفّذت ملفاتها الأصلية مع بقاء التشخيصات التاريخية السابقة ظاهرة. مصفوفات Phase 5 السابقة الأصلية لم تعدل. Coverage المشروع محفوظ في [coverage.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/coverage.json>) وليس بديلًا عن اختبارات trust boundary.
 
-1. توحيد بناء citations في builder وreconstruction وأعمدة الصف، بحيث تتضمن experiment/evaluation IDs لجميع مصادر provenance الموثوقة. يُحسب report_hash من body المشتق النهائي.
-2. الإبقاء على أسبقية رفض TEST budget وas_of وعدم تخفيف typed comparison أو حذف المصادر لإجبار التقرير على الحفظ.
-3. إضافة regression إيجابي للتقرير الصالح الذي يجمع validation مع TEST provenance ضمن الميزانية، ولتقرير provenance-only، مع قراءة جديدة بعد commit وفحص union/hash على المحركين. الاختبار المستقل الحالي يحدد الأشكال الأربعة، والحالة الضابطة تثبت أن الإصلاح لا يستلزم إرخاء حدود الثقة.
-4. إعادة تشغيل الحالة الجديدة والمصفوفات الأصلية دون تعديلها. تصحيح التعليقات القديمة المتعلقة بعدد الحقول وbody للحفاظ على اتساق التوثيق.
+## 8. PostgreSQL وmigrations وsmoke/restart
 
-**القرار النهائي: FAIL.** بوابات البنية نُفذت، وP5B-01/P5B-03 اجتازا، لكن اتحاد provenance النهائي لا يحقق العقد بعد. لا قبول رسمي لـPhase 5 ولا انتقال إلى Phase 6 في هذه المراجعة. لم أعدّل التنفيذ أو الاختبارات الأصلية، ولم أدمج أو أدفع أي التزام. لم تُرسل رسالة Telegram؛ منطق التسليم خارج نطاق المرحلة والطلب الحالي.
+استُخدمت clusters محلية منفصلة PostgreSQL 16.10 وقواعد Docker PostgreSQL 16.15؛ لا قاعدة مستخدم أو إنتاج. كل harness أنشأ موارده بنفسه. التحقق الختامي يؤكد إيقاف **27 clusters** أصلية وحذف حاويات/volumes مشاريع Compose الخاصة بالمراجعة.
+
+في القواعد المؤقتة نُفّذ `alembic upgrade head` ثم `alembic check` ثم `alembic downgrade base` ثم `alembic upgrade head`، مع الأوامر وexit codes في manifests `postgres-disposable.json`. اختبارات PostgreSQL للمشروع: **108 PASS / 0 FAIL / 0 SKIP**. فُعّل اختبار restart عبر ATLAS_PG_ALLOW_RESTART=1 على الخادم المؤقت، فلم يُتجاوز هذا الاختبار. أعيد تشغيل الخادم فعليًا أيضًا عبر harness مستقل، وثبتت persistence/fresh process/hash reconstruction.
+
+الـappend-only triggers وFK/RESTRICT وrollback وإعادة البناء وTEST/as_of موجودة في مصفوفات Phase 5 الأصلية والحدود. التسلسل على قاعدة PostgreSQL جديدة تمامًا: `backtest_smoke.py` ثم `research_smoke.py` ثم `evaluation_smoke.py`، جميعها exit 0 دون QA seeding بين البرامج. الأدلة: [version_startup_database/postgres-disposable.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/version_startup_database/postgres-disposable.json>)، [version_startup_database/fresh-backtest-smoke.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/version_startup_database/fresh-backtest-smoke.log>)، [version_startup_database/fresh-research-smoke.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/version_startup_database/fresh-research-smoke.log>)، [version_startup_database/fresh-evaluation-smoke.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/version_startup_database/fresh-evaluation-smoke.log>).
+
+نجاح البنية وقواعد المعاملات لا يحول عيوب citation في PostgreSQL إلى PASS؛ بقيت الإخفاقات الجديدة في [union_contract_database/union-contract.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/union_contract_database/union-contract.log>).
+
+## 9. Docker: البناء والموارد والبوابات
+
+البناء الأول **نظيف --no-cache وناجح**. pip check داخل الصورة exit 0، المصدر داخل الصورة طابق snapshot، التطبيق يعمل كمستخدم غير root، وفحص lock/markers محفوظ. Compose بدأ وأصبح api/postgres healthy؛ migration up/check/down/up وhealth/readiness و`/info` simulation-only نجحت في المحاولة الأولى.
+
+نُفّذ reduced Phase 5 أولًا. المصفوفة الأصلية أكملت **208 PASS / 0 FAIL / 4 SKIP**. ثم قطعت حماية الذاكرة trusted-edge بعد انخفاض المتاح إلى **315.1 MiB**؛ قوطع الاختبار بخروج 137 دون JUnit مكتمل. هذه **BLOCKED بسبب المضيف** وليست product FAIL؛ لم تعطّل الحماية ولم توقف أي تطبيق للمستخدم. حُفظت المحاولة كاملة ونُظفت مواردها.
+
+بعد انحدار المضيف أعيد الجزء غير المكتمل على الصورة النظيفة نفسها مع مشروع Compose جديد، وتحقق المصدر قبل الاختبارات. حالة reduced الإجمالية: **FAIL**؛ حالة full historical Docker الخام: **FAIL**، والنتيجة **617 PASS / 1 FAIL / 0 SKIP**. نطاق المصفوفة التاريخية للحاوية هو 11 ملفًا من حزمة Phase 2–4 السابقة، وأسماؤها محفوظة في argv؛ جميع ملفات QA السابقة الـ31 نُفّذت على المضيف. إخفاقها التاريخي هو تشخيص raw Decimal المحدد في التصنيف، ولا يُستعمل كعيب Phase 5 جديد. يوجد **1 حدث BLOCKED** محفوظ للمحاولة الأولى، وقد استُكملت البوابات في المحاولة الثانية. البوابات غير المكتملة نهائيًا أدناه منفصلة عن pytest.
+
+الأدلة: [docker_reduced/docker-acceptance.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/docker_reduced/docker-acceptance.json>)، [docker_retry/docker-acceptance.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/docker_retry/docker-acceptance.json>)، [image-source-verification.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/image-source-verification.json>)، [dependency-lock-verification.json](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/dependency-lock-verification.json>).
+
+| البوابة المتبقية | الحالة | السبب |
+|---|---|---|
+| لا توجد | — | جميع بوابات التشغيل اكتملت؛ تبقى نتائج pytest كما في الجدول |
+
+تفاصيل المحاولة الثانية، بما فيها الرموز وعدم احتساب الأعمال غير المنفذة:
+
+| الفحص | الحالة | exit |
+|---|---|---:|
+| memory-preflight | PASS | — |
+| source-before-retry | PASS | — |
+| docker-pip-check | PASS | 0 |
+| compose-up | PASS | 0 |
+| container-health | PASS | — |
+| docker-trusted-edges | PASS | 0 |
+| docker-reconstruction-boundary | PASS | 0 |
+| docker-soft-spots | PASS | 0 |
+| docker-typed-claims | PASS | 0 |
+| docker-contract-alignment | PASS | 0 |
+| docker-final-contract | PASS | 0 |
+| docker-union-contract | FAIL | 1 |
+| docker-phase5-project | PASS | 0 |
+| docker-security | PASS | 0 |
+| docker-clean-backtest-smoke | PASS | 0 |
+| docker-clean-research-smoke | PASS | 0 |
+| docker-clean-evaluation-smoke | PASS | 0 |
+| docker-phase5-fresh-process | PASS | 0 |
+| docker-phase5-http | PASS | 0 |
+| docker-ready-after-restart | PASS | — |
+| docker-phase5-restart-reconstruction | PASS | 0 |
+| docker-no-secret | PASS | — |
+| docker-remediation-tests | FAIL | 1 |
+
+## 10. الشبكة والأمان والحدود
+
+الشبكة نُفّذت منفصلة مع opt-in: **7 PASS / 0 FAIL / 0 SKIP**. هي استدعاءات market data عامة وصغيرة، read-only وcredential-free وغير مالية. دليل الأمر في local-commands؛ نجاح الخدمة الآن لا يضمن توافرها مستقبلًا ولا يُستخدم بدل الاختبارات deterministic.
+
+Phase 1 logging/security regressions بقيت دون تعديل؛ probes للسماح بالواجهات العامة فقط و`/info` موثقة في [security-static-runtime.log](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/security-static-runtime.log>) و[live-http.xml](<C:/Users/ABDULRAHMAN/AiBot/reports/evidence/phase5_union_acceptance/live-http.xml>). لم يستخدم أي حساب تداول مصادق عليه أو اعتماد إنتاج. كلمات الاختبار المستخدمة synthetic فقط. نتائج حاوية الأمان/log leakage محددة حسب البوابة المنفذة في الجدول السابق؛ لا يُدّعى نجاح ما لم يكتمل.
+
+حدود المراجعة: الجولات المكررة محسوبة منفصلة؛ اختبارات snapshot لا تتضمن أي تغييرات محلية مستقبلية؛ توقف Docker الجزئي لا يوفر نتائج للحالات غير المكتملة؛ تشخيص raw Decimal وقائمة المسارات القديمة لا يعاد تصنيفه كعيب إلزامي دون دليل جديد. لم تنفذ Phase 6 أو إرسال إشعارات خارجية في هذه الجولة.
+
+## 11. إجراءات المطور وقرار القبول
+
+1. توحيد snapshot النهائي للاستشهادات بعد reverse discovery، بحيث الأعمدة وbody والحراس تقرأ المصدر نفسه؛ إثبات P5D-01 على المحركين.
+2. اشتقاق config/dataset citations لتقرير ranking-only من المصادر المحفوظة؛ إثبات الحقلين دون إضافة aggregates صورية؛ P5D-02.
+3. جعل transport order غير مؤثر في القوائم الخمس مع صرامة الأنواع والمصادر والحسابات؛ الحفاظ على ترتيب ranking.ranked؛ P5D-03.
+4. بعد الإصلاح، إعادة الاختبارات الأصلية والجديدة وDocker دون إضعافها أو تعطيل حماية الذاكرة. لا توجد بوابة بنية متبقية BLOCKED في هذه الجولة. معالجة cache fallback أو توثيق شرط ثبات stamp مسألة منفصلة محددة الأثر.
+
+**القرار النهائي FAIL بسبب ثلاثة عيوب إلزامية قابلة للإعادة، وليس بسبب التشخيصات التاريخية أو نقص ذاكرة Docker. إصلاح P5C-01 الأصلي مثبت، لكن Phase 5 لا يستوفي بعد شرط اتحاد الاستشهادات المتسق والحتمي عبر جميع المسارات المطلوبة.** لم يُعدل التنفيذ أو يُدمج الفرع، وتنتهي المراجعة هنا.

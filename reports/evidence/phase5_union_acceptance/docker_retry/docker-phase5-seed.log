@@ -1,0 +1,15 @@
+2026-09-22 17:41:49 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
+2026-09-22 17:41:49 [info     ] specification_recorded         component=research event_type=specification_recorded status=accepted timeframe=1h
+2026-09-22 17:41:49 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=validated status=validated
+2026-09-22 17:41:49 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=8c0f49e3-1645-473a-a777-c8e487f99882 strategy=close_above_threshold symbol=BTC/USDT timeframe=1h trades=0
+2026-09-22 17:41:49 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=8c0f49e3-1645-473a-a777-c8e487f99882 orders=0 status=completed strategy=close_above_threshold trades=0
+2026-09-22 17:41:49 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-22 17:41:49 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=8c0f49e3-1645-473a-a777-c8e487f99882 specification_hash=969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+2026-09-22 17:41:49 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=d5887c43-117d-4138-9ff3-c3f1103761ac strategy=close_above_threshold symbol=BTC/USDT timeframe=1h trades=0
+2026-09-22 17:41:49 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=d5887c43-117d-4138-9ff3-c3f1103761ac orders=1 status=completed strategy=close_above_threshold trades=1
+2026-09-22 17:41:49 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-22 17:41:49 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=d5887c43-117d-4138-9ff3-c3f1103761ac specification_hash=969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+2026-09-22 17:41:49 [info     ] analysis_report_recorded       component=evaluation event_type=analysis_report_recorded report_hash=367daee6ab4aef0136b09d27cd0f0f82e6c15a311ec630e803cc67f10170b1ec report_kind=selection_ranking
+2026-09-22 17:41:49 [info     ] analysis_report_recorded       component=evaluation event_type=analysis_report_recorded report_hash=367daee6ab4aef0136b09d27cd0f0f82e6c15a311ec630e803cc67f10170b1ec report_kind=selection_ranking
+2026-09-22 17:41:49 [info     ] selection_decision_recorded    component=evaluation event_type=selection_decision_recorded reason=qa_restart specification_hash=969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75 status=held
+PASS Phase 5 persisted report/ranking/provenance/decision with explicit as_of

@@ -1106,3 +1106,96 @@ relabelled as passing.
    persisted. A reviewer should confirm there is no path where the *stored*
    citations are narrower than the evidence the guards used; the new tests
    assert the stored row carries the full union on both engines.
+
+## 19. The union-finalisation round — P5D-01 … P5D-03
+
+Three defects, all in one seam: §18 built a single union and then *read* it at
+three different moments. Root causes and the lifecycle that replaces them:
+`docs/phase-5.md` §27.
+
+| Defect | One-line cause |
+|---|---|
+| P5D-01 | The citation snapshot was taken before reverse discovery and the body after it, so the payload's citations and the indexed columns named different evidence |
+| P5D-02 | Configuration and dataset identities were derived by walking the `aggregates` section, so a ranking-only report named neither — though its candidates carry exactly that evidence |
+| P5D-03 | Three of the five citation lists were still compared as sequences, so reversing a caller's transport order changed the canonical bytes |
+
+### 19.1 Reproduction, before any change
+
+`reports/evidence/phase5d_fix/00_reproduction.txt`, suite unmodified
+(`test_phase5_union_contract.py`, sha256 `8a73cfc8…`): **6 failed, 13 passed,
+16 skipped** — two P5D-01, two P5D-02, one P5D-03, and one further failure the
+review had flagged as non-blocking: `trusted_code_version` fell back to the
+Phase 3 helper's memo, so a stamp that was set and later *removed* left the
+fallback returning a build no longer claimed. That is fixed too, since the
+independent suite tests it.
+
+### 19.2 What changed
+
+| File | Change |
+|---|---|
+| `app/evaluation/trusted.py` | `reconstruct_report` runs every discovery *then* freezes one union; `TrustedReport.citations` is the body's own citation block; `provenance_scope` records what chains must cover; `rebuild_report_body` derives all five lists from the frozen union, adding config and dataset identities from the trusted experiment rows; the whole `citations` block is derived-and-substituted rather than compared |
+| `app/evaluation/report.py` | membership guards over all five lists; columns written from the frozen snapshot; `_checked_out_revision()` gives the build stamp its own cache that an environment variable cannot poison |
+
+No independent QA test was modified: all 32 suite files in
+`reports/evidence/phase5_union_acceptance/` verify byte-for-byte against the
+reviewer's `evidence-sha256.json`.
+
+### 19.3 Results — raw counts, SKIP never counted as PASS
+
+| Suite | PASS | FAIL | SKIP |
+|---|---|---|---|
+| Union-contract matrix, SQLite (unmodified) | 19 | 0 | 16 (PostgreSQL variants) |
+| Project suite + all eight Phase 5 matrices, host | 1482 | 0 | 229 |
+| Eight Phase 5 matrices on PostgreSQL 16.15 | 449 | 0 | 4 |
+| PostgreSQL integration, restart enabled | 108 | 0 | 0 |
+| Network, public read-only | 7 | 0 | 0 |
+| Ruff `check` / `pip check` | clean | 0 | 0 |
+| Migration up / check / down / up on PostgreSQL | clean, ends at `0afe4998f42d` | 0 | 0 |
+
+The 4 PostgreSQL skips are the SQLite-only trigger variants. The historical
+raw-Decimal diagnostic remains visible and unchanged.
+
+### 19.4 Docker — reduced acceptance PASS
+
+Image `atlas-p5e-frozen:p5e`, id
+`sha256:bf057e1378fec56bdcdbb0286bdc1a5ed260be7f8107514a80d8f81e469bcfb2`,
+verified to carry this tree before any gate ran. 61 steps, every wrapper exit
+code 0, containerised PostgreSQL, sequential, host memory protections intact.
+
+| Gate | pytest exit | tests | fail | error | skip |
+|---|---|---|---|---|---|
+| Original Phase 5 matrices | 0 | 212 | 0 | 0 | 4 |
+| Trusted-edge | 0 | 46 | 0 | 0 | 0 |
+| Reconstruction-boundary | 0 | 38 | 0 | 0 | 0 |
+| Soft-spots | 0 | 60 | 0 | 0 | 0 |
+| Typed-claims | 0 | 10 | 0 | 0 | 0 |
+| Final-contract | 0 | 52 | 0 | 0 | 0 |
+| **Union-contract** | 0 | 35 | 0 | 0 | 0 |
+| Contract-alignment + citation-union | 0 | 18 | 0 | 0 | 0 |
+
+**471 tests executed in the image, 0 failed, 4 skipped.** Smoke sequence
+`backtest_smoke` 0, `research_smoke` 0, `evaluation_smoke` 0.
+Restart/persistence: *"fresh process reconstructs identical Phase 5 bytes/hash
+and durable decision"*. Credential leakage: none. `/info`:
+`dry_run_only: true`, `live_trading_supported: false`. Containers and volumes
+removed, temporary `.env` deleted.
+
+**The full historical Docker corpus remains BLOCKED**, not FAIL: the Phase 1-4
+full independent suites are out of this scope, and no unexecuted suite is
+relabelled as passing.
+
+### 19.5 Remaining limitations
+
+1. **The full historical Docker corpus is still BLOCKED** (§16.4). The reduced
+   scope has now passed four times running.
+2. **One historical diagnostic stays FAIL**, unchanged and attributed (§15.3).
+3. **`filters` remains the one caller-owned free-text field**, provably inert
+   and still unvalidated.
+4. **A payload may cite less than the union.** Deliberate, and safe because
+   the union is what gets persisted — but it means a *transport* payload is
+   not a complete statement of the evidence. Only the stored row is.
+5. **Provenance coverage is scoped to the report's sections**, not to the
+   final union (§27.2). A reviewer should confirm that scope cannot be used to
+   smuggle an unexplained row: rows reverse discovery adds are still counted
+   for the budget, the `as_of` bound and the citations — they are simply not
+   required to carry a chain the caller never claimed.

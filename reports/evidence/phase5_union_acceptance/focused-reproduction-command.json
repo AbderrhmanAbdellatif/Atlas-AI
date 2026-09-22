@@ -1,0 +1,17 @@
+{
+  "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_union_acceptance_snapshot",
+  "command": [
+    "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pytest",
+    "../evidence/phase5_union_acceptance/test_phase5_union_contract.py",
+    "-s",
+    "-c",
+    "pyproject.toml",
+    "-k",
+    "not postgres",
+    "--junitxml=../evidence/phase5_union_acceptance/union-focused.xml"
+  ],
+  "exit_code": 1,
+  "actual": "13 PASS / 6 FAIL; raw failures retained for contract analysis."
+}

@@ -738,6 +738,9 @@ class TrustedReport:
     #: The whole canonical payload, reassembled from the trusted parts. A
     #: report may be persisted only when its own body equals this (P5A-04).
     body: dict[str, Any] | None = None
+    #: The experiment and evaluation ids a provenance chain must cover: what
+    #: the report's sections cite, not what reverse discovery later adds.
+    provenance_scope: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
 
 
 def canonical_typed_json(value: Any) -> str:
@@ -766,10 +769,11 @@ def _without_derived_stamp(body: Any) -> Any:
     a value the record replaces would turn a substitution into a refusal:
 
     * ``versions.code_version`` - the build that is actually running;
-    * ``citations.experiment_ids`` / ``citations.evaluation_ids`` - the
-      complete trusted union, which legitimately contains rows a correctly
-      built payload does not list, because a builder cannot see the evidence
-      that provenance chains reach (P5C-01).
+    * the whole ``citations`` block - all five lists are trusted *sets*,
+      not caller-defined sequences. They legitimately contain rows a correctly
+      built payload cannot list, because a builder cannot see what provenance
+      chains reach or what reverse discovery finds (P5C-01, P5D-01), and their
+      order carries no meaning (P5D-03). Membership is still checked, below.
 
     What is *not* relaxed: the payload may not cite anything the union does
     not contain. That check lives in ``persist_report`` and is what still
@@ -781,10 +785,7 @@ def _without_derived_stamp(body: Any) -> Any:
     versions = trimmed.get("versions")
     if isinstance(versions, dict):
         versions.pop("code_version", None)
-    citations = trimmed.get("citations")
-    if isinstance(citations, dict):
-        citations.pop("experiment_ids", None)
-        citations.pop("evaluation_ids", None)
+    trimmed.pop("citations", None)
     return trimmed
 
 
@@ -1043,61 +1044,53 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
                 "cited rows produce",
             )
 
+    # What a provenance chain must *explain* is what the report's own sections
+    # rest on: the aggregates and the ranking. A chain covers its own subject
+    # by construction, and a row the record attaches afterwards through
+    # reverse discovery was never claimed by the caller at all - demanding a
+    # chain for either would refuse an honest report. This is a coverage
+    # scope, not a citation snapshot; the citations are frozen once, below.
+    provenance_scope = (tuple(collected.experiments), tuple(collected.evaluations))
+
     # P5B-02: the provenance chains rest on persisted rows, so those rows are
     # evidence like any other - they count towards the budget, the
     # specification identity, the latest evidence instant and the citations.
-    sections_only = dict(collected.experiments), dict(collected.evaluations)
     collected.absorb(provenance_sources(session, body))
 
-    # Citations are rebuilt from the union of everything the report actually
-    # rests on, before the reverse lookup widens it further: a relationship the
-    # record adds is a fact about the budget, not a citation the caller made.
-    citations = {
-        "experiment_ids": sorted(collected.experiments),
-        "evaluation_ids": sorted(collected.evaluations),
-    }
-    cited_experiments = tuple(collected.experiments)
-    del sections_only
+    # P5D-01: **every discovery finishes before any citation is taken.**
+    # Reverse discovery can add an evaluation the caller never named - an
+    # aggregate may cite an experiment alone - so a snapshot taken before this
+    # line disagreed with the union the body was built from, and the row's
+    # indexed columns and its payload then named different evidence. There is
+    # one discovery sequence and one snapshot, in that order.
+    collected.absorb(discover_related_evidence(session, tuple(collected.experiments)))
 
-    if not collected.experiments and not collected.evaluations:
-        # A report citing no rows at all cites nothing to widen or bound.
-        return TrustedReport(
-            aggregates=tuple(aggregates),
-            ranking_body=trusted_ranking_body,
-            citations=citations,
-            evidence=collected.as_evidence(),
-            latest_evidence_at=collected.latest,
-            body=rebuild_report_body(
-                session,
-                body,
-                aggregates=tuple(aggregates),
-                ranking=trusted_ranking,
-                evidence=collected.as_evidence(),
-                union=TrustedCitations(
-                    experiment_ids=frozenset(collected.experiments),
-                    evaluation_ids=frozenset(collected.evaluations),
-                ),
-            ),
-        )
-
-    collected.absorb(discover_related_evidence(session, cited_experiments))
+    # From here the union is frozen. The body, the indexed columns, the guards
+    # and the hash all read this snapshot and nothing else.
+    final = collected.as_evidence()
+    trusted_body = rebuild_report_body(
+        session,
+        body,
+        aggregates=tuple(aggregates),
+        ranking=trusted_ranking,
+        evidence=final,
+        union=TrustedCitations(
+            experiment_ids=frozenset(collected.experiments),
+            evaluation_ids=frozenset(collected.evaluations),
+        ),
+    )
+    stored = trusted_body.get("citations")
+    citations = (
+        {key: list(value) for key, value in stored.items()} if isinstance(stored, dict) else {}
+    )
     return TrustedReport(
         aggregates=tuple(aggregates),
         ranking_body=trusted_ranking_body,
         citations=citations,
-        evidence=collected.as_evidence(),
+        evidence=final,
         latest_evidence_at=collected.latest,
-        body=rebuild_report_body(
-            session,
-            body,
-            aggregates=tuple(aggregates),
-            ranking=trusted_ranking,
-            evidence=collected.as_evidence(),
-            union=TrustedCitations(
-                experiment_ids=frozenset(collected.experiments),
-                evaluation_ids=frozenset(collected.evaluations),
-            ),
-        ),
+        body=trusted_body,
+        provenance_scope=provenance_scope,
     )
 
 
@@ -1683,4 +1676,28 @@ def rebuild_report_body(
     if isinstance(citations, dict):
         citations["experiment_ids"] = sorted(union.experiment_ids)
         citations["evaluation_ids"] = sorted(union.evaluation_ids)
+
+        # P5D-02: a ranked candidate is evidence, and its experiment rows carry
+        # the configuration and the dataset that produced the numbers. A
+        # ranking-only report has no aggregates section for the builder to
+        # walk, so those identities would simply be missing - the report would
+        # rank a rule without naming the configuration it ran under. They come
+        # from the trusted rows instead, which is where they were all along.
+        citations["config_hashes"] = sorted(
+            set(citations.get("config_hashes") or [])
+            | {row.config_hash for row in evidence.experiments if row.config_hash}
+        )
+        citations["dataset_fingerprints"] = sorted(
+            set(citations.get("dataset_fingerprints") or [])
+            | {
+                row.dataset_fingerprint
+                for row in evidence.experiments
+                if row.dataset_fingerprint
+            }
+        )
+        # All five are sets: deduplicated, sorted, and typed as the record
+        # holds them (run ids stay integers).
+        citations["collection_run_ids"] = sorted(
+            {int(value) for value in citations.get("collection_run_ids") or []}
+        )
     return trusted_body
