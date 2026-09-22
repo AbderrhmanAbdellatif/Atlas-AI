@@ -231,6 +231,7 @@ Four things, all recorded rather than quietly fixed:
 | Trusted-evidence round (P5F-01 … P5F-08) | `2914d66ffe19cacd27aaa834d7c4ae9c2229ade8` |
 | Reconstruction round (P5A-01 … P5A-06) | `a552a55d05301cbe2d2318b1f88b0989655339c1` |
 | Trust-boundary round (P5B-01 … P5B-03) | `e25433ce59bae6356d4e5e62a5ba978a5edb1362` |
+| Contract alignment (exact windows, derived code_version) | `05a53c1bf8b83874f9e29d0a3d9cca67db68b62d` |
 
 ## 10. Falsification instructions for Astra Codex
 
