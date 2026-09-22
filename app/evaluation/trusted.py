@@ -717,6 +717,9 @@ class TrustedCitations:
 
     experiment_ids: frozenset[str]
     evaluation_ids: frozenset[str]
+    #: The collection runs that stored the candles behind that evidence,
+    #: derived from persisted lineage rather than from any caller list.
+    collection_run_ids: frozenset[int] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -809,6 +812,39 @@ def _parse_instant(value: object, *, what: str) -> datetime:
             TrustReason.METRICS_NOT_REPRODUCIBLE, f"{what} is not a timestamp"
         ) from error
     return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+
+
+def trusted_collection_runs_for_evidence(
+    session: Session, experiments: tuple[Experiment, ...]
+) -> frozenset[int]:
+    """The collection runs behind a set of trusted experiments.
+
+    P5E-01: a ranking is evidence, and the candles behind that evidence were
+    stored by collection runs the record can name - but the run ids only ever
+    reached a report through its *provenance* section. A ranking-only report
+    therefore cited no lineage at all, and a reader could not get from the
+    ranking to the data collection that produced it without one.
+
+    The ranking itself is enough to ask the question. The answer comes from
+    the same window scope :mod:`app.tracking.provenance` resolves - the same
+    series, the same half-open window - so a report and its provenance chain
+    cannot disagree about which runs are involved.
+    """
+    from app.tracking.provenance import collection_runs_for_window
+
+    found: set[int] = set()
+    for row in experiments:
+        found.update(
+            collection_runs_for_window(
+                session,
+                exchange=row.exchange,
+                symbol=row.symbol,
+                timeframe=row.timeframe,
+                period_start=row.period_start,
+                period_end=row.period_end,
+            )
+        )
+    return frozenset(found)
 
 
 def discover_related_evidence(
@@ -1065,6 +1101,13 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
     # one discovery sequence and one snapshot, in that order.
     collected.absorb(discover_related_evidence(session, tuple(collected.experiments)))
 
+    # The last discovery: the persisted candle lineage behind every trusted
+    # experiment. It runs here, before the freeze, so the run ids are part of
+    # the one union rather than a sixth list assembled later (P5E-01).
+    lineage = trusted_collection_runs_for_evidence(
+        session, tuple(collected.experiments[key] for key in sorted(collected.experiments))
+    )
+
     # From here the union is frozen. The body, the indexed columns, the guards
     # and the hash all read this snapshot and nothing else.
     final = collected.as_evidence()
@@ -1077,6 +1120,7 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
         union=TrustedCitations(
             experiment_ids=frozenset(collected.experiments),
             evaluation_ids=frozenset(collected.evaluations),
+            collection_run_ids=lineage,
         ),
     )
     stored = trusted_body.get("citations")
@@ -1106,8 +1150,8 @@ def provenance_sources(session: Session, body: dict[str, Any]) -> TrustedEvidenc
 
     The ids are taken from the chain subjects and then **loaded from the
     database**, so the roles and hashes come from the rows rather than from the
-    detail the chain happens to carry. The reverse relationships are discovered
-    too, exactly as on the other paths.
+    detail the chain happens to carry. Their reverse relationships are picked
+    up by the single discovery pass in :func:`reconstruct_report`.
     """
     chains = body.get("provenance") or []
     if not isinstance(chains, list) or not chains:
@@ -1167,9 +1211,11 @@ def provenance_sources(session: Session, body: dict[str, Any]) -> TrustedEvidenc
                     collected.roles.add(row.split_role)
                 if row.specification_hash:
                     collected.hashes.add(row.specification_hash)
-        collected.absorb(
-            discover_related_evidence(session, tuple(sorted(collected.experiments)))
-        )
+    # Reverse discovery is *not* run here. ``reconstruct_report`` runs it once,
+    # over every cited experiment including the ones these chains contribute,
+    # so doing it again would be a second pass with the same result - and the
+    # freeze boundary is easier to read, and to audit, when discovery happens
+    # exactly once in exactly one place.
     return collected.as_evidence()
 
 
@@ -1696,8 +1742,11 @@ def rebuild_report_body(
             }
         )
         # All five are sets: deduplicated, sorted, and typed as the record
-        # holds them (run ids stay integers).
+        # holds them (run ids stay integers). The lineage the evidence's own
+        # candles carry joins whatever the sections already cited, so a
+        # ranking-only report names its collection runs too (P5E-01).
         citations["collection_run_ids"] = sorted(
             {int(value) for value in citations.get("collection_run_ids") or []}
+            | {int(value) for value in union.collection_run_ids}
         )
     return trusted_body

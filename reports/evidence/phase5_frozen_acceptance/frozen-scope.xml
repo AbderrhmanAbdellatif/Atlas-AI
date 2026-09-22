@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="79" time="56.981" timestamp="2026-09-22T21:50:04.167886+03:00" hostname="Taha"><testcase classname="" name="test_ranking_only_complete_five_lists_from_persisted_rows[sqlite-experiment_ids]" time="0.326" /><testcase classname="" name="test_ranking_only_complete_five_lists_from_persisted_rows[sqlite-evaluation_ids]" time="0.196" /><testcase classname="" name="test_ranking_only_complete_five_lists_from_persisted_rows[sqlite-config_hashes]" time="0.128" /><testcase classname="" name="test_ranking_only_complete_five_lists_from_persisted_rows[sqlite-dataset_fingerprints]" time="0.130" /><testcase classname="" name="test_ranking_only_complete_five_lists_from_persisted_rows[sqlite-collection_run_ids]" time="0.128"><failure message="assert [] == [1]&#10;  &#10;  Right contains one more item: 1&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x00000247135E6490&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='ce07eb35-9c6d-4745-9a73-4869c2ef90f7')], ...})
+field = 'collection_run_ids'
+
+    @pytest.mark.parametrize('field',KEYS)
+    def test_ranking_only_complete_five_lists_from_persisted_rows(case,field):
+        s,h=case;run=linked(s);ex,ev=pairs(s,h)[0]
+        p=build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(candidate(s,h)))
+        trusted=reconstruct_report(s,p.body)
+        assert trusted.evidence.specification_hashes==frozenset([h['specification_hash']])
+        assert trusted.evidence.roles==frozenset(['validation'])
+        assert trusted.latest_evidence_at==ev.period_end
+        assert not p.body['aggregates'] and not p.body['provenance']
+        saved,_=fresh(s,persist_report(s,p))
+        expected=dict(experiment_ids=[ex.experiment_id],evaluation_ids=[ev.evaluation_id],config_hashes=[ex.config_hash],dataset_fingerprints=[ex.dataset_fingerprint],collection_run_ids=[run.id])
+        assert resolve_provenance(s,evaluation_id=ev.evaluation_id).complete
+        print('RANKING_FIVE',json.dumps({'dialect':s.get_bind().dialect.name,'field':field,'expected':expected[field],'actual':saved['citations'][field]}))
+&gt;       assert saved['citations'][field]==expected[field]
+E       assert [] == [1]
+E         
+E         Right contains one more item: 1
+E         Use -v to get more diff
+
+..\evidence\phase5_frozen_acceptance\test_phase5_frozen_scope.py:53: AssertionError</failure></testcase><testcase classname="" name="test_ranking_only_complete_five_lists_from_persisted_rows[postgres-experiment_ids]" time="1.205" /><testcase classname="" name="test_ranking_only_complete_five_lists_from_persisted_rows[postgres-evaluation_ids]" time="0.958" /><testcase classname="" name="test_ranking_only_complete_five_lists_from_persisted_rows[postgres-config_hashes]" time="1.142" /><testcase classname="" name="test_ranking_only_complete_five_lists_from_persisted_rows[postgres-dataset_fingerprints]" time="0.963" /><testcase classname="" name="test_ranking_only_complete_five_lists_from_persisted_rows[postgres-collection_run_ids]" time="1.073"><failure message="assert [] == [1]&#10;  &#10;  Right contains one more item: 1&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x00000247136A6250&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='e07f46c9-33c8-4b9a-a899-41a473dfbf98')], ...})
+field = 'collection_run_ids'
+
+    @pytest.mark.parametrize('field',KEYS)
+    def test_ranking_only_complete_five_lists_from_persisted_rows(case,field):
+        s,h=case;run=linked(s);ex,ev=pairs(s,h)[0]
+        p=build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(candidate(s,h)))
+        trusted=reconstruct_report(s,p.body)
+        assert trusted.evidence.specification_hashes==frozenset([h['specification_hash']])
+        assert trusted.evidence.roles==frozenset(['validation'])
+        assert trusted.latest_evidence_at==ev.period_end
+        assert not p.body['aggregates'] and not p.body['provenance']
+        saved,_=fresh(s,persist_report(s,p))
+        expected=dict(experiment_ids=[ex.experiment_id],evaluation_ids=[ev.evaluation_id],config_hashes=[ex.config_hash],dataset_fingerprints=[ex.dataset_fingerprint],collection_run_ids=[run.id])
+        assert resolve_provenance(s,evaluation_id=ev.evaluation_id).complete
+        print('RANKING_FIVE',json.dumps({'dialect':s.get_bind().dialect.name,'field':field,'expected':expected[field],'actual':saved['citations'][field]}))
+&gt;       assert saved['citations'][field]==expected[field]
+E       assert [] == [1]
+E         
+E         Right contains one more item: 1
+E         Use -v to get more diff
+
+..\evidence\phase5_frozen_acceptance\test_phase5_frozen_scope.py:53: AssertionError</failure></testcase><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-original-experiment_ids]" time="0.299" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-original-evaluation_ids]" time="0.226" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-original-config_hashes]" time="0.207" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-original-dataset_fingerprints]" time="0.223" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-original-collection_run_ids]" time="0.450" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-reverse-experiment_ids]" time="0.205" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-reverse-evaluation_ids]" time="0.225" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-reverse-config_hashes]" time="0.246" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-reverse-dataset_fingerprints]" time="0.216" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-reverse-collection_run_ids]" time="0.227" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-rotate-experiment_ids]" time="0.220" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-rotate-evaluation_ids]" time="0.213" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-rotate-config_hashes]" time="0.219" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-rotate-dataset_fingerprints]" time="0.392" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-rotate-collection_run_ids]" time="0.227" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-duplicates-experiment_ids]" time="0.257" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-duplicates-evaluation_ids]" time="0.273" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-duplicates-config_hashes]" time="0.267" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-duplicates-dataset_fingerprints]" time="0.210" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[sqlite-duplicates-collection_run_ids]" time="0.216" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-original-experiment_ids]" time="1.150" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-original-evaluation_ids]" time="1.214" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-original-config_hashes]" time="1.358" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-original-dataset_fingerprints]" time="1.197" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-original-collection_run_ids]" time="1.087" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-reverse-experiment_ids]" time="1.182" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-reverse-evaluation_ids]" time="1.052" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-reverse-config_hashes]" time="1.169" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-reverse-dataset_fingerprints]" time="1.240" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-reverse-collection_run_ids]" time="1.477" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-rotate-experiment_ids]" time="1.195" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-rotate-evaluation_ids]" time="1.116" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-rotate-config_hashes]" time="1.157" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-rotate-dataset_fingerprints]" time="1.272" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-rotate-collection_run_ids]" time="1.129" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-duplicates-experiment_ids]" time="1.123" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-duplicates-evaluation_ids]" time="1.128" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-duplicates-config_hashes]" time="1.133" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-duplicates-dataset_fingerprints]" time="1.270" /><testcase classname="" name="test_each_transport_list_is_a_set_without_changing_report_identity[postgres-duplicates-collection_run_ids]" time="1.074" /><testcase classname="" name="test_extra_untrusted_value_is_refused_for_each_citation_list[sqlite-experiment_ids]" time="0.254" /><testcase classname="" name="test_extra_untrusted_value_is_refused_for_each_citation_list[sqlite-evaluation_ids]" time="0.232" /><testcase classname="" name="test_extra_untrusted_value_is_refused_for_each_citation_list[sqlite-config_hashes]" time="0.216" /><testcase classname="" name="test_extra_untrusted_value_is_refused_for_each_citation_list[sqlite-dataset_fingerprints]" time="0.204" /><testcase classname="" name="test_extra_untrusted_value_is_refused_for_each_citation_list[sqlite-collection_run_ids]" time="0.219" /><testcase classname="" name="test_extra_untrusted_value_is_refused_for_each_citation_list[postgres-experiment_ids]" time="1.121" /><testcase classname="" name="test_extra_untrusted_value_is_refused_for_each_citation_list[postgres-evaluation_ids]" time="1.087" /><testcase classname="" name="test_extra_untrusted_value_is_refused_for_each_citation_list[postgres-config_hashes]" time="1.154" /><testcase classname="" name="test_extra_untrusted_value_is_refused_for_each_citation_list[postgres-dataset_fingerprints]" time="1.339" /><testcase classname="" name="test_extra_untrusted_value_is_refused_for_each_citation_list[postgres-collection_run_ids]" time="1.129" /><testcase classname="" name="test_section_scope_is_distinct_from_reverse_discovered_guard_evidence[sqlite-validation]" time="0.129" /><testcase classname="" name="test_section_scope_is_distinct_from_reverse_discovered_guard_evidence[sqlite-test]" time="0.144" /><testcase classname="" name="test_section_scope_is_distinct_from_reverse_discovered_guard_evidence[postgres-validation]" time="0.970" /><testcase classname="" name="test_section_scope_is_distinct_from_reverse_discovered_guard_evidence[postgres-test]" time="1.035" /><testcase classname="" name="test_reverse_discovered_test_row_with_later_end_still_binds_guards[sqlite-permitted]" time="0.118" /><testcase classname="" name="test_reverse_discovered_test_row_with_later_end_still_binds_guards[sqlite-budget]" time="0.119" /><testcase classname="" name="test_reverse_discovered_test_row_with_later_end_still_binds_guards[sqlite-early_as_of]" time="0.113" /><testcase classname="" name="test_reverse_discovered_test_row_with_later_end_still_binds_guards[postgres-permitted]" time="0.923" /><testcase classname="" name="test_reverse_discovered_test_row_with_later_end_still_binds_guards[postgres-budget]" time="0.898" /><testcase classname="" name="test_reverse_discovered_test_row_with_later_end_still_binds_guards[postgres-early_as_of]" time="1.106" /><testcase classname="" name="test_explicit_evaluation_subject_cannot_omit_its_chain[sqlite]" time="0.112" /><testcase classname="" name="test_explicit_evaluation_subject_cannot_omit_its_chain[postgres]" time="0.861" /><testcase classname="" name="test_directly_inserted_foreign_row_is_visible_in_final_accounting[sqlite-other_specification]" time="0.128" /><testcase classname="" name="test_directly_inserted_foreign_row_is_visible_in_final_accounting[sqlite-other_version]" time="0.123" /><testcase classname="" name="test_directly_inserted_foreign_row_is_visible_in_final_accounting[postgres-other_specification]" time="0.908" /><testcase classname="" name="test_directly_inserted_foreign_row_is_visible_in_final_accounting[postgres-other_version]" time="0.904" /><testcase classname="" name="test_final_freeze_follows_discovery_and_drives_write_guards_and_hash[sqlite]" time="0.138"><failure message="AssertionError: assert ['discovery-c...d-from-final'] == ['discovery-c...d-from-final']&#10;  &#10;  At index 1 diff: 'discovery-complete' != 'body-from-final'&#10;  Left contains one more item: 'guard-from-final'&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x000002471594AA90&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='79dfcb43-036d-413d-a5a4-b00dec7f8390')], ...})
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000024716FC6B10&gt;
+
+    def test_final_freeze_follows_discovery_and_drives_write_guards_and_hash(case,monkeypatch):
+        import app.evaluation.trusted as module
+        import app.evaluation.report as writer
+        s,h=case;held_out(s,h);s.commit();linked(s);ex,ev=pairs(s,h,'test')[0]
+        p=experiment_chain_report(s,ex);events=[];observed={}
+        original_discover=module.discover_related_evidence;original_body=module.rebuild_report_body;original_guard=writer.enforce_held_out_budget
+        def discover(*a,**kw):
+            result=original_discover(*a,**kw);events.append('discovery-complete');observed['discovered']=result;return result
+        def body(*a,**kw):
+            assert events[-1]=='discovery-complete'
+            assert ev.evaluation_id in kw['union'].evaluation_ids
+            assert ev.evaluation_id in [e.evaluation_id for e in kw['evidence'].evaluations]
+            events.append('body-from-final');result=original_body(*a,**kw);observed['body']=copy.deepcopy(result);return result
+        def guard(session,evidence,**kw):
+            assert events[-1]=='body-from-final'
+            assert evidence.roles==observed['discovered'].roles
+            assert evidence.specification_hashes==observed['discovered'].specification_hashes
+            events.append('guard-from-final');return original_guard(session,evidence,**kw)
+        monkeypatch.setattr(module,'discover_related_evidence',discover);monkeypatch.setattr(module,'rebuild_report_body',body);monkeypatch.setattr(writer,'enforce_held_out_budget',guard)
+        saved,digest=fresh(s,persist_report(s,p,settings=GENEROUS))
+&gt;       assert events==['discovery-complete','body-from-final','guard-from-final']
+E       AssertionError: assert ['discovery-c...d-from-final'] == ['discovery-c...d-from-final']
+E         
+E         At index 1 diff: 'discovery-complete' != 'body-from-final'
+E         Left contains one more item: 'guard-from-final'
+E         Use -v to get more diff
+
+..\evidence\phase5_frozen_acceptance\test_phase5_frozen_scope.py:176: AssertionError</failure></testcase><testcase classname="" name="test_final_freeze_follows_discovery_and_drives_write_guards_and_hash[postgres]" time="0.924"><failure message="AssertionError: assert ['discovery-c...d-from-final'] == ['discovery-c...d-from-final']&#10;  &#10;  At index 1 diff: 'discovery-complete' != 'body-from-final'&#10;  Left contains one more item: 'guard-from-final'&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x0000024716BC0890&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='5dfa1561-1447-4393-85a3-7a36b5ff2d32')], ...})
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x00000247157562D0&gt;
+
+    def test_final_freeze_follows_discovery_and_drives_write_guards_and_hash(case,monkeypatch):
+        import app.evaluation.trusted as module
+        import app.evaluation.report as writer
+        s,h=case;held_out(s,h);s.commit();linked(s);ex,ev=pairs(s,h,'test')[0]
+        p=experiment_chain_report(s,ex);events=[];observed={}
+        original_discover=module.discover_related_evidence;original_body=module.rebuild_report_body;original_guard=writer.enforce_held_out_budget
+        def discover(*a,**kw):
+            result=original_discover(*a,**kw);events.append('discovery-complete');observed['discovered']=result;return result
+        def body(*a,**kw):
+            assert events[-1]=='discovery-complete'
+            assert ev.evaluation_id in kw['union'].evaluation_ids
+            assert ev.evaluation_id in [e.evaluation_id for e in kw['evidence'].evaluations]
+            events.append('body-from-final');result=original_body(*a,**kw);observed['body']=copy.deepcopy(result);return result
+        def guard(session,evidence,**kw):
+            assert events[-1]=='body-from-final'
+            assert evidence.roles==observed['discovered'].roles
+            assert evidence.specification_hashes==observed['discovered'].specification_hashes
+            events.append('guard-from-final');return original_guard(session,evidence,**kw)
+        monkeypatch.setattr(module,'discover_related_evidence',discover);monkeypatch.setattr(module,'rebuild_report_body',body);monkeypatch.setattr(writer,'enforce_held_out_budget',guard)
+        saved,digest=fresh(s,persist_report(s,p,settings=GENEROUS))
+&gt;       assert events==['discovery-complete','body-from-final','guard-from-final']
+E       AssertionError: assert ['discovery-c...d-from-final'] == ['discovery-c...d-from-final']
+E         
+E         At index 1 diff: 'discovery-complete' != 'body-from-final'
+E         Left contains one more item: 'guard-from-final'
+E         Use -v to get more diff
+
+..\evidence\phase5_frozen_acceptance\test_phase5_frozen_scope.py:176: AssertionError</failure></testcase><testcase classname="" name="test_environment_sequence_cannot_inherit_phase3_cache" time="2.133" /></testsuite></testsuites>

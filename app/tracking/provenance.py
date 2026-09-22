@@ -110,6 +110,67 @@ def _iso(value: datetime | None) -> str | None:
     return None if value is None else canonical_utc_text(value)
 
 
+def candles_in_window(
+    session: Session,
+    *,
+    exchange: str,
+    symbol: str,
+    timeframe: str,
+    period_start: datetime,
+    period_end: datetime,
+) -> list[Any]:
+    """The persisted candles one experiment window actually rests on.
+
+    The single definition of that scope, because two subtly different
+    versions of this query would be two different answers to "which data
+    produced this number". Half-open, ``[period_start, period_end)``, and
+    keyed on the series the experiment names - which is what keeps another
+    market, another timeframe or a neighbouring window out of the answer.
+    """
+    return list(
+        session.execute(
+            select(OhlcvCandle.id, OhlcvCandle.open_time, OhlcvCandle.collection_run_id)
+            .where(
+                OhlcvCandle.exchange == exchange,
+                OhlcvCandle.symbol == symbol,
+                OhlcvCandle.timeframe == timeframe,
+                OhlcvCandle.open_time >= period_start,
+                OhlcvCandle.open_time < period_end,
+            )
+            .order_by(OhlcvCandle.open_time, OhlcvCandle.id)
+        ).all()
+    )
+
+
+def collection_runs_for_window(
+    session: Session,
+    *,
+    exchange: str,
+    symbol: str,
+    timeframe: str,
+    period_start: datetime | None,
+    period_end: datetime | None,
+) -> tuple[int, ...]:
+    """Which collection runs contributed the candles behind one window.
+
+    Derived from the lineage the record holds: the candles inside the window,
+    and the run that stored each one. Nothing is invented - a window whose
+    candles carry no run, or a window the experiment never stated, yields an
+    empty result rather than a guess (P5E-01).
+    """
+    if period_start is None or period_end is None:
+        return ()
+    rows = candles_in_window(
+        session,
+        exchange=exchange,
+        symbol=symbol,
+        timeframe=timeframe,
+        period_start=period_start,
+        period_end=period_end,
+    )
+    return tuple(sorted({row.collection_run_id for row in rows if row.collection_run_id}))
+
+
 def _candle_links(
     session: Session, experiment: Experiment
 ) -> list[ProvenanceLink]:
@@ -128,18 +189,13 @@ def _candle_links(
     # past its last bar, and exactly ``dataset_rows`` candles fall inside the
     # half-open range. Reading it as closed counted one extra bar, which is
     # what let a *missing* candle still look like a complete set (P5-06).
-    candle_rows = list(
-        session.execute(
-            select(OhlcvCandle.id, OhlcvCandle.open_time, OhlcvCandle.collection_run_id)
-            .where(
-                OhlcvCandle.exchange == experiment.exchange,
-                OhlcvCandle.symbol == experiment.symbol,
-                OhlcvCandle.timeframe == experiment.timeframe,
-                OhlcvCandle.open_time >= experiment.period_start,
-                OhlcvCandle.open_time < experiment.period_end,
-            )
-            .order_by(OhlcvCandle.open_time, OhlcvCandle.id)
-        ).all()
+    candle_rows = candles_in_window(
+        session,
+        exchange=experiment.exchange,
+        symbol=experiment.symbol,
+        timeframe=experiment.timeframe,
+        period_start=experiment.period_start,
+        period_end=experiment.period_end,
     )
     if not candle_rows:
         links.append(ProvenanceLink("candles", False, MISSING_CANDLES))

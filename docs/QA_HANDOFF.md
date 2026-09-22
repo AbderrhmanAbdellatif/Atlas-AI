@@ -1200,3 +1200,132 @@ relabelled as passing.
    smuggle an unexplained row: rows reverse discovery adds are still counted
    for the budget, the `as_of` bound and the citations — they are simply not
    required to carry a chain the caller never claimed.
+
+## 20. The lineage round — P5E-01
+
+One defect: a ranking-only report cited its experiments, evaluations,
+configuration and dataset, and then went silent about where the data came
+from. Collection-run ids only ever entered a report through its *provenance*
+section, and a ranking-only report has none. Root cause and the rule:
+`docs/phase-5.md` §28.
+
+### 20.1 Reproduction, before any change
+
+`reports/evidence/phase5e_fix/00_reproduction.txt`, suites unmodified
+(`test_phase5_frozen_scope.py` sha256 `7021a503…`, `test_phase5_freeze_trace.py`
+sha256 `9c190575…`): **2 failed, 40 passed, 41 skipped**.
+
+* `test_ranking_only_complete_five_lists_from_persisted_rows[collection_run_ids]`
+  — P5E-01 itself: four of the five lists correct, `collection_run_ids` empty
+  although the persisted candles were linked to a `CollectionRun`.
+* `test_final_freeze_follows_discovery_and_drives_write_guards_and_hash` — the
+  freeze-boundary trace, which requires reverse discovery to run **once**.
+  `provenance_sources` was running its own pass as well: harmless, but it made
+  the boundary impossible to audit, and the test was right to object.
+
+### 20.2 The rule
+
+For every trusted experiment in the frozen union, the collection runs that
+stored candles inside that experiment's own half-open window, on its own
+series — `exchange`, `symbol`, `timeframe`, `[period_start, period_end)` —
+taking the non-null `collection_run_id` of those candles, sorted and
+deduplicated.
+
+Excluded by construction: another market or timeframe, a run whose candles lie
+outside the window (including one starting at the exclusive end, which belongs
+to the next window), and any run id a caller supplies that the record does not
+support. When no candle in the window carries a run, the answer is **empty** —
+an invented id would point a reader at a collection that never happened.
+
+A report no longer needs a provenance section to obtain lineage citations.
+
+### 20.3 One definition of the candle scope
+
+`app.tracking.provenance` already resolved this exact scope when walking a
+chain. Rather than write a second, subtly different query, `candles_in_window`
+was factored out as the single definition and is now used by `_candle_links`
+for provenance and by `collection_runs_for_window` for citations. A report and
+its own chain cannot disagree about which runs are involved.
+`trusted_collection_runs_for_evidence` is the evaluation-side entry point.
+
+### 20.4 Files changed
+
+| File | Change |
+|---|---|
+| `app/tracking/provenance.py` | `candles_in_window` extracted as the one definition of a window's candles; `collection_runs_for_window` derives the run ids; `_candle_links` reuses both |
+| `app/evaluation/trusted.py` | `trusted_collection_runs_for_evidence`; lineage derived as the last discovery before the freeze and carried in `TrustedCitations`; `provenance_sources` no longer runs its own reverse-discovery pass |
+| `tests/unit/test_phase5_lineage_citations.py` | **new** — 7 tests covering cases A–G |
+
+No independent QA test was modified: all 34 suite files in
+`reports/evidence/phase5_frozen_acceptance/` verify byte-for-byte against the
+reviewer's `evidence-sha256.json`.
+
+### 20.5 Results — raw counts, SKIP never counted as PASS
+
+| Suite | PASS | FAIL | SKIP |
+|---|---|---|---|
+| New lineage tests (cases A–G) | 7 | 0 | 0 |
+| Project suite + all ten Phase 5 matrices, host | 1524 | 0 | 270 |
+| Ten Phase 5 matrices on PostgreSQL 16.15 | 532 | 0 | 4 |
+| PostgreSQL integration, restart enabled | 108 | 0 | 0 |
+| Network, public read-only | 7 | 0 | 0 |
+| Ruff `check` / `pip check` | clean | 0 | 0 |
+| Migration up / check / down / up on PostgreSQL | clean, ends at `0afe4998f42d` | 0 | 0 |
+
+The 4 PostgreSQL skips are the SQLite-only trigger variants. The historical
+raw-Decimal diagnostic remains visible and unchanged.
+
+### 20.6 Docker — reduced acceptance PASS, P5E-01 proved in the image
+
+**Memory preflight first**, as §12 required: 15.71 GB total, **1.96 GB
+available, 87% load** at the moment of the decision
+(`reports/evidence/phase5e_fix/06_memory_preflight.json`). That is tight — the
+same headroom under which four earlier full-corpus runs were reaped — and the
+recorded decision was to proceed because the *reduced* scope had completed at
+this level on its last four runs, with the rule that a reaping would be
+reported BLOCKED rather than FAIL. Host protections were left enabled. During
+the run, free memory fell to 0.82 GB at 94% load; it completed anyway.
+
+Image `atlas-p5f-frozen:p5f`, id
+`sha256:8c0e30477f0288a78cdee9bd337003e2d8ab8d0627518e4705d871eb3fbc876e`,
+verified to carry this tree before any gate ran. 66 steps, every wrapper exit
+code 0, containerised PostgreSQL, sequential.
+
+| Gate | pytest exit | tests | fail | error | skip |
+|---|---|---|---|---|---|
+| Original Phase 5 matrices | 0 | 212 | 0 | 0 | 4 |
+| Trusted-edge | 0 | 46 | 0 | 0 | 0 |
+| Reconstruction-boundary | 0 | 38 | 0 | 0 | 0 |
+| Soft-spots | 0 | 60 | 0 | 0 | 0 |
+| Typed-claims | 0 | 10 | 0 | 0 | 0 |
+| Final-contract | 0 | 52 | 0 | 0 | 0 |
+| Union-contract | 0 | 35 | 0 | 0 | 0 |
+| **Frozen-scope + freeze-trace (P5E-01)** | 0 | 83 | 0 | 0 | 0 |
+| Contract-alignment + citation-union + **lineage** | 0 | 25 | 0 | 0 | 0 |
+
+**561 tests executed in the image, 0 failed, 4 skipped.** P5E-01 is
+demonstrated inside the image twice over: by the reviewer's frozen-scope
+matrix and by the project's own lineage cases. Smoke sequence 0/0/0;
+restart/persistence *"fresh process reconstructs identical Phase 5 bytes/hash
+and durable decision"*; no credential leakage; `/info` reports
+`dry_run_only: true`, `live_trading_supported: false`. Containers and volumes
+removed, temporary `.env` deleted.
+
+**The full historical Docker corpus remains BLOCKED**, not FAIL.
+
+### 20.7 Remaining limitations
+
+1. **The full historical Docker corpus is still BLOCKED** (§16.4); the reduced
+   scope has now passed five times running.
+2. **One historical diagnostic stays FAIL**, unchanged and attributed (§15.3).
+3. **`filters` remains the one caller-owned free-text field**, provably inert
+   and still unvalidated.
+4. **Lineage is derived per experiment window, not per candle used.** If an
+   experiment read a strict subset of the candles in its window, every run
+   touching that window is still cited. That is deliberate — the record does
+   not store which individual candles an engine read — but it means the
+   citation is "the runs that could have contributed", not "the runs that
+   certainly did". A reviewer wanting to tighten this would need Phase 3 to
+   record per-candle provenance, which Phase 5 cannot add on its own.
+5. **Provenance coverage remains scoped to the report's sections** (§27.2),
+   unchanged by this round as instructed.

@@ -1,0 +1,91 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.87kB 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 ...
+
+#3 [auth] library/python:pull token for registry-1.docker.io
+#3 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 1.6s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 148B done
+#4 DONE 0.0s
+
+#5 [ 1/12] FROM docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9
+#5 resolve docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9 0.0s done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 208.78kB 0.0s done
+#6 DONE 0.1s
+
+#7 [ 2/12] WORKDIR /app
+#7 CACHED
+
+#8 [ 3/12] RUN apt-get update     && apt-get install -y --no-install-recommends curl     && rm -rf /var/lib/apt/lists/*
+#8 CACHED
+
+#9 [ 4/12] COPY requirements.lock.txt ./
+#9 CACHED
+
+#10 [ 5/12] RUN pip install --no-cache-dir -r requirements.lock.txt
+#10 CACHED
+
+#11 [ 6/12] COPY pyproject.toml ./
+#11 CACHED
+
+#12 [ 7/12] COPY app ./app
+#12 DONE 0.2s
+
+#13 [ 8/12] RUN pip install --no-cache-dir --no-deps .     && pip check
+#13 2.574 Processing /app
+#13 2.579   Installing build dependencies: started
+#13 6.933   Installing build dependencies: finished with status 'done'
+#13 6.935   Getting requirements to build wheel: started
+#13 7.750   Getting requirements to build wheel: finished with status 'done'
+#13 7.752   Preparing metadata (pyproject.toml): started
+#13 8.588   Preparing metadata (pyproject.toml): finished with status 'done'
+#13 8.594 Building wheels for collected packages: atlas-ai
+#13 8.597   Building wheel for atlas-ai (pyproject.toml): started
+#13 9.545   Building wheel for atlas-ai (pyproject.toml): finished with status 'done'
+#13 9.547   Created wheel for atlas-ai: filename=atlas_ai-0.1.0-py3-none-any.whl size=241905 sha256=62fdfbc1d1a2a532f6397cb97e09a0cec35c0b6f2e18b430366d9b9b34ed5904
+#13 9.547   Stored in directory: /tmp/pip-ephem-wheel-cache-q6rvnf6y/wheels/54/1b/b7/aa63e25c8f14f4f2ae7b04e6097bdecb770e455c5c1ee0a600
+#13 9.552 Successfully built atlas-ai
+#13 9.552 Installing collected packages: atlas-ai
+#13 9.752 Successfully installed atlas-ai-0.1.0
+#13 9.753 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#13 11.29 No broken requirements found.
+#13 DONE 11.4s
+
+#14 [ 9/12] RUN useradd --create-home --uid 10001 atlas
+#14 DONE 0.4s
+
+#15 [10/12] COPY alembic.ini ./
+#15 DONE 0.1s
+
+#16 [11/12] COPY scripts ./scripts
+#16 DONE 0.0s
+
+#17 [12/12] RUN chown -R atlas:atlas /app
+#17 DONE 0.8s
+
+#18 exporting to image
+#18 exporting layers
+#18 exporting layers 0.4s done
+#18 exporting manifest sha256:51d76d487858702fa65b69a950c3c9c1fc94e99c479159b385744d90c31d647c 0.0s done
+#18 exporting config sha256:370369eac95272a5ebc5154abebcb9142bca427a85e2a701ead9b534e15e41c7 0.0s done
+#18 exporting attestation manifest sha256:e9085fe350ff54925490ea91987cbbfd098c10c2c159460b3b9adb8021416dcf 0.0s done
+#18 exporting manifest list sha256:8c0e30477f0288a78cdee9bd337003e2d8ab8d0627518e4705d871eb3fbc876e 0.0s done
+#18 naming to docker.io/library/atlas-p5f-frozen:p5f
+#18 naming to docker.io/library/atlas-p5f-frozen:p5f done
+#18 unpacking to docker.io/library/atlas-p5f-frozen:p5f
+#18 unpacking to docker.io/library/atlas-p5f-frozen:p5f 0.3s done
+#18 DONE 0.8s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/yhehcgr7rjs3ij5fwuw4j47d4

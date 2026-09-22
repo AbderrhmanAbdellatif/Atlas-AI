@@ -1618,3 +1618,80 @@ memo still held the old stamp — so the fallback returned a build that was no
 longer claimed instead of the revision actually checked out. The environment
 is read on every call now, and the git fallback has its own cache that an
 environment variable cannot poison.
+
+## 28. The lineage round — P5E-01
+
+One defect, and it is the last corner of the citation union that was still
+reachable only through a section a report need not have.
+
+A ranking is evidence. The candles behind that evidence were stored by
+collection runs the record can name, and those run ids are how a reader gets
+from a ranked number back to the data collection that produced it. But run
+ids only ever entered a report through its **provenance** section, and a
+ranking-only report has none — so it cited its experiments, its evaluations,
+its configuration and its dataset, and then went silent about where the data
+came from.
+
+### 28.1 The rule
+
+For every trusted experiment in the frozen union, the collection runs that
+stored candles **inside that experiment's own half-open window, on that
+experiment's own series**:
+
+```
+exchange == experiment.exchange
+symbol   == experiment.symbol
+timeframe == experiment.timeframe
+open_time >= experiment.period_start
+open_time <  experiment.period_end
+```
+
+then the non-null `collection_run_id` of those candles, sorted and
+deduplicated. Nothing else qualifies:
+
+* another market, another symbol or another timeframe is a different series
+  and cannot have produced this evidence;
+* a run whose candles lie outside the window — including one that starts at
+  the exclusive end, which belongs to the next window — did not contribute;
+* a caller-supplied run id is a transport hint and is refused if the record
+  does not support it;
+* when no candle in the window carries a run at all, the answer is **empty**.
+  An invented id would be worse than an admitted gap: it would point a reader
+  at a collection that never happened.
+
+A report does not need a provenance section to obtain lineage citations. The
+ranking is enough to ask the question.
+
+### 28.2 One definition of "the candles behind a window"
+
+`app.tracking.provenance` already resolved exactly this scope when it walked a
+chain, and two subtly different versions of that query would be two different
+answers to *which data produced this number*. So the query was factored out
+rather than copied: `candles_in_window` is now the single definition, used by
+`_candle_links` for provenance and by `collection_runs_for_window` for
+citations. A report and its own provenance chain cannot disagree about which
+runs are involved, because they are reading the same rows through the same
+filter.
+
+`trusted_collection_runs_for_evidence` in `trusted.py` is the evaluation-side
+entry point: it takes the trusted experiment rows and returns the union of
+their runs.
+
+### 28.3 Where it sits in the lifecycle
+
+The freeze order from §27 is unchanged, with lineage as the last discovery
+before the union closes:
+
+1. rebuild the aggregates and the ranking from persisted rows;
+2. capture the provenance coverage scope (§27.2, unchanged);
+3. fold in the rows behind every provenance chain;
+4. run reverse discovery — **once**, over every cited experiment;
+5. **derive the candle lineage** of those experiments;
+6. freeze one union;
+7. derive the body, the five citation lists, the indexed columns, the guards
+   and the hash from it.
+
+Step 4 is now literally once. `provenance_sources` used to run its own reverse
+discovery pass, which was harmless but made the freeze boundary harder to
+audit — and an independent test that traces the boundary rightly objected. One
+discovery, in one place, before one freeze.
