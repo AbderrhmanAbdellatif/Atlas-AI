@@ -1152,14 +1152,67 @@ def test_criterion_16_phase5_contains_no_delivery_channel() -> None:
     assert offenders == [], offenders
 
 
-def test_criterion_16_the_reporting_and_scheduler_packages_stay_empty() -> None:
-    from pathlib import Path
+#: The packages Phase 6 will own. Nothing in Phase 1-5 may depend on them.
+PHASE_6_PACKAGES = ("app.scheduler", "app.reporting")
+
+
+def test_criterion_16_phase_1_to_5_never_depends_on_phase_6() -> None:
+    """Phase 1-5 must not import Phase 6. The arrow points one way.
+
+    This replaces an earlier assertion that ``app/scheduler/`` and
+    ``app/reporting/`` contained nothing but an empty ``__init__.py``.
+    Emptiness was a *proxy*: while the packages held no code, no code could
+    depend on them. Phase 6 fills them, and the proxy would then fail for a
+    reason that has nothing to do with the property it was protecting - so it
+    is replaced here by the property itself, before Phase 6 writes a line.
+
+    What is checked, on a static import graph (``tests/import_graph.py``) so
+    that an *indirect* dependency is caught too:
+
+    1. no Phase 1-5 module transitively reaches a Phase 6 package;
+    2. ``app.api.*`` is on the Phase 1-5 side and is checked with everything
+       else - ``/health`` may report scheduler status, but only by reading the
+       shared persistence layer, never by importing the scheduler;
+    3. shared persistence stays Phase 1-5: ``app.database.models`` defines
+       tables for every phase, and a table definition is data, not Phase 6
+       behaviour;
+    4. the import graph Python actually executes has no cycles.
+
+    Phase 6 importing Phase 1-5 is *allowed* and deliberately not flagged here;
+    ``tests/unit/test_import_boundary.py`` proves the check is directional
+    rather than symmetric.
+    """
+    from tests.import_graph import build_import_graph, descendants_of, find_cycle, find_path
 
     root = Path(__file__).resolve().parents[2]
-    for package in ("reporting", "scheduler"):
-        files = sorted(p.name for p in (root / "app" / package).glob("*.py"))
-        assert files == ["__init__.py"], (package, files)
-        assert (root / "app" / package / "__init__.py").read_text(encoding="utf-8") == ""
+    # "all" scope: a deferred import inside a function is still a dependency.
+    graph = build_import_graph(root, scope="all")
+    is_phase_6 = descendants_of(PHASE_6_PACKAGES)
+    phase_1_to_5 = sorted(module for module in graph if not is_phase_6(module))
+    phase_6_nodes = {module for module in graph if is_phase_6(module)}
+
+    assert phase_6_nodes, "the Phase 6 packages must still exist as reserved namespaces"
+
+    # (2) the API is audited like everything else, and is not empty.
+    api_modules = [module for module in phase_1_to_5 if module.startswith("app.api")]
+    assert api_modules, "app.api.* must be part of the audited Phase 1-5 set"
+
+    # (3) shared persistence is Phase 1-5, not Phase 6 behaviour.
+    assert "app.database.models" in phase_1_to_5
+
+    # (1) the invariant itself, reported as the offending chain.
+    offenders = []
+    for module in phase_1_to_5:
+        trail = find_path(graph, module, phase_6_nodes)
+        if trail is not None:
+            offenders.append(" -> ".join(trail))
+    assert offenders == [], (
+        "Phase 1-5 must not depend on Phase 6:\n" + "\n".join(offenders)
+    )
+
+    # (4) no cycle in the graph the interpreter resolves at import time.
+    cycle = find_cycle(build_import_graph(root, scope="module"))
+    assert cycle is None, "import cycle: " + " -> ".join(cycle or [])
 
 
 # --- case D: retention is not implemented --------------------------------

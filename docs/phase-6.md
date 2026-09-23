@@ -1,0 +1,721 @@
+# Phase 6 — Scheduling, job execution and report delivery
+
+**Status: scope APPROVED with policy decisions; contract revised for internal
+consistency. Nothing is implemented.**
+
+Written before any Phase 6 code, deliberately, so the acceptance criteria are
+recorded by someone who cannot yet see whether they are convenient — the same
+discipline as `docs/phase-5.md`.
+
+| Field | Value |
+|---|---|
+| Accepted baseline | `7548e680aedad00c8217d3248af67af7f1f89be1` — Phase 5 independently **ACCEPTED** |
+| Phase 6 status | scope approved, **not implemented**; no migration, no dependency added, nothing merged |
+| Simulation invariant | `dry_run_only = True`, `live_trading_supported = False` — unchanged and unchangeable |
+| Policy decisions | §2, §3, §11, §12, §13, §14 — full list at §20.1 |
+| Consistency revisions | §8 (job identity vs attempts), §9 (lock lifecycle), §14 (delivery guarantee), §17 (`/health` boundary), §9.1 (canonical schedule identity) |
+
+> **Column names in §8 and §14 are provisional.** They describe a model, not a
+> migration. The names are settled in the implementation commit that writes the
+> migration, once the shapes below have survived review.
+
+---
+
+## 1. Repository evidence
+
+Every requirement below is traced to a line that already exists. Nothing is
+invented; where this document proposes something the repository does not ask
+for, it is labelled **inferred** and argued for separately.
+
+### 1.1 Category A — explicitly documented requirements
+
+| Evidence | What it commits Phase 6 to |
+|---|---|
+| `docs/architecture.md:213` — "Phase 6 owns Telegram, formatting, scheduling and notification, and cites a `report_id` rather than re-deriving numbers" | The four responsibilities, **and** the rule that delivery cites a report rather than recomputing it |
+| `docs/phase-5.md` §17 — deferred to Phase 6: "Telegram delivery, message formatting, read-only bot commands"; "Scheduling, APScheduler, notification channels, deployment" | The same four, plus read-only bot commands named explicitly |
+| `README.md:129` — "The collection scheduler is not wired up. `collect_all` is ready; APScheduler arrives in Phase 6." | Scheduled market-data collection; APScheduler named as the mechanism |
+| `docs/phase-2.md:120` — "`collection_interval_seconds` exists and `collect_all` is ready, but nothing calls it periodically" | The same, with the configuration key that already exists |
+| `app/config/settings.py:164` — "telegram (implemented in Phase 6; disabled mode must stay usable)" with `telegram_enabled`, `telegram_bot_token: SecretStr`, `telegram_chat_id`, `telegram_configured` | The Telegram configuration surface is already designed; **disabled must remain a working mode** |
+| `app/errors.py:164` — `report_kind` and `report_hash` are log-allow-listed so "a later Telegram message (Phase 6) can be traced to the run that computed it" | Messages must carry traceable report handles |
+| `app/database/models.py:75` — `SystemEvent` "Used by the scheduler, collectors and the research agent" | The audit spine Phase 6 writes to already exists |
+| `app/database/models.py:1000` — a stable external identifier "so a decision (or Phase 6) can cite" it | Citation-by-handle is the intended coupling |
+| `app/api/routes/health.py:80-82` — `components["telegram"]` already reports `ok` / `disabled` | Health already has a slot for the delivery channel |
+| `app/redaction.py:39` — `TELEGRAM_BOT_TOKEN` named as covered by substring matching on `token` | Secret redaction already covers the credential Phase 6 introduces |
+| `app/scheduler/__init__.py`, `app/reporting/__init__.py` — empty reserved packages | The module boundaries are already chosen |
+
+### 1.2 Category B — inferred, argued for here
+
+* persisted **logical jobs and execution attempts** (§8) — without them a
+  restart cannot tell a finished job from an interrupted one;
+* an **atomic claim** and a **session-level advisory lock** (§9);
+* **retry classification** (§10) — without it an unavailable exchange and a
+  refused report are treated alike, which the Phase 2/5 contracts forbid;
+* a **delivery record separate from the job record** (§14);
+* **correlation ids** threaded through logs (§18).
+
+### 1.3 Category C — belongs to a later phase
+
+Carried from `docs/phase-5.md` §17: LLM-written report prose; parameter
+optimisation; automated hypothesis-generation loops; browser / news / web
+ingestion; gap backfilling; multi-symbol portfolio optimisation; the Freqtrade
+cross-check adapter; a mandatory human-approval gate; statistical correction
+for multiple comparisons.
+
+### 1.4 The Phase 5 boundary test transition (approved, decision 8)
+
+`tests/unit/test_phase5_acceptance.py::test_criterion_16_the_reporting_and_scheduler_packages_stay_empty`
+asserts that `app/reporting/` and `app/scheduler/` contain **only** an empty
+`__init__.py`. Phase 6's first module makes that test fail by design.
+
+**Amend, never delete.** Emptiness was always a *temporary proxy* for the real
+invariant. The first Phase 6 implementation commit replaces it, alone, with:
+
+1. **No Phase 1–5 module may import `app.scheduler`, `app.reporting`, or any
+   Phase 6 delivery implementation.** The dependency arrow points one way.
+   This includes `app/api/` — see §17 for how `/health` still reports
+   scheduler status.
+2. **Phase 6 may depend on accepted Phase 1–5 public service boundaries** —
+   `collect_all`, `evaluate_specification`, `persist_report`, the tracking
+   repository read surface, `Settings`, and the shared model module.
+3. **No circular dependency**, proved by walking the import graph rather than
+   by grepping for names.
+
+`test_criterion_16_phase5_contains_no_delivery_channel` is **not** amended: its
+file list excludes Phase 6 packages, and it keeps passing precisely because
+invariant 1 holds.
+
+---
+
+## 2. Policy: the held-out TEST authorization boundary (decision 1)
+
+**Unattended scheduled jobs must not initiate new held-out TEST consultations.**
+
+```
+allow_new_test_consultation = false      # default, configuration
+```
+
+Scheduled automation **may**: collect market data; run DEVELOPMENT and
+VALIDATION research; build Phase 5 reports eligible **without** a new TEST
+consultation; retrieve and deliver already-persisted reports, including reports
+whose evidence already includes a consultation made earlier under human
+authorization.
+
+Scheduled automation **may not** initiate a *new* TEST consultation.
+
+**An additional boundary, not a replacement:**
+
+| Layer | Question it answers | Owner |
+|---|---|---|
+| Phase 4/5 derived budget (`authorise_test_consultation`, `enforce_held_out_budget`) | *May this specification's held-out window be consulted at all?* | unchanged, accepted |
+| Phase 6 scheduling gate (`allow_new_test_consultation`) | *May an **unattended** job be the thing that asks?* | new |
+
+Both must permit an action. The gate can only ever make the system more
+conservative; it can never authorise a consultation the budget refuses. A job
+that would require one ends `SKIPPED` with
+`error_class=test_consultation_not_authorised` — visible, and not an error.
+
+---
+
+## 3. Policy: cadences are configuration (decision 2)
+
+The contract defines scheduling **mechanics**; it does not choose a universal
+production cadence. Every interval is configured, with no privileged default
+beyond the existing `COLLECTION_INTERVAL_SECONDS`.
+
+Fixed regardless of cadence: a tick is identified by its canonical fire time
+(§9.1), so changing the cadence changes job identity rather than silently
+re-running history; a cadence shorter than a job's duration must not queue work
+— the overlapping tick is `SKIPPED`, not delayed; cadence values are validated
+at startup.
+
+---
+
+## 4. Scope decisions
+
+| # | Candidate | Verdict | Rationale |
+|---|---|---|---|
+| 1 | Scheduled market-data collection | **IN SCOPE** | `README.md:129`, `docs/phase-2.md:120` |
+| 2 | Scheduled research runs | **IN SCOPE, DEV/VALIDATION only** | `docs/architecture.md:213`; bounded by §2 |
+| 3 | Scheduled Phase 5 report creation | **IN SCOPE**, for reports eligible without a new TEST consultation | `persist_report` refuses rather than duplicates |
+| 4 | Report delivery | **IN SCOPE** | `docs/architecture.md:213`, `docs/phase-5.md` §17 |
+| 5 | Telegram **outbound** notifications | **IN SCOPE** | Settings, health slot, redaction already exist |
+| 6 | Telegram **inbound** commands / listener | **DEFERRED** (decision 7) | No inbound ingress, no authorization design in Phase 6 — §13 |
+| 7 | Retry policy | **IN SCOPE** | Inferred (§1.2) |
+| 8 | Idempotent job execution | **IN SCOPE** | Inferred (§1.2) |
+| 9 | Job history / audit trail | **IN SCOPE** | `SystemEvent` already names the scheduler as a writer |
+| 10 | Operational health / status | **IN SCOPE (extension only)** | §17; no new route, no boundary violation |
+| 11 | Deployment scheduler integration | **IN SCOPE** | `docs/phase-5.md` §17; one Compose service |
+| 12 | New TEST consultations from a schedule | **OUT OF SCOPE by policy** | §2 |
+| 13 | Recomputing metrics in the delivery layer | **OUT OF SCOPE — prohibited** | §6 |
+| 14 | Any order / account / balance path | **OUT OF SCOPE — permanently** | `dry_run_only: Literal[True]` |
+
+---
+
+## 5. Architecture
+
+```
+Phase 1–2   collectors   →  candles, collection_runs, data_quality_issues
+Phase 3     backtest     →  experiments
+Phase 4     research     →  hypotheses, specifications, hypothesis_evaluations
+Phase 5     evaluation   →  analysis_reports, selection_decisions   (canonical, hashed)
+                                  │
+                                  │  report_id, report_hash, as_of, citations
+                                  ▼
+Phase 6     scheduler → scheduled_jobs + job_attempts
+                      → formatter → delivery adapter → Telegram
+                                  └→ deliveries + delivery_attempts
+```
+
+Phase 6 is the only phase allowed to be *late*: a missed schedule or an
+undelivered message must never corrupt anything upstream of it.
+
+### 5.1 Proposed modules
+
+| Module | Responsibility | Writes |
+|---|---|---|
+| `app/scheduler/jobs.py` | job definitions: identity, schedule, the callable | nothing |
+| `app/scheduler/policy.py` | the §2 authorization gate, as data | nothing |
+| `app/scheduler/claims.py` | atomic logical-job claim + attempt creation (§8) | `scheduled_jobs`, `job_attempts` |
+| `app/scheduler/locks.py` | session-level advisory lock lifecycle (§9) | nothing |
+| `app/scheduler/runner.py` | claim → execute → record outcome | `job_attempts`, `system_events` |
+| `app/scheduler/service.py` | process entry point; builds APScheduler from `Settings` | nothing |
+| `app/reporting/formatter.py` | persisted report row → deterministic payload | nothing |
+| `app/reporting/delivery.py` | `DeliveryAdapter` Protocol, `TelegramAdapter`, `NullAdapter` | `deliveries`, `delivery_attempts` |
+| **shared read model** (§17) | job/delivery status for `/health`, outside Phase 6 packages | nothing |
+| `app/main.py` (existing) | **unchanged** — the API process does not schedule | — |
+
+`formatter.py` takes no session, so it *cannot* query.
+
+---
+
+## 6. Phase 5 remains the reporting authority
+
+**The formatter may read a persisted report. It may not produce one.**
+
+Prohibited in `app/reporting/` and `app/scheduler/`: recomputing any metric,
+aggregate, ranking or suitability verdict; re-ordering `ranking.ranked`;
+inferring a missing value; calling an LLM to write or rewrite a numeric
+conclusion; importing `app.evaluation.aggregate`, `app.evaluation.selection` or
+`app.evaluation.trusted` except for type hints.
+
+Every message carries `report_id`, `report_hash` and `as_of`.
+
+---
+
+## 7. Scheduler architecture
+
+| | **A. APScheduler in the API process** | **B. Separate scheduler process, same image** | **C. External cron** |
+|---|---|---|---|
+| Reliability | Dies with the API | Own `restart: unless-stopped` | Strongest against app bugs |
+| Restart behaviour | In-memory triggers lost | Boot reconciliation (§10.1) | Fresh process per tick |
+| Duplicate execution | **Guaranteed** if the API is scaled | Prevented by claim + lock | Prevented by the same |
+| Observability | Interleaved with request logs | Own stream, own component | Outside the application |
+| Docker deployment | No Compose change | One service, same image | New host dependency |
+| Testability | Hard — timers in a web app | Runner is a plain function | Schedule untested |
+
+**Approved: B.** `/health` and `/research` are read-only and safe to scale;
+binding timers to them would make scaling the read surface duplicate work.
+
+```yaml
+scheduler:
+  build: { context: ., dockerfile: Dockerfile }
+  restart: unless-stopped
+  command: ["python", "-m", "app.scheduler.service"]
+  depends_on: { postgres: { condition: service_healthy } }
+```
+
+### 7.1 Windows development path (decision 6)
+
+**Production is the Compose scheduler service. There is exactly one scheduling
+authority.** The documented developer path runs the same entry point, the same
+runner, the same job definitions, the same identities and the same locks. It is
+a *host* for the one scheduler, not a second one.
+
+Forbidden: a Windows-only trigger mechanism, a different tick calculation, a
+"dev mode" bypassing `job_attempts`, or running against a database a Compose
+scheduler is also serving.
+
+**SQLite developer mode is single-process only** and must be declared so at
+startup: SQLite has no advisory locks, so the lock helper is a no-op there and
+duplicate-execution safety rests on the atomic claim alone (§9.4).
+
+---
+
+## 8. Job persistence model — logical jobs and attempts
+
+### 8.1 The contradiction this replaces
+
+The earlier draft made `idempotency_key` unique on the run table *and* said a
+retry is a new row. Both cannot hold: the second insert collides. The fix is to
+stop conflating two different things.
+
+| Concept | Meaning | Cardinality |
+|---|---|---|
+| **logical job** | one scheduled unit of work — this job type, for this fire time, under this configuration | exactly one row, ever |
+| **attempt** | one execution of that logical job | 1..N rows, append-only |
+
+```
+logical_job_key = sha256(job_type | scheduled_for | config_identity)
+attempt         = 1..N
+```
+
+### 8.2 Two tables (names provisional)
+
+**`scheduled_jobs`** — one row per logical job. Its unique constraint is the
+duplicate guard, and creating it *is* the atomic claim.
+
+| Column | Type | Why |
+|---|---|---|
+| `id` | int PK | |
+| `logical_job_key` | str(64) **UNIQUE** | the claim; a second creator loses the race deterministically |
+| `job_type` | str(64) | `collect_market_data`, `run_research`, `build_report`, `deliver_report` |
+| `scheduled_for` | UtcDateTime | the canonical fire time (§9.1), never a truncated `now` |
+| `config_identity` | str(128) | includes cadence identity (§9.1) |
+| `created_at` | UtcDateTime | |
+| `terminal_status` | str(16) nullable | set once the logical job reaches a final outcome; `NULL` while attempts may still follow |
+| `attempts_made` | int | a counter, for cheap lease/retry decisions |
+
+**`job_attempts`** — append-only execution history.
+
+| Column | Type | Why |
+|---|---|---|
+| `id` | int PK | |
+| `job_attempt_id` | str(36) unique | stable external identifier |
+| `logical_job_key` | str(64) FK → `scheduled_jobs` | |
+| `attempt` | int | 1-based |
+| **unique** | `(logical_job_key, attempt)` | **this** is the uniqueness that permits retries |
+| `started_at` / `finished_at` | UtcDateTime / nullable | |
+| `status` | str(16) | `RUNNING` → `SUCCEEDED` / `FAILED` / `SKIPPED` |
+| `correlation_id` | str(36) | threads logs and `system_events` |
+| `report_id` | str(36) nullable | the Phase 5 report produced, when one was |
+| `error_class` | str(64) nullable | fixed vocabulary (§10), never free text |
+| `detail` | JSON nullable | structured, redacted, never a credential or payload |
+
+### 8.3 What "append-only" means here, precisely
+
+The **sequence of attempts** is append-only: a retry is always a new row, never
+an edit of an earlier one. An individual attempt row is written once as
+`RUNNING` and **closed once** — a single guarded transition:
+
+```sql
+UPDATE job_attempts SET status = :terminal, finished_at = :now, ...
+ WHERE job_attempt_id = :id AND status = 'RUNNING'
+```
+
+The guard makes closing idempotent and makes a double-close impossible. This is
+a weaker guarantee than Phase 5's `analysis_reports`, which are strictly
+immutable and trigger-protected, and the two must not be conflated: a report is
+evidence, an attempt is a log entry about work.
+
+`PENDING` is not persisted. A logical job that has not been claimed has no row;
+"pending" is the absence of one, which removes a whole class of stuck state.
+
+---
+
+## 9. Concurrency, locking and claim lifecycle
+
+### 9.1 Canonical schedule identity (decision 5)
+
+`scheduled_for` is **the scheduler's canonical fire time, normalised to UTC** —
+the instant the trigger nominates, taken from APScheduler, not
+`datetime.now()` truncated to a bucket. Truncating an arbitrary wall clock
+makes identity depend on when the process happened to wake up.
+
+* All internal scheduling identity is **canonical UTC**. A cron-style trigger
+  expressed in a local timezone is resolved to a UTC instant *before*
+  `logical_job_key` is computed.
+* **DST:** because identity is UTC, a repeated local hour produces two distinct
+  UTC instants and therefore two distinct logical jobs; a skipped local hour
+  produces none. Neither collides with the other's key.
+* `config_identity` **includes the cadence/schedule identity**, so changing a
+  cadence cannot collide with an old logical job that happened to share a fire
+  time.
+
+### 9.2 The lock is session-level, never transaction-scoped
+
+`pg_advisory_xact_lock` is withdrawn. It would hold a database transaction open
+across network collection, research execution, report building and a Telegram
+call — a long-running transaction that pins a connection, blocks vacuum, and
+turns any slow external call into database pressure.
+
+**Use a session-level advisory lock on a dedicated connection**:
+`pg_try_advisory_lock(key)` / `pg_advisory_unlock(key)`, where `key` is a
+64-bit hash of `logical_job_key`.
+
+### 9.3 The lifecycle
+
+```
+1. acquire          pg_try_advisory_lock(hash(logical_job_key))
+                    on a dedicated connection, non-blocking.
+                    Not acquired → another runner owns this job → SKIPPED
+                    (error_class=lock_not_acquired). Never queue, never wait.
+
+2. claim            BEGIN
+                      INSERT INTO scheduled_jobs (logical_job_key, …)
+                        ON CONFLICT (logical_job_key) DO NOTHING
+                      -- decide: new claim, or a retry of an existing job
+                      INSERT INTO job_attempts (…, attempt = n+1, status='RUNNING')
+                    COMMIT                      ← short, milliseconds
+
+3. execute          No claim transaction is open.
+                    Phase 1–5 calls manage their own short transactions.
+                    Network, research, report building, delivery happen here.
+
+4. record           BEGIN
+                      UPDATE job_attempts … WHERE status='RUNNING'  (§8.3)
+                      UPDATE scheduled_jobs SET terminal_status, attempts_made
+                    COMMIT                      ← short
+
+5. release          finally: pg_advisory_unlock(key), always, on every path.
+```
+
+The claim is committed *before* the work starts, so a crash leaves evidence
+that the work began.
+
+### 9.4 Crash and restart behaviour
+
+* **Process death releases the lock automatically.** A session-level advisory
+  lock is bound to the connection; when the process dies the connection drops
+  and PostgreSQL releases it. No lease is needed for the *lock*.
+* The **attempt row** is a different matter: it stays `RUNNING`, because nobody
+  was alive to close it. That is what the configured lease is for (§10.1).
+* On boot, reconciliation closes stale `RUNNING` attempts as
+  `FAILED` / `interrupted` and **does not execute anything directly**. Work
+  re-enters through the normal path: next fire time → claim → lock → retry
+  classification.
+* **SQLite:** no advisory locks. The claim (`INSERT … ON CONFLICT DO NOTHING`)
+  still prevents duplicate *logical jobs*, but two concurrent processes could
+  both create attempts for one job. Hence single-process only, declared at
+  startup (§7.1).
+
+---
+
+## 10. Failure semantics
+
+| Situation | Status | Retry | Notes |
+|---|---|---|---|
+| 10.1 Market-data source unavailable | `FAILED`, `upstream_unavailable` | yes, bounded backoff | Phase 2 records a failed `collection_run`; the attempt cites it |
+| 10.2 Collection returns partial data | `SUCCEEDED`, `detail.partial=true` | no | Phase 2's rule is absolute: *a gap stays a gap* |
+| 10.3 Research cannot produce a valid evaluation | `SKIPPED`, `no_qualifying_evidence` | no | A verdict, not a fault |
+| 10.4 Phase 5 refuses report creation | `SKIPPED` (budget / as_of / trust refusal) or `FAILED` (`report_refused`) | **never blind-retry** | A refusal is a verdict about evidence |
+| 10.5 A new TEST consultation would be required | `SKIPPED`, `test_consultation_not_authorised` | no | §2 |
+| 10.6 Lock not acquired | `SKIPPED`, `lock_not_acquired` | no | Another runner has it; the tick is not queued |
+| 10.7 Scheduler restarts mid-job | boot reconciliation closes stale `RUNNING` attempts as `FAILED` / `interrupted` | next fire time, **through §9.3** | Never left permanently `RUNNING`; never re-executed directly |
+| 10.8 Telegram unavailable | attempt stays `SUCCEEDED`; a `delivery_attempts` row is `FAILED` | yes, bounded | **The report exists. Only the message is missing** |
+| 10.9 Delivery ambiguous (timeout after send) | `delivery_attempts` row `UNKNOWN` | **policy-gated** (§14.3) | Not automatically resent |
+
+### 10.1 Lease and boot reconciliation (decision 5)
+
+The lease — how long an attempt may stay `RUNNING` without progress before it
+is declared interrupted — is **configuration**, validated to exceed the longest
+expected job. On boot:
+
+1. find `RUNNING` attempts older than the lease;
+2. close each as `FAILED` / `interrupted`, preserving the correlation id, and
+   update the parent logical job's counters;
+3. **execute nothing.** Re-entry is through §9.3 only.
+
+---
+
+## 11. Recipients (decision 3)
+
+Outbound recipients come from an **explicit configured allowlist**, validated
+at startup. A recipient not on the list is refused at the adapter boundary and
+recorded. **No recipient may originate from research output, a report payload,
+a filter, or any runtime-derived value** — a report cannot name its own
+audience. `TELEGRAM_CHAT_ID` is the degenerate one-entry case.
+
+---
+
+## 12. SKIPPED visibility (decision 4)
+
+`SKIPPED` is **persisted** (`job_attempts`) and **observable** (`/health`,
+logs, `system_events`). Notification default: **off** — a skip is the system
+working correctly, and paging on correct behaviour is how alerting dies.
+Configurable per channel.
+
+---
+
+## 13. Telegram boundary (decision 7)
+
+**Phase 6 is outbound only.** Not in Phase 6: an inbound listener, webhook
+endpoint, long-poll loop, command parser, or any authorization design for
+inbound messages. No network ingress is added. `docs/phase-5.md` §17 names
+read-only bot commands as Phase 6 work, so this is **sequencing**, deferred to
+a later increment with its own security review.
+
+Permanently prohibited on every channel, in either direction: buy, sell, order,
+transfer, withdrawal, leverage, account execution, or any command mutating
+anything outside the Phase 6 tables. Structurally enforced: the adapter
+receives a formatter output and a recipient, and has no session, no exchange
+client and no write access elsewhere.
+
+---
+
+## 14. Delivery: persistence model and guarantee
+
+### 14.1 Two concepts, like jobs (decision 6)
+
+```
+delivery_key = (report_id, channel, recipient)     → one logical delivery
+attempt      = 1..N                                → append-only records
+```
+
+**`deliveries`** — one row per logical delivery; **unique on
+`(report_id, channel, recipient)`**, which is the duplicate guard.
+
+| Column | Why |
+|---|---|
+| `delivery_id` (str(36) unique) | stable external identifier |
+| `report_id`, `channel`, `recipient_ref` | the key; recipient stored as a hashed/opaque reference in logs (§16) |
+| `state` | `PENDING` → `CONFIRMED_SUCCESS` / `FAILED_TERMINAL` / `UNKNOWN` |
+| `attempts_made`, `created_at`, `settled_at` | |
+
+**`delivery_attempts`** — append-only, **unique on `(delivery_key, attempt)`**,
+with `started_at`, `finished_at`, `outcome`, `error_class`, `correlation_id`,
+`provider_message_ref` (nullable).
+
+No uniqueness is placed on a shape that would make a retry impossible.
+
+### 14.2 The guarantee, stated honestly (decision 3 of this revision)
+
+Telegram offers no transactional exactly-once delivery with our database, so
+the contract does **not** claim it. What Atlas guarantees:
+
+1. **Atlas never intentionally sends again after `CONFIRMED_SUCCESS`.**
+2. **Duplicate concurrent sends for one `delivery_key` are prevented** — by the
+   unique `deliveries` row plus the same session-level advisory lock discipline
+   as §9.
+3. **`UNKNOWN` is never automatically resent** unless the configured
+   reconciliation policy explicitly allows it (§14.3).
+4. **Every retry is an append-only attempt**, auditable in full.
+5. **Known limitation, stated rather than hidden:** a transport timeout *after*
+   the remote side accepted a message can leave an outcome Atlas cannot
+   distinguish from failure. A later resend under an explicit policy may
+   therefore produce a duplicate message at the recipient. Atlas prefers a
+   missing duplicate to a duplicate message, and records the ambiguity.
+
+### 14.3 Reconciliation policy for `UNKNOWN`
+
+Configuration, not a default behaviour. The options a deployment may choose:
+`never_resend` (default — the ambiguity is reported, a human decides);
+`resend_after` a configured age; or `resend_if_provider_confirms_absent`, only
+where the provider exposes a lookup. Whichever is chosen, the resend is a new
+append-only attempt on the same `delivery_key`.
+
+### 14.4 Delivery is independent of execution (decision 9)
+
+* A successfully persisted Phase 5 report is **successful**, permanently.
+* Delivery failure **never** re-runs research or report generation.
+* Delivery failure **never** consumes held-out TEST budget — a resend reads a
+  persisted row; it computes nothing and consults nothing.
+
+---
+
+## 15. Deterministic formatting
+
+`format_report(row) -> MessagePayload` — pure, total, golden-file tested. Same
+row ⇒ byte-identical payload, any machine, any locale. Numbers render from the
+stored canonical strings, never re-derived or re-rounded. `None` renders as an
+explicit absence, never `0` or `—`. Always carries `report_id`, `report_hash`,
+`as_of` in canonical UTC. Length limits truncate a list **and say so**, never
+silently drop a citation.
+
+An LLM summary, if ever wanted, is an optional presentation layer beside the
+deterministic payload — never the source of a number. Not in Phase 6.
+
+---
+
+## 16. Security
+
+| Concern | Design |
+|---|---|
+| Secrets required | `TELEGRAM_BOT_TOKEN` only. **No exchange credential, ever** |
+| Loading | Already `SecretStr`; environment-based, `.env` for development |
+| Startup validation | `telegram_enabled=true` with a missing token, chat id or empty allowlist fails **at startup**. Disabled remains fully supported |
+| Redaction | `app/redaction.py` already matches `token`; Phase 6 adds a test proving a bot token cannot reach a log record |
+| Logs | No token; recipient references hashed; no report payload |
+| Test fixtures | Synthetic credentials only, in the existing `QA_…_DISPOSABLE` style |
+
+---
+
+## 17. `/health` and the import boundary (decision 4 of this revision)
+
+`/health` is a Phase 1 API module, and §1.4 forbids Phase 1–5 modules from
+importing Phase 6. Exposing scheduler status must not create the cycle.
+
+**Rule:**
+
+> `/health` reads scheduler and delivery state **through the shared persistence
+> layer** — the SQLAlchemy models and a read-only status helper that lives
+> *outside* `app/scheduler/` and `app/reporting/` — or through the existing
+> `SystemEvent` read model. It must **not** import
+> `app.scheduler.service`, `app.scheduler.runner`, `app.scheduler.policy`,
+> `app.scheduler.claims`, `app.scheduler.locks`, or any delivery
+> implementation module.
+
+Concretely: the Phase 6 **table definitions** live in the shared model module
+alongside every other table, because a table definition is data, not behaviour;
+the **behaviour** lives in `app/scheduler/` and `app/reporting/`, which nothing
+in Phase 1–5 imports. The read model is a query, not a dependency on the
+scheduler.
+
+`/health` gains a `scheduler` component in the existing shape
+(`ok` / `degraded` / `disabled`) plus the last attempt's status and age. No new
+route, and no import that would reverse the arrow.
+
+The import-boundary test asserts this **exact** condition, in addition to §1.4:
+`app.api.*` imports no `app.scheduler.*` and no `app.reporting.*`, transitively.
+
+---
+
+## 18. Observability
+
+Per attempt: `component="scheduler"`, `event_type`, `job_type`,
+`logical_job_key`, `job_attempt_id`, `attempt`, `correlation_id`, `status`,
+`duration_ms`, `report_id` where one was produced. Per delivery: `channel`,
+`delivery_id`, `attempt`, `outcome`, hashed recipient reference.
+
+`report_kind` and `report_hash` are already on the `app/errors.py` allow-list.
+New fields must be added there explicitly — that file is the one place that
+decides what may be logged.
+
+---
+
+## 19. Testing plan
+
+| Area | Test |
+|---|---|
+| Scheduling logic | Deterministic: a fake clock produces an expected fire-time sequence; no `sleep` |
+| **Canonical identity** | `scheduled_for` is the trigger's canonical UTC fire time; identical across processes and timezones; a DST-repeated local hour yields two distinct keys |
+| **Cadence identity** | Changing a cadence changes `config_identity`, so no collision with an old logical job |
+| **Concurrent claim** | Two schedulers, one fire time ⇒ **one** `scheduled_jobs` row; the loser is `SKIPPED` / `lock_not_acquired` |
+| **Retry shape** | A retry creates attempt *n+1* under the same `logical_job_key`; no unique-constraint violation |
+| **No long transaction** | Instrument the session: no transaction remains open across the execute phase; assert on `pg_stat_activity` state or an explicit connection probe |
+| **Lock release on death** | Kill a runner mid-execute; the advisory lock is gone and another runner may claim after the lease |
+| Restart reconciliation | Stale `RUNNING` attempts close as `interrupted`; re-entry is via the normal path only |
+| **Held-out gate** | A job needing a new TEST consultation ends `SKIPPED`, writes no evaluation, leaves the derived budget unchanged |
+| **Budget independence** | The gate cannot authorise what the budget refuses, and refusing the gate does not alter the budget |
+| **Confirmed delivery is not resent** | After `CONFIRMED_SUCCESS`, no further attempt is created |
+| **UNKNOWN policy** | With `never_resend`, an `UNKNOWN` is not resent; with a resend policy, it produces a new append-only attempt |
+| **Delivery audit** | Multiple attempts for one `delivery_key` are all retained and readable |
+| **Delivery independence** | A failing adapter leaves the attempt `SUCCEEDED`, triggers no re-computation, consumes no budget |
+| Recipient allowlist | A recipient absent from the allowlist is refused and recorded; no runtime value can introduce one |
+| Phase 5 immutability | After any Phase 6 run, every `analysis_reports` row still verifies its hash |
+| **Import boundary** | Walk the import graph: no Phase 1–5 module reaches a Phase 6 module, **including `app.api.*`**; no cycle |
+| Formatting | Golden files, plus a property test that no number in the output is absent from the row |
+| PostgreSQL integration | Advisory locks, claim races, restart recovery — none provable on SQLite |
+| Docker | The service starts, survives `compose restart`, does not duplicate a fire time |
+| Secret redaction | A bot token never appears in any log record or health payload |
+| External Telegram | **Optional**, marked `network`, disabled by default |
+
+---
+
+## 20. Acceptance criteria
+
+1. Two concurrent schedulers produce **one** logical job per fire time.
+2. A retry produces an additional **attempt**, never a duplicate logical job,
+   and never a unique-constraint failure.
+3. **No database transaction remains open across job execution.**
+4. Process death releases the advisory lock without operator action.
+5. Boot reconciliation closes stale `RUNNING` attempts and executes nothing
+   directly.
+6. `scheduled_for` is the canonical UTC fire time and is deterministic across
+   processes, hosts and timezones.
+7. A produced report is delivered to each allowlisted recipient, and **Atlas
+   never intentionally sends again after `CONFIRMED_SUCCESS`**.
+8. An `UNKNOWN` delivery follows the configured reconciliation policy and is
+   never silently resent under the default.
+9. Every delivery attempt is retained and auditable.
+10. Delivery failure consumes no TEST budget and re-runs no research.
+11. No scheduled job initiates a new held-out TEST consultation while
+    `allow_new_test_consultation` is false; Phase 4/5 enforcement is unchanged.
+12. **`app.api.*` imports no Phase 6 implementation module**, and `/health`
+    still reports scheduler status.
+13. No Phase 6 module recomputes a Phase 5 number.
+14. `telegram_enabled=false` is fully working; no inbound network ingress.
+15. No credential reaches a log, a health payload or a report payload.
+16. `/info` still reports `dry_run_only=true`, `live_trading_supported=false`.
+17. Phase 1–5 tests all still pass, with the single documented amendment of
+    §1.4.
+
+---
+
+## 21. Open decisions
+
+### 21.1 Resolved before implementation
+
+| # | Decision | Resolution |
+|---|---|---|
+| 1 | May a schedule spend the held-out budget? | **No.** `allow_new_test_consultation = false`; an additional boundary, not a replacement (§2) |
+| 2 | Default cadences | **Configuration, not contract** (§3) |
+| 3 | Recipients | **Explicit configured allowlist**; no runtime-derived recipient (§11) |
+| 4 | Are `SKIPPED` jobs notified? | **Persisted and observable; not notified by default; configurable** (§12) |
+| 5 | Lease for interrupted runs | **Configuration**; boot reconciliation re-enters through the normal path (§10.1) |
+| 6 | Windows development | **One scheduling authority**; same entry point, identical semantics (§7.1) |
+| 7 | Inbound Telegram commands | **Deferred**; no ingress, no authorization design (§13) |
+| 8 | Phase 5 emptiness test | **Amended, not deleted**, to the import-boundary invariant (§1.4) |
+| 9 | Delivery vs execution status | **Distinct facts, distinct tables**; no re-run, no budget (§14.4) |
+| 10 | Scheduler architecture | **Separate Compose service, same image, APScheduler in-process** (§7) |
+| 11 | **Job identity vs attempts** | **Split:** `logical_job_key` unique on `scheduled_jobs` (the claim); `(logical_job_key, attempt)` unique on `job_attempts` (§8) |
+| 12 | **Lock scope** | **Session-level advisory lock on a dedicated connection**, never `xact`; no transaction spans execution (§9.2, §9.3) |
+| 13 | **Delivery guarantee** | **Not exactly-once.** Four guarantees plus a stated limitation (§14.2) |
+| 14 | **`/health` boundary** | Reads through the shared persistence / `SystemEvent` read model; imports no Phase 6 implementation module; asserted by the import test (§17) |
+| 15 | **Schedule identity** | Canonical UTC fire time from the trigger; cadence identity inside `config_identity`; DST behaviour specified (§9.1) |
+
+### 21.2 Remaining — configurable parameters only
+
+No architectural question remains open.
+
+| Setting | Meaning | Constraint |
+|---|---|---|
+| `ATLAS_ALLOW_NEW_TEST_CONSULTATION` | the §2 gate | boolean, defaults **false** |
+| `COLLECTION_INTERVAL_SECONDS` | existing (Phase 2) | positive, bounded |
+| research cadence | how often DEV/VALIDATION research runs | positive, bounded |
+| report cadence | how often eligible reports are built | positive, bounded |
+| attempt lease | silence before a `RUNNING` attempt is interrupted (§10.1) | positive, > longest expected job |
+| retry bound + backoff base | per retryable `error_class` | positive, bounded |
+| delivery recipient allowlist | who may receive (§11) | non-empty when Telegram is enabled |
+| `UNKNOWN` reconciliation policy | §14.3 | one of three, defaults `never_resend` |
+| notify-on-skip | per channel (§12) | boolean, defaults **false** |
+
+---
+
+## 22. Implementation order
+
+1. **Amend the Phase 5 boundary test** (§1.4) — alone, in its own commit,
+   including the `app.api.*` condition (§17). No implementation.
+2. Shared **table definitions** for `scheduled_jobs`, `job_attempts`,
+   `deliveries`, `delivery_attempts`, and the migration — names settled here.
+3. **`app/scheduler/locks.py`**: session-level acquire/release on a dedicated
+   connection, with the crash-release test (§9.4).
+4. **`app/scheduler/claims.py`**: atomic claim + attempt creation, with the
+   concurrent-claim and retry-shape tests (§8).
+5. **`app/scheduler/runner.py`**: the §9.3 lifecycle, including the
+   "no transaction spans execution" test — still with no real jobs.
+6. **`app/scheduler/policy.py`**: the §2 held-out gate, **before** any job can
+   reach research.
+7. Boot reconciliation and the lease (§10.1).
+8. The collection job (existing, ready callable).
+9. The shared **read model** and the `/health` extension (§17), with the import
+   test extended.
+10. The formatter, with golden files.
+11. Delivery: `deliveries`/`delivery_attempts` writes, `NullAdapter`, allowlist
+    enforcement, then `TelegramAdapter` and the §14.2 guarantees.
+12. The research job (DEV/VALIDATION only) and the report job.
+13. The Compose scheduler service and the Docker tests.
+
+Steps 1–10 add no network access. Steps 3–5 build the concurrency core before
+any real work can run through it; step 6 precedes step 12 so the gate exists
+before anything can reach the evidence it protects.
+
+---
+
+## 23. Explicitly out of scope
+
+Real trading; portfolio execution; exchange authentication; balances,
+positions, transfers, withdrawals, leverage; autonomous capital allocation;
+strategy optimisation; new research methodology; external LLM research;
+browser / news ingestion; **inbound Telegram commands and any inbound network
+ingress** (deferred, §13); **scheduler-initiated held-out TEST consultations**
+(§2); gap backfilling; multi-symbol portfolio optimisation.

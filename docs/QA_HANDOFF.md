@@ -1330,3 +1330,128 @@ removed, temporary `.env` deleted.
    record per-candle provenance, which Phase 5 cannot add on its own.
 5. **Provenance coverage remains scoped to the report's sections** (§27.2),
    unchanged by this round as instructed.
+
+## 21. Phase 5 accepted; Phase 6 scope approved
+
+| Field | Value |
+|---|---|
+| **Phase 5 accepted implementation** | `7548e680aedad00c8217d3248af67af7f1f89be1` |
+| Independent result | **ACCEPTED** — 0 mandatory product defects; host delta, PostgreSQL and reduced Phase 5 Docker all PASS |
+| Final gate | `fresh-no-cache-build` **PASS** — `docker build --no-cache --progress=plain`, exit 0, image `atlas-p5-nocache:7548e68` (`sha256:c6780e0a…`), in-image source digest identical to the tree, 59/59 applicable locked packages with no drift, `pip check` clean, `import app` and `create_app()` succeed, runtime user `atlas` (uid 10001) |
+| Full historical Docker corpus | **BLOCKED** — host-memory pressure, documented in §16.4; not a failure of the build |
+| **Phase 6 status** | **scope APPROVED, not started.** `docs/phase-6.md` is a binding scope contract with ten policy decisions; no implementation, no migration, no dependency added, nothing merged |
+
+### 21.1 Phase 6 scope — APPROVED with policy decisions
+
+`docs/phase-6.md` is now a scope contract, not a proposal. Ten policy
+decisions were taken by the project owner and are binding on the
+implementation; the document records them as constraints with their rationale,
+and its open-decisions section (§20) is split accordingly.
+
+**The four that change what Phase 6 may do:**
+
+1. **Unattended jobs may not initiate new held-out TEST consultations.**
+   `allow_new_test_consultation = false` by default; a new consultation needs a
+   deliberate, non-scheduled human action. This is an *additional* scheduling
+   authorization boundary layered over the accepted Phase 4/5 derived budget,
+   never a replacement for it: both must permit an action, and the gate can
+   only ever make the system more conservative. A job that would need one ends
+   `SKIPPED`, visible and not an error (`docs/phase-6.md` §2).
+2. **Outbound Telegram only.** No inbound listener, webhook, command parser or
+   authorization design in Phase 6 — no network ingress is added. Read-only bot
+   commands remain on the roadmap for a later increment with its own security
+   review (§12).
+3. **Recipients come from a configured allowlist.** No recipient may originate
+   from research output, a report payload or any runtime-derived value: a
+   report cannot name its own audience (§11).
+4. **Execution status and delivery status are different facts in different
+   tables.** A persisted Phase 5 report stays successful whatever happens to
+   the message; delivery failure is auditable, has its own retry state, never
+   re-runs research, and never consumes held-out budget (§14).
+
+**The rest:** cadences and the job lease are configuration rather than contract
+(§3, §10.1); `SKIPPED` is persisted and observable but not notified by default,
+configurable per channel (§13); production keeps exactly one scheduling
+authority — the Compose service — with a documented Windows developer path that
+runs the same entry point with identical semantics (§7.1); boot reconciliation
+closes stale `RUNNING` rows and re-enters through the normal retry/idempotency
+path rather than executing directly (§10.1).
+
+### 21.2 The planned acceptance-test transition
+
+`test_criterion_16_the_reporting_and_scheduler_packages_stay_empty` asserts
+that `app/reporting/` and `app/scheduler/` hold nothing but an empty
+`__init__.py`. Phase 6's first module breaks it by design.
+
+It is **amended, never deleted**, alone, in the first Phase 6 implementation
+commit. Emptiness was always a temporary proxy for the real invariant, which
+replaces it:
+
+* no Phase 1–5 module may import a Phase 6 scheduler, reporting or delivery
+  module;
+* Phase 6 may depend on accepted Phase 1–5 public service boundaries;
+* no circular dependency, proved by walking the import graph rather than by
+  grepping for names.
+
+`test_criterion_16_phase5_contains_no_delivery_channel` is **not** amended: its
+file list excludes Phase 6 packages, and it keeps passing precisely because the
+first invariant holds.
+
+### 21.3 Contract revisions — four inconsistencies resolved
+
+Review of the approved scope found four places where the contract contradicted
+itself. Each would have surfaced as a defect during implementation; all four
+are resolved in `docs/phase-6.md`, and the acceptance criteria now test them.
+
+1. **Job identity conflicted with retries.** A unique `idempotency_key` on the
+   run table and "a retry is a new append-only row" cannot both hold — the
+   second insert collides. Split into two concepts: a **logical job**
+   (`logical_job_key = sha256(job_type | scheduled_for | config_identity)`,
+   unique on `scheduled_jobs`, and creating that row *is* the atomic claim) and
+   an **attempt** (`(logical_job_key, attempt)` unique on `job_attempts`,
+   append-only). `PENDING` is not persisted: an unclaimed job has no row, which
+   removes a class of stuck state (§8).
+2. **A transaction would have spanned execution.** `pg_advisory_xact_lock` is
+   withdrawn — it would hold a transaction open across network collection,
+   research, report building and a Telegram call. Replaced by a **session-level
+   advisory lock on a dedicated connection**, with a five-step lifecycle:
+   acquire → claim and commit → execute with no open claim transaction →
+   persist outcome → release in `finally`. Process death releases the lock
+   automatically; the stale *attempt row* is what the configured lease handles
+   (§9).
+3. **Exactly-once delivery was an impossible promise.** The contract already
+   admitted an `UNKNOWN` outcome, which contradicts it. Replaced by four honest
+   guarantees — never intentionally resend after `CONFIRMED_SUCCESS`; no
+   duplicate concurrent sends per `delivery_key`; `UNKNOWN` never auto-resent
+   unless policy allows; retries are append-only — plus a stated limitation: a
+   transport timeout after remote acceptance can still duplicate at the
+   recipient (§14.2).
+4. **`/health` would have inverted the import arrow.** It is a Phase 1 module
+   and may not import Phase 6. Rule: table **definitions** are data and live in
+   the shared model module; **behaviour** lives in `app/scheduler/` and
+   `app/reporting/`; `/health` reads state through the shared persistence or
+   `SystemEvent` read model and imports no scheduler, runner, policy, claims,
+   locks or delivery module. The import-boundary test asserts `app.api.*`
+   transitively (§17).
+
+Two further corrections came out of the same review: **`scheduled_for` is the
+trigger's canonical UTC fire time**, never a truncated wall clock, with cadence
+identity folded into `config_identity` and DST behaviour specified (§9.1); and
+**delivery mirrors the job split** — `delivery_key = (report_id, channel,
+recipient)` unique on `deliveries`, attempts append-only and unique on
+`(delivery_key, attempt)`, so no constraint makes a retry impossible (§14.1).
+
+### 21.4 Status
+
+No architectural question remains open. What is left (`docs/phase-6.md` §21.2)
+are operator-set values with validated ranges — the held-out gate flag, three
+cadences, the attempt lease, retry bound and backoff, the recipient allowlist,
+the `UNKNOWN` reconciliation policy, and notify-on-skip.
+
+Implementation order (§22) now builds the concurrency core first: locks, then
+the atomic claim, then the runner lifecycle — each with its own tests — before
+any real job can run through it, and the held-out gate before anything can
+reach research.
+
+**Phase 6 is approved but not started. No code, no migration, no dependency,
+nothing merged.**
