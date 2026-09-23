@@ -26,7 +26,9 @@ import pytest
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
+import app.database.session as session_module
 from app.backtest.config import canonical_utc_text
+from app.config import Settings
 from app.database.identity import (
     IdentityError,
     canonical_config_identity,
@@ -87,23 +89,63 @@ def make_attempt(
     *,
     attempt: int = 1,
     job_attempt_id: str | None = None,
-    status: JobAttemptStatus = JobAttemptStatus.RUNNING,
-    finished_at: datetime | None = None,
-    error_class: JobErrorClass | None = None,
 ) -> JobAttempt:
+    """Start an attempt. There is no other way to create one.
+
+    Terminal information is not a constructor argument, because a terminal
+    attempt is not a thing that can be created - it is a thing that is
+    reached. Use :func:`close_attempt`.
+    """
     row = JobAttempt(
         job_attempt_id=job_attempt_id or f"{job.scheduled_job_id}-attempt-{attempt}",
         scheduled_job_fk=job.id,
         attempt=attempt,
-        status=status,
+        status=JobAttemptStatus.RUNNING,
         correlation_id=f"corr-{attempt}",
         started_at=FIRE_TIME,
-        finished_at=finished_at,
-        error_class=error_class,
     )
     session.add(row)
     session.flush()
     return row
+
+
+def close_attempt(
+    session: Session,
+    row: JobAttempt,
+    *,
+    status: JobAttemptStatus,
+    finished_at: datetime | None = FIRE_TIME,
+    error_class: JobErrorClass | None = None,
+    detail: dict[str, Any] | None = None,
+    report_id: str | None = None,
+) -> JobAttempt:
+    """The one permitted UPDATE, setting every terminal field at once."""
+    row.status = status
+    row.finished_at = finished_at
+    row.error_class = error_class
+    if detail is not None:
+        row.detail = detail
+    if report_id is not None:
+        row.report_id = report_id
+    session.flush()
+    return row
+
+
+def settled_attempt(
+    session: Session,
+    job: ScheduledJob,
+    *,
+    attempt: int = 1,
+    status: JobAttemptStatus,
+    error_class: JobErrorClass | None = None,
+) -> JobAttempt:
+    """Start and close in one call, for tests that need a closed attempt."""
+    return close_attempt(
+        session,
+        make_attempt(session, job, attempt=attempt),
+        status=status,
+        error_class=error_class,
+    )
 
 
 def make_report(session: Session, report_id: str = "report-1") -> AnalysisReport:
@@ -147,23 +189,53 @@ def make_delivery_attempt(
     delivery: Delivery,
     *,
     attempt: int = 1,
-    status: DeliveryAttemptStatus = DeliveryAttemptStatus.RUNNING,
-    finished_at: datetime | None = None,
-    error_class: DeliveryErrorClass | None = None,
 ) -> DeliveryAttempt:
+    """Start a transport attempt. Terminal states are reached, not created."""
     row = DeliveryAttempt(
         delivery_attempt_id=f"{delivery.delivery_id}-attempt-{attempt}",
         delivery_fk=delivery.id,
         attempt=attempt,
-        status=status,
+        status=DeliveryAttemptStatus.RUNNING,
         correlation_id=f"corr-{attempt}",
         started_at=FIRE_TIME,
-        finished_at=finished_at,
-        error_class=error_class,
     )
     session.add(row)
     session.flush()
     return row
+
+
+def close_delivery_attempt(
+    session: Session,
+    row: DeliveryAttempt,
+    *,
+    status: DeliveryAttemptStatus,
+    finished_at: datetime | None = FIRE_TIME,
+    error_class: DeliveryErrorClass | None = None,
+    detail: dict[str, Any] | None = None,
+) -> DeliveryAttempt:
+    row.status = status
+    row.finished_at = finished_at
+    row.error_class = error_class
+    if detail is not None:
+        row.detail = detail
+    session.flush()
+    return row
+
+
+def settled_delivery_attempt(
+    session: Session,
+    delivery: Delivery,
+    *,
+    attempt: int = 1,
+    status: DeliveryAttemptStatus,
+    error_class: DeliveryErrorClass | None = None,
+) -> DeliveryAttempt:
+    return close_delivery_attempt(
+        session,
+        make_delivery_attempt(session, delivery, attempt=attempt),
+        status=status,
+        error_class=error_class,
+    )
 
 
 # --- canonical identity ----------------------------------------------------
@@ -368,12 +440,11 @@ def test_the_stored_config_identity_is_the_hashed_text(db_session: Session) -> N
 def test_attempts_one_and_two_coexist_for_one_job(db_session: Session) -> None:
     """The whole point of separating logical identity from attempts."""
     job = make_job(db_session)
-    make_attempt(
+    settled_attempt(
         db_session,
         job,
         attempt=1,
         status=JobAttemptStatus.FAILED,
-        finished_at=FIRE_TIME,
         error_class=JobErrorClass.UPSTREAM_UNAVAILABLE,
     )
     make_attempt(db_session, job, attempt=2)
@@ -419,27 +490,73 @@ def test_pending_is_not_a_persisted_state() -> None:
     assert "PENDING" not in JobAttemptStatus.values()
 
 
+def test_a_free_text_error_class_is_refused() -> None:
+    """A code, never an exception string - which is also how a secret leaks."""
+    with pytest.raises(ValueError, match="invalid error_class"):
+        JobAttempt(error_class="ConnectionError: password=hunter2")
+
+
+def test_skipped_is_a_first_class_recorded_outcome(db_session: Session) -> None:
+    """A skip is the system working correctly, and it is persisted as such."""
+    job = make_job(db_session)
+    settled_attempt(
+        db_session,
+        job,
+        status=JobAttemptStatus.SKIPPED,
+        error_class=JobErrorClass.TEST_CONSULTATION_NOT_AUTHORISED,
+    )
+    stored = db_session.query(JobAttempt).one()
+    assert stored.status == "SKIPPED"
+    assert stored.error_class == "test_consultation_not_authorised"
+
+
+# --- the CHECK constraints, reached past the ORM ---------------------------
+#
+# These go through Core inserts rather than the models, because the ORM now
+# refuses a terminal insert outright (P6S2-02) and would answer before the
+# database ever saw the row. The point of these tests is the *database*
+# constraint, so the ORM has to be stepped around to reach it. On PostgreSQL
+# the same rows are refused earlier still, by the BEFORE INSERT trigger, so
+# the equivalent server-side checks live in the integration suite and are
+# reached through the close instead.
+
+
+def core_insert_attempt(session: Session, job: ScheduledJob, **overrides: Any) -> None:
+    values = {
+        "job_attempt_id": "core-1",
+        "scheduled_job_fk": job.id,
+        "attempt": 1,
+        "status": "RUNNING",
+        "correlation_id": "corr",
+        "started_at": FIRE_TIME,
+        "finished_at": None,
+        "error_class": None,
+    }
+    values.update(overrides)
+    session.execute(JobAttempt.__table__.insert().values(**values))
+
+
 def test_a_running_attempt_has_not_finished(db_session: Session) -> None:
     job = make_job(db_session)
     with pytest.raises(IntegrityError):
-        make_attempt(db_session, job, status=JobAttemptStatus.RUNNING, finished_at=FIRE_TIME)
+        core_insert_attempt(db_session, job, status="RUNNING", finished_at=FIRE_TIME)
     db_session.rollback()
 
 
 def test_a_closed_attempt_must_say_when_it_finished(db_session: Session) -> None:
     job = make_job(db_session)
     with pytest.raises(IntegrityError):
-        make_attempt(db_session, job, status=JobAttemptStatus.SUCCEEDED, finished_at=None)
+        core_insert_attempt(db_session, job, status="SUCCEEDED", finished_at=None)
     db_session.rollback()
 
 
 def test_an_attempt_cannot_finish_before_it_started(db_session: Session) -> None:
     job = make_job(db_session)
     with pytest.raises(IntegrityError):
-        make_attempt(
+        core_insert_attempt(
             db_session,
             job,
-            status=JobAttemptStatus.SUCCEEDED,
+            status="SUCCEEDED",
             finished_at=FIRE_TIME - timedelta(seconds=1),
         )
     db_session.rollback()
@@ -451,82 +568,256 @@ def test_a_failure_carries_a_reason_and_a_success_does_not(
     """Shape, enforced by the database; the vocabulary is enforced by the ORM."""
     job = make_job(db_session)
     with pytest.raises(IntegrityError):
-        make_attempt(
-            db_session,
-            job,
-            status=JobAttemptStatus.FAILED,
-            finished_at=FIRE_TIME,
-            error_class=None,
+        core_insert_attempt(
+            db_session, job, status="FAILED", finished_at=FIRE_TIME, error_class=None
         )
     db_session.rollback()
 
     job = make_job(db_session, scheduled_job_id="job-2", job_type=JobType.RUN_RESEARCH)
     with pytest.raises(IntegrityError):
-        make_attempt(
+        core_insert_attempt(
             db_session,
             job,
-            status=JobAttemptStatus.SUCCEEDED,
+            status="SUCCEEDED",
             finished_at=FIRE_TIME,
+            error_class="interrupted",
+        )
+    db_session.rollback()
+
+
+def test_the_close_is_checked_by_the_database_too(db_session: Session) -> None:
+    """A CHECK is evaluated on UPDATE as well, so a bad close is refused."""
+    job = make_job(db_session)
+    attempt = make_attempt(db_session, job)
+    with pytest.raises(IntegrityError):
+        close_attempt(
+            db_session,
+            attempt,
+            status=JobAttemptStatus.SUCCEEDED,
             error_class=JobErrorClass.INTERRUPTED,
         )
     db_session.rollback()
 
 
-def test_a_free_text_error_class_is_refused() -> None:
-    """A code, never an exception string - which is also how a secret leaks."""
-    with pytest.raises(ValueError, match="invalid error_class"):
-        JobAttempt(error_class="ConnectionError: password=hunter2")
+# --- the attempt lifecycle contract (P6S2-01, P6S2-02) ---------------------
+#
+# The contract, in full:
+#
+#     INSERT : RUNNING only.
+#     UPDATE : exactly one RUNNING -> terminal close, which may set every
+#              terminal field at once, and may change nothing else.
+#     DELETE : never.
+#
+# Everything else is refused - RUNNING -> RUNNING, a field-only edit while
+# RUNNING, any write after terminal, a reopen, and a second close even to the
+# identical values.
+#
+# The first version of this guard asked SQLAlchemy's attribute history what
+# ``status`` had been changed *from*. That is a different question, and it has
+# an empty answer whenever the caller never touched ``status``, whenever the
+# attribute was expired after a commit, and whenever a fresh Session loaded
+# the row and changed one other field. Each of those was a way to edit a
+# settled attempt (P6S2-01). The guard now reads the persisted row through the
+# flush connection, so what it enforces is a property of the database rather
+# than of the caller's in-memory bookkeeping.
+#
+# None of these tests depend on the PostgreSQL trigger. They run on SQLite,
+# where the ORM guard is the only thing standing between a caller and a
+# rewritten audit trail. The same cases run against the server in
+# tests/integration/test_phase6_postgres.py.
 
 
-def test_skipped_is_a_first_class_recorded_outcome(db_session: Session) -> None:
-    """A skip is the system working correctly, and it is persisted as such."""
-    job = make_job(db_session)
-    make_attempt(
-        db_session,
-        job,
-        status=JobAttemptStatus.SKIPPED,
-        finished_at=FIRE_TIME,
-        error_class=JobErrorClass.TEST_CONSULTATION_NOT_AUTHORISED,
-    )
-    stored = db_session.query(JobAttempt).one()
-    assert stored.status == "SKIPPED"
-    assert stored.error_class == "test_consultation_not_authorised"
-
-
-# --- the one-close lifecycle ----------------------------------------------
-
-
-def test_an_attempt_may_be_closed_exactly_once(db_session: Session) -> None:
-    """The one transition a log entry gets, and no more.
-
-    This is deliberately *weaker* than Phase 5's ``analysis_reports``, which
-    refuse every UPDATE. A report is evidence; an attempt is a log entry about
-    work, and it has to be able to record how it ended. What must not happen
-    is a second close rewriting that record - the retry that was meant is a
-    new row.
-    """
+def test_a_case_close_running_to_terminal_succeeds(db_session: Session) -> None:
+    """A: the one write the lifecycle permits, setting every field at once."""
     job = make_job(db_session)
     attempt = make_attempt(db_session, job)
+    close_attempt(
+        db_session,
+        attempt,
+        status=JobAttemptStatus.FAILED,
+        error_class=JobErrorClass.UPSTREAM_UNAVAILABLE,
+        detail={"partial": False},
+        report_id=None,
+    )
+    stored = db_session.query(JobAttempt).one()
+    assert (stored.status, stored.error_class) == ("FAILED", "upstream_unavailable")
+    assert stored.finished_at == FIRE_TIME
 
-    attempt.status = JobAttemptStatus.FAILED
-    attempt.finished_at = FIRE_TIME
-    attempt.error_class = JobErrorClass.UPSTREAM_UNAVAILABLE
-    db_session.flush()
-    assert attempt.status == "FAILED"
 
-    attempt.status = JobAttemptStatus.SUCCEEDED
+def test_b_case_a_terminal_detail_only_edit_is_rejected(db_session: Session) -> None:
+    """B: the case attribute history could not see - ``status`` never moved."""
+    job = make_job(db_session)
+    attempt = settled_attempt(db_session, job, status=JobAttemptStatus.SUCCEEDED)
+    attempt.detail = {"tampered": True}
+    with pytest.raises(SettledAttemptError, match="already closed"):
+        db_session.flush()
+    db_session.rollback()
+
+
+def test_c_case_a_terminal_finished_at_edit_is_rejected(db_session: Session) -> None:
+    """C: moving when something happened is rewriting what happened."""
+    job = make_job(db_session)
+    attempt = settled_attempt(db_session, job, status=JobAttemptStatus.SUCCEEDED)
+    attempt.finished_at = FIRE_TIME + timedelta(hours=3)
+    with pytest.raises(SettledAttemptError, match="already closed"):
+        db_session.flush()
+    db_session.rollback()
+
+
+def test_d_case_a_terminal_report_id_edit_is_rejected(db_session: Session) -> None:
+    """D: an attempt cannot be re-pointed at a different report afterwards."""
+    job = make_job(db_session)
+    report = make_report(db_session, "report-late")
+    attempt = settled_attempt(db_session, job, status=JobAttemptStatus.SUCCEEDED)
+    attempt.report_id = report.report_id
+    with pytest.raises(SettledAttemptError, match="already closed"):
+        db_session.flush()
+    db_session.rollback()
+
+
+def test_e_case_an_expired_status_then_reopen_is_rejected(db_session: Session) -> None:
+    """E: expiry empties the history the old guard trusted. The row does not."""
+    job = make_job(db_session)
+    attempt = settled_attempt(db_session, job, status=JobAttemptStatus.FAILED,
+                              error_class=JobErrorClass.INTERRUPTED)
+    db_session.expire(attempt)
+    attempt.status = JobAttemptStatus.RUNNING
+    attempt.finished_at = None
     attempt.error_class = None
     with pytest.raises(SettledAttemptError, match="already closed"):
         db_session.flush()
     db_session.rollback()
 
 
-def test_a_close_cannot_quietly_change_the_attempts_identity(
+def test_f_case_a_fresh_session_cannot_mutate_a_terminal_attempt(
+    db_session: Session, test_settings: Settings
+) -> None:
+    """F: a second Session has no history at all, and must still be refused."""
+    job = make_job(db_session)
+    settled_attempt(db_session, job, status=JobAttemptStatus.SUCCEEDED)
+    db_session.commit()
+
+    with session_module.session_scope(test_settings) as other:
+        loaded = other.query(JobAttempt).one()
+        loaded.detail = {"from": "another session"}
+        with pytest.raises(SettledAttemptError, match="already closed"):
+            other.flush()
+        other.rollback()
+
+
+def test_g_case_running_to_running_is_rejected(db_session: Session) -> None:
+    """G: a RUNNING attempt has no updates either. Progress is not recorded."""
+    job = make_job(db_session)
+    attempt = make_attempt(db_session, job)
+    attempt.detail = {"progress": "halfway"}
+    with pytest.raises(SettledAttemptError, match="only be updated by the one close"):
+        db_session.flush()
+    db_session.rollback()
+
+
+def test_h_case_a_second_identical_close_is_rejected(db_session: Session) -> None:
+    """H: idempotence is not the property here - the audit records one close."""
+    job = make_job(db_session)
+    attempt = make_attempt(db_session, job)
+    close_attempt(db_session, attempt, status=JobAttemptStatus.SUCCEEDED)
+    attempt.status = JobAttemptStatus.SUCCEEDED
+    attempt.finished_at = FIRE_TIME
+    with pytest.raises(SettledAttemptError, match="already closed"):
+        db_session.flush()
+    db_session.rollback()
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        JobAttemptStatus.SUCCEEDED,
+        JobAttemptStatus.FAILED,
+        JobAttemptStatus.SKIPPED,
+    ],
+)
+def test_an_attempt_cannot_be_inserted_already_finished(
+    db_session: Session, status: JobAttemptStatus
+) -> None:
+    """P6S2-02: a terminal row with no execution behind it is not a record."""
+    job = make_job(db_session)
+    row = JobAttempt(
+        job_attempt_id="straight-to-done",
+        scheduled_job_fk=job.id,
+        attempt=1,
+        status=status,
+        correlation_id="corr",
+        started_at=FIRE_TIME,
+        finished_at=FIRE_TIME,
+    )
+    db_session.add(row)
+    with pytest.raises(SettledAttemptError, match="must be inserted as RUNNING"):
+        db_session.flush()
+    db_session.rollback()
+
+
+def test_a_new_attempt_cannot_arrive_already_finished_or_failed(
     db_session: Session,
 ) -> None:
     job = make_job(db_session)
+    running_but_finished = JobAttempt(
+        job_attempt_id="odd",
+        scheduled_job_fk=job.id,
+        attempt=1,
+        status=JobAttemptStatus.RUNNING,
+        correlation_id="corr",
+        started_at=FIRE_TIME,
+        finished_at=FIRE_TIME,
+    )
+    db_session.add(running_but_finished)
+    with pytest.raises(SettledAttemptError, match="finished_at"):
+        db_session.flush()
+    db_session.rollback()
+
+    running_but_failed = JobAttempt(
+        job_attempt_id="odder",
+        scheduled_job_fk=job.id,
+        attempt=1,
+        status=JobAttemptStatus.RUNNING,
+        correlation_id="corr",
+        started_at=FIRE_TIME,
+        error_class=JobErrorClass.INTERRUPTED,
+    )
+    db_session.add(running_but_failed)
+    with pytest.raises(SettledAttemptError, match="error_class"):
+        db_session.flush()
+    db_session.rollback()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("job_attempt_id", "renamed"),
+        ("attempt", 9),
+        ("correlation_id", "someone-elses"),
+        ("started_at", FIRE_TIME + timedelta(hours=1)),
+    ],
+)
+def test_a_close_cannot_quietly_change_the_attempts_identity(
+    db_session: Session, field: str, value: Any
+) -> None:
+    """The close writes an outcome. It does not move the attempt."""
+    job = make_job(db_session)
     attempt = make_attempt(db_session, job)
-    attempt.attempt = 7
+    attempt.status = JobAttemptStatus.SUCCEEDED
+    attempt.finished_at = FIRE_TIME
+    setattr(attempt, field, value)
+    with pytest.raises(SettledAttemptError, match="cannot change"):
+        db_session.flush()
+    db_session.rollback()
+
+
+def test_a_close_cannot_reparent_the_attempt(db_session: Session) -> None:
+    job = make_job(db_session, scheduled_job_id="a")
+    other = make_job(db_session, scheduled_job_id="b", job_type=JobType.RUN_RESEARCH)
+    attempt = make_attempt(db_session, job)
+    attempt.status = JobAttemptStatus.SUCCEEDED
+    attempt.finished_at = FIRE_TIME
+    attempt.scheduled_job_fk = other.id
     with pytest.raises(SettledAttemptError, match="cannot change"):
         db_session.flush()
     db_session.rollback()
@@ -536,6 +827,15 @@ def test_an_attempt_is_never_deleted(db_session: Session) -> None:
     """The execution audit is what a delete would erase."""
     job = make_job(db_session)
     attempt = make_attempt(db_session, job)
+    db_session.delete(attempt)
+    with pytest.raises(SettledAttemptError, match="never"):
+        db_session.flush()
+    db_session.rollback()
+
+
+def test_a_settled_attempt_is_never_deleted_either(db_session: Session) -> None:
+    job = make_job(db_session)
+    attempt = settled_attempt(db_session, job, status=JobAttemptStatus.SUCCEEDED)
     db_session.delete(attempt)
     with pytest.raises(SettledAttemptError, match="never"):
         db_session.flush()
@@ -612,12 +912,11 @@ def test_delivery_attempts_accumulate(db_session: Session) -> None:
     """A retry appends. It never edits the attempt that failed."""
     report = make_report(db_session)
     delivery = make_delivery(db_session, report)
-    make_delivery_attempt(
+    settled_delivery_attempt(
         db_session,
         delivery,
         attempt=1,
         status=DeliveryAttemptStatus.FAILED,
-        finished_at=FIRE_TIME,
         error_class=DeliveryErrorClass.TRANSPORT_UNAVAILABLE,
     )
     make_delivery_attempt(db_session, delivery, attempt=2)
@@ -654,11 +953,10 @@ def test_an_unknown_outcome_is_representable_and_carries_its_cause(
     """
     report = make_report(db_session)
     delivery = make_delivery(db_session, report)
-    make_delivery_attempt(
+    settled_delivery_attempt(
         db_session,
         delivery,
         status=DeliveryAttemptStatus.UNKNOWN,
-        finished_at=FIRE_TIME,
         error_class=DeliveryErrorClass.TRANSPORT_TIMEOUT,
     )
     stored = db_session.query(DeliveryAttempt).one()
@@ -671,11 +969,8 @@ def test_a_confirmed_success_is_representable_and_carries_no_error(
 ) -> None:
     report = make_report(db_session)
     delivery = make_delivery(db_session, report)
-    make_delivery_attempt(
-        db_session,
-        delivery,
-        status=DeliveryAttemptStatus.CONFIRMED_SUCCESS,
-        finished_at=FIRE_TIME,
+    settled_delivery_attempt(
+        db_session, delivery, status=DeliveryAttemptStatus.CONFIRMED_SUCCESS
     )
     assert db_session.query(DeliveryAttempt).one().status == "CONFIRMED_SUCCESS"
 
@@ -683,28 +978,32 @@ def test_a_confirmed_success_is_representable_and_carries_no_error(
 def test_a_confirmed_success_with_an_error_class_is_refused(
     db_session: Session,
 ) -> None:
+    """The database checks the close, not only the insert."""
     report = make_report(db_session)
     delivery = make_delivery(db_session, report)
+    attempt = make_delivery_attempt(db_session, delivery)
     with pytest.raises(IntegrityError):
-        make_delivery_attempt(
+        close_delivery_attempt(
             db_session,
-            delivery,
+            attempt,
             status=DeliveryAttemptStatus.CONFIRMED_SUCCESS,
-            finished_at=FIRE_TIME,
             error_class=DeliveryErrorClass.TRANSPORT_TIMEOUT,
         )
     db_session.rollback()
 
 
-def test_a_delivery_attempt_is_closed_exactly_once(db_session: Session) -> None:
+def test_a_delivery_attempt_follows_the_same_lifecycle(db_session: Session) -> None:
+    """One close, no reopen, no second close, no terminal insert."""
     report = make_report(db_session)
     delivery = make_delivery(db_session, report)
-    attempt = make_delivery_attempt(db_session, delivery)
 
-    attempt.status = DeliveryAttemptStatus.UNKNOWN
-    attempt.finished_at = FIRE_TIME
-    attempt.error_class = DeliveryErrorClass.TRANSPORT_TIMEOUT
-    db_session.flush()
+    attempt = make_delivery_attempt(db_session, delivery)
+    close_delivery_attempt(
+        db_session,
+        attempt,
+        status=DeliveryAttemptStatus.UNKNOWN,
+        error_class=DeliveryErrorClass.TRANSPORT_TIMEOUT,
+    )
 
     attempt.status = DeliveryAttemptStatus.CONFIRMED_SUCCESS
     attempt.error_class = None
@@ -713,11 +1012,61 @@ def test_a_delivery_attempt_is_closed_exactly_once(db_session: Session) -> None:
     db_session.rollback()
 
 
+def test_a_delivery_attempt_cannot_be_inserted_confirmed(db_session: Session) -> None:
+    """P6S2-02, on the delivery side: a confirmation implies a send."""
+    report = make_report(db_session)
+    delivery = make_delivery(db_session, report)
+    row = DeliveryAttempt(
+        delivery_attempt_id="straight-to-sent",
+        delivery_fk=delivery.id,
+        attempt=1,
+        status=DeliveryAttemptStatus.CONFIRMED_SUCCESS,
+        correlation_id="corr",
+        started_at=FIRE_TIME,
+        finished_at=FIRE_TIME,
+    )
+    db_session.add(row)
+    with pytest.raises(SettledAttemptError, match="must be inserted as RUNNING"):
+        db_session.flush()
+    db_session.rollback()
+
+
+def test_a_running_delivery_attempt_cannot_be_edited(db_session: Session) -> None:
+    report = make_report(db_session)
+    delivery = make_delivery(db_session, report)
+    attempt = make_delivery_attempt(db_session, delivery)
+    attempt.detail = {"progress": "sending"}
+    with pytest.raises(SettledAttemptError, match="only be updated by the one close"):
+        db_session.flush()
+    db_session.rollback()
+
+
+def test_a_delivery_attempt_is_never_deleted(db_session: Session) -> None:
+    report = make_report(db_session)
+    delivery = make_delivery(db_session, report)
+    attempt = make_delivery_attempt(db_session, delivery)
+    db_session.delete(attempt)
+    with pytest.raises(SettledAttemptError, match="never"):
+        db_session.flush()
+    db_session.rollback()
+
+
 # --- security --------------------------------------------------------------
 
 
 def test_no_phase_6_table_has_a_column_for_a_secret() -> None:
-    """Nothing here can hold a token, a credential or a recipient in the clear."""
+    """No column here is *named* to hold a token, credential or recipient.
+
+    The limit of this claim is worth stating, because the stronger version
+    would be false. A ``detail`` JSON column is a container, and a container
+    does not inspect its contents: the schema cannot prove that what a future
+    writer puts in it is redacted or secret-free. What the schema *can* do is
+    refuse to offer a place for one, and validate the fields that have a
+    closed vocabulary - which is why ``error_class`` is a code rather than an
+    exception string. Populating ``detail`` from an allow-listed set of
+    structured fields, through the existing redaction rules, is an obligation
+    on the runner and the delivery adapter (docs/phase-6.md §16).
+    """
     forbidden = ("token", "secret", "credential", "password", "api_key", "chat_id")
     for model in (ScheduledJob, JobAttempt, Delivery, DeliveryAttempt):
         for column in model.__table__.columns:

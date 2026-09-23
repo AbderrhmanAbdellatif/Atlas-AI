@@ -313,44 +313,122 @@ migration — which is how a system ends up recording the wrong code because
 the right one was inconvenient. What the schema enforces is the *shape*, and
 shape is the part a writer bypassing the ORM could get wrong.
 
-### 8.3 What "append-only" means here, precisely
+### 8.3 The attempt lifecycle, stated completely
 
-The **sequence of attempts** is append-only: a retry is always a new row, never
-an edit of an earlier one. An individual attempt row is written once as
-`RUNNING` and **closed once** — a single guarded transition:
+The **sequence of attempts** is append-only: a retry is always a new row,
+never an edit of an earlier one. An individual attempt row has exactly one
+permitted transition, and the contract is this and nothing more:
 
-```sql
-UPDATE job_attempts SET status = :terminal, finished_at = :now, ...
- WHERE job_attempt_id = :id AND status = 'RUNNING'
+```
+INSERT   RUNNING only.
+         finished_at IS NULL, error_class IS NULL.
+
+UPDATE   exactly one close, RUNNING -> a terminal state:
+             job_attempts       SUCCEEDED | FAILED | SKIPPED
+             delivery_attempts  CONFIRMED_SUCCESS | FAILED | UNKNOWN
+         It may set every terminal field at once - status, finished_at,
+         error_class, detail, and report_id where applicable.
+         It may change nothing else.
+
+DELETE   never.
 ```
 
-The guard makes closing idempotent and makes a double-close impossible. This is
-a weaker guarantee than Phase 5's `analysis_reports`, which are strictly
-immutable and trigger-protected, and the two must not be conflated: a report is
-evidence, an attempt is a log entry about work.
+Everything outside that is refused, and each of these is a case a test names:
 
-**The schema enforces it, not only the runner** (step 2). Stating the rule in
-the UPDATE alone would leave it true of exactly one code path, so both attempt
-tables carry it:
+| Refused | Why it is not a special case |
+|---|---|
+| `INSERT` of any terminal state | an outcome with no execution behind it is not a record of anything: nothing claimed the job, nothing ran |
+| `RUNNING` → `RUNNING` | a running attempt records no progress; there is nothing to update |
+| a `detail`-only edit while `RUNNING` | same rule — the only UPDATE is the close |
+| a `report_id`-only or `finished_at`-only edit while `RUNNING` | same rule |
+| any update after terminal | the row is history at that point |
+| terminal → `RUNNING` (reopen) | the retry that was meant is a **new row** |
+| a second close, **even to identical values** | idempotence is not the property here; the audit records one close |
+| a change to an identity field during the close | a close writes an outcome, it does not move or renumber an attempt |
 
-* `_reject_settled_mutation` in `app/database/models.py` permits one close,
-  refuses a second, and refuses any change to a column the close does not own
-  (`status`, `finished_at`, `error_class`, `detail`, `report_id`) — so an
-  attempt cannot be silently reparented or renumbered. Deletes are refused
-  outright: the execution audit is exactly what a delete would erase.
-* `atlas_reject_settled_attempt()`, a PostgreSQL trigger added by revision
-  `dffa20836c26`, enforces the same rule for writers that never load the ORM.
-  It is a **new** function rather than a reuse of the Phase 3
-  `atlas_reject_experiment_mutation()`, because the rule is genuinely
-  different and one name should mean one thing; it signals with the same
-  `restrict_violation` errcode, because a caller should not have to catch two
-  exception classes to hear that the schema refused to rewrite history.
-* SQLite has only the ORM guard, and single-process operation is declared at
-  startup for the reason §9.4 already gives.
+The immutable set is the complement of the closeable one: the primary key,
+the external attempt id, the parent foreign key, the attempt number, the
+correlation id and `started_at`.
+
+The single guarded close, in SQL:
+
+```sql
+UPDATE job_attempts
+   SET status = :terminal, finished_at = :now, error_class = :code,
+       detail = :detail, report_id = :report_id
+ WHERE id = :attempt AND status = 'RUNNING'
+```
+
+The `AND status = 'RUNNING'` guard makes the close safe to *attempt* twice
+from one code path, but it is not the enforcement — a statement that forgot it
+would simply succeed. This is a weaker guarantee than Phase 5's
+`analysis_reports`, which are strictly immutable and trigger-protected, and
+the two must not be conflated: a report is evidence, an attempt is a log entry
+about work.
+
+#### How it is enforced
+
+Stating the rule in the runner's UPDATE alone would leave it true of exactly
+one code path, so it is enforced at both layers, for both attempt tables.
+
+**ORM** (`app/database/models.py`), on every engine:
+
+* `_reject_non_running_insert` refuses an insert that is not `RUNNING`, or
+  that arrives carrying a `finished_at` or an `error_class`.
+* `_reject_invalid_close` decides from the **persisted row**, not from
+  SQLAlchemy's attribute history. It reads the stored row through the flush
+  connection — the same transaction, before this row's UPDATE is emitted —
+  and requires that the stored status is `RUNNING`, that the pending status is
+  a terminal state for that table, and that no immutable column changed.
+* `_reject_attempt_delete` refuses every delete.
+
+  *Why the persisted row.* The first version asked history what `status` had
+  been changed **from**. That is a different question, and its answer is empty
+  whenever the caller never touched `status` (a `detail`-only edit), whenever
+  the attribute was expired after a commit, and whenever a fresh `Session`
+  loaded the row and changed one other field. Each of those was a way to edit
+  a settled attempt (**P6S2-01**). History is now used only to see which
+  columns the caller actually set — an unloaded column cannot have been set —
+  and never to decide whether the row may be written at all.
+
+**PostgreSQL**, via revision `dffa20836c26`, for writers that never load the
+ORM:
+
+* `atlas_require_running_attempt()` — `BEFORE INSERT`, the same three
+  conditions as the ORM insert guard (**P6S2-02**).
+* `atlas_reject_settled_attempt()` — `BEFORE UPDATE OR DELETE`: the stored row
+  must be `RUNNING`, the new status must not be `RUNNING`, the immutable
+  columns must be unchanged (compared as `to_jsonb(NEW) - closeable` against
+  `to_jsonb(OLD) - closeable`, so the two layers state one rule), and every
+  DELETE is refused.
+
+These are **new** functions rather than a reuse of Phase 3's
+`atlas_reject_experiment_mutation()`, because the rules are genuinely
+different and one name should mean one thing. They signal with the same
+`restrict_violation` errcode, because a caller should not need several
+exception classes to hear that the schema refused to rewrite history.
+
+SQLite has only the ORM guards — it has no triggers here — and single-process
+operation is declared at startup for the reason §9.4 already gives. The ORM
+tests therefore do not depend on the trigger to pass: they run on SQLite,
+where the guard is the only thing there is, *and* again on PostgreSQL, where
+they assert the ORM's own exception so that a trigger answering first would be
+visible rather than mistaken for success.
+
+#### The logical parents are stricter (P6S2-03)
+
+`scheduled_jobs` and `deliveries` admit **no** UPDATE and **no** DELETE. Every
+column on them is part of the identity that attempts cite: a changed
+`scheduled_for` or `config_identity` would make `logical_job_key` describe a
+job that no longer exists while every attempt still pointed at it, and the
+duplicate guard would be guarding nothing. Enforced by `_reject_mutation` in
+the ORM and by `atlas_reject_identity_mutation()` on PostgreSQL — a separate
+trigger from the lifecycle one, which does nothing else: it creates no
+attempt, claims nothing, allocates no retry and never touches a child row.
 
 The Phase 5 tables keep their stronger guarantee unchanged, and
-`tests/integration/test_phase6_postgres.py` asserts that adding the weaker
-trigger did not relax the stronger one.
+`tests/integration/test_phase6_postgres.py` asserts that adding the newer
+triggers did not relax the older rule.
 
 `PENDING` is not persisted. A logical job that has not been claimed has no row;
 "pending" is the absence of one, which removes a whole class of stuck state.
@@ -447,12 +525,20 @@ turns any slow external call into database pressure.
                     Network, research, report building, delivery happen here.
 
 4. record           BEGIN
-                      UPDATE job_attempts … WHERE status='RUNNING'  (§8.3)
-                      UPDATE scheduled_jobs SET terminal_status, attempts_made
+                      UPDATE job_attempts SET status = <terminal>,
+                             finished_at, error_class, detail, report_id
+                       WHERE id = :attempt AND status = 'RUNNING'   (§8.3)
                     COMMIT                      ← short
 
 5. release          finally: pg_advisory_unlock(key), always, on every path.
 ```
+
+**One statement, not two.** An earlier draft also wrote `terminal_status` and
+`attempts_made` back to `scheduled_jobs` here. Those columns do not exist
+(§8.2): the logical row carries no execution state, so there is nothing on it
+to update, and the outcome of a job is read from its attempts. The close is a
+single UPDATE that sets every terminal field at once — which is also what the
+lifecycle permits, since a second UPDATE of the same attempt is refused (§8.3).
 
 The claim is committed *before* the work starts, so a crash leaves evidence
 that the work began.
@@ -558,16 +644,25 @@ attempt           = 1..N                                  → append-only record
 | `created_at` | UtcDateTime | |
 | **unique** | `(report_id, channel, recipient_key)` | the duplicate guard |
 
-**`recipient_key` is a fingerprint, not an address.** It is the SHA-256 of the
-channel and the configured allowlist entry's stable identifier, so a row can
-say *this report has already gone to this audience* while the database stays
-out of the business of holding chat ids. The real destination is resolved at
-send time from the startup-validated allowlist (§11) and is never read back
-out of a row — which is also the structural reason no recipient can originate
-from a report payload or a research output. The `CHECK length = 64` means a
-plaintext chat id cannot be stored here even by accident. The channel is
-*inside* the hash as well as beside it, so one reference on two channels
-cannot collapse into one key.
+**`recipient_key` is a fingerprint, not an address.** The approved helper,
+`app.database.identity.recipient_key`, derives it deterministically as
+`sha256(channel ␟ reference)` over a configured recipient reference, so a row
+can say *this report has already gone to this audience* while the database
+stays out of the business of holding chat ids. The channel is *inside* the
+hash as well as beside it, so one reference on two channels cannot collapse
+into one key.
+
+**What step 2 proves, and what it does not.** The schema validates the
+*structural shape* only: `CHECK length = 64`, which means a plaintext chat id
+cannot be stored in the column even by accident. A database constraint cannot
+prove that a given 64-character string was produced by the helper, still less
+that the reference behind it came from the startup-validated allowlist — it
+has no way to see either. **Authorisation of a recipient is not a schema
+property.** It belongs to the delivery writer and the adapter, which resolve
+the real destination from the allowlist at send time (§11), refuse anything
+not on it, and are the only components that ever turn a key back into an
+address. Until those exist, the guarantee in this table is "one logical
+delivery per (report, channel, audience)", and no more.
 
 **`delivery_attempts`** — append-only transport history.
 
@@ -657,6 +752,22 @@ deterministic payload — never the source of a number. Not in Phase 6.
 | Redaction | `app/redaction.py` already matches `token`; Phase 6 adds a test proving a bot token cannot reach a log record |
 | Logs | No token; recipient references hashed; no report payload |
 | Test fixtures | Synthetic credentials only, in the existing `QA_…_DISPOSABLE` style |
+
+**What the `detail` column is, precisely.** Step 2 provides **structured JSON
+storage and nothing more**. A JSON column cannot prove that what a future
+writer puts in it is redacted, or that it is free of secrets — it is a
+container, and containers do not inspect their contents. The columns that
+*can* be checked are checked: `error_class` is a validated code from a closed
+vocabulary rather than an exception string, which is the usual way a
+credential reaches a log, and no column on any of the four tables is named or
+typed to hold a token, a credential or a recipient.
+
+The rest is an obligation on later steps, recorded here so it is not mistaken
+for something already done: the runner and the delivery writer must populate
+`detail` from an **allow-listed set of structured fields**, never by dumping
+an exception, a response body or a report payload into it, and must pass it
+through the existing `app/redaction.py` rules. A test proving a bot token
+cannot reach a log record belongs with the adapter that could leak one.
 
 ---
 
@@ -808,8 +919,9 @@ No architectural question remains open.
    including the `app.api.*` condition (§17). No implementation.
 2. Shared **table definitions** for `scheduled_jobs`, `job_attempts`,
    `deliveries`, `delivery_attempts`, and the migration — names settled here.
-   **Done:** revision `dffa20836c26`, parent `0afe4998f42d`; schema as built is
-   §8.2/§8.4 and §14.1, the one-close enforcement is §8.3.
+   **Done:** revision `dffa20836c26` (amended in place during remediation),
+   parent `0afe4998f42d`; schema as built is §8.2/§8.4 and §14.1, the full
+   attempt lifecycle and its enforcement are §8.3.
 3. **`app/scheduler/locks.py`**: session-level acquire/release on a dedicated
    connection, with the crash-release test (§9.4).
 4. **`app/scheduler/claims.py`**: atomic claim + attempt creation, with the

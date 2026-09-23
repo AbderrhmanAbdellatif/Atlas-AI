@@ -1,0 +1,7 @@
+phase5 :: no tests collected
+phase5_fix :: no tests collected
+phase5_acceptance :: INCOMPLETE - run stopped by the host memory reaper mid-matrix
+phase5_independent .. phase5_delta_acceptance :: NOT RUN - same reason
+NOTE: the archived Phase 5 matrix sweep against live PostgreSQL did not complete.
+The server and the runner were both stopped by the harness low-memory reaper;
+they were not restarted, per the reaper's instruction.

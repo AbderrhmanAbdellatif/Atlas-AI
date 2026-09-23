@@ -1568,3 +1568,242 @@ structured metadata only. No network access is used by any Step 2 test.
 change.
 
 **Step 2 complete and committed. Not merged. Steps 3–13 not started.**
+
+---
+
+## 23. Phase 6 step 2 remediation — P6S2-01, P6S2-02, P6S2-03
+
+Independent QA returned **FAIL** on `7b071696`. Three defects, all of them the
+same mistake in different places: the lifecycle was *described* accurately and
+*enforced* partially, so the parts nobody exercised were not true.
+
+Migration `dffa20836c26` was **amended in place**, not superseded (§23.5).
+
+### 23.1 P6S2-01 — the ORM guard asked the wrong question
+
+**The defect.** `_reject_settled_mutation` read SQLAlchemy's attribute history
+and asked what `status` had been changed *from*. That is not the same question
+as "may this row be written", and its answer is empty in three ordinary
+situations:
+
+* the caller never touched `status` — a `detail`-only or `report_id`-only
+  edit of an already-closed attempt;
+* the attribute was expired, which is what a `commit()` does to every
+  attribute by default;
+* a fresh `Session` loaded the row and changed one other field.
+
+In each case the old guard saw "no previous status", concluded nothing was
+being closed, and allowed the write. A settled attempt could therefore be
+edited afterwards — which is the one thing an execution audit must not permit.
+
+**The fix.** The guard no longer reasons about the caller's in-memory
+bookkeeping. `_reject_invalid_close` reads the **persisted row** through the
+flush connection — same transaction, before this row's UPDATE is emitted — and
+requires all three of:
+
+1. the stored status is `RUNNING`;
+2. the pending status is a terminal state *for that table*;
+3. no immutable column changed.
+
+Attribute history is still consulted for (3) only, to see which columns the
+caller actually set, which is what it can answer reliably: an unloaded column
+cannot have been set. It is never used to decide whether the row may be
+written.
+
+**Result: PASS.** Cases A–H all covered, on SQLite (where the ORM guard is the
+only enforcement) and again on PostgreSQL asserting `SettledAttemptError`
+specifically, so a trigger answering first would be visible rather than
+mistaken for success.
+
+| | Case | Result |
+|---|---|---|
+| A | close `RUNNING` → terminal | accepted |
+| B | terminal, `detail`-only edit | rejected |
+| C | terminal, `finished_at` edit | rejected |
+| D | terminal, `report_id` edit | rejected |
+| E | expired status, then reopen | rejected |
+| F | fresh `Session` mutation | rejected |
+| G | `RUNNING` → `RUNNING` edit | rejected |
+| H | second **identical** close | rejected |
+
+### 23.2 P6S2-02 — an attempt could be created already finished
+
+**The defect.** Nothing stopped a caller inserting a row that was already
+`SUCCEEDED`. The CHECK constraints could not catch it: they see one row, and
+such a row is internally consistent. But it is not a record of anything —
+nothing claimed the job and nothing ran, and the audit would show a result the
+system never produced.
+
+**The fix.** `INSERT` is `RUNNING` only, with `finished_at` and `error_class`
+null, enforced by `_reject_non_running_insert` in the ORM and by
+`atlas_require_running_attempt()` as a `BEFORE INSERT` trigger on both attempt
+tables. A terminal state is now *reached*, never *created*.
+
+**Result: PASS** — refused through the ORM on SQLite, through the ORM on
+PostgreSQL, and through direct SQL on PostgreSQL, for each of the three
+terminal states on each table.
+
+**Fixtures updated, not weakened.** The Step 2 test helpers used to construct
+terminal attempts directly. They now start an attempt and perform the one
+permitted close — `make_attempt` no longer takes a status at all, so the wrong
+thing is not merely discouraged but unavailable. The CHECK-constraint tests
+that genuinely need a terminal row to exist in order to test the *database*
+now go through Core inserts on SQLite, stepping around the ORM to reach the
+constraint underneath; on PostgreSQL the same constraints are reached through
+the close instead, because the trigger answers first. No independent QA test
+was modified.
+
+### 23.3 P6S2-03 — the logical parents were only protected in the ORM
+
+**The defect.** `scheduled_jobs` and `deliveries` were guarded by
+`_reject_mutation` in the ORM and by nothing at all on the server. Every column
+on those tables is identity: a changed `scheduled_for` or `config_identity`
+makes `logical_job_key` describe a job that no longer exists while every
+attempt still points at it, and the duplicate guard is then guarding nothing.
+
+**The fix.** `atlas_reject_identity_mutation()`, a `BEFORE UPDATE OR DELETE`
+trigger on both tables, refusing both outright. It is separate from the
+lifecycle trigger and does nothing else — it creates no attempt, claims
+nothing, allocates no retry, and never touches a child row, which is asserted
+by counting rows across a refused UPDATE inside a savepoint.
+
+**Result: PASS** — every identity-bearing field of both tables tested
+individually through direct SQL, plus `DELETE` on each. The existing ORM
+protection is unchanged.
+
+### 23.4 Enforcement, in one place
+
+| Layer | `scheduled_jobs`, `deliveries` | `job_attempts`, `delivery_attempts` |
+|---|---|---|
+| ORM, both engines | `_reject_mutation` — no UPDATE, no DELETE | `_reject_non_running_insert`, `_reject_invalid_close`, `_reject_attempt_delete` |
+| PostgreSQL | `atlas_reject_identity_mutation()` | `atlas_require_running_attempt()` (INSERT), `atlas_reject_settled_attempt()` (UPDATE/DELETE) |
+| SQLite | ORM only — no triggers; single-process, declared at startup | same |
+
+All three functions are new, rather than reuses of Phase 3's
+`atlas_reject_experiment_mutation()`, because the rules genuinely differ and
+one name should mean one thing. All signal `restrict_violation`, so a caller
+needs one exception class to hear that the schema refused to rewrite history.
+The immutable set on an attempt is the complement of the closeable one, stated
+identically in both layers: primary key, external attempt id, parent foreign
+key, attempt number, correlation id, `started_at`.
+
+### 23.5 Migration discipline
+
+`dffa20836c26` was **amended in place**. It has not been accepted, is not
+merged, and exists only on this branch, so there is no deployed database
+carrying it and nothing to migrate *from*. Adding a second revision to patch
+an unaccepted one would leave the repository permanently describing a schema
+state that never legitimately existed. Its parent is unchanged
+(`0afe4998f42d`) and it remains the only Phase 6 revision.
+
+### 23.6 Documentation corrections
+
+* **§9.3** no longer writes `terminal_status` and `attempts_made` back to
+  `scheduled_jobs`. Those columns do not exist; the close is a single UPDATE
+  of the attempt, which is also all the lifecycle permits.
+* **§8.3** now states the lifecycle completely — INSERT/UPDATE/DELETE, the
+  full table of refused operations, the immutable set, and which layer
+  enforces what.
+* **§14.1 `recipient_key`** no longer implies the schema proves recipient
+  authorisation. The helper derives the fingerprint deterministically; the
+  schema validates the *structural shape* only (`CHECK length = 64`). A
+  constraint cannot know that a 64-character string came from the allowlist.
+  Authorisation belongs to the delivery writer and adapter.
+* **§16 `detail`** no longer implies redaction is a schema property. Step 2
+  provides structured JSON storage; a container does not inspect its contents.
+  Populating it from allow-listed structured fields, through the existing
+  redaction rules, is an obligation on the runner and the adapter.
+
+### 23.7 Remaining Step 2 limitations
+
+Stated so they are not mistaken for things already done:
+
+1. **SQLite has no server-side enforcement.** The ORM guards are the whole
+   protection there, so a writer bypassing the models — raw SQL, another
+   process, a migration script — is unconstrained. This is why single-process
+   operation is declared at startup.
+2. **`recipient_key` authorisation is not provable by the schema** (§23.6).
+3. **`detail` redaction is not provable by the schema** (§23.6).
+4. **`error_class` vocabulary is ORM-validated, not CHECK-constrained**, on
+   purpose: §10's list grows with each later step, and a constraint would make
+   every new failure mode a migration. The *shape* — a failure carries a code,
+   a success does not — is enforced by the database.
+5. **No concurrency is proven yet.** Claims, advisory locks and retry
+   allocation are Steps 3–4. The unique constraints make a duplicate logical
+   row impossible; nothing here has been tested under concurrent writers.
+6. The `attempt` number is not proven gapless or monotonic by the schema —
+   only unique per parent. The allocator is Step 4.
+
+### 23.8 Two reviewer observation tests are now failing *by design*
+
+The reviewer's `test_step2_independent.py` was run unchanged and is not
+modified. Two of its cases record the **pre-remediation** behaviour as an
+observation, and the remediation was explicitly required to remove that
+behaviour, so they now fail. This is stated here rather than resolved,
+because resolving it by editing an independent test would be the one thing
+that must not happen.
+
+| Case | What it asserts | Why it now fails |
+|---|---|---|
+| `test_running_detail_can_be_updated_without_closing_observation` | a `RUNNING` attempt's `detail` can be updated twice via direct SQL, leaving it `RUNNING` | the remediation was required to reject "`RUNNING` → `RUNNING`" and "detail-only update while `RUNNING`" |
+| `test_structured_detail_has_no_schema_redaction` | sets `detail` on a `RUNNING` attempt through the ORM, then reads it back to show the schema does not redact | same rule — the write it uses is now refused before the storage claim can be demonstrated |
+
+**The second observation is still true**, and §16 now says so in the
+document's own voice: the schema provides structured JSON storage and cannot
+prove its contents are redacted. Only the *mechanism* the test used to show it
+is now forbidden; the same point is demonstrable by setting `detail` at insert
+time, or as part of the one permitted close.
+
+The conflict is genuine and not a matter of interpretation: the remediation
+instruction lists "detail-only update while RUNNING" among the writes that
+**must** be rejected, and an observation recorded before that instruction
+cannot also hold. If the intended contract is instead that a `RUNNING` attempt
+may accumulate progress in `detail`, that is a change to the lifecycle in §8.3
+and needs to be decided explicitly — it is not something to infer from a
+failing test.
+
+### 23.9 Verification
+
+Evidence: `reports/evidence/phase6_step2_remediation/` — a new directory. No
+archived reviewer directory was written into; the archived matrices were run
+from copies in a temporary path, and all **11,724** files under
+`reports/evidence/phase5*` were verified byte-identical before and after
+(`04_…`/`07_reviewer_evidence_after.sha256`).
+
+| Check | Result |
+|---|---|
+| P6S2-01 cases A–H, ORM on SQLite | 22 passed |
+| P6S2-01/02/03, ORM + direct SQL on PostgreSQL | 47 passed |
+| Step 2 SQLite suite | **70 passed** |
+| Step 2 PostgreSQL suite | **70 passed** |
+| Full PostgreSQL integration suite | **177 passed, 1 skipped** (skip not counted as pass) |
+| Project suite | **1350 passed, 0 failed** |
+| Step 1 import boundary + Phase 5 acceptance | **85 passed**, unchanged |
+| Migration tests | 3 passed |
+| SQLite round-trip | upgrade → check → downgrade `0afe4998f42d` → upgrade → check → current `dffa20836c26` |
+| PostgreSQL round-trip | same, Phase 1–5 rows seeded before the revision and verified after upgrade, downgrade and re-upgrade |
+| `alembic check` | no new upgrade operations, at both ends |
+| Ruff | All checks passed |
+| `pip check` | No broken requirements found |
+| Reviewer `test_step2_independent.py`, SQLite params, unchanged | 20 passed, 1 failed — the §23.8 observation test |
+
+#### Not completed
+
+**The archived Phase 5 matrix sweep against live PostgreSQL did not finish.**
+`phase5` and `phase5_fix` contain no pytest cases; `phase5_acceptance` was
+still running when the host's low-memory reaper stopped both the PostgreSQL
+server and the runner, and the remaining eight matrices did not run. They were
+not restarted, because the reaper's instruction is not to restart reaped work
+unprompted and available memory was still ~2.5 GiB of 15.7 GiB.
+
+**The reviewer's `test_step2_independent.py` PostgreSQL parameters were
+therefore not run either** — only its SQLite half. The PostgreSQL behaviour it
+covers is asserted by this project's own Step 2 PostgreSQL suite (70 passed),
+including every P6S2-01/02/03 case through direct SQL, but that is this
+project's test code, not the reviewer's, and the two are not interchangeable
+as evidence.
+
+Neither gap is evidence of a defect, and neither is a claim of a pass. Both
+need a rerun on a host with memory to spare before Step 2 is accepted.
+
+**Step 2 remediation complete and committed. Not merged. Step 3 not started.**

@@ -40,6 +40,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     event,
+    select,
 )
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.dialects.postgresql import JSONB
@@ -1684,25 +1685,122 @@ _CLOSEABLE_COLUMNS = frozenset(
     {"status", "finished_at", "error_class", "detail", "report_id"}
 )
 
+#: Which terminal states each attempt table may be closed into. The in-flight
+#: state is spelled ``RUNNING`` on both, which is what lets one guard serve
+#: both tables.
+_TERMINAL_STATES: dict[str, tuple[str, ...]] = {
+    "job_attempts": JobAttemptStatus.terminal(),
+    "delivery_attempts": DeliveryAttemptStatus.terminal(),
+}
 
-def _reject_settled_mutation(_mapper: object, _connection: object, target: Any) -> None:
-    """Permit exactly one close, and only of the columns a close owns."""
-    state = sa_inspect(target)
-    previous = state.attrs["status"].history
-    was = previous.deleted[0] if previous.deleted else None
-    if was is not None and str(was) != JobAttemptStatus.RUNNING.value:
+RUNNING = JobAttemptStatus.RUNNING.value
+
+
+def _reject_non_running_insert(_mapper: object, _connection: object, target: Any) -> None:
+    """An attempt begins as work in progress, or it is not an attempt.
+
+    Inserting a row that is already ``SUCCEEDED`` records an outcome with no
+    execution behind it: nothing claimed the job, nothing ran, and the audit
+    would show a result the system never produced. The only honest way to get
+    a terminal attempt into the table is to start one and close it.
+    """
+    status = target.status
+    if status is not None and str(status) != RUNNING:
         raise SettledAttemptError(
-            f"{type(target).__name__} was already closed as {was}; record a new "
-            "attempt instead of changing this one"
+            f"{type(target).__name__} must be inserted as {RUNNING}, not {status}; "
+            "start the attempt and then close it, so the record has an execution "
+            "behind it"
         )
-    changed = {
-        key for key, attribute in state.attrs.items() if attribute.history.has_changes()
-    }
-    forbidden = changed - _CLOSEABLE_COLUMNS
-    if forbidden:
+    if target.finished_at is not None:
         raise SettledAttemptError(
-            f"{type(target).__name__}: {sorted(forbidden)} cannot change after the "
-            f"attempt was recorded; only the close may write "
+            f"{type(target).__name__} cannot be inserted with a finished_at: a "
+            "new attempt has not finished"
+        )
+    if target.error_class is not None:
+        raise SettledAttemptError(
+            f"{type(target).__name__} cannot be inserted with an error_class: a "
+            "new attempt has not failed yet"
+        )
+
+
+def _reject_invalid_close(mapper: Any, connection: Any, target: Any) -> None:
+    """Permit exactly one close, decided from the **persisted row**.
+
+    The first version of this guard read SQLAlchemy's attribute history and
+    asked what ``status`` had been changed *from*. That is not the same
+    question. History is empty whenever the caller did not touch ``status`` at
+    all - a ``detail``-only edit, a ``report_id``-only edit - and it is empty
+    again when the attribute was expired (after a commit) or when a fresh
+    ``Session`` loaded the row and changed one other field. In every one of
+    those cases the old guard saw "no previous status" and allowed the write,
+    which is precisely how a settled attempt could be edited afterwards
+    (P6S2-01).
+
+    So the question is asked of the database instead. The flush connection is
+    inside the same transaction and the row's UPDATE has not been emitted yet,
+    so this SELECT returns the row *as stored*, whatever the identity map
+    believes:
+
+    1. the persisted row must currently be ``RUNNING`` - if it is already
+       closed, nothing may touch it again, including a second identical close;
+    2. the pending write must be a real close - a terminal status for this
+       table, which rejects ``RUNNING`` -> ``RUNNING`` and every
+       field-only edit that leaves the status alone;
+    3. the identity must be untouched - a close may write an outcome, never
+       move an attempt to another parent or renumber it.
+
+    Nothing here consults attribute history to decide whether the row may be
+    written. History is used only in step 3, to see which columns the caller
+    actually set, and an unloaded column cannot have been set.
+    """
+    table = mapper.local_table
+    state = sa_inspect(target)
+    # From the identity key rather than ``target.id``: an expired instance
+    # would answer that attribute with a refresh SELECT, and issuing one from
+    # inside a flush is a good way to turn a guard into a new problem. The
+    # identity key is already known and costs nothing.
+    identifier = state.identity[0] if state.identity else target.id
+    stored = (
+        connection.execute(select(table).where(table.c.id == identifier))
+        .mappings()
+        .one_or_none()
+    )
+    if stored is None:  # pragma: no cover - a row being updated exists
+        raise SettledAttemptError(
+            f"{type(target).__name__} {identifier} is not in the database; "
+            "there is nothing to close"
+        )
+
+    if stored["status"] != RUNNING:
+        raise SettledAttemptError(
+            f"{type(target).__name__} {identifier} was already closed as "
+            f"{stored['status']}; it cannot be reopened, edited or closed again - "
+            "record a new attempt instead"
+        )
+
+    # The values this flush will write. A column the caller never loaded is
+    # absent from the object's dictionary and therefore cannot have changed,
+    # so the stored value is what will survive.
+    pending = state.dict
+    status = str(pending.get("status", stored["status"]))
+    if status not in _TERMINAL_STATES[table.name]:
+        raise SettledAttemptError(
+            f"{type(target).__name__} {identifier} may only be updated by the one "
+            f"close that ends it; {status} is not a terminal state for "
+            f"{table.name} (allowed: {list(_TERMINAL_STATES[table.name])})"
+        )
+
+    changed = sorted(
+        name
+        for name in pending
+        if name not in _CLOSEABLE_COLUMNS
+        and name in stored
+        and pending[name] != stored[name]
+    )
+    if changed:
+        raise SettledAttemptError(
+            f"{type(target).__name__} {identifier}: {changed} cannot change after "
+            f"the attempt was recorded; the close may write only "
             f"{sorted(_CLOSEABLE_COLUMNS)}"
         )
 
@@ -1716,14 +1814,17 @@ def _reject_attempt_delete(_mapper: object, _connection: object, target: object)
 
 # The logical rows are never edited at all - their columns *are* the identity,
 # and changing one would silently redirect every attempt that cites it.
+# PostgreSQL enforces the same from ``atlas_reject_identity_mutation()``.
 for _immutable_logical in (ScheduledJob, Delivery):
     event.listen(_immutable_logical, "before_update", _reject_mutation)
     event.listen(_immutable_logical, "before_delete", _reject_mutation)
 
-# The attempt rows get the weaker, and correct, guarantee: one close, no
-# deletes. PostgreSQL enforces the same rule from a trigger in the Phase 6
-# migration, which also covers writers that never go through the ORM; SQLite
-# has only this guard, and docs/phase-6.md section 8.3 says so.
+# The attempt rows get the weaker, and correct, guarantee: inserted RUNNING,
+# closed once, never deleted. PostgreSQL enforces the same three rules from
+# triggers in the Phase 6 migration, which also cover writers that never go
+# through the ORM; SQLite has only these guards, and docs/phase-6.md §8.3
+# says so.
 for _settleable in (JobAttempt, DeliveryAttempt):
-    event.listen(_settleable, "before_update", _reject_settled_mutation)
+    event.listen(_settleable, "before_insert", _reject_non_running_insert)
+    event.listen(_settleable, "before_update", _reject_invalid_close)
     event.listen(_settleable, "before_delete", _reject_attempt_delete)
