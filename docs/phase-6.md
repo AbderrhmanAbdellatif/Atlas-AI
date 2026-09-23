@@ -259,37 +259,59 @@ logical_job_key = sha256(job_type | scheduled_for | config_identity)
 attempt         = 1..N
 ```
 
-### 8.2 Two tables (names provisional)
+### 8.2 Two tables — as implemented (step 2, revision `dffa20836c26`)
 
 **`scheduled_jobs`** — one row per logical job. Its unique constraint is the
-duplicate guard, and creating it *is* the atomic claim.
+duplicate guard, and creating the row *is* the atomic claim.
 
 | Column | Type | Why |
 |---|---|---|
 | `id` | int PK | |
-| `logical_job_key` | str(64) **UNIQUE** | the claim; a second creator loses the race deterministically |
-| `job_type` | str(64) | `collect_market_data`, `run_research`, `build_report`, `deliver_report` |
+| `scheduled_job_id` | str(36) **UNIQUE** | stable external identifier, so an attempt or a log line can name this job before its serial id is known |
+| `logical_job_key` | str(64) **UNIQUE** | the claim; a second creator loses the race deterministically. `CHECK length = 64` |
+| `job_type` | str(64) | `CHECK IN` (`collect_market_data`, `run_research`, `build_report`, `deliver_report`) |
 | `scheduled_for` | UtcDateTime | the canonical fire time (§9.1), never a truncated `now` |
-| `config_identity` | str(128) | includes cadence identity (§9.1) |
+| `config_identity` | **Text** | the canonical JSON **text** that was hashed, stored verbatim (§8.4) |
 | `created_at` | UtcDateTime | |
-| `terminal_status` | str(16) nullable | set once the logical job reaches a final outcome; `NULL` while attempts may still follow |
-| `attempts_made` | int | a counter, for cheap lease/retry decisions |
+| *index* | `(job_type, scheduled_for)` | the retry and reconciliation lookup |
+
+**No execution status column.** The earlier draft carried `terminal_status`
+and `attempts_made` here as a cache for lease and retry decisions. They are
+withdrawn: both are derivable from `job_attempts`, and a stored copy is a
+second truth able to disagree with the audit — which is precisely the
+disagreement an audit exists to prevent. The lease scan reads
+`ix_job_attempts_status_started_at` instead, which is what it was indexed
+for. Should profiling later show a real cost, a cache column may be added
+*with the justification recorded*, and never as the authority.
 
 **`job_attempts`** — append-only execution history.
 
 | Column | Type | Why |
 |---|---|---|
 | `id` | int PK | |
-| `job_attempt_id` | str(36) unique | stable external identifier |
-| `logical_job_key` | str(64) FK → `scheduled_jobs` | |
-| `attempt` | int | 1-based |
-| **unique** | `(logical_job_key, attempt)` | **this** is the uniqueness that permits retries |
-| `started_at` / `finished_at` | UtcDateTime / nullable | |
-| `status` | str(16) | `RUNNING` → `SUCCEEDED` / `FAILED` / `SKIPPED` |
+| `job_attempt_id` | str(36) **UNIQUE** | stable external identifier |
+| `scheduled_job_fk` | int FK → `scheduled_jobs.id`, `RESTRICT` | the parent, by row rather than by key text |
+| `attempt` | int | 1-based; `CHECK attempt >= 1` |
+| **unique** | `(scheduled_job_fk, attempt)` | **this** is the uniqueness that permits retries |
+| `status` | str(16) | `CHECK IN` (`RUNNING`, `SUCCEEDED`, `FAILED`, `SKIPPED`) |
 | `correlation_id` | str(36) | threads logs and `system_events` |
-| `report_id` | str(36) nullable | the Phase 5 report produced, when one was |
-| `error_class` | str(64) nullable | fixed vocabulary (§10), never free text |
+| `started_at` / `finished_at` | UtcDateTime / nullable | `CHECK` a `RUNNING` row has no finish and a closed one does; `CHECK finished_at >= started_at` |
+| `report_id` | str(36) nullable, FK → `analysis_reports.report_id`, `RESTRICT` | the Phase 5 report produced, when one was — a real reference, not a label |
+| `error_class` | str(64) nullable | `CHECK` a failed or skipped attempt carries a code and a succeeded one does not |
 | `detail` | JSON nullable | structured, redacted, never a credential or payload |
+| *index* | `(status, started_at)` | the boot-reconciliation scan of §10.1 |
+
+The parent reference is `scheduled_jobs.id`, not `logical_job_key`. The key
+is a 64-character hash that appears in one place; repeating it on every
+attempt row would store the identity twice and invite the two copies to
+disagree.
+
+**Vocabulary versus shape.** The `error_class` *vocabulary* (§10) is
+validated in the ORM, not by a CHECK constraint: that list grows as Phase 6's
+steps land, and a database constraint would make every new failure mode a
+migration — which is how a system ends up recording the wrong code because
+the right one was inconvenient. What the schema enforces is the *shape*, and
+shape is the part a writer bypassing the ORM could get wrong.
 
 ### 8.3 What "append-only" means here, precisely
 
@@ -307,10 +329,73 @@ a weaker guarantee than Phase 5's `analysis_reports`, which are strictly
 immutable and trigger-protected, and the two must not be conflated: a report is
 evidence, an attempt is a log entry about work.
 
+**The schema enforces it, not only the runner** (step 2). Stating the rule in
+the UPDATE alone would leave it true of exactly one code path, so both attempt
+tables carry it:
+
+* `_reject_settled_mutation` in `app/database/models.py` permits one close,
+  refuses a second, and refuses any change to a column the close does not own
+  (`status`, `finished_at`, `error_class`, `detail`, `report_id`) — so an
+  attempt cannot be silently reparented or renumbered. Deletes are refused
+  outright: the execution audit is exactly what a delete would erase.
+* `atlas_reject_settled_attempt()`, a PostgreSQL trigger added by revision
+  `dffa20836c26`, enforces the same rule for writers that never load the ORM.
+  It is a **new** function rather than a reuse of the Phase 3
+  `atlas_reject_experiment_mutation()`, because the rule is genuinely
+  different and one name should mean one thing; it signals with the same
+  `restrict_violation` errcode, because a caller should not have to catch two
+  exception classes to hear that the schema refused to rewrite history.
+* SQLite has only the ORM guard, and single-process operation is declared at
+  startup for the reason §9.4 already gives.
+
+The Phase 5 tables keep their stronger guarantee unchanged, and
+`tests/integration/test_phase6_postgres.py` asserts that adding the weaker
+trigger did not relax the stronger one.
+
 `PENDING` is not persisted. A logical job that has not been claimed has no row;
 "pending" is the absence of one, which removes a whole class of stuck state.
 
 ---
+
+### 8.4 `config_identity` and `logical_job_key` — the exact persisted form
+
+One algorithm, defined in `app/database/identity.py` and nowhere else.
+
+```
+config_identity  = json.dumps(config, sort_keys=True,
+                              separators=(",", ":"), ensure_ascii=False)
+logical_job_key  = sha256( job_type    + "\x1f"
+                         + canonical_utc(scheduled_for) + "\x1f"
+                         + config_identity )
+```
+
+* **The column holds the hashed text itself.** Not a JSON column whose byte
+  form is the driver's business, and not a rendering of some other stored
+  shape: a reader who distrusts `logical_job_key` recomputes it from the
+  column beside it. The same arrangement, for the same reason, as
+  `analysis_reports.payload` and its `report_hash`.
+* **Deterministic across process, platform, ordering and restart.** Key order
+  is removed by `sort_keys`; list order is preserved, because `["BTC","ETH"]`
+  is a different instruction from its reverse. `True` and `1` stay
+  distinguishable, since JSON spells them differently — which matters because
+  Python does not.
+* **Values with no fixed text form are rejected, never guessed.** `float`,
+  because `repr(0.1)` describes the binary representation rather than the
+  number the caller meant; `Decimal` and `datetime`, because both already
+  have a canonical spelling in this project and inventing a second one here
+  is exactly the competing algorithm this section exists to prevent.
+* **The separator is `\x1f`, not `|`.** A `|` is legal inside a JSON string,
+  so with it `("a|b", "c")` and `("a", "b|c")` would hash alike. Canonical
+  JSON escapes every control character, so Unit Separator cannot occur inside
+  a field and the concatenation is unambiguous by construction.
+* **The attempt number is not in the key**, and there is nowhere in the
+  signature to put one. Folding it in would make a retry a new logical job
+  and destroy the duplicate guard.
+* `canonical_utc` is a deliberate second copy of `canonical_utc_text`
+  (`app.backtest.config`): the schema's bottom layer must not import Phase 3.
+  `tests/unit/test_phase6_schema.py` asserts the two agree
+  character-for-character, so the duplicate is proven equal rather than
+  assumed to be.
 
 ## 9. Concurrency, locking and claim lifecycle
 
@@ -454,28 +539,64 @@ client and no write access elsewhere.
 
 ## 14. Delivery: persistence model and guarantee
 
-### 14.1 Two concepts, like jobs (decision 6)
+### 14.1 Two concepts, like jobs (decision 6) — as implemented (step 2)
 
 ```
-delivery_key = (report_id, channel, recipient)     → one logical delivery
-attempt      = 1..N                                → append-only records
+delivery_identity = (report_id, channel, recipient_key)   → one logical delivery
+attempt           = 1..N                                  → append-only records
 ```
 
-**`deliveries`** — one row per logical delivery; **unique on
-`(report_id, channel, recipient)`**, which is the duplicate guard.
+**`deliveries`** — one row per logical delivery.
 
-| Column | Why |
-|---|---|
-| `delivery_id` (str(36) unique) | stable external identifier |
-| `report_id`, `channel`, `recipient_ref` | the key; recipient stored as a hashed/opaque reference in logs (§16) |
-| `state` | `PENDING` → `CONFIRMED_SUCCESS` / `FAILED_TERMINAL` / `UNKNOWN` |
-| `attempts_made`, `created_at`, `settled_at` | |
+| Column | Type | Why |
+|---|---|---|
+| `id` | int PK | |
+| `delivery_id` | str(36) **UNIQUE** | stable external identifier |
+| `report_id` | str(36) FK → `analysis_reports.report_id`, `RESTRICT` | what is being delivered |
+| `channel` | str(32) | `CHECK IN` (`telegram`) |
+| `recipient_key` | str(64) | `sha256(channel \x1f reference)`; `CHECK length = 64` |
+| `created_at` | UtcDateTime | |
+| **unique** | `(report_id, channel, recipient_key)` | the duplicate guard |
 
-**`delivery_attempts`** — append-only, **unique on `(delivery_key, attempt)`**,
-with `started_at`, `finished_at`, `outcome`, `error_class`, `correlation_id`,
-`provider_message_ref` (nullable).
+**`recipient_key` is a fingerprint, not an address.** It is the SHA-256 of the
+channel and the configured allowlist entry's stable identifier, so a row can
+say *this report has already gone to this audience* while the database stays
+out of the business of holding chat ids. The real destination is resolved at
+send time from the startup-validated allowlist (§11) and is never read back
+out of a row — which is also the structural reason no recipient can originate
+from a report payload or a research output. The `CHECK length = 64` means a
+plaintext chat id cannot be stored here even by accident. The channel is
+*inside* the hash as well as beside it, so one reference on two channels
+cannot collapse into one key.
 
-No uniqueness is placed on a shape that would make a retry impossible.
+**`delivery_attempts`** — append-only transport history.
+
+| Column | Type | Why |
+|---|---|---|
+| `id` | int PK | |
+| `delivery_attempt_id` | str(36) **UNIQUE** | stable external identifier |
+| `delivery_fk` | int FK → `deliveries.id`, `RESTRICT` | |
+| `attempt` | int | `CHECK attempt >= 1` |
+| **unique** | `(delivery_fk, attempt)` | retries append; nothing is overwritten |
+| `status` | str(24) | `CHECK IN` (`RUNNING`, `CONFIRMED_SUCCESS`, `FAILED`, `UNKNOWN`) |
+| `error_class` | str(64) nullable | `CHECK` — required for `FAILED` *and* `UNKNOWN`, forbidden otherwise |
+| `correlation_id` | str(36) | |
+| `started_at` / `finished_at` | UtcDateTime / nullable | same shape checks as `job_attempts` |
+| `detail` | JSON nullable | structured and redacted; no token, no recipient, no payload |
+| *index* | `(status, started_at)` | the `UNKNOWN` reconciliation sweep of §14.3 |
+
+An `UNKNOWN` carries an `error_class` because "we do not know" is a different
+statement from "nothing went wrong", and the reconciliation policy of §14.3
+needs to know *which* ambiguity it is looking at.
+
+**Withdrawn from the earlier draft**, for the same reason as the job
+counters: `state`, `attempts_made` and `settled_at` on `deliveries` are all
+derivable from the attempts, and a logical row that also claims an outcome is
+a second truth. `provider_message_ref` is deferred to the transport step —
+until an adapter exists there is nothing that could write it, and `detail`
+holds it without a speculative column.
+
+No uniqueness is placed on any shape that would make a retry impossible.
 
 ### 14.2 The guarantee, stated honestly (decision 3 of this revision)
 
@@ -687,6 +808,8 @@ No architectural question remains open.
    including the `app.api.*` condition (§17). No implementation.
 2. Shared **table definitions** for `scheduled_jobs`, `job_attempts`,
    `deliveries`, `delivery_attempts`, and the migration — names settled here.
+   **Done:** revision `dffa20836c26`, parent `0afe4998f42d`; schema as built is
+   §8.2/§8.4 and §14.1, the one-close enforcement is §8.3.
 3. **`app/scheduler/locks.py`**: session-level acquire/release on a dedicated
    connection, with the crash-release test (§9.4).
 4. **`app/scheduler/claims.py`**: atomic claim + attempt creation, with the

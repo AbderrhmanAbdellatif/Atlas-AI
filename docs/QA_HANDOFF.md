@@ -1455,3 +1455,116 @@ reach research.
 
 **Phase 6 is approved but not started. No code, no migration, no dependency,
 nothing merged.**
+
+---
+
+## 22. Phase 6 step 2 — persistence schema and migration
+
+Step 1 replaced the emptiness proxy with the import boundary. Step 2 adds the
+four tables Phase 6 will run on, and nothing else: no runner, no lock, no
+claim, no scheduler, no adapter, no dependency, no Compose change. The models
+live in the shared `app/database/models.py` because a table definition is
+data, not behaviour — the same reading that keeps `app.database.models` on the
+Phase 1–5 side of the boundary test, which still passes unchanged.
+
+Migration `dffa20836c26`, parent `0afe4998f42d` (the accepted Phase 5 head).
+
+### 22.1 The shape, and why it is this shape
+
+Two pairs, both the same shape, and the shape is the design:
+
+```
+scheduled_jobs  → job_attempts          deliveries → delivery_attempts
+(one, ever)       (1..N, append-only)   (one, ever)  (1..N, append-only)
+```
+
+The earlier draft put the logical key on the attempt table as well. Both
+statements cannot hold — the second attempt's insert collides with the first,
+which is to say the system cannot retry. So the uniqueness that permits a
+retry is `(parent, attempt)`, and the uniqueness that prevents a duplicate is
+on the logical row alone.
+
+### 22.2 Three decisions taken during implementation
+
+Each is a departure from the approved draft, recorded here rather than left
+for a reviewer to discover in a diff.
+
+1. **No execution status on the logical rows.** `terminal_status` and
+   `attempts_made` on `scheduled_jobs`, and `state`/`attempts_made`/
+   `settled_at` on `deliveries`, are withdrawn. All are derivable from the
+   attempts, and a stored copy is a second truth able to disagree with the
+   audit — the disagreement an audit exists to prevent. The lease scan reads
+   `ix_job_attempts_status_started_at`, which is what it was indexed for.
+2. **`config_identity` is canonical JSON *text*, in a `Text` column, and it is
+   literally the string that was hashed** — not a JSON column whose byte form
+   belongs to the driver, and not a rendering of some other stored shape. A
+   reader who distrusts `logical_job_key` recomputes it from the column beside
+   it, exactly as `analysis_reports.payload` works with `report_hash`. One
+   algorithm, in `app/database/identity.py`, and no second serialisation
+   anywhere that could disagree with the stored one.
+3. **The field separator is `\x1f`, not the `|` the draft sketched.** A `|` is
+   legal inside a JSON string, so with it `("a|b", "c")` and `("a", "b|c")`
+   would hash alike. Canonical JSON escapes every control character, so Unit
+   Separator cannot occur inside a field and the concatenation is unambiguous
+   by construction rather than by convention.
+
+`provider_message_ref` is deferred to the transport step: until an adapter
+exists nothing could write it, and `detail` holds it without a speculative
+column.
+
+### 22.3 The one-close rule, and what it is not
+
+These four tables are **not** immutable, and the difference from Phase 5 is
+stated rather than assumed. `analysis_reports` and `selection_decisions` are
+evidence and refuse every UPDATE. An attempt is a log entry about work: it is
+inserted `RUNNING` and closed exactly once. The *history* is append-only — a
+retry is always a new row — while an individual row admits a single
+transition.
+
+Enforced twice, because stating it in the runner's UPDATE alone would make it
+true of exactly one code path:
+
+* `_reject_settled_mutation` (ORM, both engines) permits one close, refuses a
+  second, refuses any change to a column the close does not own, and refuses
+  deletes outright;
+* `atlas_reject_settled_attempt()` (PostgreSQL trigger) enforces the same rule
+  for writers that never load the ORM. A new function, not a reuse of the
+  Phase 3 one, because the rule is different — signalling with the same
+  `restrict_violation` errcode, because a caller should not need two exception
+  classes to hear that the schema refused to rewrite history.
+
+The logical rows (`scheduled_jobs`, `deliveries`) keep the *full*
+immutability: their columns are the identity every attempt cites, and changing
+one would silently redirect all of them.
+
+A PostgreSQL test asserts that adding the weaker trigger did not relax the
+stronger Phase 5 one.
+
+### 22.4 Security
+
+No column on any of the four tables can hold a token, a credential, an
+exchange key or a plaintext recipient, and a test asserts it by column name.
+`recipient_key` is `sha256(channel ⟂ allowlist-reference)` with a
+`CHECK length = 64`, so a chat id cannot be stored there even by accident; the
+real destination is resolved at send time from the startup-validated allowlist
+and never read back out of a row. `error_class` is a validated code, never an
+exception string — which is also how a secret reaches a log. `detail` is
+structured metadata only. No network access is used by any Step 2 test.
+
+### 22.5 Verification
+
+| Check | Result |
+|---|---|
+| Phase 6 schema tests (SQLite) | 51 passed |
+| Phase 6 PostgreSQL tests | 24 passed |
+| Migration round-trip, SQLite | upgrade → check (no drift) → downgrade `0afe4998f42d` → upgrade → current `dffa20836c26` |
+| Migration round-trip, PostgreSQL | same, with Phase 1–5 rows written before and read back after |
+| Models/migration drift | `alembic check`: no new upgrade operations |
+| Phase 5 acceptance file | 70 passed |
+| Import boundary (step 1) | passes unchanged — no Phase 1–5 module reaches Phase 6 |
+
+`app/scheduler/` and `app/reporting/` still contain a single empty
+`__init__.py` each. No dependency added, no Compose change, no `/health`
+change.
+
+**Step 2 complete and committed. Not merged. Steps 3–13 not started.**

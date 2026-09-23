@@ -1,14 +1,24 @@
 """The research-database schema, grown one Alembic revision per phase.
 
 Phase 1 left only the audit table. Market data arrived in Phase 2,
-experiments in Phase 3, the research records in Phase 4, and the two
-cross-run analysis tables in Phase 5. The schema grows by migration, never
-by hand-editing a live database.
+experiments in Phase 3, the research records in Phase 4, the two cross-run
+analysis tables in Phase 5, and the scheduling and delivery tables in
+Phase 6. The schema grows by migration, never by hand-editing a live
+database.
 
-Every table added from Phase 3 onwards is **append-only**: an ORM guard
-(`_reject_mutation`) refuses UPDATE and DELETE for any session in any
-process, and PostgreSQL refuses the same operations from a trigger, which
-also covers writers that never touch the ORM.
+Every table added from Phase 3 to Phase 5 is **append-only and immutable**:
+an ORM guard (`_reject_mutation`) refuses UPDATE and DELETE for any session
+in any process, and PostgreSQL refuses the same operations from a trigger,
+which also covers writers that never touch the ORM.
+
+Phase 6's two *attempt* tables are the one deliberate exception, and the
+difference is stated rather than assumed. An attempt row is a log entry
+about work, not evidence: it is inserted `RUNNING` and closed exactly once,
+so the history is append-only while an individual row admits a single
+transition. `_reject_settled_mutation` permits that one close and refuses a
+second. The Phase 6 *logical* tables (`scheduled_jobs`, `deliveries`) carry
+the full immutability, because their columns are the identity everything
+else cites.
 """
 
 from __future__ import annotations
@@ -31,6 +41,7 @@ from sqlalchemy import (
     UniqueConstraint,
     event,
 )
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, validates
 from sqlalchemy.types import JSON
@@ -1160,3 +1171,559 @@ class SelectionDecision(Base):
 for _immutable_analysis in (AnalysisReport, SelectionDecision):
     event.listen(_immutable_analysis, "before_update", _reject_mutation)
     event.listen(_immutable_analysis, "before_delete", _reject_mutation)
+
+
+# ---------------------------------------------------------------------------
+# Phase 6: scheduled jobs, execution attempts, and deliveries.
+#
+# These four tables are the persistence Phase 6 will run on. They are added
+# to the shared model layer because a table definition is *data*, not
+# scheduler behaviour - the same reason the Phase 6 boundary test
+# (tests/unit/test_phase5_acceptance.py) keeps ``app.database.models`` on the
+# Phase 1-5 side of the line. Nothing here imports, or knows about, a runner,
+# a lock, a trigger schedule or a transport.
+#
+# Two identity pairs, and the distinction is the whole design:
+#
+#     scheduled_jobs  : one row per *logical job* - this job type, at this
+#                       fire time, under this configuration. Exactly one, ever.
+#     job_attempts    : one row per *execution* - 1..N, append-only.
+#
+#     deliveries        : one row per *logical delivery* - this report, on
+#                         this channel, to this audience. Exactly one, ever.
+#     delivery_attempts : one row per *transport attempt* - 1..N, append-only.
+#
+# Putting the retry count into the logical identity is what makes a retry
+# impossible; keeping the two apart is what makes a retry ordinary.
+#
+# **These tables are NOT immutable, and must not be confused with Phase 5's.**
+# ``analysis_reports`` and ``selection_decisions`` are evidence and are
+# trigger-protected against every UPDATE. An attempt row is a log entry about
+# work: it is inserted RUNNING and closed exactly once. The *history* is
+# append-only - a retry is always a new row, never an edit - but an
+# individual row has one permitted transition after insert, and
+# ``_reject_settled_mutation`` below is what makes it exactly one.
+# ---------------------------------------------------------------------------
+
+
+class JobType(StrEnum):
+    """What a scheduled job does. Bounded, because a reader filters on it."""
+
+    COLLECT_MARKET_DATA = "collect_market_data"
+    RUN_RESEARCH = "run_research"
+    BUILD_REPORT = "build_report"
+    DELIVER_REPORT = "deliver_report"
+
+    @classmethod
+    def values(cls) -> tuple[str, ...]:
+        return tuple(member.value for member in cls)
+
+
+class JobAttemptStatus(StrEnum):
+    """The lifecycle of one execution attempt.
+
+    ``PENDING`` is deliberately absent: a logical job that has not been
+    claimed has no row at all, so "pending" is the absence of a row rather
+    than a state something can get stuck in.
+    """
+
+    RUNNING = "RUNNING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+    SKIPPED = "SKIPPED"
+
+    @classmethod
+    def values(cls) -> tuple[str, ...]:
+        return tuple(member.value for member in cls)
+
+    @classmethod
+    def terminal(cls) -> tuple[str, ...]:
+        return (cls.SUCCEEDED.value, cls.FAILED.value, cls.SKIPPED.value)
+
+
+class JobErrorClass(StrEnum):
+    """Why an attempt did not succeed - a code, never free text.
+
+    The vocabulary is docs/phase-6.md section 10. It is validated here rather
+    than by a CHECK constraint on purpose: that list grows as Phase 6's steps
+    land, and a database constraint would make every new failure mode a
+    migration, which is how a system ends up recording the wrong code because
+    the right one was inconvenient. What the *schema* enforces is the shape -
+    a failed or skipped attempt carries a code and a succeeded one does not
+    (``job_attempt_error_class_matches_status``) - which is the part a writer
+    bypassing the ORM could otherwise get wrong.
+    """
+
+    UPSTREAM_UNAVAILABLE = "upstream_unavailable"
+    NO_QUALIFYING_EVIDENCE = "no_qualifying_evidence"
+    REPORT_REFUSED = "report_refused"
+    TEST_CONSULTATION_NOT_AUTHORISED = "test_consultation_not_authorised"
+    LOCK_NOT_ACQUIRED = "lock_not_acquired"
+    INTERRUPTED = "interrupted"
+
+    @classmethod
+    def values(cls) -> tuple[str, ...]:
+        return tuple(member.value for member in cls)
+
+
+class DeliveryChannel(StrEnum):
+    """Where a report is sent. Outbound only; see docs/phase-6.md section 13."""
+
+    TELEGRAM = "telegram"
+
+    @classmethod
+    def values(cls) -> tuple[str, ...]:
+        return tuple(member.value for member in cls)
+
+
+class DeliveryErrorClass(StrEnum):
+    """Why a transport attempt did not confirm. A code, never a raw message.
+
+    Separate from :class:`JobErrorClass` because the two answer different
+    questions and sharing one vocabulary would let a delivery record a
+    research failure. Validated in the ORM for the same reason as
+    :class:`JobErrorClass`.
+    """
+
+    TRANSPORT_UNAVAILABLE = "transport_unavailable"
+    TRANSPORT_TIMEOUT = "transport_timeout"
+    RECIPIENT_NOT_ALLOWED = "recipient_not_allowed"
+    PAYLOAD_REJECTED = "payload_rejected"
+    INTERRUPTED = "interrupted"
+
+    @classmethod
+    def values(cls) -> tuple[str, ...]:
+        return tuple(member.value for member in cls)
+
+
+class DeliveryAttemptStatus(StrEnum):
+    """The outcome of one transport attempt.
+
+    ``UNKNOWN`` is a first-class outcome, not a placeholder: a timeout after
+    the remote side may already have accepted the message is genuinely
+    undecidable from here, and recording it as ``FAILED`` would licence an
+    automatic resend of something that already arrived (docs/phase-6.md
+    section 14.2). It is representable so that the ambiguity can be reported
+    instead of resolved by guesswork.
+    """
+
+    RUNNING = "RUNNING"
+    CONFIRMED_SUCCESS = "CONFIRMED_SUCCESS"
+    FAILED = "FAILED"
+    UNKNOWN = "UNKNOWN"
+
+    @classmethod
+    def values(cls) -> tuple[str, ...]:
+        return tuple(member.value for member in cls)
+
+    @classmethod
+    def terminal(cls) -> tuple[str, ...]:
+        return (cls.CONFIRMED_SUCCESS.value, cls.FAILED.value, cls.UNKNOWN.value)
+
+
+def _in_clause(column: str, values: tuple[str, ...]) -> str:
+    """``col IN ('a', 'b')`` built from a vocabulary, so the two cannot drift."""
+    return f"{column} IN (" + ", ".join(f"'{value}'" for value in values) + ")"
+
+
+class ScheduledJob(Base):
+    """One logical unit of scheduled work. Exactly one row, ever.
+
+    ``logical_job_key`` is the duplicate guard: two runners that wake for the
+    same fire time compute the same key, and the unique constraint decides
+    the race deterministically rather than by timing. Its inputs are the job
+    type, the canonical UTC fire time and the configuration identity -
+    **never** the attempt number, because a retry is another execution of
+    this job, not another job.
+
+    ``scheduled_for`` is the trigger's nominated instant normalised to UTC,
+    not ``now()`` truncated to a bucket: truncating an arbitrary wall clock
+    would make identity depend on when the process happened to wake up.
+    Because identity is UTC, a repeated local hour under DST yields two
+    distinct instants and therefore two distinct jobs, and a skipped local
+    hour yields none - neither can collide with the other's key.
+
+    ``config_identity`` holds the canonical JSON **text** itself rather than
+    a JSON column, and that is the point: a JSON column's byte form is the
+    driver's business and is not stable, while this column is literally the
+    string that was hashed. A reader who distrusts ``logical_job_key`` can
+    recompute it from the column beside it - the same arrangement, for the
+    same reason, as ``analysis_reports.payload`` and its ``report_hash``.
+
+    There is **no execution status here.** Whether this job is running, has
+    succeeded, or has been retried four times is answered by its attempts; a
+    copy on this row would be a second truth able to disagree with the first,
+    and it is the audit that must win.
+    """
+
+    __tablename__ = "scheduled_jobs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Stable external identifier, so an attempt or a log line can name this
+    #: job before its serial id is known.
+    scheduled_job_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    #: SHA-256 hex over ``job_type | scheduled_for | config_identity``.
+    logical_job_key: Mapped[str] = mapped_column(String(64), nullable=False)
+
+    job_type: Mapped[JobType] = mapped_column(String(64), nullable=False)
+    scheduled_for: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    #: The canonical JSON text produced by ``canonical_config_identity``.
+    config_identity: Mapped[str] = mapped_column(Text, nullable=False)
+
+    created_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, default=utcnow, nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint("scheduled_job_id", name="scheduled_job_identity"),
+        UniqueConstraint("logical_job_key", name="scheduled_job_logical_identity"),
+        CheckConstraint(
+            _in_clause("job_type", JobType.values()), name="job_type_allowed_values"
+        ),
+        CheckConstraint(
+            "length(logical_job_key) = 64", name="logical_job_key_is_a_sha256"
+        ),
+        # The reconciliation and retry paths both ask "what was scheduled for
+        # this type around this time"; nothing else is indexed speculatively.
+        Index("ix_scheduled_jobs_type_scheduled_for", "job_type", "scheduled_for"),
+    )
+
+    @validates("job_type")
+    def _validate_job_type(self, _key: str, value: object) -> str:
+        if isinstance(value, JobType):
+            return value.value
+        try:
+            return JobType(value).value
+        except ValueError:
+            raise ValueError(
+                f"invalid job_type {value!r}; allowed values are {JobType.values()}"
+            ) from None
+
+    def __repr__(self) -> str:  # pragma: no cover - diagnostics only
+        return (
+            f"<ScheduledJob {self.job_type} {self.logical_job_key[:12]} "
+            f"for {self.scheduled_for}>"
+        )
+
+
+class JobAttempt(Base):
+    """One execution of one logical job. The history is append-only.
+
+    ``(scheduled_job_fk, attempt)`` is the identity, and it is the *reason a
+    retry is possible*: an earlier draft made the job key unique on this
+    table too, which would have made the second attempt's insert collide with
+    the first. Attempt numbering is per logical job, so two different jobs
+    each having an ``attempt = 1`` is ordinary.
+
+    A row is inserted ``RUNNING`` and closed **once**, into ``SUCCEEDED``,
+    ``FAILED`` or ``SKIPPED``. That single permitted transition is the whole
+    difference between this table and Phase 5's evidence tables, which admit
+    no UPDATE at all; the two guarantees must not be conflated.
+    ``_reject_settled_mutation`` refuses a second close, and the PostgreSQL
+    trigger added by the Phase 6 migration refuses it for writers that never
+    touch the ORM.
+
+    The schema also states the shape a closed row must have: a terminal
+    status has a ``finished_at``, a ``RUNNING`` one does not, and time does
+    not run backwards.
+    """
+
+    __tablename__ = "job_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_attempt_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    scheduled_job_fk: Mapped[int] = mapped_column(
+        ForeignKey("scheduled_jobs.id", ondelete="RESTRICT"), nullable=False
+    )
+    #: 1-based, allocated per logical job.
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[JobAttemptStatus] = mapped_column(String(16), nullable=False)
+
+    #: Threads this attempt's log lines and ``system_events`` together.
+    correlation_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+
+    #: The Phase 5 report this attempt produced, when it produced one.
+    report_id: Mapped[str | None] = mapped_column(
+        ForeignKey("analysis_reports.report_id", ondelete="RESTRICT"), nullable=True
+    )
+    #: A code from ``JobErrorClass``, never an exception string.
+    error_class: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    #: Structured metadata only. Never a credential, never a report payload,
+    #: never a raw exception message - docs/phase-6.md section 16.
+    detail: Mapped[dict[str, Any] | None] = mapped_column(JSONVariant, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("job_attempt_id", name="job_attempt_identity"),
+        # This, and not the job key, is what permits retries.
+        UniqueConstraint("scheduled_job_fk", "attempt", name="job_attempt_sequence"),
+        CheckConstraint("attempt >= 1", name="job_attempt_is_one_based"),
+        CheckConstraint(
+            _in_clause("status", JobAttemptStatus.values()),
+            name="job_attempt_status_allowed_values",
+        ),
+        # A running attempt has not finished; a closed one has.
+        CheckConstraint(
+            "(status = 'RUNNING' AND finished_at IS NULL) "
+            "OR (status <> 'RUNNING' AND finished_at IS NOT NULL)",
+            name="job_attempt_finished_at_matches_status",
+        ),
+        CheckConstraint(
+            "finished_at IS NULL OR finished_at >= started_at",
+            name="job_attempt_does_not_finish_before_it_starts",
+        ),
+        # Shape, not vocabulary: a failure carries a reason and a success does
+        # not. The vocabulary itself is JobErrorClass - see its docstring.
+        CheckConstraint(
+            "(status IN ('FAILED', 'SKIPPED') AND error_class IS NOT NULL) "
+            "OR (status IN ('RUNNING', 'SUCCEEDED') AND error_class IS NULL)",
+            name="job_attempt_error_class_matches_status",
+        ),
+        # Boot reconciliation scans exactly this: attempts still RUNNING,
+        # oldest first (docs/phase-6.md section 10.1).
+        Index("ix_job_attempts_status_started_at", "status", "started_at"),
+    )
+
+    @validates("status")
+    def _validate_status(self, _key: str, value: object) -> str:
+        if isinstance(value, JobAttemptStatus):
+            return value.value
+        try:
+            return JobAttemptStatus(value).value
+        except ValueError:
+            raise ValueError(
+                f"invalid status {value!r}; allowed values are "
+                f"{JobAttemptStatus.values()}"
+            ) from None
+
+    @validates("error_class")
+    def _validate_error_class(self, _key: str, value: object) -> str | None:
+        if value is None:
+            return None
+        if isinstance(value, JobErrorClass):
+            return value.value
+        try:
+            return JobErrorClass(value).value
+        except ValueError:
+            raise ValueError(
+                f"invalid error_class {value!r}; allowed values are "
+                f"{JobErrorClass.values()}"
+            ) from None
+
+    def __repr__(self) -> str:  # pragma: no cover - diagnostics only
+        return f"<JobAttempt job={self.scheduled_job_fk} #{self.attempt} {self.status}>"
+
+
+class Delivery(Base):
+    """One intended delivery of one report to one audience. Exactly one row.
+
+    ``(report_id, channel, recipient_key)`` is the duplicate guard, in the
+    same shape as a logical job: the thing that identifies the *intent* is
+    unique, and the attempts to satisfy it are not.
+
+    ``recipient_key`` is a fingerprint, not an address. It is
+    ``sha256(channel | reference)`` over the configured allowlist entry's
+    stable identifier, so the row can say "this report has already gone to
+    this audience" while the database stays out of the business of holding
+    chat ids. The real destination is resolved at send time from the
+    startup-validated allowlist (docs/phase-6.md section 11) and is never
+    read back out of a row - which is also why no recipient can ever
+    originate from a report payload or a research output.
+    """
+
+    __tablename__ = "deliveries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    delivery_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    report_id: Mapped[str] = mapped_column(
+        ForeignKey("analysis_reports.report_id", ondelete="RESTRICT"), nullable=False
+    )
+    channel: Mapped[DeliveryChannel] = mapped_column(String(32), nullable=False)
+    #: SHA-256 hex. Never a plaintext recipient - see the class docstring.
+    recipient_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, default=utcnow, nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint("delivery_id", name="delivery_external_identity"),
+        UniqueConstraint(
+            "report_id", "channel", "recipient_key", name="delivery_identity"
+        ),
+        CheckConstraint(
+            _in_clause("channel", DeliveryChannel.values()),
+            name="delivery_channel_allowed_values",
+        ),
+        CheckConstraint("length(recipient_key) = 64", name="recipient_key_is_a_sha256"),
+    )
+
+    @validates("channel")
+    def _validate_channel(self, _key: str, value: object) -> str:
+        if isinstance(value, DeliveryChannel):
+            return value.value
+        try:
+            return DeliveryChannel(value).value
+        except ValueError:
+            raise ValueError(
+                f"invalid channel {value!r}; allowed values are "
+                f"{DeliveryChannel.values()}"
+            ) from None
+
+    def __repr__(self) -> str:  # pragma: no cover - diagnostics only
+        return f"<Delivery {self.channel} report={self.report_id}>"
+
+
+class DeliveryAttempt(Base):
+    """One transport attempt for one logical delivery. Append-only history.
+
+    A retry is a new row, never an edit of the one that failed - so the
+    record of an ambiguous send survives the resend that followed it, which
+    is the only way an ``UNKNOWN`` outcome can be reported honestly rather
+    than overwritten into a decision.
+
+    Same lifecycle as :class:`JobAttempt`: inserted ``RUNNING``, closed once
+    into ``CONFIRMED_SUCCESS``, ``FAILED`` or ``UNKNOWN``.
+    """
+
+    __tablename__ = "delivery_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    delivery_attempt_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    delivery_fk: Mapped[int] = mapped_column(
+        ForeignKey("deliveries.id", ondelete="RESTRICT"), nullable=False
+    )
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[DeliveryAttemptStatus] = mapped_column(String(24), nullable=False)
+
+    error_class: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    correlation_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    #: Structured and redacted. No token, no recipient, no report payload.
+    detail: Mapped[dict[str, Any] | None] = mapped_column(JSONVariant, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "delivery_attempt_id", name="delivery_attempt_external_identity"
+        ),
+        UniqueConstraint("delivery_fk", "attempt", name="delivery_attempt_sequence"),
+        CheckConstraint("attempt >= 1", name="delivery_attempt_is_one_based"),
+        CheckConstraint(
+            _in_clause("status", DeliveryAttemptStatus.values()),
+            name="delivery_attempt_status_allowed_values",
+        ),
+        CheckConstraint(
+            "(status = 'RUNNING' AND finished_at IS NULL) "
+            "OR (status <> 'RUNNING' AND finished_at IS NOT NULL)",
+            name="delivery_attempt_finished_at_matches_status",
+        ),
+        CheckConstraint(
+            "finished_at IS NULL OR finished_at >= started_at",
+            name="delivery_attempt_does_not_finish_before_it_starts",
+        ),
+        # An UNKNOWN carries a reason too: the ambiguity has a cause, and "we
+        # do not know" is not the same statement as "no error occurred".
+        CheckConstraint(
+            "(status IN ('FAILED', 'UNKNOWN') AND error_class IS NOT NULL) "
+            "OR (status IN ('RUNNING', 'CONFIRMED_SUCCESS') AND error_class IS NULL)",
+            name="delivery_attempt_error_class_matches_status",
+        ),
+        # The UNKNOWN reconciliation sweep (docs/phase-6.md section 14.3) and
+        # the stale-RUNNING sweep both read this.
+        Index("ix_delivery_attempts_status_started_at", "status", "started_at"),
+    )
+
+    @validates("status")
+    def _validate_status(self, _key: str, value: object) -> str:
+        if isinstance(value, DeliveryAttemptStatus):
+            return value.value
+        try:
+            return DeliveryAttemptStatus(value).value
+        except ValueError:
+            raise ValueError(
+                f"invalid status {value!r}; allowed values are "
+                f"{DeliveryAttemptStatus.values()}"
+            ) from None
+
+    @validates("error_class")
+    def _validate_error_class(self, _key: str, value: object) -> str | None:
+        if value is None:
+            return None
+        if isinstance(value, DeliveryErrorClass):
+            return value.value
+        try:
+            return DeliveryErrorClass(value).value
+        except ValueError:
+            raise ValueError(
+                f"invalid error_class {value!r}; allowed values are "
+                f"{DeliveryErrorClass.values()}"
+            ) from None
+
+    def __repr__(self) -> str:  # pragma: no cover - diagnostics only
+        return (
+            f"<DeliveryAttempt delivery={self.delivery_fk} #{self.attempt} "
+            f"{self.status}>"
+        )
+
+
+class SettledAttemptError(RuntimeError):
+    """An attempt that had already been closed was changed again.
+
+    Not the same complaint as :class:`ImmutableExperimentError`. An attempt
+    row *is* allowed one UPDATE - the close that records how it ended. What
+    is refused is a second one: re-closing a ``FAILED`` attempt as
+    ``SUCCEEDED`` would rewrite history rather than append to it, and the
+    retry that was meant is a new row.
+    """
+
+
+#: The columns a close may write. Everything else - the identity, the parent,
+#: the attempt number, the start - was decided when the row was inserted.
+_CLOSEABLE_COLUMNS = frozenset(
+    {"status", "finished_at", "error_class", "detail", "report_id"}
+)
+
+
+def _reject_settled_mutation(_mapper: object, _connection: object, target: Any) -> None:
+    """Permit exactly one close, and only of the columns a close owns."""
+    state = sa_inspect(target)
+    previous = state.attrs["status"].history
+    was = previous.deleted[0] if previous.deleted else None
+    if was is not None and str(was) != JobAttemptStatus.RUNNING.value:
+        raise SettledAttemptError(
+            f"{type(target).__name__} was already closed as {was}; record a new "
+            "attempt instead of changing this one"
+        )
+    changed = {
+        key for key, attribute in state.attrs.items() if attribute.history.has_changes()
+    }
+    forbidden = changed - _CLOSEABLE_COLUMNS
+    if forbidden:
+        raise SettledAttemptError(
+            f"{type(target).__name__}: {sorted(forbidden)} cannot change after the "
+            f"attempt was recorded; only the close may write "
+            f"{sorted(_CLOSEABLE_COLUMNS)}"
+        )
+
+
+def _reject_attempt_delete(_mapper: object, _connection: object, target: object) -> None:
+    raise SettledAttemptError(
+        f"{type(target).__name__} rows are the execution audit and are never "
+        "deleted; a superseded attempt is left in place and a new one is added"
+    )
+
+
+# The logical rows are never edited at all - their columns *are* the identity,
+# and changing one would silently redirect every attempt that cites it.
+for _immutable_logical in (ScheduledJob, Delivery):
+    event.listen(_immutable_logical, "before_update", _reject_mutation)
+    event.listen(_immutable_logical, "before_delete", _reject_mutation)
+
+# The attempt rows get the weaker, and correct, guarantee: one close, no
+# deletes. PostgreSQL enforces the same rule from a trigger in the Phase 6
+# migration, which also covers writers that never go through the ORM; SQLite
+# has only this guard, and docs/phase-6.md section 8.3 says so.
+for _settleable in (JobAttempt, DeliveryAttempt):
+    event.listen(_settleable, "before_update", _reject_settled_mutation)
+    event.listen(_settleable, "before_delete", _reject_attempt_delete)
