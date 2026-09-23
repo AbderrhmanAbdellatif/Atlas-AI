@@ -1807,3 +1807,172 @@ Neither gap is evidence of a defect, and neither is a claim of a pass. Both
 need a rerun on a host with memory to spare before Step 2 is accepted.
 
 **Step 2 remediation complete and committed. Not merged. Step 3 not started.**
+
+---
+
+## 24. Phase 6 step 3 — advisory lock primitives
+
+`app/scheduler/locks.py` is the first Phase 6 runtime module. It does one
+thing: it stops two runners executing the same logical job at once. It claims
+nothing, inserts nothing, allocates no attempt number, closes nothing and
+reconciles nothing — those are Steps 4 onwards, and keeping them out is what
+makes the lock testable on its own. No migration, no dependency, no Compose
+change, no `/health` change.
+
+### 24.1 The lock key
+
+```
+lock_key(logical_job_key) =
+    int.from_bytes(sha256(logical_job_key.encode("utf-8")).digest()[:8],
+                   byteorder="big", signed=True)
+```
+
+SHA-256 of the UTF-8 bytes; first 8 bytes; big-endian, two's-complement
+signed. Every step is a property of the input alone — no `hash()`, no locale,
+no process salt, no clock, no machine identity. Two runners in two processes
+must agree on which lock to contend for, or they do not contend at all.
+
+Asserted rather than assumed: fixed vectors are pinned; the key is recomputed
+in a **fresh interpreter with a different `PYTHONHASHSEED`** and required to
+match; the module's parse tree is checked for a `hash()` call, because the
+module *discusses* `hash()` at length and a grep cannot tell an explanation
+from a call. The sign matters — reading the same bytes unsigned would overflow
+a `bigint` for half of all inputs, so both signs are asserted to occur.
+
+### 24.2 The API
+
+| Call | Meaning |
+|---|---|
+| `lock_key(logical_job_key) -> int` | pure derivation |
+| `try_acquire_job_lock(connection, logical_job_key) -> LockHandle \| None` | `SELECT pg_try_advisory_lock(:key)`; `None` = another session owns this job |
+| `release_job_lock(handle) -> bool` | `SELECT pg_advisory_unlock(:key)`; returns the server's confirmation |
+| `job_lock(engine, logical_job_key, *, single_process_fallback=False)` | context manager owning a dedicated connection |
+
+`LockHandle` carries the **connection that owns it**, which is what makes
+ownership explicit: releasing another session's lock is not an expressible
+call. Never blocking — `pg_try_advisory_lock`, never `pg_advisory_lock`. A
+runner that cannot get the lock does not queue; the tick becomes `SKIPPED` /
+`lock_not_acquired` and the next fire time comes round on its own.
+
+### 24.3 Connection lifecycle
+
+Dedicated connection, `AUTOCOMMIT`, released and closed in `finally` on every
+path. **Autocommit is not a detail**: the lock must be held with no
+transaction open, or the design has merely swapped one long-running
+transaction for another — which is the thing §9.2 rejected
+`pg_advisory_xact_lock` to avoid. Verified from a *second* connection via
+`pg_stat_activity.state == 'idle'` and `txid_current_if_assigned() IS NULL`.
+
+SQLAlchemy's `Connection.in_transaction()` is deliberately **not** asserted:
+under `AUTOCOMMIT` it reports `True` because it describes SQLAlchemy's own
+logical block, not a server transaction. The first draft asserted it, and the
+test failed while the property under test was actually satisfied — the server
+was idle. The question that matters is the server's, so the server is asked.
+
+**A trap, named because it nearly bites.** Returning a pooled connection to
+the pool does **not** end the PostgreSQL session, so it does **not** release a
+session-level advisory lock; the lock would outlive the code that took it with
+nothing left to release it. Every path unlocks explicitly, and an unconfirmed
+unlock **invalidates** the connection rather than returning it — dropping the
+DBAPI connection ends the session and the lock with it. A dropped connection
+is cheaper than a leaked lock.
+
+### 24.4 Reentrancy: refused, not counted
+
+PostgreSQL advisory locks are session-reentrant — a second acquisition on one
+session succeeds and requires a matching unlock. **The helper refuses it** and
+raises `LockReentrancyError`. That counter is a liability in application code:
+one exception unwinding one level of it leaves the lock held for the life of
+the connection and nothing would notice. Refusing turns a silent leak into a
+loud error where the mistake was made. Returning `None` would have been worse
+than raising — `None` means *someone else holds this*, and saying that when
+*you* hold it is a lie the caller would act on. The refusal is per key.
+
+### 24.5 SQLite
+
+`job_lock` **raises** `UnsupportedLockBackend` by default. A silent no-op is
+the worst available outcome: two processes would each believe they were
+serialised, both would run the same job, and the duplicated work would surface
+far from its cause. `single_process_fallback=True` is the documented developer
+path (§7.1) — an explicit declaration, not an emulation. The handle it yields
+has `lock_key == 0` and no connection, and no real key derives 0, so it cannot
+be mistaken for one that locked something.
+
+### 24.6 Observability
+
+`logical_job_key`, `lock_key`, `acquired`, `released` were added to
+`SAFE_DIAGNOSTIC_FIELDS` in `app/errors.py`. This was **not** a free choice:
+the existing Phase 1 test `test_every_field_the_application_logs_is_on_the_allow_list`
+failed the moment the module logged them, which is the allow-list doing its
+job. A logical job key is a SHA-256 over a job's identity, so it names a job
+without disclosing its configuration; the configuration itself is never
+logged, and neither is a payload or a credential.
+
+### 24.7 Verification
+
+| Check | Result |
+|---|---|
+| Lock unit tests | **22 passed** |
+| Lock PostgreSQL integration (all 9 required cases) | **16 passed** |
+| Step 1 import boundary + Phase 5 acceptance | **85 passed** |
+| Accepted Step 2, SQLite | **70 passed** |
+| Accepted Step 2, PostgreSQL | **70 passed** |
+| Full PostgreSQL integration suite | **193 passed, 1 skipped** |
+| Project suite | **1372 passed, 0 failed** |
+| Ruff / `pip check` | clean / clean |
+
+The one skip is `test_postgres.py:266`, which needs `ATLAS_PG_ALLOW_RESTART=1`
+to restart the server; it is not counted as a pass.
+
+Import boundary: `app.scheduler.locks` now exists and imports only
+`app.observability`. No Phase 1–5 module reaches Phase 6 — asserted by the
+Step 1 graph, which now has a real Phase 6 module to find rather than an empty
+namespace.
+
+### 24.8 A false regression, and how it was told apart from a real one
+
+Partway through this step the PostgreSQL integration suites began failing with
+varying counts on every run — 21/56, 33/47, 41/34, 44/35 passed/errored — with
+`alembic_version already exists` after a reset that should have dropped it.
+
+It would have been easy to read that as a Step 3 regression. It was not. The
+accepted Step 2 commit `82612ff`, checked out into a **separate git worktree**
+with none of this step's changes, failed identically; so did the Phase 1–4
+PostgreSQL suites, which Phase 6 does not touch. That placed the fault outside
+this step's code entirely, which is the part worth keeping.
+
+**The cause was a second process of my own.** The Step 2 archived-matrix sweep
+(§23.9) had been reported as stopped by the harness's low-memory reaper. The
+reaper killed its *wrapper shell*; the `pytest` child survived as an orphan and
+went on running for hours — visible afterwards as a 299 MB stray `python.exe`
+and an `idle in transaction` backend. Those matrices run `alembic downgrade
+base` and rebuild the schema between tests, against the same disposable
+database every integration suite uses. Two processes resetting one schema
+explains every symptom exactly: the varying counts, the "already exists" on a
+table that had just been dropped, and the runs that took 1–6 hours instead of
+five minutes.
+
+Rebuilding the cluster (`destroy && init && start`) appeared to fix it, and I
+first recorded that as the cause. That was wrong, and the sequencing is why:
+the orphan finished at about the same moment. What the rebuild actually did
+was terminate its connections. The honest cause is the concurrency, not a
+damaged data directory.
+
+Afterwards the accepted commit passed **70/70** unchanged, and everything in
+§24.7 was run with nothing else touching the database.
+
+Two things to carry forward. First, the method held: when a suite starts
+failing in a way that looks like a regression, run the *accepted* commit in an
+isolated worktree before changing anything — a varying failure count across
+identical runs is not the signature of a logic defect. Second, a reaped
+background job is not necessarily a stopped one; its children can outlive the
+shell, and a stray writer on a shared test database is invisible until you
+look for it.
+
+**The §23.9 matrix results are therefore void.** The sweep did complete, but
+every matrix ran against a database a second process was concurrently
+resetting, so its failure counts measure the collision and not the code. They
+are recorded in the Step 2 evidence file, marked invalid, and need a clean
+rerun before they mean anything. They are not part of Step 3's acceptance.
+
+**Step 3 complete and committed. Not merged. Step 4 not started.**

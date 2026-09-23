@@ -494,16 +494,122 @@ makes identity depend on when the process happened to wake up.
   cadence cannot collide with an old logical job that happened to share a fire
   time.
 
-### 9.2 The lock is session-level, never transaction-scoped
+### 9.2 The lock is session-level, never transaction-scoped — as implemented (step 3)
 
 `pg_advisory_xact_lock` is withdrawn. It would hold a database transaction open
 across network collection, research execution, report building and a Telegram
 call — a long-running transaction that pins a connection, blocks vacuum, and
 turns any slow external call into database pressure.
 
-**Use a session-level advisory lock on a dedicated connection**:
-`pg_try_advisory_lock(key)` / `pg_advisory_unlock(key)`, where `key` is a
-64-bit hash of `logical_job_key`.
+**Session-level advisory lock on a dedicated connection**, in
+`app/scheduler/locks.py` — the first Phase 6 runtime module, and locking only:
+it claims nothing, inserts nothing, allocates no attempt number and
+reconciles nothing.
+
+#### The lock key
+
+```
+lock_key(logical_job_key) =
+    int.from_bytes(sha256(logical_job_key.encode("utf-8")).digest()[:8],
+                   byteorder="big", signed=True)
+```
+
+SHA-256 of the UTF-8 bytes; the **first 8 bytes**; read **big-endian, two's
+complement signed**. Every step is a property of the input alone — no
+`hash()` (Python randomises the string hash per process, so a lock built on it
+would protect a job from itself and nobody else), no locale, no process salt,
+no clock, no machine identity. The sign comes from the digest's top bit, so
+the value spans the whole signed range `pg_try_advisory_lock(bigint)` accepts;
+reading the same bytes as *unsigned* would overflow a bigint for half of all
+inputs. Fixed vectors are pinned in `tests/unit/test_scheduler_locks.py`, and
+the key is recomputed in a fresh interpreter with a different `PYTHONHASHSEED`
+and required to match.
+
+`lock_key == 0` is reserved for the SQLite fallback below and is not produced
+by any real logical job key.
+
+#### The API
+
+| Call | Meaning |
+|---|---|
+| `lock_key(logical_job_key) -> int` | pure derivation, above |
+| `try_acquire_job_lock(connection, logical_job_key) -> LockHandle \| None` | `SELECT pg_try_advisory_lock(:key)`. `None` means another session owns this job — a normal outcome, not an error |
+| `release_job_lock(handle) -> bool` | `SELECT pg_advisory_unlock(:key)`; returns whether the server confirmed |
+| `job_lock(engine, logical_job_key, *, single_process_fallback=False)` | context manager owning a dedicated connection |
+
+`LockHandle` carries `logical_job_key`, `lock_key` **and the connection that
+owns it**. That is what makes ownership explicit: releasing "someone else's"
+lock is not an expressible call, because a handle names its own connection.
+
+**Never blocking.** `pg_try_advisory_lock`, never `pg_advisory_lock`. A runner
+that cannot get the lock does not queue and does not wait — the tick becomes a
+`SKIPPED` attempt with `lock_not_acquired` (§10.6) and the next fire time
+comes around on its own. Waiting would build a backlog of work whose moment
+has already passed.
+
+#### Connection lifecycle
+
+```
+engine.connect().execution_options(isolation_level="AUTOCOMMIT")
+  -> SELECT pg_try_advisory_lock(key)
+       not acquired -> yield None, close
+       acquired     -> yield handle; the protected work runs here,
+                       with NO transaction open
+  -> finally: SELECT pg_advisory_unlock(key)
+       not confirmed -> connection.invalidate()
+  -> finally: close
+```
+
+**Autocommit is not a detail.** The lock must be held with no transaction
+open, or the design has merely swapped one long-running transaction for
+another. A test reads `pg_stat_activity.state` for the lock connection *from a
+second connection* and requires `idle`, not `idle in transaction`.
+
+**A trap, named because it nearly bites.** Returning a pooled connection to
+the pool does **not** end the PostgreSQL session, so it does **not** release a
+session-level advisory lock — the lock would silently outlive the code that
+took it and nothing would ever release it short of a restart. Every path
+therefore unlocks explicitly, and if the unlock is not confirmed the
+connection is **invalidated** rather than returned, which drops the underlying
+DBAPI connection and ends the session holding the lock. A dropped connection
+is cheaper than a leaked lock.
+
+#### Reentrancy: refused, not counted
+
+PostgreSQL advisory locks are session-reentrant — a second acquisition on the
+same session succeeds and increments a counter, requiring a matching number of
+unlocks. **The helper refuses the second acquisition** and raises
+`LockReentrancyError`. That counter is a liability in application code: one
+exception unwinding one level of it leaves the lock held for the life of the
+connection, and nothing in the system would notice. Refusing turns a silent
+leak into a loud error at the point where the mistake was made. The refusal is
+per key — a different key on the same connection is fine.
+
+Returning `None` here would have been worse than raising: `None` means
+*someone else holds this*, and saying that when *you* hold it is a lie the
+caller would act on.
+
+#### Crash and process death
+
+A session-level lock belongs to the connection. When the process dies the
+connection drops and PostgreSQL releases the lock — Atlas performs no cleanup,
+so Atlas cannot fail to perform it. This is why the *lock* needs no lease; the
+attempt row is a different matter and is what §10.1's lease is for. Tested
+with a real child process that is killed, not with a mock.
+
+#### SQLite
+
+SQLite has no advisory locks, so `job_lock` **raises**
+`UnsupportedLockBackend` by default. A silent no-op would be the worst
+available outcome: two processes would each believe they were serialised, both
+would run the same job, and the duplicated work would surface far from its
+cause.
+
+`single_process_fallback=True` is the documented local developer path (§7.1) —
+an explicit declaration that this deployment runs one process and needs no
+cross-process exclusion. It is not an emulation: the handle it yields has
+`lock_key == 0` and no connection, so it cannot be mistaken for one that
+locked something.
 
 ### 9.3 The lifecycle
 
@@ -924,6 +1030,8 @@ No architectural question remains open.
    attempt lifecycle and its enforcement are §8.3.
 3. **`app/scheduler/locks.py`**: session-level acquire/release on a dedicated
    connection, with the crash-release test (§9.4).
+   **Done:** API, key derivation, lifecycle, reentrancy policy and SQLite
+   behaviour are §9.2.
 4. **`app/scheduler/claims.py`**: atomic claim + attempt creation, with the
    concurrent-claim and retry-shape tests (§8).
 5. **`app/scheduler/runner.py`**: the §9.3 lifecycle, including the

@@ -171,6 +171,14 @@ SAFE_DIAGNOSTIC_FIELDS: frozenset[str] = frozenset(
         # caller supplied.
         "report_kind",
         "report_hash",
+        # Phase 6 scheduling identity. A logical job key is a SHA-256 over a
+        # job's identity and a lock key is derived from it, so both name a job
+        # without disclosing what it was configured to do - the configuration
+        # itself is never logged. The remaining three are booleans.
+        "logical_job_key",
+        "lock_key",
+        "acquired",
+        "released",
     }
 )
 
