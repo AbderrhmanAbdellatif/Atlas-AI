@@ -23,6 +23,8 @@ import pytest
 from sqlalchemy import create_engine
 
 from app.scheduler.locks import (
+    BACKEND_POSTGRESQL,
+    BACKEND_SQLITE_FALLBACK,
     LockHandle,
     UnsupportedLockBackend,
     job_lock,
@@ -167,27 +169,76 @@ def test_sqlite_is_refused_by_default(tmp_path: Path) -> None:
 
 
 def test_sqlite_single_process_fallback_is_explicit(tmp_path: Path) -> None:
-    """Opt-in, and the handle says it locked nothing.
+    """Opt-in, and the handle says plainly that it guarantees nothing.
 
-    This is the documented local developer path (docs/phase-6.md §7.1): a
+    This is the documented local developer path (docs/phase-6.md §7.1, §10): a
     declaration that the deployment runs one process, not an emulation of a
-    distributed lock. The ``lock_key`` of 0 is the tell - no real derivation
-    produces it for a valid key, so a handle from this path cannot be
-    mistaken for one that took a lock.
+    distributed lock. What marks it is ``backend`` and
+    ``exclusion_guaranteed`` - fields a caller can branch on - and not a magic
+    ``lock_key``.
     """
     engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'locks.sqlite3'}")
     try:
         with job_lock(engine, "a" * 64, single_process_fallback=True) as handle:
             assert isinstance(handle, LockHandle)
-            assert handle.lock_key == 0
+            assert handle.backend == BACKEND_SQLITE_FALLBACK
+            assert handle.exclusion_guaranteed is False
             assert handle.connection is None
     finally:
         engine.dispose()
 
 
-def test_the_fallback_key_cannot_be_confused_with_a_real_one() -> None:
-    """0 is reserved for the fallback: no real logical job key derives it."""
-    assert all(lock_key(f"job-{index}") != 0 for index in range(5000))
+def test_the_fallback_reports_no_exclusion_in_its_metadata(tmp_path: Path) -> None:
+    """A log line from the fallback must not read like a lock was taken."""
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'locks.sqlite3'}")
+    try:
+        with job_lock(engine, "a" * 64, single_process_fallback=True) as handle:
+            assert handle is not None
+            described = handle.describe()
+        assert described["backend"] == BACKEND_SQLITE_FALLBACK
+        assert described["exclusion_guaranteed"] is False
+        assert "acquired" not in described, (
+            "a bare 'acquired' flag was how the fallback used to look identical "
+            "to a real lock in the log"
+        )
+    finally:
+        engine.dispose()
+
+
+def test_a_real_handle_reports_a_guarantee() -> None:
+    handle = LockHandle(
+        logical_job_key="a" * 64, lock_key=lock_key("a" * 64), connection=None
+    )
+    assert handle.backend == BACKEND_POSTGRESQL
+    assert handle.exclusion_guaranteed is True
+    assert handle.describe()["exclusion_guaranteed"] is True
+
+
+def test_zero_is_not_reserved_and_is_not_used_as_a_sentinel() -> None:
+    """P6S3-03: a SHA-derived signed int64 may legitimately be zero.
+
+    The earlier implementation gave the fallback ``lock_key == 0`` and a test
+    asserted no real key could be zero. That assertion is unprovable - it held
+    for the sample that was tried and says nothing about the input that has not
+    been tried yet - and if a real key ever were zero, a real lock would have
+    been read as "no exclusion". The distinction now lives in a field, so zero
+    carries no meaning at all.
+    """
+    import ast
+
+    source = (PROJECT_ROOT / "app" / "scheduler" / "locks.py").read_text(
+        encoding="utf-8"
+    )
+    tree = ast.parse(source)
+    comparisons = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Compare)
+        and any(
+            isinstance(c, ast.Constant) and c.value == 0 for c in node.comparators
+        )
+    ]
+    assert comparisons == [], "lock_key is compared against 0 somewhere"
 
 
 def test_the_fallback_still_runs_the_body(tmp_path: Path) -> None:
@@ -211,9 +262,12 @@ def test_the_handle_describes_itself_without_disclosing_anything() -> None:
     unlike the configuration it was derived from, which is the thing that
     would actually be worth redacting.
     """
-    handle = LockHandle(logical_job_key="a" * 64, lock_key=lock_key("a" * 64), connection=None)  # type: ignore[arg-type]
+    handle = LockHandle(
+        logical_job_key="a" * 64, lock_key=lock_key("a" * 64), connection=None
+    )
     assert handle.describe() == {
         "logical_job_key": "a" * 64,
         "lock_key": lock_key("a" * 64),
-        "acquired": True,
+        "backend": BACKEND_POSTGRESQL,
+        "exclusion_guaranteed": True,
     }

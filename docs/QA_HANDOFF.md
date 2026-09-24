@@ -1976,3 +1976,269 @@ are recorded in the Step 2 evidence file, marked invalid, and need a clean
 rerun before they mean anything. They are not part of Step 3's acceptance.
 
 **Step 3 complete and committed. Not merged. Step 4 not started.**
+
+---
+
+## 25. Phase 6 step 3 remediation — P6S3-01, P6S3-02, P6S3-03
+
+Independent QA returned **FAIL** on `3f7d4a8`. Two of the three findings are
+the same mistake seen from two sides: the module knew that a lock-owning
+session must not be pooled, and enforced it only on the paths someone had
+thought about.
+
+### 25.1 The invariant, stated once
+
+**A PostgreSQL session that may still own an advisory lock must never go back
+into the connection pool.**
+
+A session-level lock lives on the *session*. Returning a pooled connection does
+not end the session, so a connection handed back while it might still hold a
+lock takes the lock with it — invisibly, into some later unrelated piece of
+work, where nothing will ever release it. `Connection.close()` is therefore not
+a cleanup step here; it is a **hand-back**, and it is only safe once ownership
+is known to be clean.
+
+Two safe outcomes, and every path now reaches one:
+
+| Ownership | Action |
+|---|---|
+| **confirmed clean** — nothing granted, or `pg_advisory_unlock` returned `true` | close normally, back to the pool |
+| **uncertain** — anything else at all | `invalidate()`: drop the socket, end the session, release whatever it held |
+
+"Uncertain" is deliberately broad because the cost is asymmetric. Discarding a
+healthy connection costs one reconnection. Pooling a lock-owning one costs a
+job that can never run again until the process restarts, with no error anywhere
+near the cause.
+
+### 25.2 P6S3-01 — the acquisition outcome was never established
+
+**The defect.** Between PostgreSQL granting the lock and a `LockHandle`
+existing there is a window: bookkeeping, then object construction. An exception
+in that window left `handle is None`, so the cleanup concluded there was
+nothing to release and closed the connection — handing a session that *did*
+own a lock straight back to the pool.
+
+**The fix.** `try_acquire_job_lock` settles the outcome explicitly and discards
+the session on **any** `BaseException` raised before it is settled. A refused
+acquisition is *not* uncertain — the server granted nothing — so a contended
+tick still returns its connection to the pool rather than churning one per
+tick.
+
+**Result: PASS.** Proved by injecting a failure after `pg_try_advisory_lock`
+has returned true, for `RuntimeError`, `KeyboardInterrupt` and `SystemExit`.
+
+### 25.3 P6S3-02 — cleanup did not survive BaseException
+
+**The defect.** Cleanup caught `Exception`. `KeyboardInterrupt` and
+`SystemExit` do not derive from it, so they passed straight through to
+`close()` — returning a session that *certainly* held a lock. Those two arrive
+precisely when a process is being torn down, which is when an unreleased lock
+matters most.
+
+**The fix.** The session is discarded when the unlock returns `false`, raises
+an `Exception`, or raises any other `BaseException`.
+
+**Result: PASS**, for `RuntimeError`, `KeyboardInterrupt`, `SystemExit`, and
+the already-correct `unlock == false` case.
+
+### 25.4 Exception precedence
+
+Two exceptions can be in flight — one from the body, one from cleanup — and
+only one can propagate.
+
+* **The body raised** → make the session safe, then re-raise the **body's**
+  exception. The cleanup failure is attached with `add_note()` and logged.
+  Letting cleanup win would replace *"the research job blew up"* with
+  *"unlocking went wrong"* — true, useless, and the real cause gone from the
+  traceback.
+* **The body succeeded** → make the session safe, then re-raise the
+  **cleanup** exception, including `KeyboardInterrupt` and `SystemExit` as
+  themselves. Converting a `SystemExit` into a `RuntimeError` would stop an
+  interpreter shutdown that was asked for.
+
+"Safe first" is the invariant. Which exception surfaces is a reporting decision
+taken after the lock is no longer at risk.
+
+### 25.5 How the invalidation is proved
+
+Not by an application boolean — a flag saying "this is unsafe" protects nothing
+if the socket is open and the backend still holds the lock.
+
+On a real `QueuePool` with `pool_size=1, max_overflow=0`. **Not `NullPool`**:
+there every connection is closed for real, the bug cannot occur, and a green
+run would mean nothing. A pool of exactly one makes reuse *observable*.
+
+Every case asserts three independent things, because any one alone could pass
+while the lock is still stranded:
+
+1. a **contender on a separate engine acquires the key** — the server really
+   released it;
+2. the **next checkout has a different backend PID** — the suspect session was
+   destroyed, not reused;
+3. **`pg_locks` holds nothing** — nothing invisible remains.
+
+A further test reads `pg_stat_activity` and requires the old backend PID to be
+**gone**, not merely unused.
+
+**The tests were checked against the old implementation**, which is the only
+way to know they test anything: with `3f7d4a8`'s `locks.py` restored, **9 of
+17 fail** — exactly the P6S3-01 and P6S3-02 cases. The `RuntimeError`-during-
+unlock case passes on the old code too, because the old handler did catch
+`Exception`; that it passes on both is correct, not a gap.
+
+### 25.6 P6S3-03 — the fallback claimed too much
+
+`LockHandle` now carries `backend` (`"postgresql"` |
+`"sqlite_single_process_fallback"`) and `exclusion_guaranteed`, and
+`describe()` reports both. The bare `acquired: True` field is gone — it was
+identical in both cases, so a fallback log line read exactly like a real
+acquisition.
+
+**The `lock_key == 0` sentinel is withdrawn.** A SHA-derived signed int64 may
+legitimately be zero; the old test asserting otherwise was unprovable — it held
+for the sample tried and said nothing about the key not yet tried — and had a
+real key ever been zero, a genuine lock would have been read as "no exclusion".
+The fallback handle now carries the **real derived key**, for traceability, and
+identity lives in `backend`.
+
+**What `single_process_fallback=True` means**, in full (docs/phase-6.md §9.2):
+no PostgreSQL advisory lock exists; no cross-process exclusion exists; **no
+cross-thread or cross-task exclusion exists either** — it is not an in-process
+mutex; and later scheduler code must serialise local execution itself if
+concurrency is possible. That serialisation is not implemented in step 3. The
+flag records a property of the deployment; it does not create one.
+
+### 25.7 One independent test now fails by design
+
+The reviewer's `test_lock_independent.py` was run **unchanged**: **199 passed,
+2 skipped, 1 failed**.
+
+The failure is `test_sqlite_default_rejects_and_opt_in_is_concurrently_a_noop`,
+at `assert all(h['connection'] is None and h['key'] == 0 ...)`. It asserts the
+sentinel this remediation was instructed to remove ("Do not use `lock_key == 0`
+to identify fallback"). Everything else in that test — that SQLite rejects by
+default, that the opt-in is a concurrent no-op, that the handle carries no
+connection — still passes.
+
+Two readings are available and it is your call, not mine:
+
+* **as implemented** — the fallback carries the real derived key, so a log line
+  correlates with the same job on a PostgreSQL deployment, and `0` means
+  nothing anywhere;
+* **the narrower reading** — keep storing `0` while identifying by `backend`,
+  which also satisfies the instruction and keeps the independent test green.
+
+One line from you settles it. I did not edit their test.
+
+A second reviewer test, `test_ast_has_only_session_lock_sql_and_no_persistence_writes`,
+*did* fail legitimately and is fixed: it asserts the module's two SQL strings
+appear in order under an AST walk, and my restructuring had nested the
+acquisition statement one level deeper, which reorders a breadth-first walk.
+Both statements are now module-level constants (`ACQUIRE_SQL`, `RELEASE_SQL`),
+which is better anyway — the complete set of SQL this module can issue is
+readable in one place.
+
+### 25.8 Unchanged, deliberately
+
+Key derivation, `pg_try_advisory_lock` / `pg_advisory_unlock`, non-blocking
+acquisition, the dedicated `AUTOCOMMIT` connection, wrong-owner behaviour,
+process-death release, independent keys, persistence separation and the import
+boundary are all untouched. Reentrancy is still **refused, not counted**, and a
+test now proves the refusal issues no SQL — so one release still fully frees
+the lock, and a refusal does not discard an otherwise healthy connection.
+
+`SAFE_DIAGNOSTIC_FIELDS` gained `backend` and `exclusion_guaranteed`, which the
+corrected metadata requires.
+
+### 25.9 Verification
+
+Fresh PostgreSQL **16.10** cluster, fresh databases, no stray `python` process
+before or after. The archived matrices ran from copies; the reviewer's
+directories are untouched (11,945 files hashed, nothing tracked modified).
+
+| Check | Result |
+|---|---|
+| Focused pool safety (P6S3-01/02) | **17 passed** |
+| Lock unit tests | **24 passed** |
+| Lock PostgreSQL integration | **16 passed** |
+| Step 1 import boundary + Phase 5 acceptance | **85 passed** |
+| Accepted Step 2, SQLite | **70 passed** |
+| Accepted Step 2, PostgreSQL | **70 passed** |
+| Full PostgreSQL integration suite | **210 passed, 1 skipped** |
+| Project suite | **1374 passed, 0 failed** |
+| Reviewer `test_lock_independent.py`, unchanged | **199 passed, 2 skipped, 1 failed** (§25.7) |
+| Ruff / `pip check` | clean / clean |
+
+The one integration skip is `test_postgres.py:266`, which needs
+`ATLAS_PG_ALLOW_RESTART=1`. Not counted as a pass.
+
+#### The archived Phase 5 matrices — and the failures that are not ours
+
+The sweep §23.9 left void was rerun on a quiet cluster and **completed**, in
+five to eight minutes per matrix rather than the one-to-six hours the orphan
+contention produced. Every matrix with tests returned the **same** shape:
+
+```
+phase5_acceptance        1 failed, 1087 passed,  9 skipped, 39 errors
+phase5_reacceptance      1 failed, 1157 passed,  9 skipped, 39 errors
+phase5_final_independent 1 failed, 1049 passed,  9 skipped, 39 errors
+phase5_final_acceptance  1 failed, 1209 passed,  9 skipped, 39 errors
+phase5_frozen_acceptance 1 failed, 1327 passed,  9 skipped, 39 errors
+phase5_union_acceptance  1 failed, 1244 passed,  9 skipped, 39 errors
+phase5_lineage_acceptance 1 failed, 1353 passed, 9 skipped, 39 errors
+phase5_delta_acceptance  1 failed, 1353 passed,  9 skipped, 39 errors
+phase5_independent                                          2 errors (collection)
+phase5_fix / phase5                                         no tests
+```
+
+An error count that is *invariant* across matrices of different sizes is not
+scattered breakage; it is one cause repeated in the test files they share.
+
+**The 39 errors** are all at **setup**, all `[postgres]`-only, in
+`test_phase2_review.py` (20), `test_zero_acceptance.py` (17) and
+`test_decimal_zero.py` (2). Cause: those fixtures clean up with `DELETE FROM
+simulated_trades` / `experiments`, and the **Phase 3 append-only trigger**
+(migration `687b325adec0`) refuses it — *"table simulated_trades is
+append-only"*. They appear only when PostgreSQL is available, which is why the
+earlier PG-less runs showed 2 errors rather than 39.
+
+**The 1 failure** is
+`test_final_acceptance_boundaries.py::test_raw_decimal_parameters_are_outside_documented_json_storage_contract[postgres]`
+— `TypeError: Object of type Decimal is not JSON serializable`.
+
+**Neither is attributable to step 3.** The application code these matrices
+exercise — `app/database`, `app/collectors`, `app/backtest`, `app/evaluation`,
+`app/research`, `app/strategies`, `app/tracking` — is **byte-identical to the
+accepted Step 2 baseline `82612ff`**; `git diff --stat` over those paths is
+empty. This commit's only application changes are `app/scheduler/locks.py`,
+which no Phase 1–5 module imports (enforced by the Step 1 boundary test), and
+four strings added to a frozenset in `app/errors.py`. Neither can produce a
+`RestrictViolation` on `simulated_trades`.
+
+They are therefore classified **separately as pre-existing**, exactly as the
+previous independent review classified the known-stale Step 2 tests, and are
+**not counted as PASS**. They are a real standing item for whoever owns those
+Phase 2 fixtures — the fixtures contradict a Phase 3 guarantee that has been
+accepted since Phase 3 — but they are not a Phase 6 defect and were not
+touched here.
+
+### 25.10 Remaining step 3 limitations
+
+1. **SQLite has no exclusion at all** (§25.6), and the in-process
+   serialisation that a SQLite deployment would need is not implemented.
+2. **Collision risk is the ordinary 64-bit one.** Two distinct logical job
+   keys can in principle map to one lock key, which would serialise two
+   unrelated jobs. Not mitigated, because the mitigation (a wider key) is not
+   available: `pg_try_advisory_lock` takes a bigint.
+3. **The lock protects nothing by itself.** Nothing yet *uses* it — no claim,
+   no attempt row, no runner. A lock around no work is Step 4's job to make
+   meaningful.
+4. **`invalidate()` is the only enforcement mechanism.** If SQLAlchemy failed
+   to drop the socket *and* logging failed, a lock could still be stranded;
+   the code logs that case and cannot do more from inside the failing process.
+   An external `pg_terminate_backend` sweep is not implemented and would need
+   a second connection to be useful.
+5. **Nothing is proven under real concurrent load.** Every contention case
+   here is two connections, or one killed process, arranged deliberately.
+
+**Step 3 remediation complete and committed. Not merged. Step 4 not started.**

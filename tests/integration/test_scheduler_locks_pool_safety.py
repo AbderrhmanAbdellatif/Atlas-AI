@@ -1,0 +1,417 @@
+"""The safety invariant, on a real pool: a lock-owning session is never pooled.
+
+``test_scheduler_locks_postgres.py`` proves the lock works. This file proves
+the thing that goes wrong when it *doesn't* work cleanly - that a connection
+which may still own an advisory lock is destroyed rather than handed back.
+
+Why ``QueuePool`` with ``pool_size=1, max_overflow=0`` and not ``NullPool``:
+with ``NullPool`` every connection is closed for real, so the bug under test
+cannot occur and a green run would mean nothing. A pool of exactly one makes
+reuse *observable* - the next checkout is either the same PostgreSQL backend or
+a new one, and the backend PID says which. That is the whole measurement.
+
+Every case here asserts the same three things, because any one of them alone
+could pass while the lock is still stranded:
+
+1. a **contender on a separate engine can acquire the key** - the lock is
+   genuinely gone from the server, not merely forgotten locally;
+2. the **next checkout from the original pool has a different backend PID** -
+   the suspect session was destroyed rather than reused;
+3. **no advisory lock remains** in ``pg_locks`` - nothing invisible is held.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+import pytest
+from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.pool import NullPool, QueuePool
+
+from app.scheduler import locks as locks_module
+from app.scheduler.locks import (
+    LockReentrancyError,
+    job_lock,
+    lock_key,
+    release_job_lock,
+    try_acquire_job_lock,
+)
+from tests.integration.conftest import database_url
+
+pytestmark = pytest.mark.integration
+
+KEY = "5" * 64
+
+
+class SyntheticFailure(RuntimeError):
+    """Raised on purpose, at a chosen instant. Never a real fault."""
+
+
+@pytest.fixture
+def pooled_engine() -> Iterator[Engine]:
+    """One pooled connection, no overflow: reuse is visible or it is not."""
+    engine = create_engine(
+        database_url(), poolclass=QueuePool, pool_size=1, max_overflow=0
+    )
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def contender() -> Iterator[Engine]:
+    """A separate engine, so acquiring proves the server released the lock."""
+    engine = create_engine(database_url(), poolclass=NullPool)
+    yield engine
+    engine.dispose()
+
+
+def backend_pid(engine: Engine) -> int:
+    with engine.connect() as connection:
+        return int(connection.execute(text("SELECT pg_backend_pid()")).scalar_one())
+
+
+def advisory_locks(engine: Engine) -> set[int]:
+    with engine.connect() as connection:
+        return {
+            int(row[0])
+            for row in connection.execute(
+                text(
+                    "SELECT ((classid::bigint << 32) | objid::bigint) FROM pg_locks "
+                    "WHERE locktype = 'advisory'"
+                )
+            )
+        }
+
+
+def assert_session_was_destroyed(
+    pooled_engine: Engine, contender: Engine, previous_pid: int
+) -> None:
+    """The three independent checks. Any one alone could pass while stranded."""
+    # 1. the server really released it
+    with contender.connect().execution_options(
+        isolation_level="AUTOCOMMIT"
+    ) as connection:
+        handle = try_acquire_job_lock(connection, KEY)
+        assert handle is not None, "the lock is still held by the discarded session"
+        assert release_job_lock(handle) is True
+
+    # 2. the suspect backend is not what the pool hands out next
+    assert backend_pid(pooled_engine) != previous_pid, (
+        "the pool returned the same PostgreSQL backend that may have owned the lock"
+    )
+
+    # 3. nothing invisible remains
+    assert lock_key(KEY) not in advisory_locks(contender)
+
+
+def assert_no_connection_leak(pooled_engine: Engine) -> None:
+    """A pool of one must still be usable, i.e. nothing was checked out forever."""
+    with pooled_engine.connect() as connection:
+        assert connection.execute(text("SELECT 1")).scalar_one() == 1
+
+
+# --- P6S3-01: the acquisition outcome was never established ---------------
+
+
+def test_a_failure_after_the_lock_statement_destroys_the_session(
+    pooled_engine: Engine, contender: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The window between PostgreSQL granting the lock and a handle existing.
+
+    ``pg_try_advisory_lock`` has already run and returned true; the failure is
+    injected after it, where the bookkeeping and the handle are built. The old
+    code produced ``handle is None`` here, so its cleanup concluded there was
+    nothing to release and closed the connection - handing a lock-owning
+    session straight back to the pool, where the lock became unreachable.
+    """
+    owner_pid = backend_pid(pooled_engine)
+
+    def explode(*args: object, **kwargs: object) -> None:
+        raise SyntheticFailure("after pg_try_advisory_lock, before the handle")
+
+    monkeypatch.setattr(locks_module, "LockHandle", explode)
+
+    with pytest.raises(SyntheticFailure), job_lock(pooled_engine, KEY):
+        pytest.fail("the body must not run when acquisition failed")
+
+    monkeypatch.undo()
+    assert_session_was_destroyed(pooled_engine, contender, owner_pid)
+    assert_no_connection_leak(pooled_engine)
+
+
+@pytest.mark.parametrize(
+    "failure", [SyntheticFailure, KeyboardInterrupt, SystemExit], ids=lambda f: f.__name__
+)
+def test_any_base_exception_during_acquisition_destroys_the_session(
+    pooled_engine: Engine,
+    contender: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: type[BaseException],
+) -> None:
+    """Including the two that arrive exactly when cleanup is least likely to run.
+
+    ``KeyboardInterrupt`` and ``SystemExit`` do not derive from ``Exception``,
+    so a handler that caught ``Exception`` would let them through untouched -
+    with the lock granted and nothing recorded.
+    """
+    owner_pid = backend_pid(pooled_engine)
+
+    def explode(*args: object, **kwargs: object) -> None:
+        raise failure("during acquisition")
+
+    monkeypatch.setattr(locks_module, "LockHandle", explode)
+
+    with pytest.raises(failure), job_lock(pooled_engine, KEY):
+        pytest.fail("the body must not run when acquisition failed")
+
+    monkeypatch.undo()
+    assert_session_was_destroyed(pooled_engine, contender, owner_pid)
+    assert_no_connection_leak(pooled_engine)
+
+
+def test_a_refused_acquisition_keeps_the_connection_poolable(
+    pooled_engine: Engine, contender: Engine
+) -> None:
+    """The other half of the rule: certainty in *either* direction is safe.
+
+    When another session owns the lock, this one was granted nothing, so there
+    is nothing to be uncertain about and the connection must be reused - a
+    scheduler that discarded a connection on every contended tick would churn
+    connections for no reason.
+    """
+    with contender.connect().execution_options(
+        isolation_level="AUTOCOMMIT"
+    ) as owner:
+        assert try_acquire_job_lock(owner, KEY) is not None
+        pid_before = backend_pid(pooled_engine)
+        with job_lock(pooled_engine, KEY) as handle:
+            assert handle is None
+        assert backend_pid(pooled_engine) == pid_before, (
+            "a connection that acquired nothing was needlessly discarded"
+        )
+
+
+def test_a_clean_release_keeps_the_connection_poolable(
+    pooled_engine: Engine, contender: Engine
+) -> None:
+    pid_before = backend_pid(pooled_engine)
+    with job_lock(pooled_engine, KEY) as handle:
+        assert handle is not None
+    assert backend_pid(pooled_engine) == pid_before
+    assert lock_key(KEY) not in advisory_locks(contender)
+
+
+# --- P6S3-02: cleanup did not complete -----------------------------------
+
+
+@pytest.mark.parametrize(
+    "failure", [SyntheticFailure, KeyboardInterrupt, SystemExit], ids=lambda f: f.__name__
+)
+def test_a_failure_before_the_unlock_destroys_the_session(
+    pooled_engine: Engine,
+    contender: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: type[BaseException],
+) -> None:
+    """The unlock never reaches PostgreSQL, so the lock is certainly still held.
+
+    The old cleanup caught ``Exception``. ``KeyboardInterrupt`` and
+    ``SystemExit`` went straight past it to the ``close()``, returning a
+    session that definitely owned a lock into the pool - and those two arrive
+    precisely when a process is being shut down, which is when this matters
+    most.
+    """
+    owner_pid = backend_pid(pooled_engine)
+
+    def explode(handle: object) -> bool:
+        raise failure("before pg_advisory_unlock was sent")
+
+    with pytest.raises(failure), job_lock(pooled_engine, KEY) as handle:
+        assert handle is not None
+        monkeypatch.setattr(locks_module, "release_job_lock", explode)
+
+    monkeypatch.undo()
+    assert_session_was_destroyed(pooled_engine, contender, owner_pid)
+    assert_no_connection_leak(pooled_engine)
+
+
+def test_an_unlock_that_returns_false_destroys_the_session(
+    pooled_engine: Engine, contender: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``false`` means this session does not hold what we thought it held.
+
+    That is not a clean outcome - it is a disagreement about ownership - so the
+    session is destroyed rather than trusted.
+    """
+    owner_pid = backend_pid(pooled_engine)
+
+    real_release = locks_module.release_job_lock
+
+    def release_then_lie(handle: object) -> bool:
+        real_release(handle)  # genuinely release, so the server is left tidy
+        return False
+
+    with job_lock(pooled_engine, KEY) as handle:
+        assert handle is not None
+        monkeypatch.setattr(locks_module, "release_job_lock", release_then_lie)
+
+    monkeypatch.undo()
+    assert_session_was_destroyed(pooled_engine, contender, owner_pid)
+    assert_no_connection_leak(pooled_engine)
+
+
+# --- exception precedence -------------------------------------------------
+
+
+def test_the_body_error_survives_a_cleanup_failure(
+    pooled_engine: Engine, contender: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two exceptions, one outcome: the caller hears why *its* work failed.
+
+    Letting the cleanup failure win would replace "the research job blew up"
+    with "unlocking went wrong", which is true but useless - and the original
+    cause would be gone from the traceback.
+    """
+    owner_pid = backend_pid(pooled_engine)
+
+    class BodyError(RuntimeError):
+        pass
+
+    def explode(handle: object) -> bool:
+        raise SyntheticFailure("cleanup also failed")
+
+    with pytest.raises(BodyError) as raised, job_lock(pooled_engine, KEY) as handle:
+        assert handle is not None
+        monkeypatch.setattr(locks_module, "release_job_lock", explode)
+        raise BodyError("the job blew up")
+
+    monkeypatch.undo()
+    # The cleanup failure is not lost - it is attached as context.
+    assert any("releasing the advisory lock also failed" in note
+               for note in getattr(raised.value, "__notes__", []))
+    assert_session_was_destroyed(pooled_engine, contender, owner_pid)
+
+
+@pytest.mark.parametrize(
+    "failure", [KeyboardInterrupt, SystemExit], ids=lambda f: f.__name__
+)
+def test_a_cleanup_base_exception_propagates_when_the_body_succeeded(
+    pooled_engine: Engine,
+    contender: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: type[BaseException],
+) -> None:
+    """Nothing else is in flight, so the cleanup failure is the caller's news.
+
+    And it propagates as itself: a ``SystemExit`` converted into a
+    ``RuntimeError`` would stop an interpreter shutdown that was asked for.
+    """
+    owner_pid = backend_pid(pooled_engine)
+
+    def explode(handle: object) -> bool:
+        raise failure("cleanup failed after a successful body")
+
+    with pytest.raises(failure), job_lock(pooled_engine, KEY) as handle:
+        assert handle is not None
+        monkeypatch.setattr(locks_module, "release_job_lock", explode)
+
+    monkeypatch.undo()
+    assert_session_was_destroyed(pooled_engine, contender, owner_pid)
+
+
+def test_a_body_error_alone_still_releases_cleanly(
+    pooled_engine: Engine, contender: Engine
+) -> None:
+    """When only the body fails, the lock is released normally and pooled."""
+    pid_before = backend_pid(pooled_engine)
+
+    with pytest.raises(SyntheticFailure), job_lock(pooled_engine, KEY) as handle:
+        assert handle is not None
+        raise SyntheticFailure("the job blew up")
+
+    assert backend_pid(pooled_engine) == pid_before, (
+        "a clean release must not discard the connection"
+    )
+    assert lock_key(KEY) not in advisory_locks(contender)
+
+
+# --- reentrancy is unchanged by the remediation ---------------------------
+
+
+def test_reentrancy_is_still_refused_and_does_not_increment_the_lock(
+    pooled_engine: Engine, contender: Engine
+) -> None:
+    """P6S3 must not have quietly turned the refusal into a counted acquisition.
+
+    The refusal happens before any SQL is issued, so PostgreSQL's internal
+    count is untouched - which is what makes **one** release sufficient. If the
+    second acquisition had reached the server, one unlock would leave the lock
+    still held and the contender below would fail.
+    """
+    with pooled_engine.connect().execution_options(
+        isolation_level="AUTOCOMMIT"
+    ) as connection:
+        handle = try_acquire_job_lock(connection, KEY)
+        assert handle is not None
+
+        with pytest.raises(LockReentrancyError, match="already holds the lock"):
+            try_acquire_job_lock(connection, KEY)
+
+        assert release_job_lock(handle) is True
+
+    assert lock_key(KEY) not in advisory_locks(contender)
+    with contender.connect().execution_options(
+        isolation_level="AUTOCOMMIT"
+    ) as second:
+        regained = try_acquire_job_lock(second, KEY)
+        assert regained is not None, "one release did not fully free the lock"
+        assert release_job_lock(regained) is True
+
+
+def test_the_refusal_leaves_the_connection_usable(pooled_engine: Engine) -> None:
+    """A refused reentrant acquisition is a caller bug, not a session fault.
+
+    The session held a valid lock before and still does, so it must not be
+    discarded - that would turn a programming error into a dropped connection.
+    """
+    with pooled_engine.connect().execution_options(
+        isolation_level="AUTOCOMMIT"
+    ) as connection:
+        pid = connection.execute(text("SELECT pg_backend_pid()")).scalar_one()
+        handle = try_acquire_job_lock(connection, KEY)
+        assert handle is not None
+        with pytest.raises(LockReentrancyError):
+            try_acquire_job_lock(connection, KEY)
+        assert (
+            connection.execute(text("SELECT pg_backend_pid()")).scalar_one() == pid
+        ), "the connection was discarded by a refusal that issued no SQL"
+        assert release_job_lock(handle) is True
+
+
+# --- the invalidation actually ends the backend ---------------------------
+
+
+def test_invalidation_ends_the_postgres_backend(
+    pooled_engine: Engine, contender: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Proved against ``pg_stat_activity``, not against an application flag.
+
+    A boolean that says "this is unsafe" protects nothing if the operating
+    system socket is still open and the backend still alive holding the lock.
+    """
+    owner_pid = backend_pid(pooled_engine)
+
+    def explode(handle: object) -> bool:
+        raise SyntheticFailure("cleanup failed")
+
+    with pytest.raises(SyntheticFailure), job_lock(pooled_engine, KEY) as handle:
+        assert handle is not None
+        monkeypatch.setattr(locks_module, "release_job_lock", explode)
+    monkeypatch.undo()
+
+    with contender.connect() as connection:
+        alive = connection.execute(
+            text("SELECT count(*) FROM pg_stat_activity WHERE pid = :pid"),
+            {"pid": owner_pid},
+        ).scalar_one()
+    assert alive == 0, f"backend {owner_pid} is still running after invalidation"

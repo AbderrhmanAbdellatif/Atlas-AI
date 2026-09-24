@@ -525,8 +525,13 @@ inputs. Fixed vectors are pinned in `tests/unit/test_scheduler_locks.py`, and
 the key is recomputed in a fresh interpreter with a different `PYTHONHASHSEED`
 and required to match.
 
-`lock_key == 0` is reserved for the SQLite fallback below and is not produced
-by any real logical job key.
+**No value is reserved.** Zero is a possible output of this rule like any
+other, so it must never be used as a sentinel for "not a real lock" — an
+earlier draft did exactly that, and a test asserted no real key could be zero.
+That assertion was unprovable: it held for the sample that was tried and said
+nothing about the key that has not been tried yet, and if a real key ever were
+zero, a genuine lock would have been read as "no exclusion". What distinguishes
+a real lock from the SQLite declaration is the `backend` field (§9.2.1).
 
 #### The API
 
@@ -547,16 +552,79 @@ that cannot get the lock does not queue and does not wait — the tick becomes a
 comes around on its own. Waiting would build a backlog of work whose moment
 has already passed.
 
+#### 9.2.1 The safety invariant
+
+**A PostgreSQL session that may still own an advisory lock must never go back
+into the connection pool.**
+
+A session-level lock lives on the *session*, and returning a pooled connection
+does not end the session — so a connection handed back while it might still
+hold a lock takes the lock with it, invisibly, into some later unrelated piece
+of work, where nothing will ever release it. `Connection.close()` is therefore
+not a cleanup step here; it is a **hand-back**, and it is only safe once
+ownership is known to be clean.
+
+Two safe outcomes, and every path reaches one:
+
+| Ownership | Action |
+|---|---|
+| **confirmed clean** — nothing was granted, or `pg_advisory_unlock` returned `true` | close normally; the connection returns to the pool |
+| **uncertain** — anything else at all | `Connection.invalidate()`, which drops the DBAPI socket, ends the PostgreSQL session, and releases whatever it held |
+
+"Uncertain" is deliberately broad because the cost is asymmetric: discarding a
+healthy connection costs one reconnection; pooling a lock-owning one costs a
+job that can never run again until the process restarts.
+
+**Acquisition (P6S3-01).** There is a window between PostgreSQL granting the
+lock and a `LockHandle` existing — bookkeeping and object construction. An
+exception there left `handle is None`, so the old cleanup concluded there was
+nothing to release and closed the connection, handing a lock-owning session
+back to the pool. `try_acquire_job_lock` now settles the outcome explicitly and
+discards the session on **any** `BaseException` before it is settled. A refused
+acquisition is *not* uncertain — the server granted nothing — so a contended
+tick does not churn connections.
+
+**Cleanup (P6S3-02).** The old cleanup caught `Exception`, which does not
+include `KeyboardInterrupt` or `SystemExit` — and those arrive precisely when a
+process is being torn down, which is when an unreleased lock matters most. The
+session is now discarded when the unlock returns `false`, raises an
+`Exception`, **or** raises any other `BaseException`.
+
+**Exception precedence.** Two exceptions can be in flight — one from the body,
+one from cleanup — and only one can propagate:
+
+* **body raised** → make the session safe, then re-raise the **body's**
+  exception. The cleanup failure is attached to it with `add_note()` and
+  logged; it does not replace the error the caller actually needs, merely
+  because the tidying-up also failed.
+* **body succeeded** → make the session safe, then re-raise the **cleanup**
+  exception, including `KeyboardInterrupt` and `SystemExit`, as themselves.
+
+"Safe first" is the invariant; which exception surfaces is a reporting decision
+made after the lock is no longer at risk.
+
+Proved on a real `QueuePool` with `pool_size=1, max_overflow=0` — not
+`NullPool`, where every connection is closed for real and the bug cannot occur,
+so a green run would mean nothing. A pool of one makes reuse observable, and
+each case asserts three independent things: a contender on a separate engine
+can acquire the key, the next checkout has a **different backend PID**, and
+`pg_locks` holds nothing.
+
 #### Connection lifecycle
 
 ```
 engine.connect().execution_options(isolation_level="AUTOCOMMIT")
   -> SELECT pg_try_advisory_lock(key)
-       not acquired -> yield None, close
+       any BaseException before the outcome is settled
+                    -> invalidate, re-raise          (§9.2.1, P6S3-01)
+       not acquired -> yield None; close normally
        acquired     -> yield handle; the protected work runs here,
                        with NO transaction open
   -> finally: SELECT pg_advisory_unlock(key)
-       not confirmed -> connection.invalidate()
+       returned true     -> close normally, back to the pool
+       returned false    -> invalidate               (ownership disputed)
+       raised anything   -> invalidate, then apply the
+                            precedence rule          (§9.2.1, P6S3-02)
   -> finally: close
 ```
 
@@ -565,14 +633,9 @@ open, or the design has merely swapped one long-running transaction for
 another. A test reads `pg_stat_activity.state` for the lock connection *from a
 second connection* and requires `idle`, not `idle in transaction`.
 
-**A trap, named because it nearly bites.** Returning a pooled connection to
-the pool does **not** end the PostgreSQL session, so it does **not** release a
-session-level advisory lock — the lock would silently outlive the code that
-took it and nothing would ever release it short of a restart. Every path
-therefore unlocks explicitly, and if the unlock is not confirmed the
-connection is **invalidated** rather than returned, which drops the underlying
-DBAPI connection and ends the session holding the lock. A dropped connection
-is cheaper than a leaked lock.
+The trap this avoids — that a pooled hand-back does not end the session, and
+so does not release the lock — is §9.2.1, along with the two defects that came
+from getting it only half right.
 
 #### Reentrancy: refused, not counted
 
@@ -607,9 +670,35 @@ cause.
 
 `single_process_fallback=True` is the documented local developer path (§7.1) —
 an explicit declaration that this deployment runs one process and needs no
-cross-process exclusion. It is not an emulation: the handle it yields has
-`lock_key == 0` and no connection, so it cannot be mistaken for one that
-locked something.
+cross-process exclusion. It is not an emulation, and the handle says so in
+fields a caller can branch on rather than in a magic number:
+
+| Field | PostgreSQL | SQLite fallback |
+|---|---|---|
+| `backend` | `"postgresql"` | `"sqlite_single_process_fallback"` |
+| `exclusion_guaranteed` | `True` | `False` |
+| `connection` | the owning connection | `None` |
+| `lock_key` | the derived key | the derived key (carried for traceability only) |
+
+`describe()` reports `backend` and `exclusion_guaranteed`, so a log line from
+the fallback cannot read like one from a real acquisition. The bare `acquired:
+True` field the first draft logged is gone: it was identical in both cases.
+
+**What `single_process_fallback=True` actually means**, stated in full because
+an understatement here is what produces duplicated work:
+
+* **no PostgreSQL advisory lock exists** — nothing was sent to any server;
+* **no cross-process exclusion exists** — a second process running the same
+  job at the same time is not prevented, detected or recorded;
+* **no cross-thread or cross-task exclusion exists either** — this is not an
+  in-process mutex, and two threads or two asyncio tasks in *one* process are
+  equally unserialised;
+* therefore **later scheduler code must serialise local execution itself** —
+  an in-process mutex, or a single-threaded scheduler — if concurrent
+  execution on SQLite is possible at all.
+
+That serialisation is not implemented in step 3. This flag records a property
+of the deployment; it does not create one.
 
 ### 9.3 The lifecycle
 
@@ -1031,7 +1120,8 @@ No architectural question remains open.
 3. **`app/scheduler/locks.py`**: session-level acquire/release on a dedicated
    connection, with the crash-release test (§9.4).
    **Done:** API, key derivation, lifecycle, reentrancy policy and SQLite
-   behaviour are §9.2.
+   behaviour are §9.2; the pool-safety invariant and its exception precedence
+   are §9.2.1.
 4. **`app/scheduler/claims.py`**: atomic claim + attempt creation, with the
    concurrent-claim and retry-shape tests (§8).
 5. **`app/scheduler/runner.py`**: the §9.3 lifecycle, including the

@@ -179,6 +179,10 @@ SAFE_DIAGNOSTIC_FIELDS: frozenset[str] = frozenset(
         "lock_key",
         "acquired",
         "released",
+        # Which mechanism provided exclusion, and whether it provided any. Both
+        # are fixed vocabulary or a boolean - see LockHandle.
+        "backend",
+        "exclusion_guaranteed",
     }
 )
 
