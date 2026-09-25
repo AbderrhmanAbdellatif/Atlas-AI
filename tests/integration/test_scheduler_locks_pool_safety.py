@@ -22,7 +22,8 @@ could pass while the lock is still stranded:
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import textwrap
+from collections.abc import Callable, Iterator
 
 import pytest
 from sqlalchemy import Engine, create_engine, text
@@ -415,3 +416,148 @@ def test_invalidation_ends_the_postgres_backend(
             {"pid": owner_pid},
         ).scalar_one()
     assert alive == 0, f"backend {owner_pid} is still running after invalidation"
+
+
+# --- P6S3-R01: the ownership handoff -------------------------------------
+#
+# The window these cover is not inside the acquisition helper; it is *between*
+# two frames. The helper can know the lock was granted and still be interrupted
+# on its way out, after its own cleanup has decided everything is fine but
+# before the caller's variable is bound. At that instant the server owns a
+# lock, the helper has finished, the caller has no handle and no cleanup
+# installed - and a `finally: connection.close()` puts the owner in the pool.
+#
+# No amount of exception handling inside the helper closes that gap, which is
+# why the ownership record lives in the scope that owns the connection and is
+# written by the helper *before* it returns.
+
+
+def interrupt_at_line(
+    function: object, needle: str, failure: BaseException, occurrence: int = 0
+) -> Callable[[], object]:
+    """A tracer that raises at one exact source line of one exact function.
+
+    Line tracing rather than a monkeypatch, because the point being tested is a
+    moment *between* two statements - there is no callable to patch there, and
+    patching either neighbour would move the injection somewhere else.
+    """
+    import inspect
+    import sys
+
+    lines, start = inspect.getsourcelines(function)
+    matches = [index for index, line in enumerate(lines) if line.strip() == needle]
+    # `occurrence` because some of these statements appear on more than one
+    # branch: `settled = True` closes both the refused and the granted path,
+    # and taking the first blindly would arm the tracer on a line the granted
+    # path never executes - a test that silently injects nothing.
+    assert len(matches) > occurrence, (needle, len(matches))
+    target = start + matches[occurrence]
+    seen: dict[str, object] = {}
+
+    def tracer(frame: object, event: str, arg: object) -> object:
+        if (
+            frame.f_code is function.__code__  # type: ignore[attr-defined]
+            and event == "line"
+            and frame.f_lineno == target
+        ):
+            connection = frame.f_locals.get("connection")
+            if connection is not None:
+                seen["pid"] = (
+                    connection.connection.driver_connection.info.backend_pid
+                )
+            seen["line"] = target
+            raise failure
+        return tracer
+
+    tracer.seen = seen  # type: ignore[attr-defined]
+    sys.settrace(tracer)
+    return tracer
+
+
+@pytest.mark.parametrize(
+    ("needle", "occurrence"),
+    [
+        ("acquired = bool(", 0),        # B/C: statement out, no answer yet
+        ("record.mark_granted()", 0),   # C/D: granted, nothing else recorded
+        ("held.add(key)", 0),           # D: recorded, bookkeeping not done
+        ("record.handle = handle", 0),  # E: handle built, not yet attached
+        ("settled = True", 1),          # F: all done, not yet returned
+        ("return handle", 0),           # G: the handoff itself - P6S3-R01
+    ],
+)
+def test_an_interruption_anywhere_in_the_handoff_cannot_pool_the_owner(
+    pooled_engine: Engine, contender: Engine, needle: str, occurrence: int
+) -> None:
+    """Every meaningful boundary from "statement sent" to "caller has it".
+
+    Each is a distinct instant at which the server may own the lock while
+    Python's picture of it is incomplete. The only acceptable outcome at every
+    one of them is that the session does not survive into the pool.
+    """
+    import sys
+
+    from app.scheduler.locks import try_acquire_job_lock as acquire
+
+    owner_pid = backend_pid(pooled_engine)
+    failure = KeyboardInterrupt(f"synthetic interrupt at {needle!r}")
+    body_ran = False
+    previous = sys.gettrace()
+    interrupt_at_line(acquire, needle, failure, occurrence)
+    try:
+        with pytest.raises(KeyboardInterrupt) as caught, job_lock(pooled_engine, KEY):
+            body_ran = True
+    finally:
+        sys.settrace(previous)
+
+    assert caught.value is failure, "the original interrupt must propagate"
+    assert not body_ran, "the protected body ran after an interrupted acquisition"
+    assert_session_was_destroyed(pooled_engine, contender, owner_pid)
+    assert_no_connection_leak(pooled_engine)
+
+
+def test_a_refused_acquisition_is_still_poolable_after_the_change(
+    pooled_engine: Engine, contender: Engine
+) -> None:
+    """The efficiency half of the rule, re-asserted against the new machinery.
+
+    A conclusive `false` from PostgreSQL means nothing was granted, so the
+    connection is provably clean. Invalidating on every contended tick would
+    cost a reconnection each time two runners overlap, which is the normal
+    case, not the exceptional one.
+    """
+    with contender.connect().execution_options(
+        isolation_level="AUTOCOMMIT"
+    ) as owner:
+        assert try_acquire_job_lock(owner, KEY) is not None
+        pid_before = backend_pid(pooled_engine)
+        for _ in range(3):
+            with job_lock(pooled_engine, KEY) as handle:
+                assert handle is None
+        assert backend_pid(pooled_engine) == pid_before
+
+
+def test_cleanup_does_not_consult_the_handle_to_decide_ownership() -> None:
+    """P6S3-R01 §3, asserted structurally: no `if handle is None` in cleanup.
+
+    A handle is application bookkeeping. PostgreSQL can own a lock before
+    Python has a usable handle for it, so a handle's absence is not evidence
+    that no lock exists - and the old cleanup used exactly that as its test.
+    """
+    import ast
+    import inspect
+
+    from app.scheduler import locks as module
+
+    source = inspect.getsource(module.job_lock)
+    tree = ast.parse(textwrap.dedent(source))
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Compare)
+            and isinstance(node.left, ast.Name)
+            and node.left.id == "handle"
+            and any(isinstance(op, (ast.Is, ast.IsNot)) for op in node.ops)
+        ):
+            raise AssertionError(
+                "job_lock decides cleanup from `handle is/is not None`; "
+                "ownership must come from the record"
+            )

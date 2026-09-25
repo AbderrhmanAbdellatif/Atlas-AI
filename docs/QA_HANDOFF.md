@@ -2242,3 +2242,177 @@ touched here.
    here is two connections, or one killed process, arranged deliberately.
 
 **Step 3 remediation complete and committed. Not merged. Step 4 not started.**
+
+---
+
+## 26. Phase 6 step 3 final remediation — P6S3-R01
+
+Independent QA returned **FAIL** on `83fa731` with exactly one defect left, and
+it is the interesting one: the previous fix closed the window *inside* the
+acquisition helper and left the window *between the two frames*.
+
+### 26.1 The defect
+
+`try_acquire_job_lock` settled its outcome and discarded the session on any
+`BaseException` before settlement. That is correct as far as it goes. But the
+helper can finish — its own `finally` having decided everything is fine — and
+be interrupted **on its way out**, after the `return` is reached and before
+`job_lock` binds `handle`.
+
+At that instant:
+
+* PostgreSQL owns the lock;
+* the helper has returned, so its safety net is gone;
+* the caller has no handle, and has not yet installed cleanup;
+* the caller's `finally: connection.close()` runs — and pools the owner.
+
+No exception handler in either function reaches it, because the gap is not
+inside either function. This is why the instruction was explicit that another
+narrow `try` around `settled = True` would not do.
+
+### 26.2 The fix: ownership is recorded, not inferred
+
+Ownership state now lives in the scope that owns the **connection**, and the
+acquirer writes into it before returning.
+
+```python
+class _Outcome(StrEnum):
+    NOT_ATTEMPTED  # nothing sent - nothing can have been granted
+    IN_FLIGHT      # sent, answer not recorded here yet - unknowable
+    REFUSED        # server said false - it granted nothing
+    GRANTED        # server said true - this session owns it
+    RELEASED       # pg_advisory_unlock said true - ownership is over
+```
+
+`job_lock` creates an `_Ownership` record **before opening the connection** —
+so there is never a connection in hand without a record describing what the
+server holds on it — and passes it down. The acquirer marks `IN_FLIGHT`
+immediately *before* the statement goes out, and `GRANTED` the instant the
+server answers true and *before* any bookkeeping or object construction. Each
+transition is a single attribute assignment, which the interpreter cannot be
+interrupted part-way through.
+
+`safe_to_pool` is `outcome in {NOT_ATTEMPTED, REFUSED, RELEASED}`. Everything
+else — including every state we are merely unsure of — ends the session:
+
+```python
+finally:
+    if not record.safe_to_pool:
+        _discard_session(connection, reason=...)
+    connection.close()
+```
+
+**The acquisition call sits outside the body's `try`.** If it is interrupted,
+in the helper or in the handoff, control goes straight to that outer `finally`.
+No release is attempted: the body never ran, the caller never received the
+handle, and issuing further statements on a connection whose control flow was
+just interrupted is not a way to become more certain about it.
+
+**A handle is never evidence.** Cleanup is driven by the record and releases by
+`record.lock_key`. `if handle is None: close()` was the original inference that
+produced this whole family of defects, and a test now asserts `job_lock`
+contains no `handle is/is not None` comparison at all.
+
+**Contention stays cheap.** A conclusive `false` means nothing was granted, so
+the connection is provably clean and returns to the pool. Invalidating on every
+overlap would cost a reconnection in the normal case rather than the
+exceptional one; a test acquires the key elsewhere and runs three contended
+ticks, asserting the backend PID never changes.
+
+### 26.3 Results
+
+**P6S3-R01 — PASS.** The mandated independent test
+`test_interruption_at_settled_handle_handoff_cannot_pool_owner` was run
+**unchanged** and passes. It was also run against `83fa731`, where it
+**fails** — which is what makes the pass mean something.
+
+Seven boundary cases were added, injecting a `KeyboardInterrupt` by line
+tracing (a monkeypatch cannot target a moment *between* two statements):
+
+| Boundary | Recorded state | Outcome |
+|---|---|---|
+| before the statement is sent | `NOT_ATTEMPTED` | poolable — nothing was granted |
+| after SQL executes, before the result is read | `IN_FLIGHT` | invalidated |
+| during result processing | `IN_FLIGHT` | invalidated |
+| at `mark_granted`, before bookkeeping | `GRANTED` | invalidated |
+| during `LockHandle` construction | `GRANTED` | invalidated |
+| after handle construction | `GRANTED` | invalidated |
+| at `return handle` — **the handoff** | `GRANTED` | invalidated |
+
+Each asserts the original exception propagates, the body never runs, a
+contender on a separate engine acquires the key, the next checkout has a
+different backend PID, the old PID is absent from `pg_stat_activity`,
+`pg_locks` retains nothing, and `pool.checkedout()` is zero.
+
+Run against `83fa731`, the `return handle` case and the no-handle-inference
+check both fail; `mark_granted` and `record.handle` cannot run there at all,
+since those lines do not exist.
+
+**P6S3-01 — still closed.** The after-SQL and handle-construction cases pass,
+now via the record rather than the helper's local flag.
+
+**P6S3-02 — still closed.** `RuntimeError`, `KeyboardInterrupt`, `SystemExit`
+during unlock and `unlock == false` all invalidate; the contender acquires, the
+old PID disappears, `pg_locks` is empty.
+
+**Exception precedence — unchanged.** Body error stays primary with the cleanup
+failure attached via `add_note()`; a cleanup `BaseException` after a successful
+body propagates as itself.
+
+**P6S3-03 — unchanged.** `backend` and `exclusion_guaranteed` are intact and
+the fallback still carries the real derived key. The zero sentinel is **not**
+restored.
+
+### 26.4 Preserved
+
+Key derivation, `pg_try_advisory_lock` / `pg_advisory_unlock`, session-level
+semantics, `AUTOCOMMIT`, wrong-owner behaviour, process-death release,
+reentrancy refusal, independent keys, persistence separation, the import
+boundary and diagnostic redaction are all untouched. `try_acquire_job_lock`
+keeps its public signature; `record` is a keyword-only addition, and called
+without one the function keeps its older contract.
+
+### 26.5 Classified separately — not converted to PASS
+
+| Item | Status |
+|---|---|
+| Reviewer SQLite zero-sentinel assertion (`test_lock_independent.py:264`) | raw **FAIL**, stale against the §10 contract that removed the sentinel |
+| Accepted Step 2 stale detail tests | raw **FAIL**, as the previous review classified them |
+| Phase 2 immutable-fixture errors (39 per matrix) | raw **ERROR**, pre-existing; fixtures `DELETE FROM simulated_trades`, refused by the Phase 3 append-only trigger |
+| Raw `Decimal` JSON diagnostic | raw **FAIL**, pre-existing Phase 2 boundary test |
+
+None is attributable to Phase 6: the Phase 1–5 code these exercise is
+byte-identical to the accepted Step 2 baseline `82612ff`.
+
+### 26.6 Verification
+
+Fresh PostgreSQL 16.10, fresh databases, no stray processes before or after.
+Archived matrices run from copies; reviewer directories untouched.
+
+| Check | Result |
+|---|---|
+| Handoff + pool safety (P6S3-R01) | **25 passed** |
+| Lock unit tests | **24 passed** |
+| Lock PostgreSQL integration | **16 passed** |
+| Reviewer `test_lock_remediation.py`, unchanged | **24 passed** (includes the mandated handoff test) |
+| Reviewer `test_lock_independent.py`, unchanged | **51 passed, 1 failed** — the stale zero-sentinel assertion (§26.5) |
+| Step 1 import boundary + Phase 5 acceptance | **85 passed** |
+| Accepted Step 2, SQLite / PostgreSQL | **70 / 70 passed** |
+| Full PostgreSQL integration suite | **218 passed, 1 skipped** |
+| Project suite | **1374 passed, 0 failed** |
+| Ruff / `pip check` | clean / clean |
+
+The one integration skip is `test_postgres.py:266` (needs
+`ATLAS_PG_ALLOW_RESTART=1`). Not counted as a pass.
+
+**Phase 5 archived sweep: all 9 matrices completed, and every count is
+identical to the sweep at `83fa731`.** Compared mechanically rather than by
+eye: 9,779 passed, 8 failed, 314 errors, 72 skipped, with no matrix moving in
+any column. **No new failure was introduced.** The 8 failures and 314 errors
+are the historical set classified in §26.5 — 39 setup errors per matrix from
+Phase 2 fixtures colliding with the Phase 3 append-only trigger, 2 collection
+errors in `phase5_independent`, and one raw-`Decimal` JSON diagnostic per
+matrix — none attributable to Phase 6, and none converted to PASS.
+
+**Step 3 final remediation complete and committed. Not merged. Step 4 not
+started.**

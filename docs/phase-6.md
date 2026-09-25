@@ -575,14 +575,56 @@ Two safe outcomes, and every path reaches one:
 healthy connection costs one reconnection; pooling a lock-owning one costs a
 job that can never run again until the process restarts.
 
-**Acquisition (P6S3-01).** There is a window between PostgreSQL granting the
-lock and a `LockHandle` existing — bookkeeping and object construction. An
-exception there left `handle is None`, so the old cleanup concluded there was
-nothing to release and closed the connection, handing a lock-owning session
-back to the pool. `try_acquire_job_lock` now settles the outcome explicitly and
-discards the session on **any** `BaseException` before it is settled. A refused
-acquisition is *not* uncertain — the server granted nothing — so a contended
-tick does not churn connections.
+**Acquisition (P6S3-01, P6S3-R01).** There is a window between PostgreSQL
+granting the lock and the caller having anything that records it. The first fix
+settled the outcome inside `try_acquire_job_lock` and discarded the session on
+any `BaseException` before it was settled. That closed the window *inside* the
+helper and left the one that matters most: the helper can finish, having
+decided all is well, and be interrupted **on its way out** — after its own
+`finally` has run, before the caller's `handle` is bound. At that instant the
+server owns a lock, the helper is gone, the caller has no handle and no cleanup
+installed, and its `finally: connection.close()` pools the owner. No exception
+handler inside either function can cover it, because the gap is *between the
+two frames*.
+
+So ownership is no longer inferred; it is **recorded, in the scope that owns
+the connection**:
+
+```python
+class _Outcome(StrEnum):
+    NOT_ATTEMPTED  # nothing sent - nothing can have been granted
+    IN_FLIGHT      # sent, answer not yet recorded - unknowable
+    REFUSED        # server said false - it granted nothing
+    GRANTED        # server said true - this session owns it
+    RELEASED       # pg_advisory_unlock said true - ownership is over
+```
+
+`job_lock` creates an `_Ownership` record **before** it opens the connection
+and passes it down. The acquirer writes each transition into it *before* it
+returns — `mark_in_flight` immediately before the statement goes out,
+`mark_granted` the instant the server says true and **before** any bookkeeping
+or object construction. Every transition is a single attribute assignment,
+which the interpreter cannot be interrupted part-way through. There is
+therefore no instant at which PostgreSQL owns a lock and the connection's owner
+does not know.
+
+Only three states may return to the pool — `NOT_ATTEMPTED`, `REFUSED`,
+`RELEASED`. `IN_FLIGHT` and `GRANTED` end the session. A refused acquisition is
+*not* uncertain, so a contended tick still pools its connection; invalidating
+on every overlap would cost a reconnection in the normal case.
+
+The acquisition call sits **outside** the body's `try`. If it is interrupted —
+inside the helper or in the handoff after it — control goes straight to the
+outer `finally`, which reads the record and ends the session. No release is
+attempted: the body never ran, the caller never received the handle, and
+issuing further statements on a connection whose control flow was just
+interrupted is not a way to become more certain about it.
+
+**A handle is never evidence.** Cleanup is driven by the record and releases by
+`record.lock_key`, because PostgreSQL can own a lock before Python has a usable
+handle for it — `if handle is None: close()` was exactly the inference that
+produced the original defect. A test asserts that `job_lock` contains no
+`handle is/is not None` comparison at all.
 
 **Cleanup (P6S3-02).** The old cleanup caught `Exception`, which does not
 include `KeyboardInterrupt` or `SystemExit` — and those arrive precisely when a
@@ -1120,7 +1162,8 @@ No architectural question remains open.
 3. **`app/scheduler/locks.py`**: session-level acquire/release on a dedicated
    connection, with the crash-release test (§9.4).
    **Done:** API, key derivation, lifecycle, reentrancy policy and SQLite
-   behaviour are §9.2; the pool-safety invariant and its exception precedence
+   behaviour are §9.2; the pool-safety invariant, the ownership record that
+   makes the acquisition handoff interruptible, and the exception precedence
    are §9.2.1.
 4. **`app/scheduler/claims.py`**: atomic claim + attempt creation, with the
    concurrent-claim and retry-shape tests (§8).

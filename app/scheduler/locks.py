@@ -57,6 +57,7 @@ import hashlib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 from weakref import WeakKeyDictionary
 
@@ -185,6 +186,86 @@ def _require_postgresql(connection: Connection) -> None:
         )
 
 
+class _Outcome(StrEnum):
+    """What PostgreSQL is known to have done with this connection's lock.
+
+    The names are about the *server*, not about Python. That is the whole
+    point: a ``LockHandle`` is application bookkeeping and can fail to exist
+    while the server has already granted a lock, so the question "may this
+    connection go back into the pool?" must be answerable without one.
+    """
+
+    #: No statement has been sent. Nothing can have been granted.
+    NOT_ATTEMPTED = "not_attempted"
+    #: A statement has been sent and its result is not yet recorded here.
+    #: The server may or may not have granted the lock; we cannot tell.
+    IN_FLIGHT = "in_flight"
+    #: PostgreSQL conclusively answered false. It granted nothing.
+    REFUSED = "refused"
+    #: PostgreSQL conclusively answered true. This session owns the lock.
+    GRANTED = "granted"
+    #: ``pg_advisory_unlock`` conclusively answered true. Ownership is over.
+    RELEASED = "released"
+
+
+#: The three states in which a connection is provably not holding a lock. Any
+#: other state - including every state we are merely unsure about - is unsafe.
+_POOLABLE = frozenset({_Outcome.NOT_ATTEMPTED, _Outcome.REFUSED, _Outcome.RELEASED})
+
+
+@dataclass
+class _Ownership:
+    """What the **caller** knows about the server's lock, updated as it changes.
+
+    This exists because of a window that no amount of exception handling inside
+    the acquisition helper can close (P6S3-R01). The helper can know the lock
+    was granted and still be interrupted on its way out - between its own
+    cleanup deciding everything is fine and the caller's variable being
+    assigned. In that gap the server owns a lock, the helper has finished, and
+    the caller has nothing: no handle, no exception handler yet installed, and
+    a live connection it is about to close.
+
+    So the record is created by the scope that owns the *connection*, and the
+    helper writes into it **before** it returns. There is then no instant at
+    which the server owns a lock and the connection's owner does not know it.
+    The record, not the handle, is what cleanup consults.
+
+    It is a plain mutable object on purpose. Every transition is a single
+    attribute assignment, which is as close to atomic as this can be made in
+    Python: the interpreter cannot be interrupted part-way through one.
+    """
+
+    outcome: _Outcome = _Outcome.NOT_ATTEMPTED
+    logical_job_key: str | None = None
+    lock_key: int | None = None
+    handle: LockHandle | None = None
+
+    @property
+    def safe_to_pool(self) -> bool:
+        """True only when the server is known to hold nothing for us."""
+        return self.outcome in _POOLABLE
+
+    def mark_in_flight(self, logical_job_key: str, key: int) -> None:
+        """Called immediately *before* the statement is sent.
+
+        The key is recorded here rather than afterwards so that a release is
+        possible even if every later step failed - cleanup needs the key, not
+        the handle.
+        """
+        self.logical_job_key = logical_job_key
+        self.lock_key = key
+        self.outcome = _Outcome.IN_FLIGHT
+
+    def mark_refused(self) -> None:
+        self.outcome = _Outcome.REFUSED
+
+    def mark_granted(self) -> None:
+        self.outcome = _Outcome.GRANTED
+
+    def mark_released(self) -> None:
+        self.outcome = _Outcome.RELEASED
+
+
 def _discard_session(connection: Connection, *, reason: str) -> None:
     """End the PostgreSQL session behind this connection, whatever it holds.
 
@@ -208,7 +289,10 @@ def _discard_session(connection: Connection, *, reason: str) -> None:
 
 
 def try_acquire_job_lock(
-    connection: Connection, logical_job_key: str
+    connection: Connection,
+    logical_job_key: str,
+    *,
+    record: _Ownership | None = None,
 ) -> LockHandle | None:
     """Take the lock for one logical job, or return ``None`` immediately.
 
@@ -216,20 +300,26 @@ def try_acquire_job_lock(
     or reports that someone else holds it. ``None`` means *another session owns
     this job*, which is a normal outcome and not an error.
 
-    **If anything goes wrong once the statement has been issued, this function
-    destroys the session before re-raising.** The window matters: between
-    PostgreSQL granting the lock and this function returning a handle, there is
-    bookkeeping and object construction, and an exception there - including a
-    ``KeyboardInterrupt`` - would leave the server owning a lock that no handle
-    describes. The caller would see only an exception and a live connection,
-    and closing it would hand a lock-owning session back to the pool (P6S3-01).
-    So the outcome is settled explicitly, and anything short of a settled
-    outcome is treated as ownership-uncertain.
+    ``record`` is how the *caller* learns what the server did, and it is the
+    part that matters. Every transition is written into it **before** this
+    function returns, so there is no instant at which PostgreSQL owns a lock
+    and the scope owning the connection does not know. Without that, an
+    interruption on the way out - after this function is finished but before
+    the caller's variable is bound - leaves a granted lock with nothing
+    recording it, and the caller closes a lock-owning connection back into the
+    pool (P6S3-R01). Fixing that inside this function is impossible: the gap is
+    *between* the two frames, not within either.
+
+    Called without a ``record`` the function keeps its older, weaker contract:
+    it destroys the session itself if the statement was sent and the outcome
+    never became known. That is still correct for a caller managing its own
+    connection; it simply cannot cover the handoff.
 
     The caller owns the connection and its transaction state. The lock is tied
     to the **session**, so it outlives any transaction on this connection and
     is released by :func:`release_job_lock` or by the session ending.
     """
+    record = _Ownership() if record is None else record
     _require_postgresql(connection)
     key = lock_key(logical_job_key)
 
@@ -246,23 +336,34 @@ def try_acquire_job_lock(
         )
 
     settled = False
+    # From here until the server answers, the outcome is unknowable: the
+    # statement may have been sent, executed and granted without this process
+    # ever seeing the reply. The key is recorded now, not later, so cleanup can
+    # release by key even if nothing else below completes.
+    record.mark_in_flight(logical_job_key, key)
     try:
         acquired = bool(
             connection.execute(ACQUIRE_SQL, {"key": key}).scalar_one()
         )
-        logger.debug(
-            "job_lock.acquire",
-            logical_job_key=logical_job_key,
-            lock_key=key,
-            acquired=acquired,
-            backend=BACKEND_POSTGRESQL,
-        )
         if not acquired:
-            # The server granted nothing, so there is nothing to be uncertain
-            # about and the connection stays poolable.
+            # Conclusively refused. The server granted nothing, so the
+            # connection is provably clean and stays poolable - a contended
+            # tick must not cost a reconnection.
+            record.mark_refused()
+            logger.debug(
+                "job_lock.acquire",
+                logical_job_key=logical_job_key,
+                lock_key=key,
+                acquired=False,
+                backend=BACKEND_POSTGRESQL,
+            )
             settled = True
             return None
 
+        # Conclusively granted. Recorded *first*, before any bookkeeping or
+        # object construction, so that an interruption in any of the steps
+        # below - or on the way out of this frame - still finds the truth.
+        record.mark_granted()
         held.add(key)
         handle = LockHandle(
             logical_job_key=logical_job_key,
@@ -271,13 +372,27 @@ def try_acquire_job_lock(
             backend=BACKEND_POSTGRESQL,
             exclusion_guaranteed=True,
         )
+        record.handle = handle
+        logger.debug(
+            "job_lock.acquire",
+            logical_job_key=logical_job_key,
+            lock_key=key,
+            acquired=True,
+            backend=BACKEND_POSTGRESQL,
+        )
         settled = True
         return handle
     finally:
-        if not settled:
-            # We do not know whether the server granted the lock, so we assume
-            # it did. Conservative by design: a discarded connection costs one
+        if not settled and record.outcome is _Outcome.IN_FLIGHT:
+            # The statement went out and no answer ever came back. Assume the
+            # worst. Conservative by design: a discarded connection costs one
             # reconnection, a pooled lock-owner costs a job forever.
+            #
+            # A *granted* outcome is deliberately not discarded here - the
+            # caller's record now says so, and it is the caller that decides
+            # whether the lock was released. Discarding from this frame would
+            # also drop a connection whose lock the caller may still be about
+            # to use.
             _discard_session(connection, reason="acquisition outcome unknown")
 
 
@@ -394,12 +509,25 @@ def job_lock(
         )
         return
 
+    # Created before the connection, so there is never a connection in hand
+    # without a record describing what the server holds on it. It starts in
+    # the only state that is safe by ignorance - nothing has been sent yet -
+    # and every later state must be earned.
+    record = _Ownership()
     connection = engine.connect().execution_options(isolation_level="AUTOCOMMIT")
     try:
-        # try_acquire_job_lock discards the session itself if the outcome is
-        # uncertain, so by the time this returns the connection is either safe
-        # to pool or already dead.
-        handle = try_acquire_job_lock(connection, logical_job_key)
+        # Deliberately outside the block below. If acquisition is interrupted -
+        # anywhere inside the call, or in the handoff after it returns but
+        # before the body block is entered - control goes straight to the outer
+        # `finally`, which reads the record and ends the session. No release is
+        # attempted: the body never ran, the caller never received the handle,
+        # and issuing more statements on a connection whose control flow was
+        # just interrupted is not a way to become more certain about it.
+        #
+        # The record is written by the callee before it returns, so it already
+        # knows the lock was granted even though `handle` was never bound
+        # (P6S3-R01).
+        handle = try_acquire_job_lock(connection, logical_job_key, record=record)
 
         body_error: BaseException | None = None
         try:
@@ -408,24 +536,50 @@ def job_lock(
             body_error = exc
             raise
         finally:
-            if handle is not None:
-                _settle(connection, handle, body_error)
+            _settle(connection, record, body_error)
     finally:
+        if not record.safe_to_pool:
+            # The only paths that reach the pool are: nothing was ever sent,
+            # the server conclusively refused, or a granted lock was
+            # conclusively released. Everything else - including "we cannot
+            # tell" - ends the session here.
+            _discard_session(
+                connection, reason=f"ownership not proven clean ({record.outcome})"
+            )
         connection.close()
 
 
 def _settle(
-    connection: Connection, handle: LockHandle, body_error: BaseException | None
+    connection: Connection, record: _Ownership, body_error: BaseException | None
 ) -> None:
-    """Release the lock, or destroy the session trying. Never both uncertain.
+    """Release the lock if one is owned, and record whether that was confirmed.
 
-    Split out of :func:`job_lock` so the precedence rule is readable in one
-    place rather than nested inside two ``finally`` blocks.
+    Driven by ``record``, never by the presence of a :class:`LockHandle`. A
+    handle is application bookkeeping and can be missing while the server holds
+    the lock - which is precisely the case this exists to survive - so the
+    release goes by ``record.lock_key``.
+
+    This function never decides the connection's fate on its own. It updates
+    the record; :func:`job_lock` reads it once, at the end, and that single
+    reading is what keeps the rule in one place.
     """
+    if record.outcome is not _Outcome.GRANTED:
+        # NOT_ATTEMPTED and REFUSED are already clean. IN_FLIGHT is not, and
+        # cannot be made so: there is nothing reliable to release, so the
+        # session is ended by the caller instead.
+        return
+
+    handle = record.handle
     try:
-        released = release_job_lock(handle)
+        # Through the public function when a handle exists, so that the one
+        # documented release path is the one exercised; by key otherwise,
+        # because a granted lock with no handle still has to come off.
+        released = (
+            release_job_lock(handle)
+            if handle is not None
+            else _release_key(connection, record)
+        )
     except BaseException as cleanup_error:
-        _discard_session(connection, reason="unlock raised; ownership unknown")
         if body_error is None:
             # Nothing else is in flight, so this is the error the caller needs
             # - including KeyboardInterrupt and SystemExit, which are re-raised
@@ -435,9 +589,9 @@ def _settle(
         # carry the cleanup failure along as context rather than losing it.
         logger.warning(
             "job_lock.release_failed_during_error",
-            logical_job_key=handle.logical_job_key,
-            lock_key=handle.lock_key,
-            backend=handle.backend,
+            logical_job_key=record.logical_job_key,
+            lock_key=record.lock_key,
+            backend=BACKEND_POSTGRESQL,
         )
         body_error.add_note(
             "job_lock: releasing the advisory lock also failed "
@@ -446,9 +600,27 @@ def _settle(
         )
         return
 
-    if not released:
-        # PostgreSQL says this session did not hold the lock. Either something
-        # released it underneath us or the session is not the one we think it
-        # is; both mean ownership is not established, so it does not go back in
-        # the pool.
-        _discard_session(connection, reason="unlock returned false")
+    if released:
+        # The only transition that earns a return to the pool.
+        record.mark_released()
+    # A false answer means PostgreSQL says this session does not hold what we
+    # thought it held. That is a disagreement about ownership, not a clean
+    # outcome, so the record stays GRANTED and the session is discarded.
+
+
+def _release_key(connection: Connection, record: _Ownership) -> bool:
+    """``pg_advisory_unlock`` by key. Returns the server's confirmation."""
+    key = record.lock_key
+    if key is None:  # pragma: no cover - GRANTED always carries a key
+        return False
+    released = bool(connection.execute(RELEASE_SQL, {"key": key}).scalar_one())
+    if released:
+        _HELD.get(connection, set()).discard(key)
+    logger.debug(
+        "job_lock.release",
+        logical_job_key=record.logical_job_key,
+        lock_key=key,
+        released=released,
+        backend=BACKEND_POSTGRESQL,
+    )
+    return released

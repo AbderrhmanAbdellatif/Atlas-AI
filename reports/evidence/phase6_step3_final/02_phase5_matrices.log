@@ -1,0 +1,30 @@
+phase5_acceptance :: 1 failed, 1087 passed, 9 skipped, 1 warning, 39 errors in 801.11s (0:13:21)
+phase5_independent :: 1 warning, 2 errors in 4.53s
+phase5_reacceptance :: 1 failed, 1157 passed, 9 skipped, 1 warning, 39 errors in 434.03s (0:07:14)
+phase5_final_independent :: 1 failed, 1049 passed, 9 skipped, 1 warning, 39 errors in 373.03s (0:06:13)
+phase5_final_acceptance :: 1 failed, 1209 passed, 9 skipped, 1 warning, 39 errors in 461.14s (0:07:41)
+phase5_frozen_acceptance :: 1 failed, 1327 passed, 9 skipped, 1 warning, 39 errors in 503.42s (0:08:23)
+phase5_union_acceptance :: 1 failed, 1244 passed, 9 skipped, 1 warning, 39 errors in 463.58s (0:07:43)
+phase5_lineage_acceptance :: 1 failed, 1353 passed, 9 skipped, 1 warning, 39 errors in 552.49s (0:09:12)
+phase5_delta_acceptance :: 1 failed, 1353 passed, 9 skipped, 1 warning, 39 errors in 548.67s (0:09:08)
+MATRICES_DONE
+
+COMPARISON vs the sweep at 83fa731 (phase6_step3_remediation/03_phase5_matrices.log):
+all 9 matrices identical - same passed/failed/skipped/errors counts in every one.
+NO NEW FAILURE introduced by this remediation.
+
+Totals across the sweep: 9779 passed, 8 failed, 314 errors, 72 skipped.
+
+The 8 failures and 314 errors are the historical, classified set, unchanged:
+  - 39 errors per matrix (8 x 39 = 312), all at SETUP in test_phase2_review.py,
+    test_zero_acceptance.py and test_decimal_zero.py: the reviewer's Phase 2
+    fixtures clean up with DELETE FROM simulated_trades / experiments, which the
+    Phase 3 append-only trigger (687b325adec0) refuses.
+  - 2 collection errors in phase5_independent.
+  - 1 failure per matrix (8 total): test_final_acceptance_boundaries.py::
+    test_raw_decimal_parameters_are_outside_documented_json_storage_contract
+    [postgres], TypeError: Object of type Decimal is not JSON serializable.
+
+Not attributable to Phase 6. The Phase 1-5 application code these exercise is
+byte-identical to the accepted Step 2 baseline 82612ff. Classified separately,
+NOT counted as PASS.
