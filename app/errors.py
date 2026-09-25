@@ -183,6 +183,17 @@ SAFE_DIAGNOSTIC_FIELDS: frozenset[str] = frozenset(
         # are fixed vocabulary or a boolean - see LockHandle.
         "backend",
         "exclusion_guaranteed",
+        # Phase 6 claim and attempt identifiers. A scheduled job id and a job
+        # attempt id are opaque UUIDs, an attempt is a small integer, a
+        # correlation id threads log lines together, and claim_outcome and
+        # job_type are closed vocabularies. None of them carries the job's
+        # configuration, which is what would actually be worth redacting.
+        "scheduled_job_id",
+        "job_attempt_id",
+        "attempt",
+        "correlation_id",
+        "claim_outcome",
+        "job_type",
     }
 )
 

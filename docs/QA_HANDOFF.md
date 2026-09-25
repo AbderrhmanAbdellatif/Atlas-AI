@@ -2576,3 +2576,197 @@ classified in §27.5, none attributable to Phase 6 and none converted to PASS.
 
 **Step 3 helper-safety remediation complete and committed. Not merged. Step 4
 not started.**
+
+---
+
+## 28. Phase 6 step 4 — atomic claim and attempt allocation
+
+`app/scheduler/claims.py`, the second Phase 6 runtime module. Two operations
+and nothing else: the row that says *this unit of work exists*, and the row
+that says *an execution of it has begun*. No runner, no execution, no retry
+orchestration, no reconciliation, no policy gate, no jobs, no scheduler
+service. No migration was needed — Step 2's schema already carries everything.
+
+### 28.1 The claim is the INSERT
+
+```sql
+INSERT INTO scheduled_jobs (...) VALUES (...)
+     ON CONFLICT (logical_job_key) DO NOTHING
+  RETURNING id
+```
+
+A `SELECT` followed by an `INSERT` is not a claim; it is a guess with a race in
+the middle, and under two concurrent runners it produces either a duplicate row
+or an unexplained integrity error. The duplicate guard is Step 2's unique
+constraint, and the operation that consults it is one statement.
+
+| `ClaimOutcome` | Meaning |
+|---|---|
+| `CREATED` | this process inserted the row |
+| `ALREADY_EXISTS` | it was already there — normal, and expected for a retry |
+| `LOCK_NOT_ACQUIRED` | the lock was contended; nothing read, nothing written |
+
+`ClaimResult` carries the outcome, the persisted `ScheduledJob` (`None` only
+for contention), the derived `logical_job_key` and `config_identity`.
+
+**A defect the tests caught, worth recording.** The first implementation read
+`result.rowcount == 1` to decide whether the insert happened. That is correct
+on SQLite and **always false on PostgreSQL** — psycopg3 reports `-1` for this
+statement. Every claim would have reported `ALREADY_EXISTS`, including the one
+that created the row: the data correct and the outcome a lie, with the unit
+suite green throughout. The PostgreSQL concurrency tests failed on it
+immediately, which is the argument for having them. `RETURNING` yields one row
+when the insert happened and none when the conflict clause swallowed it, on
+both engines and without ambiguity.
+
+### 28.2 Identity is derived, never accepted
+
+The caller supplies what the job *is* — type, fire time, configuration — and
+the claim layer computes `config_identity` and `logical_job_key` with the Step
+2 functions. There is no parameter for a key, asserted on the signature.
+Accepting one would let two callers who disagree about canonicalisation claim
+"the same" job under different keys, and the constraint would never notice.
+
+A stored row bearing our key is checked against the identity it should
+describe; a mismatch raises `ClaimIdentityMismatch`. That should be impossible,
+which is why it is checked: it means the row is corrupt or SHA-256 collided,
+and either way treating it as the same job would run our work against someone
+else's record. This is **distinct** from the 64-bit advisory *lock* key, which
+is a truncation of the same hash and may collide at the ordinary 64-bit rate —
+a lock collision only costs two unrelated jobs some serialisation.
+`logical_job_key` remains the authoritative identity.
+
+### 28.3 Lock ownership: the caller holds it
+
+The helper never acquires the lock, and this is forced rather than chosen. The
+lock must outlive the claim transaction because it protects the *execution*
+that follows the commit, and Step 3's context manager releases on exit;
+acquiring internally would also push the runner into a nested acquisition,
+which Step 3 refuses outright. One ownership model, stated in the docstring.
+
+The caller passes its `LockHandle`, which makes the evidence checkable: the
+handle names the job it was taken for, the claim derives the key independently,
+and the two are compared. **Locking job A while claiming job B is not
+expressible** — it raises `LockNotHeldError`. The same check guards attempt
+allocation.
+
+`lock=None` means contention. Nothing is read or written — **not even a
+`SKIPPED` attempt**, because no execution was attempted and a row saying "we
+skipped" would be a claim about work nobody reached. What a runner does with
+that answer is Step 5's business.
+
+### 28.4 Attempt allocation
+
+`create_next_attempt(session, scheduled_job, *, correlation_id, started_at,
+lock) -> JobAttempt`. Always inserted `RUNNING`, with no `finished_at` and no
+`error_class` — Step 2's ORM guard and PostgreSQL trigger refuse anything else.
+
+The number is `MAX(attempt) + 1` taken under the caller's lock, with the unique
+constraint on `(scheduled_job_fk, attempt)` as the backstop. The lock is the
+mechanism; the constraint is what makes a broken lock discipline fail loudly
+instead of silently duplicating, and it is deliberately **not** caught and
+retried — a concurrent allocation means the lock was not held, and papering
+over that would hide the defect worth seeing.
+
+The caller cannot choose the number, asserted on the signature: an attempt
+number is a position in this job's history, and a caller that could pick one
+could overwrite history or leave a hole in it.
+
+**Numbering semantics.** 1-based; increasing per parent; unique per parent; not
+globally unique. A rolled-back allocation commits nothing and so leaves no
+committed gap — but the contract does **not** promise a mathematically gapless
+history, because nothing in the schema enforces one and a future path that
+commits an attempt and later excludes it would create a real gap. No per-job
+sequence was added; none is needed.
+
+Allocating attempt 2 proves only that another execution *can* be recorded. It
+is not a retry policy (§10 of the instruction): no backoff, no retryable-error
+classification, no attempt limit.
+
+### 28.5 Transaction boundary
+
+```
+acquire job lock (dedicated connection, held across all of this)
+  └─ BEGIN
+       claim scheduled job
+       allocate RUNNING attempt
+     COMMIT                       ← short
+  └─ execution would begin here (step 5), no transaction open
+release
+```
+
+Neither helper commits — asserted against their parse trees — so the caller
+owns one transaction and the claim and its first attempt land together or not
+at all. The lock rides a different connection from the session (asserted by
+comparing backend PIDs), so the session's commit and close cannot end the
+session that holds the lock. A test reads `pg_stat_activity` after the commit
+and requires the lock connection to be `idle`.
+
+### 28.6 Results
+
+**Concurrency, on a real server with genuinely concurrent workers** — threads
+lined up on a barrier so they contend rather than finish in sequence, and a
+separate OS process where durability across a death is the point:
+
+| Case | Result |
+|---|---|
+| 2 concurrent claims, same key | **one** `scheduled_jobs` row; exactly one `CREATED` |
+| 10 concurrent claims, same key | **one** row; exactly one `CREATED` |
+| 4 different logical keys at once | 4 rows, all `CREATED` — no cross-serialisation |
+| 5 concurrent allocators, same job | attempt numbers `1..5`, no duplicates |
+| contender that cannot lock | `LOCK_NOT_ACQUIRED`; **zero** rows in both tables |
+| process killed **after** commit | claim + `RUNNING` attempt durable |
+| process killed **before** commit | nothing committed; job unclaimed |
+
+**Failure atomicity:** a rollback after a new claim removes both rows; a failed
+allocation against an already-committed job leaves the parent alone and writes
+no partial attempt; a duplicate attempt number is refused by the database.
+
+**No parent mutation:** re-claiming compares `scheduled_job_id` and
+`created_at` before and after and requires them identical, and the parent has
+no column that could hold execution state.
+
+### 28.7 Regression
+
+| Check | Result |
+|---|---|
+| Step 4 unit | **24 passed** |
+| Step 4 PostgreSQL concurrency | **17 passed** |
+| Step 3 locks (unit + pool safety + PostgreSQL) | **77 passed** |
+| Step 1 import boundary + Phase 5 acceptance | **85 passed** |
+| Accepted Step 2, SQLite / PostgreSQL | **70 / 70 passed** |
+| Full PostgreSQL integration suite | **247 passed, 1 skipped** |
+| Project suite | **1398 passed, 0 failed** |
+| Ruff / `pip check` | clean / clean |
+| Migrations, dependencies | unchanged — `git diff --stat` empty |
+
+The one skip is `test_postgres.py:266` (needs `ATLAS_PG_ALLOW_RESTART=1`). Not
+counted as a pass.
+
+**Import boundary:** `app.scheduler.claims` depends on `app.database.models`,
+`app.database.identity`, `app.database.base`, `app.observability` and
+`app.scheduler.locks` — nothing else, and no Phase 1–5 module reaches it.
+
+### 28.8 Remaining limitations
+
+1. **Nothing runs yet.** A claimed job with a `RUNNING` attempt is exactly
+   where Step 4 stops; the attempt will sit `RUNNING` until Step 5 closes it,
+   and reconciling a stale one is a later step still.
+2. **SQLite proves the contract, not the concurrency.** The fallback remains
+   single-process; no cross-process guarantee is claimed there.
+3. **The lock discipline is a contract, not an enforcement.** The handle proves
+   *a* lock was taken for *this* job, not that it is still held at the moment
+   of the INSERT. A caller that released early would pass the check; the unique
+   constraints are what still hold in that case.
+4. **Gaps are possible in principle** (§28.4).
+5. **No retry policy, no backoff, no attempt limit** — deliberately.
+
+**Phase 5 archived sweep: 9 of 9 matrices, every count identical to the sweep
+at `0302b6f`** — compared mechanically, not by eye. 9,779 passed, 8 failed,
+314 errors, 72 skipped, no matrix moving in any column, **no new failure or
+error signature**. The failures and errors are the historical classified set
+(Phase 2 fixtures colliding with the Phase 3 append-only trigger, two
+collection errors, one raw-`Decimal` JSON diagnostic), none attributable to
+Phase 6 and none converted to PASS.
+
+**Step 4 complete and committed. Not merged. Step 5 not started.**

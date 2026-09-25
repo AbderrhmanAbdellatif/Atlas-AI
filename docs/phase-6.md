@@ -828,6 +828,114 @@ that the work began.
 
 ---
 
+### 9.5 Claiming a job and allocating its attempt — as implemented (step 4)
+
+`app/scheduler/claims.py`. Two operations: the `scheduled_jobs` row that says
+*this unit of work exists*, and the `job_attempts` row that says *an execution
+of it has begun*. Nothing executes, classifies an error, decides a retry or
+reconciles anything.
+
+#### The claim is the INSERT
+
+```sql
+INSERT INTO scheduled_jobs (...) VALUES (...)
+     ON CONFLICT (logical_job_key) DO NOTHING
+  RETURNING id
+```
+
+A `SELECT` followed by an `INSERT` is not a claim — it is a guess with a race
+in the middle, and under two concurrent runners it yields either a duplicate
+row or an unexplained integrity error. The duplicate guard is the unique
+constraint, and the operation that consults it is one statement.
+
+**`RETURNING`, not `rowcount`.** The first implementation read
+`rowcount == 1`, which is correct on SQLite and *always false* on PostgreSQL —
+psycopg3 reports `-1` for this statement. Every claim would have said
+`ALREADY_EXISTS`, including the one that created the row: the data correct, the
+outcome a lie, and the unit suite green. `RETURNING` yields one row when the
+insert happened and none when the conflict clause swallowed it.
+
+| Outcome | Meaning |
+|---|---|
+| `CREATED` | this process inserted the row; it is first to reach this job |
+| `ALREADY_EXISTS` | the row was already there — normal, and expected for a retry |
+| `LOCK_NOT_ACQUIRED` | the lock was contended; nothing was read or written |
+
+#### Identity is derived, never accepted
+
+The caller supplies what the job *is* — type, fire time, configuration — and
+this layer computes `config_identity` and `logical_job_key` with the §8.4
+functions. There is no parameter for a key. Accepting one would let two callers
+who disagree about canonicalisation claim "the same" job under different keys,
+and the constraint would never notice.
+
+A stored row bearing our key is checked against the identity it should
+describe. A mismatch raises `ClaimIdentityMismatch` rather than being treated
+as the same job: it means the row is corrupt or SHA-256 collided, and either
+way attaching this execution to it would run our work against someone else's
+record. This is distinct from the 64-bit *lock* key, which is a truncation and
+may collide at the ordinary rate — a lock collision costs two unrelated jobs
+some serialisation, and `logical_job_key` remains the authoritative identity.
+
+#### Lock ownership: the caller holds it, and passes the handle
+
+The helper never acquires the lock. It cannot: the lock must outlive the claim
+transaction, because it protects the *execution* that follows the commit, and
+Step 3's context manager releases on exit. Acquiring it internally would also
+force the runner into a nested acquisition, which §9.2 refuses outright.
+
+Passing the `LockHandle` makes the evidence checkable — the handle names the
+job it was taken for, and the claim derives the key independently and compares.
+Locking job A while claiming job B is therefore not expressible.
+
+`lock=None` means contention: `LOCK_NOT_ACQUIRED`, and **nothing is written —
+not even a `SKIPPED` attempt**, because no execution was attempted. A row
+saying "we skipped" would be a claim about work that was never reached.
+
+#### Attempt allocation
+
+`MAX(attempt) + 1` under the caller's lock, with the unique constraint on
+`(scheduled_job_fk, attempt)` as the backstop. The lock is the mechanism; the
+constraint is what makes a broken lock discipline fail loudly instead of
+silently duplicating. It is deliberately **not** caught and retried — a
+concurrent allocation means the lock was not held, and papering over that would
+hide the defect.
+
+The caller cannot choose the number: an attempt number is a position in this
+job's history, and a caller that could pick one could overwrite history or
+leave a hole in it. Numbers are 1-based, increasing per parent, unique per
+parent, not globally unique. A rolled-back allocation commits nothing and so
+leaves no gap — but this contract does **not** promise a mathematically gapless
+history, because nothing in the schema enforces one.
+
+Allocating attempt 2 proves only that another execution *can* be recorded. It
+is not a retry policy; backoff, retryable-error classification and attempt
+limits are later steps.
+
+#### Transaction boundary
+
+```
+acquire job lock (dedicated connection, held across all of this)
+  └─ BEGIN
+       claim scheduled job        ← ON CONFLICT DO NOTHING RETURNING
+       allocate RUNNING attempt   ← MAX(attempt) + 1
+     COMMIT                        ← short; milliseconds
+  └─ execution would begin here (step 5), with no transaction open
+release
+```
+
+Neither helper commits — asserted against their parse trees — so the caller
+owns one transaction and the claim and its first attempt land together or not
+at all. The lock rides a different connection from the session, so the
+session's commit and close cannot end the session holding the lock.
+
+#### What step 4 does not touch
+
+`scheduled_jobs` stays immutable: no status, no counter, no last result. The
+attempts remain the audit truth. Re-claiming an existing job is a pure read —
+which the Step 2 immutability trigger would enforce anyway, since an update
+would raise.
+
 ## 10. Failure semantics
 
 | Situation | Status | Retry | Notes |
@@ -1197,6 +1305,8 @@ No architectural question remains open.
    are §9.2.1.
 4. **`app/scheduler/claims.py`**: atomic claim + attempt creation, with the
    concurrent-claim and retry-shape tests (§8).
+   **Done:** the claim and allocation contract, the lock-ownership model and
+   the transaction boundary are §9.5.
 5. **`app/scheduler/runner.py`**: the §9.3 lifecycle, including the
    "no transaction spans execution" test — still with no real jobs.
 6. **`app/scheduler/policy.py`**: the §2 held-out gate, **before** any job can
