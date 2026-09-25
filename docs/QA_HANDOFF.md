@@ -2416,3 +2416,163 @@ matrix — none attributable to Phase 6, and none converted to PASS.
 
 **Step 3 final remediation complete and committed. Not merged. Step 4 not
 started.**
+
+---
+
+## 27. Phase 6 step 3 helper safety — P6S3-F01
+
+Independent QA returned **FAIL** on `4eece4d` with one defect left, and it is
+the same family again, one layer down: the previous fix made `job_lock` safe
+and left the **public helper** unsafe when called on its own.
+
+### 27.1 The defect
+
+`§26` moved ownership into an `_Ownership` record so that `job_lock` could see
+a granted lock even when `handle` was never bound. The helper's own cleanup was
+then narrowed on purpose — it invalidated on `IN_FLIGHT` only, and left
+`GRANTED` to `job_lock`, precisely so that two layers would not tear down the
+same connection independently.
+
+That reasoning holds when a record is supplied. It does not hold for
+
+```python
+try_acquire_job_lock(connection, logical_job_key)
+```
+
+where the helper makes its own record and nobody upstream is watching it. If
+`LockHandle` construction fails there, the state is `GRANTED`: PostgreSQL is
+holding the lock, the caller gets an exception and a live connection, and
+closing it returns the owner to `QueuePool`. The reviewer's test makes the
+point sharply by asserting inside the patched constructor that the lock *is*
+held at the moment of failure — so this is not a hypothetical state.
+
+### 27.2 The fix: make responsibility explicit, and exclusive
+
+```python
+helper_owns_cleanup = record is None
+record = _Ownership() if record is None else record
+```
+
+| Call | Responsibility |
+|---|---|
+| record supplied (`job_lock`) | the caller sees every outcome and acts; the helper never invalidates |
+| no record (plain public call) | the helper is responsible until a handle is returned |
+
+For a helper-owned record, any **exceptional** exit while the record is not
+`safe_to_pool` — `IN_FLIGHT` or `GRANTED` — destroys the session before the
+exception escapes. `REFUSED` returns to the pool in both modes: the server
+granted nothing, and a scheduler whose *normal* case is contention must not pay
+a reconnection for it.
+
+### 27.3 Why there is no flag, and no new gap
+
+The obvious implementation is the one the instruction explicitly forbids:
+
+```python
+transferred = True
+return handle          # an interruption here reads as "all finished"
+```
+
+That is the shape of P6S3-R01, and putting it back one layer down would have
+reproduced the bug while appearing to fix it.
+
+The cleanup is therefore driven by the **exception state**, not by a boolean:
+
+```python
+except BaseException:
+    if helper_owns_cleanup and not record.safe_to_pool:
+        _discard_session(connection, reason=...)
+    raise
+```
+
+An `except` clause runs if and only if control left the block abnormally —
+whatever line that happened on, including the `return` itself. There is no
+instant between "decide it is safe" and "leave", because the decision is not
+made in advance. `settled` survives only as a diagnostic: it distinguishes
+"interrupted before the outcome was known" from "interrupted after", which is
+useful in a log line and is used for nothing else.
+
+**A normal return transfers responsibility**, and the remaining window belongs
+to the signature rather than to this code: a returned value is the caller's
+from the instant the frame pops, and an interruption between that instant and
+the caller binding it would strand the lock. Nothing inside the helper can
+cover a window outside it. `job_lock` exists to close it, and §9.2 now says so
+in the helper's own docstring.
+
+### 27.4 Results
+
+**P6S3-F01 — PASS.** The reviewer's
+`test_direct_helper_constructor_failure_diagnostic` was run **unchanged** and
+passes for `RuntimeError`, `KeyboardInterrupt` and `SystemExit`. Run against
+`4eece4d` all three **fail**, which is what makes the pass mean something.
+
+Six direct-helper boundaries were added, injecting `KeyboardInterrupt` by line
+tracing, plus the three constructor-failure classes:
+
+| Boundary (direct call) | Record state | Outcome |
+|---|---|---|
+| after SQL / during result processing | `IN_FLIGHT` | invalidated |
+| before `mark_granted` | `IN_FLIGHT` | invalidated |
+| after `mark_granted` | `GRANTED` | invalidated |
+| during `LockHandle` construction | `GRANTED` | invalidated |
+| after handle construction | `GRANTED` | invalidated |
+| immediately before the return | `GRANTED` | invalidated |
+| confirmed refusal | `REFUSED` | pooled, PID unchanged over three ticks |
+| handle returned normally | caller's | pooled after a confirmed release |
+
+Each asserts the original exception propagates, a contender on a separate
+engine acquires the key, the next checkout has a different backend PID, the old
+PID is absent from `pg_stat_activity`, `pg_locks` retains nothing, and
+`pool.checkedout()` is zero.
+
+Against `4eece4d`, seven of these fail — the three constructor classes and the
+four boundaries at or after `mark_granted`. The two `IN_FLIGHT` boundaries pass
+on both, correctly: the old helper already covered that state.
+
+**No double teardown.** A test replaces `_discard_session` with a counter and
+requires exactly **one** call for a failure inside `job_lock`. Two independent
+teardowns of one connection is the kind of thing that works until it races.
+
+**P6S3-R01, P6S3-02, P6S3-03 — unchanged and green.** The handoff test, the
+acquisition-uncertainty cases, `RuntimeError`/`KeyboardInterrupt`/`SystemExit`
+during unlock, `unlock == false`, body-error precedence, reentrancy refusal,
+wrong-owner behaviour, process death, independent keys, and the SQLite
+fallback metadata with its real derived key all still pass. The zero sentinel
+is **not** restored.
+
+### 27.5 Classified separately — not converted to PASS
+
+Unchanged from §26.5: the reviewer's SQLite zero-sentinel assertion
+(`test_lock_independent.py:264`), the accepted Step 2 stale detail tests, the
+39 Phase 2 immutable-fixture setup errors per matrix, and the raw `Decimal`
+JSON diagnostic. None is attributable to Phase 6; the Phase 1–5 code they
+exercise is byte-identical to the accepted Step 2 baseline `82612ff`.
+
+### 27.6 Verification
+
+Fresh PostgreSQL 16.10, fresh databases, matrices run from copies, reviewer
+directories untouched.
+
+| Check | Result |
+|---|---|
+| Pool safety incl. direct helper | **37 passed** |
+| Lock unit tests | **24 passed** |
+| Lock PostgreSQL integration | **16 passed** |
+| Reviewer ownership/lock suites, unchanged | **90 passed, 1 failed** — the stale zero-sentinel only |
+| Step 1 import boundary + Phase 5 acceptance | **85 passed** |
+| Accepted Step 2, SQLite / PostgreSQL | **70 / 70 passed** |
+| Full PostgreSQL integration suite | **230 passed, 1 skipped** |
+| Project suite | **1374 passed, 0 failed** |
+| Ruff / `pip check` | clean / clean |
+
+The one integration skip is `test_postgres.py:266` (needs
+`ATLAS_PG_ALLOW_RESTART=1`). Not counted as a pass.
+
+**Phase 5 archived sweep: 9 of 9 matrices, every count identical to the sweep
+at `4eece4d`** — compared mechanically, not by eye. 9,779 passed, 8 failed,
+314 errors, 72 skipped, with no matrix moving in any column and **no new
+failure or error signature**. The failures and errors are the historical set
+classified in §27.5, none attributable to Phase 6 and none converted to PASS.
+
+**Step 3 helper-safety remediation complete and committed. Not merged. Step 4
+not started.**

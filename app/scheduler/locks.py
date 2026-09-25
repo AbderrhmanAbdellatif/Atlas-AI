@@ -310,15 +310,40 @@ def try_acquire_job_lock(
     pool (P6S3-R01). Fixing that inside this function is impossible: the gap is
     *between* the two frames, not within either.
 
-    Called without a ``record`` the function keeps its older, weaker contract:
-    it destroys the session itself if the statement was sent and the outcome
-    never became known. That is still correct for a caller managing its own
-    connection; it simply cannot cover the handoff.
+    **Who cleans up depends on who owns the record**, and the two modes are
+    exclusive so that no connection is torn down twice:
+
+    * **caller supplied one** - the caller can see every outcome and acts on
+      it, so this function never invalidates. :func:`job_lock` works this way.
+    * **none supplied** (the plain two-argument public call) - nobody else can
+      see the outcome, so this function is responsible until a handle is
+      returned. Any exceptional exit while the record says ``IN_FLIGHT`` or
+      ``GRANTED`` destroys the session first (P6S3-F01). A ``LockHandle``
+      returned normally transfers that responsibility to the caller.
+
+    ``REFUSED`` is conclusively safe either way: the server granted nothing, so
+    the connection is poolable and a contended call costs no reconnection.
+
+    **One gap remains, and it is a property of the signature rather than of
+    this code.** A value returned normally is owned by the caller from the
+    instant the frame pops, and an interruption between that instant and the
+    caller binding it would strand the lock with nothing to release it. No
+    code inside this function can cover that window - it is outside the
+    function. :func:`job_lock` exists precisely to close it, by keeping the
+    record in the scope that owns the connection; a caller that needs that
+    guarantee should use it rather than this helper.
 
     The caller owns the connection and its transaction state. The lock is tied
     to the **session**, so it outlives any transaction on this connection and
     is released by :func:`release_job_lock` or by the session ending.
     """
+    # Who is responsible for the connection if this goes wrong. When the
+    # caller supplied a record it is watching the outcome itself and will act
+    # on it (that is what the record is *for*), so this function must not also
+    # invalidate - two layers tearing down the same connection independently is
+    # how a normal path acquires a surprise. When there is no caller record,
+    # nobody else can see the outcome, so cleanup stops here.
+    helper_owns_cleanup = record is None
     record = _Ownership() if record is None else record
     _require_postgresql(connection)
     key = lock_key(logical_job_key)
@@ -382,18 +407,32 @@ def try_acquire_job_lock(
         )
         settled = True
         return handle
-    finally:
-        if not settled and record.outcome is _Outcome.IN_FLIGHT:
-            # The statement went out and no answer ever came back. Assume the
-            # worst. Conservative by design: a discarded connection costs one
-            # reconnection, a pooled lock-owner costs a job forever.
-            #
-            # A *granted* outcome is deliberately not discarded here - the
-            # caller's record now says so, and it is the caller that decides
-            # whether the lock was released. Discarding from this frame would
-            # also drop a connection whose lock the caller may still be about
-            # to use.
-            _discard_session(connection, reason="acquisition outcome unknown")
+    except BaseException:
+        # Exceptional exit, which is the only kind that can strand a lock here.
+        #
+        # `settled` is deliberately **not** consulted to make this decision. A
+        # boolean set immediately before `return` has a window between those
+        # two statements, and an interruption landing in it reads as "all
+        # finished" while the server holds the lock - which is precisely the
+        # bug this module has now been bitten by twice. An `except` clause has
+        # no such window: it runs if and only if control left the block
+        # abnormally, whatever line that happened on, including the `return`
+        # itself. The flag survives only as a diagnostic below.
+        if helper_owns_cleanup and not record.safe_to_pool:
+            # IN_FLIGHT: the statement went out and no answer came back.
+            # GRANTED: the server said yes and the caller never received a
+            # handle, so nothing else will ever release it. Both are
+            # ownership-uncertain, and nobody upstream is watching.
+            # Conservative by design: a discarded connection costs one
+            # reconnection, a pooled lock-owner costs a job forever (P6S3-F01).
+            _discard_session(
+                connection,
+                reason=(
+                    "helper-owned acquisition failed after the outcome was "
+                    "settled" if settled else "acquisition outcome unknown"
+                ),
+            )
+        raise
 
 
 def release_job_lock(handle: LockHandle) -> bool:

@@ -626,6 +626,36 @@ handle for it — `if handle is None: close()` was exactly the inference that
 produced the original defect. A test asserts that `job_lock` contains no
 `handle is/is not None` comparison at all.
 
+**Who cleans up (P6S3-F01).** The record also decides *which layer* acts, and
+the two modes are exclusive so that no connection is torn down twice:
+
+| Call | Responsibility |
+|---|---|
+| `try_acquire_job_lock(conn, key, record=...)` — from `job_lock` | the caller sees every outcome and acts on it; the helper never invalidates |
+| `try_acquire_job_lock(conn, key)` — the plain public call | nobody else can see the outcome, so the helper is responsible until a handle is returned |
+
+For the plain call, any **exceptional** exit while the record says `IN_FLIGHT`
+or `GRANTED` destroys the session before the exception escapes. `GRANTED`
+matters most and was the defect: the server has said yes, the caller will never
+receive a handle, and nothing else will ever release it. `REFUSED` is
+conclusively safe in both modes, so a contended call costs no reconnection.
+
+**The decision is driven by the exception, not by a flag.** A boolean set
+immediately before `return` has a window between the two statements, and an
+interruption landing there reads as "all finished" while the server holds the
+lock — the same shape as P6S3-R01. An `except BaseException:` clause has no
+such window: it runs if and only if control left the block abnormally, on
+whatever line, including the `return` itself. A test counts calls to
+`_discard_session` and requires exactly one for a failure inside `job_lock`.
+
+**One gap remains, and it belongs to the signature rather than the code.** A
+value returned normally is the caller's from the instant the frame pops; an
+interruption between that instant and the caller binding it would strand the
+lock. Nothing inside the helper can cover a window outside it. `job_lock`
+exists to close it by keeping the record in the scope that owns the
+connection, and a caller needing that guarantee should use `job_lock` rather
+than the bare helper.
+
 **Cleanup (P6S3-02).** The old cleanup caught `Exception`, which does not
 include `KeyboardInterrupt` or `SystemExit` — and those arrive precisely when a
 process is being torn down, which is when an unreleased lock matters most. The

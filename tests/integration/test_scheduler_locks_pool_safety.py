@@ -561,3 +561,171 @@ def test_cleanup_does_not_consult_the_handle_to_decide_ownership() -> None:
                 "job_lock decides cleanup from `handle is/is not None`; "
                 "ownership must come from the record"
             )
+
+
+# --- P6S3-F01: the public helper, called directly -------------------------
+#
+# `job_lock` closes the inter-frame handoff by keeping the ownership record in
+# the scope that owns the connection. A caller of the plain two-argument helper
+# has no such scope - so the helper itself must be safe, or a granted lock
+# escapes into the pool the moment anything between the server's "yes" and the
+# `return` goes wrong. `LockHandle` construction is the obvious candidate, but
+# it is only the most reachable point on a stretch that must be safe end to end.
+
+
+@pytest.mark.parametrize(
+    "failure", [SyntheticFailure, KeyboardInterrupt, SystemExit], ids=lambda f: f.__name__
+)
+def test_the_direct_helper_invalidates_when_the_handle_cannot_be_built(
+    pooled_engine: Engine, contender: Engine, monkeypatch: pytest.MonkeyPatch,
+    failure: type[BaseException],
+) -> None:
+    """The lock is provably held when the constructor fails, and must not survive.
+
+    The patched constructor asserts the server has actually granted the lock
+    before raising, so this is not a test of a hypothetical state: at the
+    moment of the failure PostgreSQL is holding it, and only this function
+    knows.
+    """
+    connection = pooled_engine.connect().execution_options(
+        isolation_level="AUTOCOMMIT"
+    )
+    pid = connection.execute(text("SELECT pg_backend_pid()")).scalar_one()
+
+    def failed_constructor(**kwargs: object) -> None:
+        assert lock_key(KEY) in advisory_locks(contender), (
+            "the test must fail with the lock genuinely held, or it proves nothing"
+        )
+        raise failure("synthetic direct-helper constructor failure")
+
+    monkeypatch.setattr(locks_module, "LockHandle", failed_constructor)
+    try:
+        with pytest.raises(failure):
+            try_acquire_job_lock(connection, KEY)
+    finally:
+        monkeypatch.undo()
+        connection.close()
+
+    assert_session_was_destroyed(pooled_engine, contender, pid)
+    assert_no_connection_leak(pooled_engine)
+
+
+@pytest.mark.parametrize(
+    ("needle", "occurrence"),
+    [
+        ("acquired = bool(", 0),        # after SQL / during result processing
+        ("record.mark_granted()", 0),   # before the grant is recorded
+        ("held.add(key)", 0),           # after mark_granted
+        ("record.handle = handle", 0),  # after construction
+        ("settled = True", 1),          # immediately before the return
+        ("return handle", 0),           # the return itself
+    ],
+)
+def test_the_direct_helper_invalidates_at_every_uncertain_boundary(
+    pooled_engine: Engine, contender: Engine, needle: str, occurrence: int
+) -> None:
+    """Every point from "statement sent" to "about to return", via the helper.
+
+    `job_lock` is not involved. Each of these is an instant at which the server
+    may own the lock and the plain helper is the only thing that knows, so each
+    must end the session rather than let the caller close it into the pool.
+
+    The one exception is a *confirmed refusal*, covered separately: nothing was
+    granted, so nothing needs undoing.
+    """
+    import sys
+
+    from app.scheduler.locks import try_acquire_job_lock as acquire
+
+    connection = pooled_engine.connect().execution_options(
+        isolation_level="AUTOCOMMIT"
+    )
+    pid = connection.execute(text("SELECT pg_backend_pid()")).scalar_one()
+    failure = KeyboardInterrupt(f"synthetic direct-helper interrupt at {needle!r}")
+    previous = sys.gettrace()
+    interrupt_at_line(acquire, needle, failure, occurrence)
+    try:
+        with pytest.raises(KeyboardInterrupt) as caught:
+            acquire(connection, KEY)
+    finally:
+        sys.settrace(previous)
+        connection.close()
+
+    assert caught.value is failure
+    assert_session_was_destroyed(pooled_engine, contender, pid)
+    assert_no_connection_leak(pooled_engine)
+
+
+def test_the_direct_helper_keeps_a_refused_connection_poolable(
+    pooled_engine: Engine, contender: Engine
+) -> None:
+    """Confirmed contention is conclusive, so it costs nothing.
+
+    A helper that invalidated on every refusal would make overlap - the normal
+    case for a scheduler - more expensive than success.
+    """
+    with contender.connect().execution_options(
+        isolation_level="AUTOCOMMIT"
+    ) as owner:
+        assert try_acquire_job_lock(owner, KEY) is not None
+
+        pid_before = backend_pid(pooled_engine)
+        for _ in range(3):
+            with pooled_engine.connect().execution_options(
+                isolation_level="AUTOCOMMIT"
+            ) as connection:
+                assert try_acquire_job_lock(connection, KEY) is None
+        assert backend_pid(pooled_engine) == pid_before
+
+
+def test_a_handle_returned_normally_transfers_responsibility(
+    pooled_engine: Engine, contender: Engine
+) -> None:
+    """The other half of the rule: a successful return must not self-destruct.
+
+    If the helper tore the session down whenever it could not prove the caller
+    had finished, the ordinary acquire/release cycle would never reuse a
+    connection at all.
+    """
+    pid_before = backend_pid(pooled_engine)
+    with pooled_engine.connect().execution_options(
+        isolation_level="AUTOCOMMIT"
+    ) as connection:
+        handle = try_acquire_job_lock(connection, KEY)
+        assert handle is not None
+        assert lock_key(KEY) in advisory_locks(contender)
+        assert release_job_lock(handle) is True
+    assert backend_pid(pooled_engine) == pid_before
+    assert lock_key(KEY) not in advisory_locks(contender)
+
+
+def test_the_two_layers_do_not_both_invalidate(
+    pooled_engine: Engine, contender: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With a caller-supplied record the helper defers; job_lock decides once.
+
+    Counted rather than asserted structurally: `_discard_session` is called
+    exactly once for a failure inside `job_lock`, not twice. Two independent
+    teardowns of one connection is the kind of thing that works until the day
+    it races.
+    """
+    calls: list[str] = []
+    real_discard = locks_module._discard_session
+
+    def counting_discard(connection: object, *, reason: str) -> None:
+        calls.append(reason)
+        real_discard(connection, reason=reason)
+
+    monkeypatch.setattr(locks_module, "_discard_session", counting_discard)
+
+    def explode(**kwargs: object) -> None:
+        raise SyntheticFailure("constructor failed inside job_lock")
+
+    monkeypatch.setattr(locks_module, "LockHandle", explode)
+    owner_pid = backend_pid(pooled_engine)
+    with pytest.raises(SyntheticFailure), job_lock(pooled_engine, KEY):
+        pytest.fail("body ran")
+    monkeypatch.undo()
+
+    assert len(calls) == 1, f"connection torn down {len(calls)} times: {calls}"
+    assert_session_was_destroyed(pooled_engine, contender, owner_pid)
