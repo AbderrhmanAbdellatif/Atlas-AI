@@ -1026,6 +1026,16 @@ No migration — §8.2 keeps this vocabulary in the ORM precisely so it can grow
    recorded" when nothing was written would trust a record that does not
    exist. The attempt is left `RUNNING` and durable.
 
+Terminal-session cleanup catches `BaseException` as well: rollback/close
+failures cannot replace `AttemptNotClosed` or its original work-error cause.
+Only exception type names enter diagnostics. After rollback and close, the
+runner verifies the retained connection is closed and the Session has no
+transaction. Otherwise it invalidates the Session; a separately retained
+Connection provides a discard fallback if Session invalidation fails.
+Completed normal cleanup does not trigger invalidation. A cleanup failure
+after a successful commit does not change the durably recorded outcome;
+resources are made safe and any original work interruption still propagates.
+
 #### Durable detail is allow-listed, not merely redacted
 
 §16 says the schema cannot prove what is in a JSON column, so the writer must.
@@ -1061,9 +1071,12 @@ something it should not have been.
 is the one that cannot make a mistake worse. Rejecting would fail — or worse,
 strand — an attempt whose work genuinely succeeded and whose only fault was
 its logging. The work's outcome is the important fact; the diagnostic gives
-way. It is not silent: every dropped field is named in a
-`runner.detail_fields_dropped` log line. **Names only** — the values are the
-part that might be a payload.
+way. A dropped name may itself contain a payload. Only plain string names
+matching `[A-Za-z_][A-Za-z0-9_]{0,63}` in full may enter `dropped_fields` in a
+`runner.detail_fields_dropped` log line. Other names are replaced with fixed
+placeholders during validation and counted as `unsafe_dropped_field_count`;
+neither their raw names nor their values enter diagnostics. Non-string keys
+are never stringified.
 
 Not configurable. A caller that could opt out would, on the day it was
 inconvenient.

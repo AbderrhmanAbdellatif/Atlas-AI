@@ -40,6 +40,7 @@ touches money. It starts a callable and records what happened.
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -47,7 +48,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Protocol
 
-from sqlalchemy import Engine
+from sqlalchemy import Connection, Engine
 from sqlalchemy.orm import Session
 
 from app.database.base import utcnow
@@ -77,9 +78,8 @@ class AttemptNotClosed(RunnerError):
 class DurableDetailError(RunnerError):
     """A callback asked to store something the durable detail schema forbids.
 
-    Raised rather than silently dropped. A writer that quietly discards a field
-    lets the caller keep believing it recorded something, and the loss is only
-    discovered when someone needs the record.
+    Internal validation signal: the sanitizing writer drops the field and
+    emits only safe diagnostics, preserving the actual work outcome.
     """
 
 
@@ -135,6 +135,10 @@ MAX_DETAIL_ITEMS = 32
 #: Counts are counts. A negative one is a bug, and an enormous one is a smell.
 MAX_DETAIL_INT = 2**53
 
+# A field name is untrusted content too. Never stringify an unknown key.
+_SAFE_DETAIL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}", re.ASCII)
+_UNSAFE_DETAIL_NAME = "<unsafe-field>"
+
 
 def _check_scalar(name: str, value: Any, expected: type) -> Any:
     if expected is bool:
@@ -176,8 +180,8 @@ def sanitize_durable_detail(
     its *logging* was wrong. The work's outcome is the important fact; the
     diagnostic is the optional one, and the optional one gives way.
 
-    It is not silent: every dropped field is named in a log line. Names only -
-    the values are the part that might be a payload.
+    Diagnostics contain only bounded ASCII identifiers. Unsafe names become
+    a fixed placeholder, counted rather than emitted by ``safe_detail``.
 
     Order is the specified one. **Allow-list first**, then type and shape.
     Redacting first would mean deciding whether a forbidden field's contents
@@ -197,8 +201,11 @@ def sanitize_durable_detail(
     cleaned: dict[str, Any] = {}
     dropped: list[str] = []
     for name, value in detail.items():
+        if type(name) is not str or _SAFE_DETAIL_NAME.fullmatch(name) is None:
+            dropped.append(_UNSAFE_DETAIL_NAME)
+            continue
         if name not in DURABLE_DETAIL_FIELDS:
-            dropped.append(str(name))
+            dropped.append(name)
             continue
         expected = DURABLE_DETAIL_FIELDS[name]
         try:
@@ -211,7 +218,7 @@ def sanitize_durable_detail(
             else:
                 cleaned[name] = _check_scalar(name, value, expected)
         except DurableDetailError:
-            dropped.append(str(name))
+            dropped.append(name)
     return (cleaned or None), sorted(dropped)
 
 
@@ -375,8 +382,12 @@ def safe_detail(detail: dict[str, Any] | None) -> dict[str, Any] | None:
     """
     validated, dropped = sanitize_durable_detail(detail)
     if dropped:
-        # Names only. The values are the part that might be a payload.
-        logger.warning("runner.detail_fields_dropped", dropped_fields=dropped)
+        safe_names = [name for name in dropped if _SAFE_DETAIL_NAME.fullmatch(name)]
+        logger.warning(
+            "runner.detail_fields_dropped",
+            dropped_fields=safe_names,
+            unsafe_dropped_field_count=len(dropped) - len(safe_names),
+        )
     if validated is None:
         return None
     cleaned = to_safe_json_value(redact_value(validated))
@@ -623,6 +634,66 @@ def _claim_and_start(
     return context, attempt_id, claim.outcome
 
 
+def _cleanup_terminal_session(
+    session: Session,
+    connection: Connection | None,
+    context: JobContext,
+    *,
+    abort: bool,
+) -> None:
+    """Finish cleanup without replacing the outcome or its primary error.
+
+    A hook/subclass may raise *before* or *after* doing the real cleanup.
+    An exception alone therefore proves neither safety nor a leak. Inspect
+    the retained connection without checking out a new one. A closed
+    connection and a session outside a transaction are conclusively safe;
+    otherwise invalidate, bypassing a failed rollback/close implementation.
+    No exception messages (including driver SQL/parameters) enter diagnostics.
+    """
+    def diagnostic(event: str, error: BaseException) -> None:
+        logger.warning(
+            event,
+            logical_job_key=context.logical_job_key,
+            correlation_id=context.correlation_id,
+            error_type=type(error).__name__,
+        )
+
+    if abort:
+        try:
+            session.rollback()
+        except BaseException as error:
+            diagnostic("runner.rollback_failed", error)
+    try:
+        session.close()
+    except BaseException as error:
+        diagnostic("runner.session_close_failed", error)
+
+    if not session.in_transaction() and (connection is None or connection.closed):
+        return
+
+    # Session.invalidate closes its transaction with connection invalidation;
+    # it does not call the possibly failed Session.close/rollback overrides.
+    try:
+        session.invalidate()
+    except BaseException as error:
+        diagnostic("runner.session_invalidate_failed", error)
+
+    # Retain the Connection separately: a transaction-end hook can raise
+    # after Session has detached its transaction but before returning it.
+    if connection is not None and not connection.closed:
+        try:
+            if not connection.invalidated:
+                connection.invalidate()
+            connection.close()
+        except BaseException as error:
+            diagnostic("runner.connection_discard_failed", error)
+    if session.in_transaction():
+        try:
+            Session.close(session)
+        except BaseException as error:
+            diagnostic("runner.session_reset_failed", error)
+
+
 def _record_outcome(
     *,
     session_factory: Callable[[], Session],
@@ -666,8 +737,12 @@ def _record_outcome(
     # (P6S5-03). Opening the session *is* part of persisting the terminal
     # state, so it is protected like the rest of it.
     session: Session | None = None
+    connection: Connection | None = None
     try:
         session = session_factory()
+        # Keep the actual terminal transaction connection for hard cleanup.
+        # Never obtain a replacement connection while handling a failure.
+        connection = session.connection(bind_arguments={"mapper": JobAttempt})
         attempt = session.get(JobAttempt, attempt_id)
         if attempt is None:  # pragma: no cover - committed moments earlier
             raise AttemptNotClosed(f"attempt {attempt_id} is no longer present")
@@ -683,16 +758,7 @@ def _record_outcome(
         session.commit()
     except BaseException as close_error:
         if session is not None:
-            # A rollback that itself fails must not replace the error being
-            # reported; the attempt is already staying RUNNING either way.
-            try:
-                session.rollback()
-            except Exception:  # noqa: BLE001 - best effort, never masks
-                logger.warning(
-                    "runner.rollback_failed",
-                    logical_job_key=context.logical_job_key,
-                    correlation_id=context.correlation_id,
-                )
+            _cleanup_terminal_session(session, connection, context, abort=True)
         logger.warning(
             "runner.attempt_not_closed",
             logical_job_key=context.logical_job_key,
@@ -710,17 +776,9 @@ def _record_outcome(
         raise AttemptNotClosed(
             f"attempt {context.attempt} of {context.scheduled_job_id} could not be "
             f"closed ({type(close_error).__name__}); it remains RUNNING and durable"
-        ) from (failure or close_error)
-    finally:
-        if session is not None:
-            try:
-                session.close()
-            except Exception:  # noqa: BLE001 - best effort, never masks
-                logger.warning(
-                    "runner.session_close_failed",
-                    logical_job_key=context.logical_job_key,
-                    correlation_id=context.correlation_id,
-                )
+        ) from (failure if failure is not None else close_error)
+    else:
+        _cleanup_terminal_session(session, connection, context, abort=False)
 
     logger.info(
         "runner.attempt_closed",

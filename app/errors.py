@@ -199,9 +199,9 @@ SAFE_DIAGNOSTIC_FIELDS: frozenset[str] = frozenset(
         # carry a credential. Distinct from error_code above, which belongs to
         # the Phase 1 failure taxonomy.
         "error_class",
-        # Which durable-detail fields were discarded. Names only - the values
-        # are the part that might be a payload, which is why they were dropped.
+        # Bounded ASCII identifiers only; unsafe keys/values are never logged.
         "dropped_fields",
+        "unsafe_dropped_field_count",
     }
 )
 
