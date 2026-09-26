@@ -114,6 +114,42 @@ conservative; it can never authorise a consultation the budget refuses. A job
 that would require one ends `SKIPPED` with
 `error_class=test_consultation_not_authorised` — visible, and not an error.
 
+### 2.1 Step 6 implementation: the gate as data
+
+`app.scheduler.policy.HeldOutPolicy` is an immutable permission snapshot,
+defaulting to refusal of new TEST consultations. `from_settings(settings)`
+reads `Settings.atlas_allow_new_test_consultation`, whose environment variable
+is exactly `ATLAS_ALLOW_NEW_TEST_CONSULTATION` (§21). The policy accepts only
+booleans; environment parsing and validation remain in `Settings`.
+
+* `check(requires_new_test_consultation=...)` returns the §2 `JobResult.skipped`
+  on refusal, or `None` when this gate has no objection.
+* `guard(work, requires_new_test_consultation=...)` returns a `JobCallable` for
+  `run_scheduled_job(work=...)`. The guard checks **before** invoking work. It
+  neither catches callback exceptions nor changes the context or result.
+  Refusal therefore uses the accepted runner's normal terminal SKIPPED path.
+
+The required classification describes the operation, not merely the presence
+of TEST evidence. Public collection, DEV/VALIDATION work, reports that need no
+new TEST consultation and retrieval of persisted TEST reports use `False`.
+An operation that requires a new consultation uses `True`. The concrete job
+must derive this from its trusted operation/evidence, never a caller's report
+payload or `JobContext.config`. Those concrete jobs are still step 8/12 work.
+This wrapper is a composition boundary, not a sandbox for arbitrary Python.
+
+Setting the additional permission to true does **not** grant a budget waiver:
+allowed work must still use the accepted Phase 4/5 public services and their
+derived-budget checks. Step 6 imports none of those budget implementations
+and adds no TEST research job or new way to spend the budget.
+
+The policy writes nothing and opens no transaction. The runner remains the
+only owner of claim/allocation, terminal persistence and locks. On contention
+even the guard is not invoked: `NOT_RUN`, zero writes. No trigger dispatcher,
+timer, startup/shutdown hook, retry or reconciliation is introduced. Canonical
+fire-time identity is unchanged; two explicit sequential runner calls still
+allocate two attempts, as in step 5. Scheduler duplicate-trigger semantics
+belong to the later scheduling layer, not to this policy object.
+
 ---
 
 ## 3. Policy: cadences are configuration (decision 2)
@@ -1467,6 +1503,8 @@ No architectural question remains open.
    "no transaction spans execution" test — still with no real jobs.
 6. **`app/scheduler/policy.py`**: the §2 held-out gate, **before** any job can
    reach research.
+   **Done:** the pure policy and runner composition API are §2.1. No concrete
+   job or scheduler service is included in this step.
 7. Boot reconciliation and the lease (§10.1).
 8. The collection job (existing, ready callable).
 9. The shared **read model** and the `/health` extension (§17), with the import

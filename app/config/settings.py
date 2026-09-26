@@ -155,6 +155,12 @@ class Settings(BaseSettings):
     # is exactly MAX_TEST_CONSULTATIONS_PER_SPECIFICATION as approved.
     max_test_consultations_per_specification: int = Field(default=1, ge=0, le=1000)
 
+    # --- unattended held-out gate (Phase 6, step 6) ----------------------
+    # A separate permission, never a substitute for the Phase 4/5 budget.
+    # The field name gives the exact approved environment variable:
+    # ATLAS_ALLOW_NEW_TEST_CONSULTATION. No scheduler is started by Settings.
+    atlas_allow_new_test_consultation: bool = False
+
     # --- llm provider (adapter is added in Phase 4) ----------------------
     llm_provider: str = "disabled"
     llm_model: str = ""

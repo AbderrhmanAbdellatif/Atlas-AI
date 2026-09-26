@@ -3124,3 +3124,61 @@ failures and errors are the historical classified set, kept raw and not
 converted to PASS.
 
 **Step 5 remediation complete and committed. Not merged. Step 6 not started.**
+
+---
+
+## 31. Phase 6 — Step 6: unattended held-out authorization gate
+
+Parent: independently accepted Step 5
+`95bba9497ecdcb6c97440a9efc03c8b64af5abf5`. The §22 implementation order makes
+step 6 the §2 policy, **not** the scheduler service (step 13). This section
+supersedes the prior section's "Step 6 not started" status only.
+
+### Scope and public API
+
+`app.scheduler.policy.HeldOutPolicy` is frozen data. `from_settings(settings)`
+loads the boolean `Settings.atlas_allow_new_test_consultation` (environment:
+`ATLAS_ALLOW_NEW_TEST_CONSULTATION`, default false). `check(...)` returns a
+SKIPPED `JobResult` with `test_consultation_not_authorised` for a refused new
+TEST consultation. `guard(work, requires_new_test_consultation=...)` returns
+the callback to pass to the accepted `run_scheduled_job`.
+
+The operation classification is explicit and mandatory, determined by future
+concrete jobs from trusted requirements. Context configuration cannot override
+it. Retrieving an existing persisted TEST report is distinct from constructing
+a new report that requires consultation. An enabled scheduling permission does
+not replace Phase 4/5 derived-budget enforcement; tests exercise the real
+budget with zero available consultations on both SQLite and PostgreSQL.
+
+### Preserved boundaries
+
+No changes to runner, claims, locks, schema, migrations, dependencies, API,
+Docker or Compose. The only shared configuration addition is the approved
+permission. The policy has no I/O, persistence, exception conversion or timer.
+Refusal passes through the runner's RUNNING -> SKIPPED lifecycle; contention
+remains NOT_RUN with zero writes. Work still runs outside runner persistence
+transactions. Canonical identity and explicit repeat-attempt semantics are
+unchanged. No Step 7 reconciliation, real jobs, delivery or service entrypoint.
+
+### Focused verification commands
+
+```text
+python -m pytest tests/unit/test_scheduler_policy.py
+python -m pytest tests/integration/test_scheduler_policy_postgres.py -o addopts=-q -m integration
+python -m pytest tests
+python -m pytest tests/integration -o addopts=-q -m integration
+python -m ruff check .
+python -m pip check
+```
+
+PostgreSQL tests require `ATLAS_TEST_DATABASE_URL` pointing **only** to a
+disposable database. They apply real migrations and verify terminal refusal,
+budget enforcement, transaction boundaries, exception identity, canonical UTC
+identity, same-key concurrency and released pool/lock resources. Regression
+evidence and exact execution results are recorded separately in
+`reports/PHASE6_STEP6_IMPLEMENTATION.md` and its fresh evidence directory.
+Implementation verification does not replace independent acceptance.
+
+Historical reviewer scope tests may still prohibit `policy.py` because they
+were written for step 4/5. Keep such raw failures visible and classify them
+against the current §22.6 contract; do not edit or weaken the reviewer tests.
