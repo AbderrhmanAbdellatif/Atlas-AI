@@ -3232,3 +3232,49 @@ are preserved in `reports/evidence/phase6_step7_implementation_20260927/` and
 newly permitted modules can make old fixed-scope assertions stale.
 
 **Independent review is required before Step 7 can be officially accepted.**
+
+---
+
+## 33. Phase 6 — Step 8: the collection job implementation
+
+Parent: independently accepted Step 7 `009eed035875002b1479278694435d7a88b1a8fe`.
+This is implementation evidence, **not independent acceptance**. No Step 9,
+merge, scheduler service, trigger, retry or new network surface is included.
+
+The scope is §22 item 8: *"The collection job (existing, ready callable)."*
+`app/scheduler/jobs.py` composes Phase 2 `collect_all` with the accepted
+runner. The contract is §9.7. Runner, claims, locks, policy, reconciliation,
+Phase 2 collectors, schema, migrations and dependencies are unchanged.
+
+- **Identity** is built from `Settings` by trusted code, cadence included
+  (§9.1). There is no config parameter, and the callback ignores
+  `JobContext.config`. `scheduled_for` must be timezone-aware.
+- **Held-out gate:** collection is classified
+  `requires_new_test_consultation=False` by a module constant and passes
+  through `HeldOutPolicy.guard`. No research, evaluation or budget surface is
+  imported or reachable.
+- **Outcomes:** all series failed → `FAILED`/`upstream_unavailable`; any gap
+  or failed series with at least one success → `SUCCEEDED`, `partial=true`;
+  client construction or pass exception → `FAILED`/`unhandled_error`.
+- **Contention** → `NOT_RUN`: zero writes and no exchange client built.
+- **Crash** → durable `RUNNING`, reconciled by Step 7, then re-entry through
+  the normal path as attempt *n+1*.
+
+Tests never touch the network. A scripted CCXT-client double runs underneath
+the real `PublicExchange`, so the production collection path is exercised.
+
+```text
+python -m pytest tests/unit/test_scheduler_jobs.py
+python -m pytest tests/integration/test_scheduler_jobs_postgres.py -o addopts=-q -m integration
+python -m pytest tests
+python -m pytest tests/integration -o addopts=-q -m integration
+python -m ruff check .
+python -m pip check
+```
+
+Historical reviewer scope tests that pin the scheduler package's file set
+(Steps 4, 5, 6 and the Step 7 acceptance suite, if it pins one) can fail on the
+new `jobs.py`. Keep them raw and classify them against §22.8; do not edit
+them. Evidence is in `reports/PHASE6_STEP8_IMPLEMENTATION.md`.
+
+**Independent review is required before Step 8 can be officially accepted.**

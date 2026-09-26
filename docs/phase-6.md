@@ -1128,6 +1128,72 @@ No retry policy, no backoff, no attempt limit; no reconciliation of a stale
 row visible; no scheduling, no APScheduler, no real jobs. A second run of the
 same job allocates attempt *n+1*; nothing ever reopens an earlier attempt.
 
+### 9.7 The collection job — as implemented (step 8)
+
+`app/scheduler/jobs.py` (§5.1): the first concrete job. It composes the
+accepted Phase 2 `collect_all` (§1.4) with the accepted runner and adds no
+lifecycle of its own. It writes nothing directly; the runner writes the job
+tables and Phase 2 writes its own.
+
+| Name | Purpose |
+|---|---|
+| `CollectionJob.from_settings(settings)` | the job's identity: exchange id, symbols, timeframes and **cadence** (`COLLECTION_INTERVAL_SECONDS`) |
+| `CollectionJob.config()` | the canonical configuration the runner hashes into `config_identity` (§8.4, §9.1) |
+| `run_collection_job(*, engine, session_factory, scheduled_for, settings, exchange_factory=PublicExchange.create, policy=None, correlation_id=None, now=utcnow) -> RunReport` | one fire time, through `run_scheduled_job` |
+| `collection_result(summary, *, started, finished)` | the §10.1/§10.2 classification of one pass |
+
+**Identity.** Built from `Settings` by trusted code; there is no config
+parameter. The cadence is inside `config_identity`, so a changed cadence is a
+different logical job for the same instant (§9.1). `scheduled_for` must be
+timezone-aware — the trigger's fire time, never a naive value that could mean
+any zone. List order is preserved because it is the order `collect_all` walks.
+
+**Lifecycle.** Unchanged: lock → claim + `RUNNING` commit → held-out gate →
+collection → terminal close → release. Under contention the runner returns
+`NOT_RUN` before the callback, so no exchange client is built and nothing is
+fetched. The callback builds the client, runs one pass on a session of its
+own, and closes both on every path. It does not read `JobContext.config`: what
+to collect comes from the same `Settings` that produced the identity.
+
+**Held-out gate.** Public collection never initiates a TEST consultation, so
+its §2.1 classification is the module constant
+`COLLECTION_REQUIRES_NEW_TEST_CONSULTATION = False`, applied through
+`HeldOutPolicy.guard`. It cannot be overridden by configuration or context.
+The job imports nothing from research or evaluation and reaches no budget.
+
+**Classification.**
+
+| Pass | Attempt |
+|---|---|
+| every series `succeeded` | `SUCCEEDED`, `partial=false` |
+| any series `partial`, or some (not all) `failed` | `SUCCEEDED`, `partial=true` — a gap stays a gap (§10.2) |
+| every series `failed` | `FAILED`, `upstream_unavailable` (§10.1) |
+| client construction or the pass itself raises | `FAILED`, `unhandled_error` (runner) |
+
+A successful attempt's `detail` holds `attempted` (series), `markets` (series
+not failed), `rows` (candles fetched), `candles` (stored), `partial`,
+`duration_ms`, and `window_start`/`window_end`, which bound the `started_at` of
+every `collection_runs` row the pass wrote. Each series' own outcome and Phase 2
+`error_code` live on its `collection_runs` row. The runner stores only the
+exception type for a failure (§9.6), so a `FAILED` attempt carries
+`{"error_type": "JobFailure"}` and its runs are found by series and time.
+
+**Not in step 8.** No trigger, timer or service (step 13); no retry or backoff
+— §10.1's retry column has no implementation step yet, and none is implied.
+The next fire time is a new logical job, and Phase 2 resumes each series from
+its newest stored candle, so a missed pass is caught up rather than re-run.
+Re-running the *same* fire time follows the runner: attempt *n+1*, with
+Phase 2's unique candle constraint keeping the data idempotent.
+
+**Limitations, stated.** `collect_all` does not return `collection_runs` ids,
+so the attempt cites the pass by time window, not by id. Phase 2 opens each
+series' short transaction before that series' fetch, so one collector
+transaction can be open during one bounded request — the runner's own sessions
+are closed throughout. A process killed mid-pass leaves the attempt `RUNNING`
+for §10.1. Series already committed stay committed; the in-flight series'
+run row was only flushed, so it rolls back with the dead session and leaves
+no record. The lease must exceed the longest collection pass.
+
 ## 10. Failure semantics
 
 | Situation | Status | Retry | Notes |
@@ -1563,6 +1629,8 @@ No architectural question remains open.
    job or scheduler service is included in this step.
 7. Boot reconciliation and the lease (§10.1).
 8. The collection job (existing, ready callable).
+   **Done:** identity, composition, classification and limitations are §9.7.
+   No trigger, service, retry or new network surface is included.
 9. The shared **read model** and the `/health` extension (§17), with the import
    test extended.
 10. The formatter, with golden files.
