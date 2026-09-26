@@ -194,6 +194,11 @@ SAFE_DIAGNOSTIC_FIELDS: frozenset[str] = frozenset(
         "correlation_id",
         "claim_outcome",
         "job_type",
+        # Why an attempt did not succeed. A closed vocabulary (JobErrorClass),
+        # never an exception message - which is the field that would actually
+        # carry a credential. Distinct from error_code above, which belongs to
+        # the Phase 1 failure taxonomy.
+        "error_class",
     }
 )
 

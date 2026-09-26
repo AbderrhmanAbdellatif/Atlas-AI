@@ -1261,6 +1261,12 @@ class JobErrorClass(StrEnum):
     TEST_CONSULTATION_NOT_AUTHORISED = "test_consultation_not_authorised"
     LOCK_NOT_ACQUIRED = "lock_not_acquired"
     INTERRUPTED = "interrupted"
+    #: A failure the job did not classify. Added in step 5, which is the first
+    #: step that can *have* an unclassified failure: the runner must store a
+    #: code for every FAILED attempt (the CHECK constraint requires one), and
+    #: inventing a specific cause for an exception nobody anticipated would be
+    #: a worse lie than admitting the class is unknown.
+    UNHANDLED_ERROR = "unhandled_error"
 
     @classmethod
     def values(cls) -> tuple[str, ...]:

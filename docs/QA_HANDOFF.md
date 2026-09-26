@@ -2770,3 +2770,211 @@ collection errors, one raw-`Decimal` JSON diagnostic), none attributable to
 Phase 6 and none converted to PASS.
 
 **Step 4 complete and committed. Not merged. Step 5 not started.**
+
+---
+
+## 29. Phase 6 step 5 — the runner lifecycle
+
+`app/scheduler/runner.py`, the third Phase 6 runtime module. Scope, taken from
+the approved implementation order item 5: *"the §9.3 lifecycle, including the
+'no transaction spans execution' test — still with no real jobs."*
+
+One function that orders the accepted primitives, plus a narrow `close_attempt`
+helper. No scheduling, no APScheduler, no policy gate, no reconciliation, no
+retry policy, no real jobs, no formatter, no delivery, no `/health`. No
+migration.
+
+### 29.1 A contract correction: contention persists nothing
+
+**§9.3 and §10.6 were wrong, and this step corrects them.** Both said a
+contended lock produces a `SKIPPED` attempt with `lock_not_acquired`.
+
+That is **not implementable**. An attempt needs a `scheduled_jobs` parent; a
+parent needs a claim; a claim needs the lock that was just refused. Claiming
+without the lock would break Step 4's precondition and race in exactly the
+place the lock exists to prevent racing.
+
+It is also the wrong record. A `SKIPPED` attempt asserts that an execution
+began and declined to do its work. Under contention nothing began — another
+runner is already doing it.
+
+So the runner returns `RunOutcome.NOT_RUN` and writes nothing: no job row, no
+attempt, no `SKIPPED` row. Accepted Step 4 already behaved this way (§9.5), so
+this aligns the text with the code rather than changing behaviour. §12's
+guarantee that a *job-level* skip is persisted and observable is untouched —
+that is about a job deciding not to work, which is a different thing from a
+job that never started.
+
+### 29.2 Public API
+
+```python
+run_scheduled_job(*, engine, session_factory, job_type, scheduled_for,
+                  config, work, correlation_id=None, now=utcnow) -> RunReport
+
+close_attempt(session, attempt, *, status, finished_at,
+              error_class=None, detail=None, report_id=None) -> JobAttempt
+```
+
+`work` is a `JobCallable`: it receives a `JobContext` and returns a
+`JobResult`, or raises.
+
+| Type | Shape |
+|---|---|
+| `RunOutcome` | `SUCCEEDED` \| `SKIPPED` \| `FAILED` \| `NOT_RUN` |
+| `RunReport` | outcome, `logical_job_key`, `correlation_id`, `scheduled_job_id`, `attempt`, `claim_outcome`, `error_class`, `.ran` |
+| `JobResult` | `.succeeded(detail=, report_id=)` / `.skipped(error_class, detail=)` |
+| `JobContext` | `job_type`, `scheduled_for`, `logical_job_key`, `scheduled_job_id`, `attempt`, `correlation_id`, `config` |
+| `JobFailure` | raised by a callback to choose its own `error_class` |
+| `AttemptNotClosed` | persistence of the terminal state failed |
+
+**`FAILED` is deliberately not constructible as a return value.** It is what
+happens when a callback raises. Making it returnable would turn "it went
+wrong" into an easy default and let classification drift toward whatever was
+convenient at the call site.
+
+### 29.3 Lock lifetime and transaction boundaries
+
+```
+acquire lock (dedicated connection, held for the WHOLE lifecycle)
+  ├─ BEGIN  claim + allocate RUNNING  COMMIT   ← short
+  ├─ run the callback                          ← NO transaction open
+  ├─ BEGIN  close the attempt once    COMMIT   ← short
+  └─ release
+```
+
+The runner owns the lock — unlike the claim layer, which requires its caller
+to hold it — because the runner *is* that caller. It acquires once, passes the
+handle down to Step 4's helpers, and releases on every path.
+
+**Two sessions, not one reused.** The claim session is committed *and closed*
+before the callback; a second is opened afterwards. Work can take minutes, and
+a transaction held across it pins a connection and blocks vacuum — the same
+objection §9.2 raised against transaction-scoped locks. Verified from the
+server's side: while the callback runs, no backend on the database is
+`idle in transaction`, and the advisory lock is still held.
+
+### 29.4 Terminal semantics
+
+| Callback does | Stored |
+|---|---|
+| returns `JobResult.succeeded()` | `SUCCEEDED`, `finished_at`, redacted `detail`, optional `report_id` |
+| returns `JobResult.skipped(cls)` | `SKIPPED`, `finished_at`, `error_class` — terminal, and **no further attempt** |
+| raises `JobFailure(cls)` | `FAILED`, `finished_at`, that class |
+| raises any other `Exception` | `FAILED`, `unhandled_error` |
+| raises `KeyboardInterrupt` / `SystemExit` | `FAILED`, `interrupted`, then **re-raised** |
+| returns the wrong type | `FAILED`, `unhandled_error` |
+
+`unhandled_error` is new to `JobErrorClass`. Step 5 is the first step that can
+*have* an unclassified failure: the CHECK constraint requires a code on every
+`FAILED` attempt, and inventing a specific cause for an exception nobody
+anticipated would be a worse lie than admitting the class is unknown. No
+migration — §8.2 keeps this vocabulary in the ORM precisely so it can grow.
+
+### 29.5 Exception precedence
+
+1. A callback `Exception` → recorded `FAILED`, **returned**. A failed job is
+   an ordinary outcome for a scheduler; raising would force every future
+   caller to wrap the runner to learn what the return value already says.
+2. A callback `BaseException` that is not an `Exception` → recorded, then
+   **re-raised**. Recording first means the attempt is not silently lost;
+   re-raising means a shutdown that was asked for still happens. Converting it
+   into a return value would stop an interpreter that is trying to exit.
+3. If *closing* fails → `AttemptNotClosed` propagates, chained from the
+   callback error when there was one. Never swallowed: a caller told "FAILED
+   was recorded" when nothing was written would trust a record that does not
+   exist. The attempt is left `RUNNING` and durable.
+
+### 29.6 Detail is redacted by the writer
+
+§16 says the schema cannot prove what is in a JSON column, so `safe_detail` is
+the only path in: `redact_value` removes anything under a sensitive key,
+`to_safe_json_value` reduces the rest to what JSON can hold, and a 32-key cap
+keeps a diagnostic from becoming a payload. It is not configurable — a caller
+that could opt out would, on the day it was inconvenient.
+
+A raised exception's **type name only** is stored. `str(exc)` is excluded: an
+exception message is exactly how a connection string reaches durable storage,
+and `job_attempts` is append-only, so nothing could remove it afterwards. A
+test raises `RuntimeError("postgresql://user:hunter2@host/db exploded")` and
+asserts the stored detail is `{"error_type": "RuntimeError"}`.
+
+### 29.7 Crash boundaries
+
+| Boundary | Committed state |
+|---|---|
+| killed before the claim commit | **nothing** — the job is unclaimed |
+| killed during the work | `scheduled_jobs` row + attempt 1 **`RUNNING`**, durable |
+| killed after the terminal commit | the terminal state, durable |
+
+The claim is committed *before* the work for exactly this reason: a crash
+leaves evidence that the work began. Step 5 does **not** close that row —
+reconciling a stale `RUNNING` attempt is step 7 — so it is left visible rather
+than tidied away.
+
+Two further properties tested: a crashed runner's **lock does not outlive it**
+(the session dies, PostgreSQL releases it), and a stale `RUNNING` attempt
+**does not wedge the job** — a later run allocates attempt 2 and completes it,
+with attempt 1 left untouched. A retry is always a new row.
+
+### 29.8 Concurrency
+
+Two runners cannot execute the same logical job at once: the first blocks
+inside its callback until the second has tried and given up, so the test
+measures overlap rather than sequence. The second returns `NOT_RUN`, and only
+one attempt exists.
+
+### 29.9 Security
+
+Logged: `logical_job_key`, `scheduled_job_id`, `job_type`, `attempt`,
+`correlation_id`, `claim_outcome`, `error_class` — all on
+`SAFE_DIAGNOSTIC_FIELDS`. The job's `config` travels to the callback, which
+needs it, and is **never logged**. No credential, report body, recipient or
+token appears anywhere.
+
+### 29.10 Remaining limitations
+
+1. **No reconciliation.** A `RUNNING` attempt left by a crash stays `RUNNING`
+   until step 7 closes it. Deliberate, and the tests assert it.
+2. **No retry policy.** A second run allocates attempt *n+1*; nothing decides
+   whether or when that should happen.
+3. **No scheduling.** Nothing calls the runner on a cadence yet.
+4. **No real jobs.** The work is a callback by design.
+5. **The lock precondition is inherited** (§27/§28): the runner holds a live
+   lock for the whole lifecycle, but the claim layer's handle check proves
+   *a* lock was taken for *this* job, not that it is still held at the instant
+   of each INSERT.
+6. **`AttemptNotClosed` leaves a `RUNNING` row** that only step 7 will clear.
+
+### 29.11 Verification
+
+Fresh PostgreSQL 16.10, database recreated. Matrices run from copies; reviewer
+directories untouched.
+
+| Check | Result |
+|---|---|
+| Step 5 unit | **22 passed** |
+| Step 5 PostgreSQL (incl. all four crash boundaries) | **26 passed** |
+| Step 4 claims (unit + PostgreSQL) | **43 passed** |
+| Step 3 locks (unit + pool safety + PostgreSQL) | **77 passed** |
+| Step 2 accepted, SQLite / PostgreSQL | **70 / 70 passed** |
+| Step 1 import boundary + Phase 5 acceptance | **85 passed** |
+| Full PostgreSQL integration | **275 passed, 1 skipped** |
+| Project suite | **1420 passed, 0 failed** |
+| Ruff / `pip check` | clean / clean |
+| Migrations, dependencies | unchanged since accepted Step 4 |
+
+The one skip is `test_postgres.py:266` (needs `ATLAS_PG_ALLOW_RESTART=1`). Not
+counted as a pass.
+
+**Phase 5 archived sweep: 9 of 9, every count identical to the sweep at the
+accepted Step 4 SHA** — compared mechanically. 9,779 passed, 8 failed, 314
+errors, 72 skipped, no matrix moving in any column, **no new signature**. The
+failures and errors are the historical classified set, kept raw and not
+converted to PASS.
+
+**One guard fired during this step.** `app/errors.py` gained `error_class` on
+`SAFE_DIAGNOSTIC_FIELDS` — not a free choice: the Phase 1 allow-list test
+failed the moment the runner logged it. That is the second time this guard has
+caught an omission in a Phase 6 runtime module.
+
+**Step 5 complete and committed. Not merged. Step 6 not started.**

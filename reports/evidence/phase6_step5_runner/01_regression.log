@@ -1,0 +1,39 @@
+### step 5 unit
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+22 passed, 1 warning in 3.94s
+### step 5 PostgreSQL
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+26 passed, 1 warning in 30.77s
+### step 4 claims
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+43 passed, 1 warning in 28.97s
+### step 3 locks
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+77 passed, 1 warning in 12.50s
+### step 2 SQLite
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+70 passed, 1 warning in 19.03s
+### step 2 PostgreSQL
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+70 passed, 1 warning in 54.53s
+### import boundary + phase 5 acceptance
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+85 passed, 2 warnings in 34.33s
+### full PostgreSQL integration
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+275 passed, 1 skipped, 7 deselected, 1 warning in 219.90s (0:03:39)
+### project suite
+FAILED tests/unit/test_serialization_safety.py::test_every_field_the_application_logs_is_on_the_allow_list
+1 failed, 1419 passed, 283 deselected, 4 warnings in 218.73s (0:03:38)
+### ruff
+All checks passed!
+### pip check
+No broken requirements found.
+### migrations/deps unchanged since accepted step 4
+### project suite (after allow-list fix)
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1420 passed, 283 deselected, 4 warnings in 221.33s (0:03:41)
+### ruff
+All checks passed!
+### pip check
+No broken requirements found.

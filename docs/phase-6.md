@@ -777,8 +777,8 @@ of the deployment; it does not create one.
 ```
 1. acquire          pg_try_advisory_lock(hash(logical_job_key))
                     on a dedicated connection, non-blocking.
-                    Not acquired → another runner owns this job → SKIPPED
-                    (error_class=lock_not_acquired). Never queue, never wait.
+                    Not acquired → another runner owns this job → NOT_RUN,
+                    and NOTHING is written (see below). Never queue, never wait.
 
 2. claim            BEGIN
                       INSERT INTO scheduled_jobs (logical_job_key, …)
@@ -936,6 +936,115 @@ attempts remain the audit truth. Re-claiming an existing job is a pure read —
 which the Step 2 immutability trigger would enforce anyway, since an update
 would raise.
 
+### 9.6 The runner lifecycle — as implemented (step 5)
+
+`app/scheduler/runner.py`. One function that orders the accepted primitives,
+plus a narrow `close_attempt` helper. It runs no real job: the work is a
+callback, so the lifecycle is provable before any collection, research or
+report job exists.
+
+#### Public surface
+
+| Name | Purpose |
+|---|---|
+| `run_scheduled_job(*, engine, session_factory, job_type, scheduled_for, config, work, correlation_id=None, now=utcnow) -> RunReport` | the whole §9.3 lifecycle, once |
+| `close_attempt(session, attempt, *, status, finished_at, error_class, detail, report_id)` | the one permitted UPDATE |
+| `JobResult.succeeded(...)` / `JobResult.skipped(error_class, ...)` | what a callback returns |
+| `JobFailure(error_class, detail=...)` | what a callback raises to classify a failure |
+| `JobContext` | identifiers plus the job's own configuration |
+| `RunOutcome` | `SUCCEEDED` \| `SKIPPED` \| `FAILED` \| `NOT_RUN` |
+
+`FAILED` is deliberately **not** constructible as a return value. It is what
+happens when a callback raises; making it returnable would turn "it went
+wrong" into an easy default and let the classification drift towards whatever
+was convenient.
+
+#### Correction to §10.6 — contention persists nothing
+
+§9.3 and §10.6 originally said a contended lock produces a `SKIPPED` attempt
+with `lock_not_acquired`. **That is not implementable, and it was wrong.** An
+attempt needs a `scheduled_jobs` parent; a parent needs a claim; a claim needs
+the lock that was just refused. Claiming without the lock would break the
+Step 4 precondition and race exactly where the lock exists to prevent racing.
+
+It is also the wrong record: a `SKIPPED` attempt asserts that an execution
+started and declined to do its work. Under contention nothing started — another
+runner is already doing it. So the runner returns `RunOutcome.NOT_RUN` and
+writes nothing: no job row, no attempt, no `SKIPPED` row. Accepted Step 4
+already behaved this way (§9.5); this aligns the text with it.
+
+Contention remains observable through the return value and the log line; §12's
+guarantee that a *job-level* skip is persisted and observable is untouched.
+
+#### Lock lifetime and transaction boundaries
+
+```
+acquire lock (dedicated connection, held for the WHOLE lifecycle)
+  ├─ BEGIN  claim + allocate RUNNING  COMMIT   ← short
+  ├─ run the callback                          ← NO transaction open
+  ├─ BEGIN  close the attempt once    COMMIT   ← short
+  └─ release
+```
+
+The runner owns the lock here — unlike the claim layer, which requires the
+caller to hold it — because the runner *is* that caller. It acquires once,
+passes the handle down, and releases on every path.
+
+Two separate sessions, not one reused: the claim session is committed **and
+closed** before the callback, and a second is opened afterwards. Work can take
+minutes, and a transaction held across it pins a connection and blocks vacuum —
+the same objection §9.2 raised against transaction-scoped locks. Verified from
+the server's side: while the callback runs, no backend on the database is
+`idle in transaction`, and the advisory lock is still held.
+
+#### Terminal semantics
+
+| Outcome | Stored | Notes |
+|---|---|---|
+| callback returns `JobResult.succeeded()` | `SUCCEEDED`, `finished_at`, redacted `detail`, optional `report_id` | |
+| callback returns `JobResult.skipped(cls)` | `SKIPPED`, `finished_at`, `error_class` | terminal; **no further attempt is created** |
+| callback raises `JobFailure(cls)` | `FAILED`, `finished_at`, that class | |
+| callback raises any other `Exception` | `FAILED`, `unhandled_error` | |
+| callback raises `KeyboardInterrupt`/`SystemExit` | `FAILED`, `interrupted` | then re-raised |
+
+`unhandled_error` is new to `JobErrorClass` in this step. It is the first step
+that can *have* an unclassified failure: the CHECK constraint requires a code
+on every `FAILED` attempt, and inventing a specific cause for an exception
+nobody anticipated would be a worse lie than admitting the class is unknown.
+No migration — §8.2 keeps this vocabulary in the ORM precisely so it can grow.
+
+#### Exception precedence
+
+1. A callback `Exception` is recorded as `FAILED` and **returned**. A failed
+   job is an ordinary outcome for a scheduler; raising would force every
+   caller to wrap the runner to learn what the return value already says.
+2. A callback `BaseException` that is not an `Exception` is recorded and then
+   **re-raised**. Recording first means the attempt is not silently lost;
+   re-raising means a shutdown that was asked for still happens.
+3. If *closing* fails, `AttemptNotClosed` propagates, chained from the callback
+   error when there was one. Never swallowed: a caller told "FAILED was
+   recorded" when nothing was written would trust a record that does not
+   exist. The attempt is left `RUNNING` and durable.
+
+#### Detail is redacted by the writer
+
+§16 says the schema cannot prove what is in a JSON column, so `safe_detail` is
+the only path in: `redact_value` removes anything under a sensitive key,
+`to_safe_json_value` reduces the rest to what JSON can hold, and a key cap
+keeps a diagnostic from becoming a payload. It is not configurable — a caller
+that could opt out would, on the day it was inconvenient.
+
+A raised exception's **type name only** is stored. `str(exc)` is excluded: an
+exception message is exactly how a connection string reaches durable storage,
+and `job_attempts` is append-only.
+
+#### What step 5 does not do
+
+No retry policy, no backoff, no attempt limit; no reconciliation of a stale
+`RUNNING` attempt (§10.1, step 7) — a crash mid-work deliberately leaves that
+row visible; no scheduling, no APScheduler, no real jobs. A second run of the
+same job allocates attempt *n+1*; nothing ever reopens an earlier attempt.
+
 ## 10. Failure semantics
 
 | Situation | Status | Retry | Notes |
@@ -945,7 +1054,7 @@ would raise.
 | 10.3 Research cannot produce a valid evaluation | `SKIPPED`, `no_qualifying_evidence` | no | A verdict, not a fault |
 | 10.4 Phase 5 refuses report creation | `SKIPPED` (budget / as_of / trust refusal) or `FAILED` (`report_refused`) | **never blind-retry** | A refusal is a verdict about evidence |
 | 10.5 A new TEST consultation would be required | `SKIPPED`, `test_consultation_not_authorised` | no | §2 |
-| 10.6 Lock not acquired | `SKIPPED`, `lock_not_acquired` | no | Another runner has it; the tick is not queued |
+| 10.6 Lock not acquired | **nothing persisted** — `RunOutcome.NOT_RUN` | no | Another runner has it; the tick is not queued. Corrected in step 5 — see §9.6 |
 | 10.7 Scheduler restarts mid-job | boot reconciliation closes stale `RUNNING` attempts as `FAILED` / `interrupted` | next fire time, **through §9.3** | Never left permanently `RUNNING`; never re-executed directly |
 | 10.8 Telegram unavailable | attempt stays `SUCCEEDED`; a `delivery_attempts` row is `FAILED` | yes, bounded | **The report exists. Only the message is missing** |
 | 10.9 Delivery ambiguous (timeout after send) | `delivery_attempts` row `UNKNOWN` | **policy-gated** (§14.3) | Not automatically resent |
