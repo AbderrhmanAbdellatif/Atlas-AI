@@ -161,6 +161,23 @@ class Settings(BaseSettings):
     # ATLAS_ALLOW_NEW_TEST_CONSULTATION. No scheduler is started by Settings.
     atlas_allow_new_test_consultation: bool = False
 
+    # Step 7: no universal duration is safe for every deployment. Both values
+    # must be explicitly supplied when constructing the reconciliation lease.
+    scheduler_attempt_lease_seconds: int | None = Field(default=None, gt=0)
+    scheduler_longest_expected_job_seconds: int | None = Field(default=None, gt=0)
+
+    @field_validator(
+        "scheduler_attempt_lease_seconds", "scheduler_longest_expected_job_seconds",
+        mode="before",
+    )
+    @classmethod
+    def _lease_seconds(cls, value: object) -> object:
+        if value is None or type(value) is int:
+            return value
+        if isinstance(value, str) and value.isascii() and value.isdecimal():
+            return int(value)
+        raise ValueError("reconciliation durations must be positive integer seconds")
+
     # --- llm provider (adapter is added in Phase 4) ----------------------
     llm_provider: str = "disabled"
     llm_model: str = ""

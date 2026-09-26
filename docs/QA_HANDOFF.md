@@ -3182,3 +3182,53 @@ Implementation verification does not replace independent acceptance.
 Historical reviewer scope tests may still prohibit `policy.py` because they
 were written for step 4/5. Keep such raw failures visible and classify them
 against the current §22.6 contract; do not edit or weaken the reviewer tests.
+
+---
+
+## 32. Phase 6 — Step 7: unfinished-attempt reconciliation implementation
+
+Parent: accepted Step 6 `ce99369f1f21602dca2c794575e7ef1c304277a5`.
+This is implementation evidence, **not independent acceptance**. No Step 8,
+merge, scheduler service, boot hook, or concrete job is included.
+
+The scope is §22.7 / §10.1: discover stale durable RUNNING JobAttempt rows,
+prove current ownership with the accepted Step 3 API, re-check eligibility,
+and close once as FAILED / interrupted. Parent identities, correlation ids,
+claim/allocation, terminal immutability and Step 6 policy remain unchanged.
+The obsolete §10.1 parent-counter sentence is corrected to match the already
+accepted immutable-parent model; there is no schema or migration change.
+
+The public API and configuration live in §10.1. SQLite permits discovery only;
+automatic closure requires real PostgreSQL ownership. A fresh advisory lock
+is necessary even for an old attempt. Reconciliation binds its short closing
+transaction to that same physical connection, verifies pg_locks, and re-reads
+with FOR UPDATE NOWAIT. Two reconcilers serialize via Step 3; the terminal
+transition remains protected by accepted Step 2 constraints.
+
+No detail/config/payload is copied into durable reconciliation output. An
+uncommitted failure leaves RUNNING intact; a post-commit acknowledgement error
+raises without claiming rollback. Hard session invalidation is reused from
+Step 5, with an optional externally-owned-connection mode whose runner default
+is unchanged. Do not retry work based only on a reconciliation exception.
+
+Focused commands (PostgreSQL URL must name a fresh disposable database):
+
+```text
+python -m pytest tests/unit/test_scheduler_reconciliation.py
+python -m pytest tests/integration/test_scheduler_reconciliation_postgres.py -o addopts=-q -m integration
+python -m pytest tests
+python -m pytest tests/integration -o addopts=-q -m integration
+python -m ruff check .
+python -m pip check
+```
+
+Real child-process tests cover live-owner protection, durable RUNNING after
+process death, disappearing backend/lock, and two reconcilers racing to close.
+Failure injection checks commit/rollback/close/invalidation, parent preservation,
+and QueuePool checkedout()==0. Exact commands, counts, JUnit properties (PID,
+pg_locks, pool and concurrency observations), and all regression classifications
+are preserved in `reports/evidence/phase6_step7_implementation_20260927/` and
+`reports/PHASE6_STEP7_IMPLEMENTATION.md`. Historical reviewer tests remain raw;
+newly permitted modules can make old fixed-scope assertions stale.
+
+**Independent review is required before Step 7 can be officially accepted.**

@@ -1144,14 +1144,70 @@ same job allocates attempt *n+1*; nothing ever reopens an earlier attempt.
 
 ### 10.1 Lease and boot reconciliation (decision 5)
 
-The lease — how long an attempt may stay `RUNNING` without progress before it
-is declared interrupted — is **configuration**, validated to exceed the longest
-expected job. On boot:
+The lease is **configuration**, validated to exceed the longest expected job.
+Age selects a candidate; it does not prove that its runner is dead. The future
+boot hook invokes the Step 7 library; no boot hook or service is added in Step 7:
 
-1. find `RUNNING` attempts older than the lease;
-2. close each as `FAILED` / `interrupted`, preserving the correlation id, and
-   update the parent logical job's counters;
-3. **execute nothing.** Re-entry is through §9.3 only.
+1. find `RUNNING` attempts with `started_at < as_of - lease` (strictly older);
+2. acquire a **fresh**, nonblocking §9 advisory lock for the logical job. A
+   refused acquisition leaves both parent and attempt unchanged. It can mean
+   an active runner or another reconciler, so the library does not guess which;
+3. while holding that lock, confirm ownership in PostgreSQL and re-read the
+   attempt in a short transaction. If still eligible, close it exactly once
+   as `FAILED` / `interrupted`, preserving its correlation id, then commit;
+4. release ownership and **execute nothing**. Re-entry is through §9.3 only.
+
+`scheduled_jobs` stays immutable. The earlier wording about updating parent
+counters conflicted with the accepted §8.2/§9.3 model: counters are derived
+from attempts, and no parent counter column exists. Reconciliation never
+allocates an attempt, starts a callback, changes policy, or schedules a retry.
+
+#### Step 7 library contract
+
+`app.scheduler.reconciliation` exposes:
+
+- `AttemptLease(seconds, longest_expected_job_seconds)`: both positive exact
+  integers, with the first greater than the second. `from_settings` reads
+  `SCHEDULER_ATTEMPT_LEASE_SECONDS` and
+  `SCHEDULER_LONGEST_EXPECTED_JOB_SECONDS`. Both default to unset; construction
+  of the lease refuses missing/invalid/inconsistent configuration. Environment
+  values are ASCII integer seconds, without float or boolean coercion.
+- `discover_candidates(engine=..., lease=..., as_of=..., after_id=0, limit=100)`:
+  one read-only page in ascending attempt-id order. Advance after the last id
+  to avoid an active old attempt starving later candidates. An empty page ends
+  a sweep. Only identity, status and time fields are loaded, never config/detail.
+- `reconcile_attempt(engine=..., attempt_id=..., lease=..., as_of=...)`: fresh
+  ownership, current-state check, and one terminal transition. An optional
+  trusted `session_factory(connection)` hook must bind to the supplied lock
+  connection. A caller cannot supply a cached handle, work, payload or detail.
+- `reconcile_stale_attempts(...)`: discover and reconcile **one bounded page**;
+  no timer, automatic polling, retry loop, or all-history transaction.
+
+Results contain an attempt id and one of `reconciled`, `lock_not_acquired`,
+`already_terminal`, `not_eligible`, `not_found`, `row_busy`. `row_busy` comes
+from `FOR UPDATE NOWAIT`; it is a refusal, not an unbounded wait or a retry.
+
+Discovery closes its transaction **before** acquiring ownership. The closing
+Session binds to the **same physical PostgreSQL connection** as the lock.
+After acquisition in autocommit mode, it uses a short READ COMMITTED transaction:
+verify `pg_locks`, lock/re-read the row, close via Step 5, commit, clean the
+Session, restore autocommit, then let Step 3 release. If the owning backend
+dies, the closing transaction dies too; a second persistence backend cannot
+continue without ownership. The accepted Step 5 cleanup helper has an explicit
+externally-owned-connection mode; its original runner default is unchanged.
+
+Failed persistence raises `ReconciliationFailed`; shutdown exceptions propagate
+after cleanup. An uncommitted close rolls back to durable `RUNNING`. A lost
+commit acknowledgement is inherently ambiguous: do not claim rollback or retry
+automatically; inspect durable state. Rollback/close failure triggers the same
+hard invalidation fallback as Step 5, and Step 3 owns final lock release/discard.
+Successful reconciliation writes no optional detail, report, or response body.
+
+SQLite supports discovery, but its explicit lock fallback proves no exclusion
+or liveness (§9.4). Automatic closure therefore refuses SQLite. PostgreSQL
+ownership is the liveness contract, not an OS-process heartbeat: callers must
+preserve the accepted runner's lock lifetime. Lease configuration must exceed
+the real longest expected duration; reconciliation cannot infer that duration.
 
 ---
 

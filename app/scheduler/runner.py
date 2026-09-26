@@ -640,6 +640,7 @@ def _cleanup_terminal_session(
     context: JobContext,
     *,
     abort: bool,
+    keep_connection: bool = False,
 ) -> None:
     """Finish cleanup without replacing the outcome or its primary error.
 
@@ -668,7 +669,16 @@ def _cleanup_terminal_session(
     except BaseException as error:
         diagnostic("runner.session_close_failed", error)
 
-    if not session.in_transaction() and (connection is None or connection.closed):
+    # Reconciliation binds its short transaction to the connection whose
+    # advisory lock protects it. That outer owner, not this Session, closes
+    # the connection. The runner's original, separately pooled path is unchanged.
+    externally_owned_clean = (
+        keep_connection and connection is not None and not connection.closed
+        and not connection.invalidated and not connection.in_transaction()
+    )
+    if not session.in_transaction() and (
+        connection is None or connection.closed or externally_owned_clean
+    ):
         return
 
     # Session.invalidate closes its transaction with connection invalidation;
