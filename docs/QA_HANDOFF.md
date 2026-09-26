@@ -2978,3 +2978,149 @@ failed the moment the runner logged it. That is the second time this guard has
 caught an omission in a Phase 6 runtime module.
 
 **Step 5 complete and committed. Not merged. Step 6 not started.**
+
+---
+
+## 30. Phase 6 step 5 remediation — P6S5-01, P6S5-02, P6S5-03
+
+Astra returned **FAIL** on `7dbccdf` with three mandatory defects. All three
+are fixed, and Astra's independent Step 5 suite now passes **46/46 unchanged**.
+
+### 30.1 P6S5-01 — durable detail is allow-listed
+
+**The defect.** `safe_detail` was generic redaction plus a key cap. Redaction
+asks *"does this key look sensitive?"*, and a field called `report_payload`,
+`response_body` or `config` passes that test effortlessly — it is not a
+credential; it is simply a thing that must never reach an append-only table.
+A key cap does not help either: one key is enough to carry a whole report.
+
+**The fix.** The question is inverted: nothing is stored unless the schema
+names it.
+
+| Field | Type | What it is |
+|---|---|---|
+| `error_type` | `str` | exception class name, written by the runner |
+| `partial` | `bool` | §10.2 — a gap stays a gap, and says so |
+| `attempted`, `rows`, `candles`, `markets`, `duration_ms` | `int` ≥ 0 | counts and durations |
+| `collection_run_id`, `experiment_id`, `evaluation_id`, `report_id`, `report_hash`, `report_kind` | `str` | pointers at rows holding the real data |
+| `window_start`, `window_end`, `timeframe` | `str` | the window covered |
+| `symbols` | `list[str]` | a market list |
+
+Strings ≤ 128 chars, lists ≤ 32 items, counts non-negative, `bool` checked
+before `int` (it is a subclass), and **nesting is never kept** — a schema that
+allowed it would have to pick a depth limit, and every limit is one a payload
+can be shaped to fit.
+
+Order: **allow-list → type/shape → redaction → persistence.** Redaction still
+runs as a second defence for a legitimate field handed something it should not
+have been.
+
+**Dropped, not rejected — and this was decided by evidence.** Both were
+permitted by the brief. Rejection was implemented first; Astra's own unchanged
+tests then showed why it is wrong. They pass
+`{'rows':7,'partial':False,'token':M,'nested':{…}}` and require `SUCCEEDED`
+with the marker gone, and a skip carrying `{'reason': …}`. Rejecting would
+fail a run whose work genuinely succeeded and whose only fault was its
+logging. The work's outcome is the important fact; the diagnostic gives way.
+
+Not silent: every dropped field is named in a `runner.detail_fields_dropped`
+log line. **Names only** — the values are the part that might be a payload.
+
+### 30.2 P6S5-02 — a result cannot misreport what was stored
+
+**The defect.** `JobResult` accepted any status. A callback returning
+`JobResult(status=FAILED, …)` stored `FAILED` while the mapping's generic
+`else` made the returned `RunReport` say `SKIPPED`. The caller and the audit
+disagreed, and neither half looked wrong on its own.
+
+**The fix.** Two changes, because either alone leaves a hole:
+
+* `JobResult.__post_init__` rejects any status outside
+  `(SUCCEEDED, SKIPPED)` — a `ValueError` at construction, so the
+  contradiction cannot be built;
+* the mapping in `_record_outcome` is **exhaustive**, with no fallback: an
+  unmapped status raises `ResultContractError` rather than defaulting.
+
+`FAILED` remains non-constructible as a return value. It is what happens when
+a callback raises; making it returnable would turn "it went wrong" into an
+easy default.
+
+**`error_class` is deliberately *not* validated at construction.** That
+belongs to persistence, where the ORM validator and the CHECK constraint own
+it — and where a rejection leaves the attempt durably `RUNNING`. That is the
+honest record: the run produced a result the database would not accept, so
+nothing is claimed about how the work ended. Astra's
+`test_invalid_error_class_cannot_enter_persistence_or_logs` requires exactly
+this.
+
+### 30.3 P6S5-03 — the terminal session factory is inside the boundary
+
+**The defect.** `session_factory()` was called *before* the `try/except` that
+turns a terminal persistence failure into `AttemptNotClosed`. A factory that
+raised — an exhausted pool, a server gone — escaped as its own exception and
+bypassed the documented precedence entirely.
+
+**The fix.** Opening the session *is* part of persisting the terminal state,
+so the whole path is inside the boundary: factory, `get`, close, commit. The
+rollback and close in the unwind are best-effort and never mask the error
+being reported.
+
+**Precedence (policy B, unchanged):** `AttemptNotClosed` is primary. Its
+`__cause__` is the work's error when the work failed, otherwise the
+persistence failure. The other one is named **by type** in the message, so
+both remain diagnosable and neither leaks — a driver's exception message
+routinely contains the connection string that produced it.
+
+The attempt is left durably `RUNNING`, and a later run allocates attempt *n+1*
+without reopening it.
+
+### 30.4 An extra defect found while running Astra's suite
+
+`app/scheduler/runner.py` contained non-ASCII characters — `←` from the
+transaction diagram, whose UTF-8 encoding includes byte `0x90`. Astra's scope
+test reads the module with `Path.read_text()`, i.e. the platform default
+encoding, which is cp1252 on this host, and crashed with `UnicodeDecodeError`.
+
+All three scheduler modules are now pure ASCII and read cleanly under cp1252.
+This was a real fault in the code, not in their test: a source file that only
+some tools can read is a source file with a bug.
+
+### 30.5 Preserved
+
+Contention → `NOT_RUN` with zero writes and no `SKIPPED` row; success →
+`SUCCEEDED`; explicit skip → `SKIPPED`; ordinary `Exception` → `FAILED`
+returned; `KeyboardInterrupt`/`SystemExit` → `FAILED`/`interrupted` then
+re-raised; the lock held across claim, work and close; no transaction open
+during the callback; second terminal transition refused; parent immutable; no
+retry policy, no reconciliation, no scheduler. Step 3's body-error-first
+precedence still applies to *lock* cleanup and was not touched.
+
+### 30.6 Verification
+
+Fresh PostgreSQL 16.10, databases recreated. Matrices run from copies.
+
+| Check | Result |
+|---|---|
+| **Astra's Step 5 suite, unchanged** | **46 passed, 0 failed** |
+| Step 5 unit | **47 passed** |
+| Step 5 PostgreSQL | **42 passed** |
+| Step 4 claims | **43 passed** |
+| Step 3 locks | **77 passed** |
+| Step 2, SQLite / PostgreSQL | **70 / 70 passed** |
+| Import boundary + Phase 5 acceptance | **85 passed** |
+| Phase 1 security / logging | **228 passed** |
+| Full PostgreSQL integration | **291 passed, 1 skipped** |
+| Project suite | **1445 passed, 0 failed** |
+| Ruff / `pip check` | clean / clean |
+| Migrations, dependencies | unchanged |
+
+The one skip is `test_postgres.py:266` (needs `ATLAS_PG_ALLOW_RESTART=1`). Not
+counted as a pass.
+
+**Phase 5 archived sweep: 9 of 9, every count identical to the sweep at the
+rejected Step 5 SHA** — compared mechanically. 9,779 passed, 8 failed, 314
+errors, 72 skipped, no matrix moving in any column, **no new signature**. The
+failures and errors are the historical classified set, kept raw and not
+converted to PASS.
+
+**Step 5 remediation complete and committed. Not merged. Step 6 not started.**

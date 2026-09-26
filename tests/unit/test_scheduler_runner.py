@@ -33,10 +33,12 @@ from app.scheduler.runner import (
     JobContext,
     JobFailure,
     JobResult,
+    ResultContractError,
     RunnerError,
     RunOutcome,
     close_attempt,
     safe_detail,
+    sanitize_durable_detail,
 )
 
 FIRE = datetime(2026, 4, 1, 8, 0, tzinfo=UTC)
@@ -214,75 +216,135 @@ def test_closing_allocates_no_further_attempt(
     assert db_session.query(JobAttempt).count() == 1
 
 
-# --- detail is redacted, not merely stored --------------------------------
+# --- P6S5-01: the durable detail allow-list --------------------------------
+#
+# The previous contract was generic redaction plus a key cap, and it was not
+# enough. Redaction asks "does this key look sensitive?" - a field called
+# `report_payload` or `config` passes that test effortlessly, because it is
+# not a credential; it is simply a thing that must never reach an append-only
+# table. A key cap does not help either: one key is enough to carry a report.
+#
+# So the question is inverted: nothing is stored unless the schema names it.
+# Unapproved fields are *dropped*, not rejected - a job that genuinely
+# succeeded must not be recorded as failed because its logging was wrong. The
+# outcome is the important fact; the diagnostic gives way, and says so in a
+# log line naming what it discarded.
 
 
-def test_a_secret_under_a_sensitive_key_never_reaches_the_row() -> None:
-    """§16 says the schema cannot prove this, so the writer must.
+@pytest.mark.parametrize(
+    "field",
+    ["report_payload", "response_body", "config", "recipient_reference",
+     "request_body", "payload", "context", "token", "reason"],
+)
+def test_a_payload_bearing_field_is_dropped(field: str) -> None:
+    marker = "FORBIDDEN-CONTENT-MARKER"
+    cleaned, dropped = sanitize_durable_detail({field: {"content": marker}, "rows": 1})
+    assert cleaned == {"rows": 1}
+    assert dropped == [field]
+    assert marker not in str(cleaned)
 
-    The exact channel this closes: a job puts its whole context into `detail`
-    "for debugging", and an access token lands in an append-only audit table
-    that nothing is allowed to delete from.
+
+def test_nesting_cannot_smuggle_a_payload_through_an_allowed_field() -> None:
+    """An allowed *name* does not license an arbitrary *shape*.
+
+    `report_id` points at a row. Handing it a dict would make it the row.
     """
-    cleaned = safe_detail(
-        {
-            "token": "SYNTHETIC-SECRET-VALUE",
-            "api_key": "SYNTHETIC-KEY",
-            "password": "SYNTHETIC",
-            "rows": 14,
-        }
+    cleaned, dropped = sanitize_durable_detail(
+        {"report_id": {"payload": {"deep": "SECRET"}}}
     )
-    assert cleaned is not None
-    assert "SYNTHETIC-SECRET-VALUE" not in str(cleaned)
-    assert "SYNTHETIC-KEY" not in str(cleaned)
-    assert cleaned["rows"] == 14
+    assert cleaned is None
+    assert dropped == ["report_id"]
 
 
-def test_a_database_url_with_a_credential_is_redacted() -> None:
-    cleaned = safe_detail({"source": "postgresql://user:hunter2@host:5432/db"})
-    assert cleaned is not None
-    assert "hunter2" not in str(cleaned)
+def test_dropping_is_not_silent() -> None:
+    """The names are reported, so a caller can find its mistake.
+
+    Values are never reported - they are the part that might be a payload,
+    which is why they were dropped.
+    """
+    _, dropped = sanitize_durable_detail({"harmless_note": "x", "config": "y"})
+    assert dropped == ["config", "harmless_note"]
 
 
-def test_detail_is_reduced_to_values_json_can_hold() -> None:
-    """A stray object must not fail the flush *after* the work already ran."""
-
-    class Opaque:
-        def __repr__(self) -> str:
-            return "<opaque>"
-
-    cleaned = safe_detail({"thing": Opaque(), "when": FIRE})
-    assert cleaned is not None
-    import json
-
-    json.dumps(cleaned)  # must not raise
-
-
-def test_an_oversized_detail_is_refused() -> None:
-    """A diagnostic, not a payload."""
-    with pytest.raises(RunnerError, match="at most"):
-        safe_detail({f"k{i}": i for i in range(64)})
-
-
-def test_detail_stays_none_when_there_is_nothing_to_say() -> None:
-    assert safe_detail(None) is None
-
-
-def test_the_stored_detail_is_the_redacted_one(
+def test_the_approved_diagnostic_fields_persist(
     db_session: Session, running_attempt: JobAttempt
 ) -> None:
-    """End to end: redaction is not optional on the way into the row."""
+    detail = {
+        "rows": 120,
+        "partial": True,
+        "duration_ms": 4200,
+        "collection_run_id": "run-1",
+        "symbols": ["BTC/USDT", "ETH/USDT"],
+        "timeframe": "1h",
+    }
     close_attempt(
         db_session,
         running_attempt,
         status=JobAttemptStatus.SUCCEEDED,
         finished_at=LATER,
-        detail={"token": "SYNTHETIC-SECRET-VALUE", "rows": 3},
+        detail=detail,
     )
     db_session.commit()
-    stored = db_session.query(JobAttempt).one()
-    assert "SYNTHETIC-SECRET-VALUE" not in str(stored.detail)
-    assert stored.detail["rows"] == 3
+    assert db_session.query(JobAttempt).one().detail == detail
+
+
+@pytest.mark.parametrize(
+    "detail",
+    [
+        {"rows": "many"},
+        {"rows": -1},
+        {"partial": 1},
+        {"report_id": 7},
+        {"report_id": "x" * 200},
+        {"symbols": "BTC/USDT"},
+        {"symbols": [f"s{i}" for i in range(64)]},
+        {"symbols": [{"nested": 1}]},
+        {"rows": True},
+    ],
+)
+def test_a_wrongly_shaped_value_is_dropped_too(detail: dict[str, Any]) -> None:
+    """Shape is checked after the allow-list, and a failure drops the field.
+
+    The last case matters on its own: `bool` is a subclass of `int`, so a
+    lenient check would let a flag through where a count belongs.
+    """
+    cleaned, dropped = sanitize_durable_detail(detail)
+    assert cleaned is None
+    assert dropped == sorted(detail)
+
+
+def test_redaction_still_runs_after_the_allow_list(
+    db_session: Session, running_attempt: JobAttempt
+) -> None:
+    """Belt and braces: an allowed field handed something it should not have."""
+    close_attempt(
+        db_session,
+        running_attempt,
+        status=JobAttemptStatus.SUCCEEDED,
+        finished_at=LATER,
+        detail={"collection_run_id": "postgresql://u:hunter2@host/db"},
+    )
+    db_session.commit()
+    assert "hunter2" not in str(db_session.query(JobAttempt).one().detail)
+
+
+def test_detail_stays_none_when_there_is_nothing_to_say() -> None:
+    assert safe_detail(None) is None
+    assert sanitize_durable_detail(None) == (None, [])
+
+
+def test_a_non_mapping_detail_is_discarded_whole() -> None:
+    cleaned, dropped = sanitize_durable_detail(["rows", 1])  # type: ignore[arg-type]
+    assert cleaned is None
+    assert dropped == ["<list>"]
+
+
+def test_the_runners_own_detail_satisfies_its_own_schema() -> None:
+    """`error_type` is what the runner writes for a raised exception."""
+    assert sanitize_durable_detail({"error_type": "RuntimeError"}) == (
+        {"error_type": "RuntimeError"},
+        [],
+    )
 
 
 # --- the result type -------------------------------------------------------
@@ -406,3 +468,97 @@ def test_the_job_context_carries_identifiers_the_runner_may_log() -> None:
     # The config travels to the work, which needs it - but see the module
     # docstring: the runner never logs it.
     assert context.config == CONFIG
+
+
+# --- P6S5-02: a result cannot misreport what was stored --------------------
+
+
+@pytest.mark.parametrize(
+    "status", [JobAttemptStatus.FAILED, JobAttemptStatus.RUNNING]
+)
+def test_a_callback_cannot_return_a_non_contract_status(
+    status: JobAttemptStatus,
+) -> None:
+    """The defect: a FAILED result stored FAILED while the report said SKIPPED.
+
+    Neither half looked wrong on its own, which is what made it dangerous -
+    the caller and the audit disagreed and nothing surfaced the disagreement.
+    Rejected at construction, so the contradiction cannot be built.
+    """
+    with pytest.raises(ValueError, match="may not return"):
+        JobResult(status=status, error_class=JobErrorClass.UPSTREAM_UNAVAILABLE)
+
+
+def test_the_returnable_statuses_are_exactly_two() -> None:
+    assert JobResult.RETURNABLE == (
+        JobAttemptStatus.SUCCEEDED,
+        JobAttemptStatus.SKIPPED,
+    )
+
+
+def test_every_returnable_status_has_an_explicit_outcome() -> None:
+    """Exhaustive, with no fallback branch.
+
+    The previous mapping was `SUCCEEDED if ... else SKIPPED`, so every status
+    the contract had not thought about silently became a skip.
+    """
+    import ast
+    import inspect
+
+    from app.scheduler import runner as module
+
+    source = inspect.getsource(module._record_outcome)
+    tree = ast.parse(inspect.cleandoc(source).replace("def _record_outcome", "def f", 1))
+    # A bare `else` that assigns an outcome would be the fallback we removed;
+    # the only `else` left must raise.
+    for node in ast.walk(tree):
+        if isinstance(node, ast.If) and node.orelse:
+            tail = node.orelse
+            if tail and isinstance(tail[0], ast.If):
+                continue
+            branch = ast.Module(body=tail, type_ignores=[])
+            assert any(isinstance(n, ast.Raise) for n in ast.walk(branch)), (
+                "an else branch assigns an outcome instead of raising"
+            )
+
+
+def test_an_unmapped_status_raises_rather_than_defaulting() -> None:
+    """Constructed past the guard, to prove the mapping itself is exhaustive."""
+    from app.scheduler.runner import JobResult as Result
+
+    smuggled = Result.succeeded()
+    object.__setattr__(smuggled, "status", JobAttemptStatus.RUNNING)
+
+    from app.scheduler.runner import _record_outcome
+
+    with pytest.raises(ResultContractError, match="no RunOutcome is defined"):
+        _record_outcome(
+            session_factory=lambda: (_ for _ in ()).throw(
+                AssertionError("must not reach persistence")
+            ),
+            attempt_id=1,
+            context=JobContext(
+                job_type="collect_market_data",
+                scheduled_for=FIRE,
+                logical_job_key=KEY,
+                scheduled_job_id="job",
+                attempt=1,
+                correlation_id="corr",
+            ),
+            claim_outcome=None,  # type: ignore[arg-type]
+            result=smuggled,
+            failure=None,
+            finished_at=LATER,
+        )
+
+
+def test_an_invalid_error_class_is_left_to_persistence() -> None:
+    """Deliberately *not* rejected at construction.
+
+    The vocabulary belongs to the ORM validator and the CHECK constraint. A
+    rejection there leaves the attempt durably RUNNING, which is honest: the
+    run produced a result the database would not accept. Rejecting it here
+    would instead turn it into a FAILED attempt and imply the work failed.
+    """
+    result = JobResult(status=JobAttemptStatus.SKIPPED, error_class="not-a-class")
+    assert result.error_class == "not-a-class"

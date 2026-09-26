@@ -12,7 +12,7 @@ runs - across data collection, research, report building and a network send.
 That pins a connection, blocks vacuum, and turns any slow external call into
 database pressure. A session-level lock is held by a *connection* instead, so
 the work runs with no transaction open at all, and the lock still disappears
-if the process dies (docs/phase-6.md §9.2).
+if the process dies (docs/phase-6.md S9.2).
 
 **Never blocking.** ``pg_try_advisory_lock`` returns immediately. A runner that
 cannot get the lock does not queue and does not wait: another runner already
@@ -102,7 +102,7 @@ class UnsupportedLockBackend(LockError):
 
 
 class LockReentrancyError(LockError):
-    """The same key was acquired twice on one connection. See §6 of the docs."""
+    """The same key was acquired twice on one connection. See S6 of the docs."""
 
 
 def lock_key(logical_job_key: str) -> int:
@@ -147,7 +147,7 @@ class LockHandle:
     even phrase that mistake.
 
     ``backend`` and ``exclusion_guaranteed`` exist because a handle is not
-    self-evidently a lock. The SQLite path (§10) yields a handle too, and it
+    self-evidently a lock. The SQLite path (S10) yields a handle too, and it
     guarantees nothing; a caller that treats the two alike would believe it was
     serialised when it was not. So the handle says which it is, in a field,
     rather than leaving it to be inferred from a magic value.
@@ -482,7 +482,7 @@ def job_lock(
     one with a Phase 1-5 service would tie the lock's lifetime to that
     service's connection. Autocommit, because the lock must be held with **no
     transaction open**: the work it protects can run for minutes, and an idle
-    transaction held for that long is the problem §9.2 rejected
+    transaction held for that long is the problem S9.2 rejected
     ``pg_advisory_xact_lock`` to avoid.
 
     Cleanup, stated precisely
@@ -516,7 +516,7 @@ def job_lock(
     reporting decision made after the lock is no longer at risk.
 
     ``single_process_fallback`` is the documented local developer path
-    (docs/phase-6.md §7.1 and §10). On a non-PostgreSQL engine it yields a
+    (docs/phase-6.md S7.1 and S10). On a non-PostgreSQL engine it yields a
     handle that locked *nothing* and says so - ``backend`` is
     ``sqlite_single_process_fallback`` and ``exclusion_guaranteed`` is
     ``False``. It is off by default, so the default behaviour on SQLite is to

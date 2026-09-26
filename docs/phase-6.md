@@ -1026,13 +1026,47 @@ No migration — §8.2 keeps this vocabulary in the ORM precisely so it can grow
    recorded" when nothing was written would trust a record that does not
    exist. The attempt is left `RUNNING` and durable.
 
-#### Detail is redacted by the writer
+#### Durable detail is allow-listed, not merely redacted
 
-§16 says the schema cannot prove what is in a JSON column, so `safe_detail` is
-the only path in: `redact_value` removes anything under a sensitive key,
-`to_safe_json_value` reduces the rest to what JSON can hold, and a key cap
-keeps a diagnostic from becoming a payload. It is not configurable — a caller
-that could opt out would, on the day it was inconvenient.
+§16 says the schema cannot prove what is in a JSON column, so the writer must.
+The first version was generic redaction plus a key cap, and **that was not
+enough** (P6S5-01). Redaction asks *"does this key look sensitive?"* — a field
+called `report_payload`, `response_body` or `config` passes that test
+effortlessly, because it is not a credential; it is simply a thing that must
+never reach an append-only table. A key cap does not help either: one key is
+enough to carry a whole report body.
+
+So the question is inverted. **Nothing is stored unless the schema names it.**
+
+| Field | Type | What it is |
+|---|---|---|
+| `error_type` | `str` | an exception class name, written by the runner |
+| `partial` | `bool` | §10.2 — a gap stays a gap, and says so |
+| `attempted`, `rows`, `candles`, `markets`, `duration_ms` | `int` ≥ 0 | counts and durations |
+| `collection_run_id`, `experiment_id`, `evaluation_id`, `report_id`, `report_hash`, `report_kind` | `str` | pointers at rows that hold the real data |
+| `window_start`, `window_end`, `timeframe` | `str` | the window the work covered |
+| `symbols` | `list[str]` | a market list, bounded |
+
+Strings are capped at 128 characters, lists at 32 items, counts are
+non-negative, and `bool` is checked before `int` because `bool` is a subclass
+of it. **Nesting is never kept** — a schema that allowed it would have to
+decide how deep is too deep, and every such limit is one a payload can be
+shaped to fit.
+
+The order is fixed: **allow-list → type and shape → redaction → persistence**.
+Redaction still runs, as a second defence for a legitimate field handed
+something it should not have been.
+
+**Unapproved fields are dropped, not rejected.** Both were permitted; dropping
+is the one that cannot make a mistake worse. Rejecting would fail — or worse,
+strand — an attempt whose work genuinely succeeded and whose only fault was
+its logging. The work's outcome is the important fact; the diagnostic gives
+way. It is not silent: every dropped field is named in a
+`runner.detail_fields_dropped` log line. **Names only** — the values are the
+part that might be a payload.
+
+Not configurable. A caller that could opt out would, on the day it was
+inconvenient.
 
 A raised exception's **type name only** is stored. `str(exc)` is excluded: an
 exception message is exactly how a connection string reaches durable storage,

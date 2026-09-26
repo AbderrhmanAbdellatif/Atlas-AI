@@ -180,7 +180,7 @@ def claim_scheduled_job(
     does with that is Step 5's business.
 
     Nothing here commits. The caller owns the transaction, so that the claim
-    and the attempt that follows land together or not at all (§8).
+    and the attempt that follows land together or not at all (S8).
     """
     resolved_type = JobType(job_type).value
     config_identity = canonical_config_identity(config)
@@ -266,7 +266,7 @@ def _require_matching_identity(
         )
     if stored.config_identity != config_identity:
         # The text itself is not logged: it is the job's configuration, and
-        # §17 keeps configuration out of diagnostics. Its length and hash
+        # S17 keeps configuration out of diagnostics. Its length and hash
         # prefix are enough to tell two rows apart in an incident.
         differences.append("config_identity differs")
     if differences:

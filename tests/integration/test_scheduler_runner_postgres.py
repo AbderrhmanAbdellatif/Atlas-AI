@@ -27,14 +27,16 @@ from typing import Any
 
 import pytest
 from sqlalchemy import Engine, create_engine, text
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 
 from app.database.identity import canonical_config_identity
 from app.database.identity import logical_job_key as derive_key
-from app.database.models import JobErrorClass, JobType
+from app.database.models import JobAttemptStatus, JobErrorClass, JobType
 from app.scheduler.locks import try_acquire_job_lock
 from app.scheduler.runner import (
+    AttemptNotClosed,
     JobContext,
     JobFailure,
     JobResult,
@@ -166,10 +168,17 @@ def test_an_unclassified_exception_is_recorded_without_its_message(
 
 
 def test_detail_is_redacted_on_the_way_into_the_row(runner_engine: Engine) -> None:
+    """Redaction is the second defence, behind the allow-list.
+
+    A field named `token` no longer gets this far - the schema refuses it
+    outright. What this covers is the remaining case: an *allowed* field
+    handed a value it should never have been given.
+    """
     report = run(
         runner_engine,
         lambda ctx: JobResult.succeeded(
-            detail={"token": "SYNTHETIC-SECRET", "rows": 1}
+            detail={"collection_run_id": "postgresql://u:SYNTHETIC-SECRET@h/db",
+                    "rows": 1}
         ),
     )
     assert report.outcome is RunOutcome.SUCCEEDED
@@ -618,3 +627,235 @@ def test_a_later_run_of_a_finished_job_starts_a_new_attempt(
     assert first.claim_outcome.value == "created"
     assert second.claim_outcome.value == "already_exists"
     assert second.attempt == 2
+
+
+# --- P6S5-03: the terminal session factory is inside the failure boundary --
+#
+# `session_factory()` used to be called *before* the try/except that turns a
+# terminal persistence failure into AttemptNotClosed. A factory that raised -
+# an exhausted pool, a server that went away - escaped as its own exception
+# and bypassed the documented precedence entirely. Opening the session is part
+# of persisting the terminal state, so it is now protected like the rest of it.
+
+
+class FactoryFailure(RuntimeError):
+    """Raised by a session factory on purpose."""
+
+
+_factory_engine: list[Engine] = []
+
+
+def failing_factory(error: BaseException) -> Callable[[], Session]:
+    """Works once - for the claim - then fails for the terminal close."""
+    calls = {"n": 0}
+
+    def factory() -> Session:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return sessionmaker(bind=_factory_engine[0], expire_on_commit=False)()
+        raise error
+
+    return factory
+
+
+def run_with_failing_close(
+    engine: Engine,
+    work: Callable[[JobContext], JobResult],
+    error: BaseException,
+) -> Any:
+    _factory_engine.clear()
+    _factory_engine.append(engine)
+    return run_scheduled_job(
+        engine=engine,
+        session_factory=failing_factory(error),
+        job_type=JobType.COLLECT_MARKET_DATA,
+        scheduled_for=FIRE,
+        config=CONFIG,
+        work=work,
+    )
+
+
+def ok(ctx: JobContext) -> JobResult:
+    return JobResult.succeeded()
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        FactoryFailure("synthetic factory failure"),
+        OperationalError("SELECT 1", {}, Exception("boom")),
+    ],
+    ids=["RuntimeError", "SQLAlchemyError"],
+)
+def test_a_failing_terminal_factory_raises_attempt_not_closed(
+    runner_engine: Engine, error: BaseException
+) -> None:
+    """Work succeeded; the close could not even open a session."""
+    with pytest.raises(AttemptNotClosed) as raised:
+        run_with_failing_close(runner_engine, ok, error)
+
+    assert raised.value.__cause__ is error
+    assert type(error).__name__ in str(raised.value)
+    # Durably RUNNING: nothing may claim the attempt finished.
+    assert attempts(runner_engine)[0][:4] == (1, "RUNNING", None, False)
+
+
+@pytest.mark.parametrize(
+    "work_error",
+    [RuntimeError("work failed"), KeyboardInterrupt(), SystemExit()],
+    ids=["RuntimeError", "KeyboardInterrupt", "SystemExit"],
+)
+def test_the_work_error_is_the_cause_when_both_fail(
+    runner_engine: Engine, work_error: BaseException
+) -> None:
+    """Policy B: AttemptNotClosed is primary, the work error is the cause.
+
+    Both survive - one as the exception a caller sees, the other as its
+    `__cause__`. Neither is swallowed, and nobody is told "FAILED was
+    recorded" when nothing was written.
+    """
+
+    def work(ctx: JobContext) -> JobResult:
+        raise work_error
+
+    with pytest.raises(AttemptNotClosed) as raised:
+        run_with_failing_close(
+            runner_engine, work, FactoryFailure("synthetic factory failure")
+        )
+
+    assert raised.value.__cause__ is work_error
+    # The persistence failure stays diagnosable, by type name only.
+    assert "FactoryFailure" in str(raised.value)
+    assert attempts(runner_engine)[0][:4] == (1, "RUNNING", None, False)
+
+
+def test_the_lock_is_released_even_when_the_close_fails(
+    runner_engine: Engine, observer: Engine
+) -> None:
+    """A stranded RUNNING row must not also mean a stuck lock."""
+    with pytest.raises(AttemptNotClosed):
+        run_with_failing_close(
+            runner_engine, ok, FactoryFailure("synthetic factory failure")
+        )
+
+    with observer.connect().execution_options(
+        isolation_level="AUTOCOMMIT"
+    ) as connection:
+        assert try_acquire_job_lock(connection, KEY) is not None, (
+            "the lock survived a failed close"
+        )
+
+
+def test_a_failed_close_does_not_leak_a_session(
+    runner_engine: Engine, observer: Engine
+) -> None:
+    with pytest.raises(AttemptNotClosed):
+        run_with_failing_close(
+            runner_engine, ok, FactoryFailure("synthetic factory failure")
+        )
+
+    with observer.connect() as c:
+        states = [
+            row[0]
+            for row in c.execute(
+                text(
+                    "SELECT state FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND pid <> pg_backend_pid()"
+                )
+            )
+        ]
+    assert "idle in transaction" not in states, states
+
+
+def test_a_stranded_running_attempt_is_still_reconcilable_later(
+    runner_engine: Engine,
+) -> None:
+    """The row behaves like any other stale RUNNING one.
+
+    A later run allocates attempt 2 and completes it; attempt 1 is untouched,
+    waiting for step 7. It is not reopened - a retry is always a new row.
+    """
+    with pytest.raises(AttemptNotClosed):
+        run_with_failing_close(
+            runner_engine, ok, FactoryFailure("synthetic factory failure")
+        )
+
+    report = run(runner_engine, lambda ctx: JobResult.succeeded())
+    assert report.outcome is RunOutcome.SUCCEEDED
+    assert report.attempt == 2
+    assert [(row[0], row[1]) for row in attempts(runner_engine)] == [
+        (1, "RUNNING"),
+        (2, "SUCCEEDED"),
+    ]
+
+
+# --- P6S5-01 and P6S5-02 on the server ------------------------------------
+
+
+@pytest.mark.parametrize(
+    "field", ["report_payload", "response_body", "config", "recipient_reference"]
+)
+def test_a_forbidden_field_never_reaches_the_durable_row(
+    runner_engine: Engine, field: str
+) -> None:
+    """The append-only table is exactly where a payload must not land."""
+    marker = "QA_FORBIDDEN_CONTENT_MARKER"
+    report = run(
+        runner_engine,
+        lambda ctx: JobResult.succeeded(detail={field: {"content": marker}, "rows": 1}),
+    )
+
+    # The work succeeded, so the attempt says so. The forbidden field is
+    # dropped rather than failing a run whose only fault was its logging.
+    assert report.outcome is RunOutcome.SUCCEEDED
+    stored = attempts(runner_engine)[0]
+    assert marker not in json.dumps(stored[4])
+    assert stored[4] == {"rows": 1}
+
+
+def test_approved_diagnostics_do_reach_the_durable_row(runner_engine: Engine) -> None:
+    detail = {"rows": 12, "partial": True, "symbols": ["BTC/USDT"], "duration_ms": 90}
+    report = run(runner_engine, lambda ctx: JobResult.succeeded(detail=detail))
+    assert report.outcome is RunOutcome.SUCCEEDED
+    assert attempts(runner_engine)[0][4] == detail
+
+
+@pytest.mark.parametrize(
+    ("make", "expected_status"),
+    [
+        (lambda: JobResult.succeeded(), "SUCCEEDED"),
+        (lambda: JobResult.skipped(JobErrorClass.NO_QUALIFYING_EVIDENCE), "SKIPPED"),
+    ],
+    ids=["succeeded", "skipped"],
+)
+def test_the_report_outcome_always_equals_the_stored_status(
+    runner_engine: Engine, make: Callable[[], JobResult], expected_status: str
+) -> None:
+    """Exhaustively, for every status a callback may return.
+
+    The defect was a report that contradicted the row. This asserts the two
+    agree on each branch, not only on the happy one.
+    """
+    report = run(runner_engine, lambda ctx: make())
+    stored = attempts(runner_engine)[0]
+    assert stored[1] == expected_status
+    assert report.outcome.value.upper() == stored[1]
+
+
+def test_an_invalid_error_class_strands_the_attempt_rather_than_storing_it(
+    runner_engine: Engine,
+) -> None:
+    """The vocabulary is enforced at persistence, and the row stays RUNNING.
+
+    Honest: the run produced a result the database would not accept, so
+    nothing is claimed about how the work ended.
+    """
+    with pytest.raises(AttemptNotClosed):
+        run(
+            runner_engine,
+            lambda ctx: JobResult(
+                status=JobAttemptStatus.SKIPPED, error_class="password=SECRET"
+            ),
+        )
+
+    assert attempts(runner_engine)[0][:4] == (1, "RUNNING", None, False)

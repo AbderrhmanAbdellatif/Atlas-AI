@@ -5,15 +5,15 @@ helper that closes an attempt. It runs no real job: the work is supplied as a
 callable, so the lifecycle can be proved before any collection, research or
 report job exists.
 
-The shape is docs/phase-6.md §9.3, and the reason for it is the transaction
+The shape is docs/phase-6.md S9.3, and the reason for it is the transaction
 boundary:
 
 ```
 acquire lock  (dedicated connection, held for the whole lifecycle)
-  ├─ BEGIN  claim + allocate RUNNING  COMMIT      ← short
-  ├─ run the work                                 ← NO transaction open
-  ├─ BEGIN  close the attempt once    COMMIT      ← short
-  └─ release
+  |- BEGIN  claim + allocate RUNNING  COMMIT      <- short
+  |- run the work                                 <- NO transaction open
+  |- BEGIN  close the attempt once    COMMIT      <- short
+  |- release
 ```
 
 **The claim is committed before the work starts.** That ordering is the whole
@@ -25,7 +25,7 @@ visible.
 **No transaction spans the work.** The claim session is committed and closed
 before the callback is invoked, and a second session is opened afterwards to
 close the attempt. Work can take minutes; a transaction held across it pins a
-connection and blocks vacuum, which is the same objection §9.2 raised against
+connection and blocks vacuum, which is the same objection S9.2 raised against
 transaction-scoped locks.
 
 **The lock is held across all of it**, including the work, because it is what
@@ -61,12 +61,6 @@ from app.scheduler.locks import job_lock
 
 logger = get_logger(__name__)
 
-#: How much structured detail an attempt may carry. A cap rather than a
-#: guideline: `detail` is diagnostic, and an unbounded one is how a payload
-#: ends up in the audit table by accident.
-MAX_DETAIL_KEYS = 32
-
-
 class RunnerError(RuntimeError):
     """Base class for the ways the runner refuses to proceed."""
 
@@ -80,11 +74,152 @@ class AttemptNotClosed(RunnerError):
     """
 
 
+class DurableDetailError(RunnerError):
+    """A callback asked to store something the durable detail schema forbids.
+
+    Raised rather than silently dropped. A writer that quietly discards a field
+    lets the caller keep believing it recorded something, and the loss is only
+    discovered when someone needs the record.
+    """
+
+
+class ResultContractError(RunnerError):
+    """A result reached persistence in a state the contract does not define."""
+
+
+#: The **complete** set of fields an attempt's ``detail`` may carry, with the
+#: exact type each must be.
+#:
+#: An allow-list, not a deny-list, and that distinction is the whole point.
+#: Generic redaction asks "does this key *look* sensitive?", which a field
+#: named ``report_payload`` or ``config`` passes effortlessly - they are not
+#: credentials, they are simply things that must not be in an append-only
+#: audit table. A key-count cap does not help either: one key is enough to
+#: carry a whole report body.
+#:
+#: So the question is inverted. Nothing is stored unless it is named here, and
+#: every name here is a small, bounded, diagnostic fact - a count, a duration,
+#: a flag, or an identifier pointing at a row that holds the real data
+#: somewhere it can be corrected and deleted. `job_attempts` cannot be
+#: corrected or deleted, which is precisely why so little belongs in it.
+DURABLE_DETAIL_FIELDS: dict[str, type | tuple[type, ...]] = {
+    # What happened
+    "error_type": str,        # an exception class name, written by the runner
+    "partial": bool,          # S10.2 - a gap stays a gap, and says so
+    "attempted": int,
+    # How much, and how long
+    "rows": int,
+    "candles": int,
+    "markets": int,
+    "duration_ms": int,
+    # Pointers at rows that hold the actual data
+    "collection_run_id": str,
+    "experiment_id": str,
+    "evaluation_id": str,
+    "report_id": str,
+    "report_hash": str,
+    "report_kind": str,
+    # The window the work covered, as canonical text
+    "window_start": str,
+    "window_end": str,
+    "timeframe": str,
+    "symbols": list,
+}
+
+#: A stored string is an identifier or a short code, never prose and never a
+#: body. 128 characters is longer than any identifier this project mints and
+#: far shorter than anything worth exfiltrating.
+MAX_DETAIL_TEXT = 128
+#: `symbols` is the one list, and it is a market list, not a payload.
+MAX_DETAIL_ITEMS = 32
+#: Counts are counts. A negative one is a bug, and an enormous one is a smell.
+MAX_DETAIL_INT = 2**53
+
+
+def _check_scalar(name: str, value: Any, expected: type) -> Any:
+    if expected is bool:
+        # Before int: bool is a subclass of int, so `isinstance(True, int)` is
+        # True and a lenient check would let a flag through as a count.
+        if not isinstance(value, bool):
+            raise DurableDetailError(f"detail[{name!r}] must be a bool")
+        return value
+    if expected is int:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise DurableDetailError(f"detail[{name!r}] must be an int")
+        if value < 0 or value > MAX_DETAIL_INT:
+            raise DurableDetailError(
+                f"detail[{name!r}] must be a non-negative count below {MAX_DETAIL_INT}"
+            )
+        return value
+    if expected is str:
+        if not isinstance(value, str):
+            raise DurableDetailError(f"detail[{name!r}] must be a string")
+        if len(value) > MAX_DETAIL_TEXT:
+            raise DurableDetailError(
+                f"detail[{name!r}] is {len(value)} characters; at most "
+                f"{MAX_DETAIL_TEXT} are stored, because this field holds an "
+                "identifier or a code and never a body"
+            )
+        return value
+    raise DurableDetailError(f"detail[{name!r}] has no validator")  # pragma: no cover
+
+
+def sanitize_durable_detail(
+    detail: dict[str, Any] | None,
+) -> tuple[dict[str, Any] | None, list[str]]:
+    """Keep only what the schema names and accepts. Return what was dropped.
+
+    **Dropped, not rejected.** Both were permitted; dropping is the one that
+    cannot make a schema mistake worse than the mistake. Rejecting would turn a
+    caller's bad diagnostic into a failed - or worse, an unclosable - attempt,
+    so a job that actually succeeded would be recorded as having failed because
+    its *logging* was wrong. The work's outcome is the important fact; the
+    diagnostic is the optional one, and the optional one gives way.
+
+    It is not silent: every dropped field is named in a log line. Names only -
+    the values are the part that might be a payload.
+
+    Order is the specified one. **Allow-list first**, then type and shape.
+    Redacting first would mean deciding whether a forbidden field's contents
+    *look* dangerous, when the answer is that the field should not be there at
+    all - which is exactly how a field called ``report_payload`` used to pass
+    every check, because it is not a credential.
+
+    Nested structures are never kept. A schema that permitted nesting would
+    have to decide how deep is too deep, and every such limit is one a payload
+    can be shaped to fit.
+    """
+    if detail is None:
+        return None, []
+    if not isinstance(detail, dict):
+        return None, [f"<{type(detail).__name__}>"]
+
+    cleaned: dict[str, Any] = {}
+    dropped: list[str] = []
+    for name, value in detail.items():
+        if name not in DURABLE_DETAIL_FIELDS:
+            dropped.append(str(name))
+            continue
+        expected = DURABLE_DETAIL_FIELDS[name]
+        try:
+            if expected is list:
+                if not isinstance(value, list) or len(value) > MAX_DETAIL_ITEMS:
+                    raise DurableDetailError(name)
+                cleaned[name] = [
+                    _check_scalar(f"{name}[]", item, str) for item in value
+                ]
+            else:
+                cleaned[name] = _check_scalar(name, value, expected)
+        except DurableDetailError:
+            dropped.append(str(name))
+    return (cleaned or None), sorted(dropped)
+
+
 class JobFailure(Exception):
     """Raised by a callback to fail its attempt with a chosen classification.
 
     The alternative - inferring a class from the exception type - would be
-    guesswork, and §10's vocabulary is about *what went wrong for the system*,
+    guesswork, and S10's vocabulary is about *what went wrong for the system*,
     not about which Python exception happened to surface.
     """
 
@@ -115,7 +250,7 @@ class JobContext:
 
     Deliberately identifiers plus the configuration the job needs to do its
     work. The runner never logs ``config``; a callback that does so is
-    logging its own configuration, which §16 forbids.
+    logging its own configuration, which S16 forbids.
     """
 
     job_type: str
@@ -141,6 +276,34 @@ class JobResult:
     detail: dict[str, Any] | None = None
     report_id: str | None = None
 
+    #: The only statuses a *returned* result may carry. `FAILED` is absent
+    #: deliberately - see the class docstring - and `RUNNING` is not an
+    #: outcome at all.
+    RETURNABLE = (JobAttemptStatus.SUCCEEDED, JobAttemptStatus.SKIPPED)
+
+    def __post_init__(self) -> None:
+        """Reject a status the contract has no mapping for, at construction.
+
+        Checked here rather than at persistence because the failure this
+        prevents is silent: a ``FAILED`` result used to be stored as ``FAILED``
+        while the returned ``RunReport`` said ``SKIPPED``, so the caller and
+        the audit disagreed and neither looked wrong on its own (P6S5-02).
+
+        Deliberately *not* checked here: whether ``error_class`` is a member of
+        the vocabulary. That belongs to persistence, where the ORM validator
+        and the CHECK constraint already own it - and where a rejection leaves
+        the attempt durably ``RUNNING`` rather than pretending the run never
+        produced a result.
+        """
+        status = JobAttemptStatus(self.status)
+        if status not in JobResult.RETURNABLE:
+            raise ValueError(
+                f"a callback may not return {status.value}; a JobResult carries "
+                f"{[s.value for s in JobResult.RETURNABLE]}. A failure is raised, "
+                "not returned - see JobFailure"
+            )
+        object.__setattr__(self, "status", status)
+
     @classmethod
     def succeeded(
         cls, *, detail: dict[str, Any] | None = None, report_id: str | None = None
@@ -153,7 +316,7 @@ class JobResult:
     def skipped(
         cls, error_class: JobErrorClass, *, detail: dict[str, Any] | None = None
     ) -> JobResult:
-        """A skip must say why. §12 keeps skips observable, not silent.
+        """A skip must say why. S12 keeps skips observable, not silent.
 
         The schema agrees: a ``SKIPPED`` row without an ``error_class`` is
         refused by a CHECK constraint, so an unexplained skip is not storable.
@@ -192,30 +355,33 @@ class RunReport:
 def safe_detail(detail: dict[str, Any] | None) -> dict[str, Any] | None:
     """The only way structured detail reaches an attempt row.
 
-    §16 says the schema cannot prove what is in a JSON column, so the writer
-    must. This is that writer. Three passes, each for a different failure:
+    S16 says the schema cannot prove what is in a JSON column, so the writer
+    must. Four steps, in this order:
 
-    * ``redact_value`` replaces anything under a sensitive key - tokens, keys,
-      passwords, URLs carrying credentials - with the redaction marker;
-    * ``to_safe_json_value`` reduces what is left to values JSON can hold, so
-      a stray object cannot fail the flush *after* the work already ran;
-    * the key cap keeps a diagnostic from becoming a payload.
+    1. **allow-list** - only the fields in :data:`DURABLE_DETAIL_FIELDS`;
+    2. **type and shape** - each field's declared type, bounded, unnested;
+    3. **redaction** - ``redact_value`` over what survived, in case a
+       legitimate field was handed a credential;
+    4. **JSON-safety** - ``to_safe_json_value``, so a stray object cannot fail
+       the flush *after* the work already ran.
 
-    It is deliberately not configurable. A caller that could opt out would, on
-    the day it was inconvenient.
+    Steps 3 and 4 are belt and braces. Step 1 is the one that matters: the
+    previous version had only 3 and 4, and a field called ``report_payload``
+    passes every redaction check ever written - it is not a credential, it is
+    simply a thing that must never be in an append-only table.
+
+    Not configurable. A caller that could opt out would, on the day it was
+    inconvenient.
     """
-    if detail is None:
+    validated, dropped = sanitize_durable_detail(detail)
+    if dropped:
+        # Names only. The values are the part that might be a payload.
+        logger.warning("runner.detail_fields_dropped", dropped_fields=dropped)
+    if validated is None:
         return None
-    if not isinstance(detail, dict):
-        raise RunnerError(f"detail must be a mapping, got {type(detail).__name__}")
-    if len(detail) > MAX_DETAIL_KEYS:
-        raise RunnerError(
-            f"detail has {len(detail)} keys; at most {MAX_DETAIL_KEYS} are kept, "
-            "because an attempt row is a diagnostic and not a payload"
-        )
-    cleaned = to_safe_json_value(redact_value(dict(detail)))
+    cleaned = to_safe_json_value(redact_value(validated))
     if not isinstance(cleaned, dict):  # pragma: no cover - redaction keeps shape
-        raise RunnerError("detail did not survive redaction as a mapping")
+        raise DurableDetailError("detail did not survive redaction as a mapping")
     return cleaned
 
 
@@ -233,7 +399,7 @@ def close_attempt(
 
     Narrow on purpose: it writes the terminal fields of one row and nothing
     else. It does not touch ``scheduled_jobs`` - there is no column there to
-    touch (§8.2) - and it never allocates another attempt, because a retry is
+    touch (S8.2) - and it never allocates another attempt, because a retry is
     a new row created by a later run, not something a close decides.
 
     **The rules are not re-implemented here.** "Only a `RUNNING` attempt may
@@ -269,14 +435,14 @@ def _classify(exc: BaseException) -> tuple[JobErrorClass, dict[str, Any]]:
     The detail carries the exception's **type name only**. ``str(exc)`` is
     excluded on purpose: an arbitrary exception message is exactly the channel
     through which a connection string or a token reaches durable storage, and
-    §16 rules it out. A reader who needs the message has the logs, which pass
+    S16 rules it out. A reader who needs the message has the logs, which pass
     through redaction.
     """
     if isinstance(exc, JobFailure):
         return exc.error_class, {"error_type": type(exc).__name__}
     if isinstance(exc, (KeyboardInterrupt, SystemExit)):
         # The same class boot reconciliation uses for a job that stopped
-        # mid-flight (§10.7); the cause is the same, only the discovery differs.
+        # mid-flight (S10.7); the cause is the same, only the discovery differs.
         return JobErrorClass.INTERRUPTED, {"error_type": type(exc).__name__}
     return JobErrorClass.UNHANDLED_ERROR, {"error_type": type(exc).__name__}
 
@@ -292,7 +458,7 @@ def run_scheduled_job(
     correlation_id: str | None = None,
     now: Callable[[], datetime] = utcnow,
 ) -> RunReport:
-    """Run one logical job through the whole §9.3 lifecycle, once.
+    """Run one logical job through the whole S9.3 lifecycle, once.
 
     Returns a :class:`RunReport`. The outcomes, and why each is a *return*
     rather than an exception:
@@ -300,11 +466,11 @@ def run_scheduled_job(
     ``NOT_RUN``
         The lock was contended, so another runner owns this job. **Nothing is
         written** - no `scheduled_jobs` row, no attempt, and *not* a `SKIPPED`
-        attempt either. §9.3 and §10.6 describe a `SKIPPED` row with
+        attempt either. S9.3 and S10.6 describe a `SKIPPED` row with
         `lock_not_acquired` here, and that is not implementable: an attempt
         needs a parent, a parent needs a claim, and a claim needs the lock
         that was just refused. Writing one would also mean recording an
-        execution that never started. See docs/phase-6.md §10.6.
+        execution that never started. See docs/phase-6.md S10.6.
     ``SUCCEEDED`` / ``SKIPPED``
         The callback returned a :class:`JobResult` saying so.
     ``FAILED``
@@ -479,14 +645,29 @@ def _record_outcome(
         error_class = result.error_class
         detail = result.detail
         report_id = result.report_id
-        outcome = (
-            RunOutcome.SUCCEEDED
-            if status is JobAttemptStatus.SUCCEEDED
-            else RunOutcome.SKIPPED
-        )
+        # Exhaustive on purpose. The previous `else` silently mapped every
+        # unexpected status to SKIPPED, which is how a FAILED result came to
+        # be reported as a skip (P6S5-02). An unmapped status is now an error,
+        # not a default.
+        if status is JobAttemptStatus.SUCCEEDED:
+            outcome = RunOutcome.SUCCEEDED
+        elif status is JobAttemptStatus.SKIPPED:
+            outcome = RunOutcome.SKIPPED
+        else:
+            raise ResultContractError(
+                f"no RunOutcome is defined for a returned status of "
+                f"{status.value}; the contract maps SUCCEEDED and SKIPPED only"
+            )
 
-    session = session_factory()
+    # Everything that can fail while closing lives inside this boundary,
+    # including `session_factory()` itself. It used to sit outside, so a
+    # factory that raised - a pool exhausted, a server gone - escaped as its
+    # own exception and bypassed the documented precedence entirely
+    # (P6S5-03). Opening the session *is* part of persisting the terminal
+    # state, so it is protected like the rest of it.
+    session: Session | None = None
     try:
+        session = session_factory()
         attempt = session.get(JobAttempt, attempt_id)
         if attempt is None:  # pragma: no cover - committed moments earlier
             raise AttemptNotClosed(f"attempt {attempt_id} is no longer present")
@@ -501,23 +682,45 @@ def _record_outcome(
         )
         session.commit()
     except BaseException as close_error:
-        session.rollback()
+        if session is not None:
+            # A rollback that itself fails must not replace the error being
+            # reported; the attempt is already staying RUNNING either way.
+            try:
+                session.rollback()
+            except Exception:  # noqa: BLE001 - best effort, never masks
+                logger.warning(
+                    "runner.rollback_failed",
+                    logical_job_key=context.logical_job_key,
+                    correlation_id=context.correlation_id,
+                )
         logger.warning(
             "runner.attempt_not_closed",
             logical_job_key=context.logical_job_key,
             scheduled_job_id=context.scheduled_job_id,
             attempt=context.attempt,
             correlation_id=context.correlation_id,
+            # The type name only. An exception *message* from a driver
+            # routinely contains the connection string that produced it.
             error_class=type(close_error).__name__,
         )
-        # Precedence rule 3. Never swallowed, and chained from the callback
-        # error when there was one so neither is lost.
+        # Precedence: AttemptNotClosed is primary, and the underlying cause is
+        # kept - the work's error when the work failed, otherwise the
+        # persistence failure itself. The other one is named by type in the
+        # message so neither is lost and neither leaks.
         raise AttemptNotClosed(
             f"attempt {context.attempt} of {context.scheduled_job_id} could not be "
-            "closed; it remains RUNNING and durable"
+            f"closed ({type(close_error).__name__}); it remains RUNNING and durable"
         ) from (failure or close_error)
     finally:
-        session.close()
+        if session is not None:
+            try:
+                session.close()
+            except Exception:  # noqa: BLE001 - best effort, never masks
+                logger.warning(
+                    "runner.session_close_failed",
+                    logical_job_key=context.logical_job_key,
+                    correlation_id=context.correlation_id,
+                )
 
     logger.info(
         "runner.attempt_closed",
