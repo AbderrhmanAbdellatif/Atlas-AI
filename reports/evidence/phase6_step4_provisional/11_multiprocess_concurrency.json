@@ -1,0 +1,29 @@
+{
+  "2_processes": {
+    "distinct_pids": 2,
+    "outcomes": {
+      "lock_not_acquired": 1,
+      "created": 1
+    },
+    "scheduled_jobs_rows": 1,
+    "attempt_numbers": [
+      1
+    ],
+    "duplicate_attempts": false,
+    "errors": []
+  },
+  "10_processes": {
+    "distinct_pids": 10,
+    "outcomes": {
+      "lock_not_acquired": 9,
+      "created": 1
+    },
+    "scheduled_jobs_rows": 1,
+    "attempt_numbers": [
+      1
+    ],
+    "duplicate_attempts": false,
+    "errors": []
+  }
+}
+ALL MULTI-PROCESS ASSERTIONS PASSED
