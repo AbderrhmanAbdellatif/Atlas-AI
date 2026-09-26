@@ -552,3 +552,81 @@ def test_the_orm_sees_what_the_server_stored(claim_engine: Engine) -> None:
         assert job.config_identity == canonical_config_identity(CONFIG)
     finally:
         session.close()
+
+
+# --- the rowcount regression, pinned permanently --------------------------
+
+
+def test_the_claim_outcome_does_not_depend_on_dbapi_rowcount(
+    claim_engine: Engine,
+) -> None:
+    """A CREATED claim must be reported as CREATED on PostgreSQL.
+
+    The first implementation decided "did the INSERT happen?" from
+    ``result.rowcount == 1``. That is correct on SQLite and **always false**
+    here: psycopg3 reports ``-1`` for ``INSERT ... ON CONFLICT DO NOTHING``.
+    Every claim came back ``ALREADY_EXISTS``, including the one that created
+    the row - correct data, lying outcome, and a green SQLite unit suite
+    throughout.
+
+    This pins all three halves of that: the row is really inserted, the
+    outcome really says ``CREATED``, and ``rowcount`` really is the useless
+    signal it was mistaken for. The third assertion is the one that keeps this
+    test honest - if a future psycopg ever started returning 1, the first two
+    would pass for the wrong reason and this would say so.
+    """
+    session = make_session(claim_engine)
+    try:
+        with job_lock(claim_engine, key_for()) as lock:
+            assert lock is not None
+            result = claim_scheduled_job(
+                session,
+                job_type=JobType.COLLECT_MARKET_DATA,
+                scheduled_for=FIRE_TIME,
+                config=CONFIG,
+                lock=lock,
+            )
+            session.commit()
+        assert result.outcome is ClaimOutcome.CREATED
+        assert result.scheduled_job is not None
+    finally:
+        session.close()
+
+    assert count(claim_engine, "scheduled_jobs") == 1
+
+    # What rowcount actually reports here, measured rather than assumed.
+    from sqlalchemy.dialects import postgresql
+
+    with claim_engine.begin() as connection:
+        statement = (
+            postgresql.insert(ScheduledJob.__table__)
+            .values(
+                scheduled_job_id=str(uuid.uuid4()),
+                logical_job_key="f" * 64,
+                job_type=JobType.RUN_RESEARCH.value,
+                scheduled_for=FIRE_TIME,
+                config_identity="{}",
+                created_at=FIRE_TIME,
+            )
+            .on_conflict_do_nothing(index_elements=["logical_job_key"])
+        )
+        reported = connection.execute(statement).rowcount
+    assert reported == -1, (
+        "psycopg now reports a usable rowcount for ON CONFLICT DO NOTHING "
+        f"({reported}); the claim still uses RETURNING, which is correct "
+        "either way, but this note should be revisited"
+    )
+
+
+def test_a_second_claim_is_not_reported_as_created(claim_engine: Engine) -> None:
+    """The other half of the same bug: ALREADY_EXISTS must be distinguishable.
+
+    A signal that is constant cannot tell the two apart. Asserting both
+    outcomes against the same key is what proves the classification is real
+    rather than a fixed value that happens to match one case.
+    """
+    first = claim_and_start(claim_engine, allocate=False)
+    second = claim_and_start(claim_engine, allocate=False)
+    assert first["outcome"] is ClaimOutcome.CREATED
+    assert second["outcome"] is ClaimOutcome.ALREADY_EXISTS
+    assert count(claim_engine, "scheduled_jobs") == 1
