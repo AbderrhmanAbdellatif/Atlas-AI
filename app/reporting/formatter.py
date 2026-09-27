@@ -98,14 +98,29 @@ HEADER_FIELDS = ("schema_version", "report_kind", "as_of", "disclaimer")
 # --- display safety -----------------------------------------------------------
 
 _NAMES = "|".join(re.escape(part) for part in SENSITIVE_KEY_PARTS)
-#: ``scheme://user:password@`` - the password is masked, the rest is kept.
-_URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://[^/\s:@]*:)([^@\s/]+)(@)")
+#: ``scheme://user:password@host`` - everything between the first ``:`` of the
+#: userinfo and the **last** ``@`` before the host is the password, so a
+#: password that itself contains ``@`` is masked whole.
+_URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://[^/\s:@]*:)([^\s/]*)(@)")
 #: ``Bearer <token>`` / ``Basic <token>``.
 _AUTH_SCHEME = re.compile(r"(?i)\b(bearer|basic)(\s+)([A-Za-z0-9._~+/\-]+=*)")
-#: ``password=x``, ``api_key: x``, ``"token": "x"``, ``'secret': 'x'``.
+#: A credential value, with its boundaries understood (P6S10-01). Tried in
+#: order: a backslash-escaped ``\"...\"`` value (JSON inside JSON), a
+#: ``"..."`` value honouring ``\"`` escapes, a ``'...'`` value honouring
+#: ``\'`` escapes, then a bare token. A quoted value runs to its closing quote
+#: - so spaces, commas, semicolons and escaped quotes inside it are masked too
+#: - or, if it is never closed, to the end of the text: better to mask too much
+#: of an unterminated credential than to leak its tail.
+_VALUE = (
+    r'(\\"(?:(?!\\").)*(?:\\"|$)'
+    r'|"(?:\\.|[^"\\])*(?:"|$)'
+    r"|'(?:\\.|[^'\\])*(?:'|$)"
+    r"|[^\s\"',;&}\]]+)"
+)
+#: ``password=x``, ``api_key: "x y"``, ``"token":"x"``, ``\"secret\":\"x\"``.
 _ASSIGNMENT = re.compile(
-    r"(?i)([\"']?)([A-Za-z0-9_.\-]*(?:" + _NAMES + r")[A-Za-z0-9_.\-]*)\1"
-    r"(\s*[:=]\s*)([\"']?)([^\"'\s,;&}\]]+)"
+    r"(?is)(\\?[\"']?)([A-Za-z0-9_.\-]*(?:" + _NAMES + r")[A-Za-z0-9_.\-]*)\1"
+    r"(\s*[:=]\s*)" + _VALUE
 )
 #: Every character ``str.splitlines`` splits on, plus the remaining controls.
 _LINE_BREAKING = frozenset("\n\r\x0b\x0c\x1c\x1d\x1e\x85  ")
@@ -115,11 +130,20 @@ def _unsafe_char(ch: str) -> bool:
     return ch in _LINE_BREAKING or ord(ch) < 0x20 or ch == "\x7f"
 
 
+def _masked_value(value: str) -> str:
+    """Replace a credential value, keeping only the quotes that delimit it."""
+    for quote in ('\\"', '"', "'"):
+        if value.startswith(quote):
+            closed = len(value) >= 2 * len(quote) and value.endswith(quote)
+            return quote + MASK + (quote if closed else "")
+    return MASK
+
+
 def _mask(text: str) -> str:
     text = _URL_USERINFO.sub(lambda m: m.group(1) + MASK + m.group(3), text)
     text = _AUTH_SCHEME.sub(lambda m: m.group(1) + m.group(2) + MASK, text)
     return _ASSIGNMENT.sub(
-        lambda m: m.group(1) + m.group(2) + m.group(1) + m.group(3) + m.group(4) + MASK,
+        lambda m: m.group(1) + m.group(2) + m.group(1) + m.group(3) + _masked_value(m.group(4)),
         text,
     )
 
@@ -162,20 +186,29 @@ class _Renderer:
         self.nodes = 0
         self.exhausted = False
 
-    def _budget(self, pad: str) -> bool:
-        """True while values may still be rendered; says so once when not."""
-        self.nodes += 1
-        if self.nodes <= MAX_RENDERED_NODES:
+    def take(self, pad: str) -> bool:
+        """The one output budget (P6S10R-01).
+
+        Every rendered payload value - each mapping entry and each list item,
+        scalar or container, at any depth - costs exactly one unit, here and
+        nowhere else. A container is paid for where it appears, never again
+        when its body renders. Section roots, the header and the disclaimer
+        are fixed in number and outside the budget. Value 100001 is never
+        rendered: the marker is emitted once instead, and nothing follows.
+        """
+        if self.exhausted:
+            return False
+        if self.nodes < MAX_RENDERED_NODES:
+            self.nodes += 1
             return True
-        if not self.exhausted:
-            self.lines.append(pad + OUTPUT_TRUNCATED)
-            self.exhausted = self.truncated = True
+        self.lines.append(pad + OUTPUT_TRUNCATED)
+        self.exhausted = self.truncated = True
         return False
 
     def value(self, value: Any, indent: int, depth: int = 0) -> None:
-        pad = "  " * indent
-        if not self._budget(pad):
+        if self.exhausted:
             return
+        pad = "  " * indent
         if isinstance(value, dict | list | tuple) and value and depth >= MAX_DEPTH:
             self.lines.append(pad + DEPTH_TRUNCATED)
             self.truncated = True
@@ -190,7 +223,7 @@ class _Renderer:
             if not value:
                 self.lines.append(pad + EMPTY)
             for item in list(value[:MAX_LIST_ITEMS]):
-                if self.exhausted:
+                if not self.take(pad):
                     return
                 if not isinstance(item, dict | list | tuple):
                     self.lines.append(pad + "- " + _scalar(item))
@@ -206,9 +239,9 @@ class _Renderer:
         self.lines.append(pad + _scalar(value))
 
     def entry(self, key: Any, value: Any, indent: int, depth: int) -> None:
-        if self.exhausted:
-            return
         pad = "  " * indent
+        if not self.take(pad):
+            return
         name = display_text(str(key))
         if is_sensitive_key(str(key)):
             self.lines.append(f"{pad}{name}: {MASK}")

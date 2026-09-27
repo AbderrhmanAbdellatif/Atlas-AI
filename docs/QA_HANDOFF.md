@@ -3392,3 +3392,34 @@ unchanged from a copy in
 Evidence is in `reports/PHASE6_STEP10_REMEDIATION.md`.
 
 **Astra re-acceptance is required.**
+
+---
+
+## 37. Phase 6 — Step 10 final remediation: P6S10-01 (quoted) and P6S10R-01
+
+This remediates Astra's re-acceptance FAIL on `7471187`. Parent:
+`7471187af13ba289cfc532aff0eeccf3ba7792f4`. It is implementation evidence,
+**not acceptance**. No Step 11, merge, migration or dependency change is
+included, and the golden files were not regenerated.
+
+- **P6S10-01 — whole credential values are masked.** A credential value is
+  matched with its boundaries understood: quoted with escapes, single-quoted,
+  backslash-escaped JSON inside JSON, unterminated to the end, or bare. The
+  entire value is replaced, whatever spaces, commas, semicolons or escaped
+  quotes it contains. A URL password runs to the last `@` before the host.
+- **P6S10R-01 — one value budget.** `_Renderer.take()` is the only place a
+  unit is spent: one per mapping entry or list item, at any depth, including
+  "Other". There is exactly one marker and nothing after it.
+
+Tests are in `tests/unit/test_report_formatter_final.py`: 13 quoted shapes
+with every fragment checked separately, the report_id and adjacent-citation
+cases, exact boundaries at 99,999, 100,000, 100,001 and 100,005 for three
+payload shapes, and a combined security-and-fidelity matrix.
+
+Astra's original, qualified and targeted suites were run unchanged: 235 of 238
+pass. The 3 failures are the known golden-rebuild fixture mismatch (×2) and the
+unsupported Windows locale, with the same signatures as before.
+
+Evidence is in `reports/PHASE6_STEP10_FINAL_REMEDIATION.md`.
+
+**Astra final re-acceptance is required.**

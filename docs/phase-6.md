@@ -1470,7 +1470,19 @@ renders as an absence. The caller loads the row, for example with
 - **Bounded, never recursive to exhaustion (P6S10-04).** Rendering stops
   after 32 levels of nesting (`... nesting truncated: deeper levels omitted`)
   or 100,000 values (`... output truncated: further values omitted`). Either
-  stop sets `truncated`. The integrity preflight is an iterative walk: a
+  stop sets `truncated`.
+- **One value budget (P6S10R-01).** The budget is spent in exactly one place.
+  - **What costs one unit:** every rendered payload value, meaning each
+    mapping entry and each list item, scalar or container, at any depth and
+    under any section or "Other".
+  - **What is free:** a container is paid for where it appears, never again
+    when its body renders. Section roots, the header and the disclaimer are
+    fixed in number and outside the budget.
+  - **At the limit:** value 100,001 is never rendered. The marker is emitted
+    once, and nothing from the payload follows it.
+  - **Checked from the text:** each budgeted value is exactly one line, so
+    the boundaries 99,999, 100,000, 100,001 and 100,005 are tested for
+    mappings, lists and nested mixtures. The integrity preflight is an iterative walk: a
   payload deeper than 256 levels or larger than 2,000,000 values is reported
   unverified rather than serialised. A 100,000-level row returns normally.
 - **Determinism and totality.** The formatter reads no clock, locale,
@@ -1491,11 +1503,18 @@ renders as an absence. The caller loads the row, for example with
     through `display_text`: values, mapping keys, `report_id`, `report_kind`,
     `report_hash` and unknown-field names.
   - **Masking.** It masks, in place, only recognisable credential material:
-    - URL userinfo passwords;
+    - URL userinfo passwords, up to the **last** `@` before the host;
     - `Bearer` and `Basic` tokens;
     - `name=value`, `name: value` or `"name": "value"` assignments whose name
       contains a part from the shared sensitive-key vocabulary
       (`app.redaction.SENSITIVE_KEY_PARTS`).
+  - **Whole values, never a prefix (P6S10-01, final).** A quoted value is
+    masked entirely:
+    - `"…"` honouring `\"` escapes, `'…'` honouring `\'` escapes, and
+      backslash-escaped `\"…\"` (JSON inside JSON), including any spaces,
+      commas, semicolons and escaped quotes inside it;
+    - a quote that is never closed masks to the end of the text;
+    - only a bare, unquoted value ends at whitespace or punctuation.
   - **Escaping.** It then JSON-escapes the string if it contains any
     character that `str.splitlines` treats as a line boundary (including
     `\x85`, ` ` and ` `) or any other control character. Stored
