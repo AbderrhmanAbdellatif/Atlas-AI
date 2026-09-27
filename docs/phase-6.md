@@ -1464,7 +1464,15 @@ renders as an absence. The caller loads the row, for example with
   list as `none`. Neither is ever `0` or a dash.
 - **Truncation.** A list over 20 entries shows its first 20 and then the line
   `... list truncated: further entries omitted`, and `truncated` is true.
-  Labels contain no digits, so every number in the text comes from the row.
+  This rule holds at **every depth**; there is no second rendering path
+  (P6S10-03). Labels contain no digits, so every number in the text comes
+  from the row.
+- **Bounded, never recursive to exhaustion (P6S10-04).** Rendering stops
+  after 32 levels of nesting (`... nesting truncated: deeper levels omitted`)
+  or 100,000 values (`... output truncated: further values omitted`). Either
+  stop sets `truncated`. The integrity preflight is an iterative walk: a
+  payload deeper than 256 levels or larger than 2,000,000 values is reported
+  unverified rather than serialised. A 100,000-level row returns normally.
 - **Determinism and totality.** The formatter reads no clock, locale,
   environment, randomness, network or model. Control characters in stored
   strings are escaped so they cannot break lines. Every input renders, and
@@ -1476,13 +1484,40 @@ renders as an absence. The caller loads the row, for example with
   This is a check on the row, not a Phase 5 number. It is computed locally
   because `app.evaluation.report` transitively imports the §6-prohibited
   modules. A test proves agreement with `verify_report`.
-- **Security.** The rendered copy passes through `app.redaction.redact_value`:
-  sensitive keys show `***`, and URL credentials are masked. Identifiers,
-  hashes and citations are unaffected by redaction.
+- **Display safety is the formatter's own (P6S10-01, P6S10-02).** The log
+  redactor (`redact_value`) is not used: it parses strings, normalises JSON
+  and collapses depth, which is right for logs and wrong for a report.
+  - **What passes through it.** Every string rendered into the text goes
+    through `display_text`: values, mapping keys, `report_id`, `report_kind`,
+    `report_hash` and unknown-field names.
+  - **Masking.** It masks, in place, only recognisable credential material:
+    - URL userinfo passwords;
+    - `Bearer` and `Basic` tokens;
+    - `name=value`, `name: value` or `"name": "value"` assignments whose name
+      contains a part from the shared sensitive-key vocabulary
+      (`app.redaction.SENSITIVE_KEY_PARTS`).
+  - **Escaping.** It then JSON-escapes the string if it contains any
+    character that `str.splitlines` treats as a line boundary (including
+    `\x85`, ` ` and ` `) or any other control character. Stored
+    text can therefore never start a line of the message.
+  - **Sensitive keys.** A mapping entry whose key is itself sensitive
+    renders `***`.
+  - **Fidelity.** Nothing is parsed. Non-secret text is kept byte-for-byte,
+    including JSON-looking strings, decimal spellings, deep public metadata,
+    identifiers, hashes and citations.
 
-**Imports.** Only `app.database.identity` and `app.redaction`, plus the
-standard library. The formatter imports no evaluation, research, scheduler,
-session, API or network module, directly or transitively.
+**Imports (DOC-01, corrected).** The formatter imports only `app.redaction`,
+and only its pure key vocabulary, plus the standard library. It imports
+nothing from `app.database`.
+- **Why that matters:** the earlier import of `app.database.identity` loaded
+  the `app.database` package initializer, and with it `app.database.session`.
+- **The `as_of` spelling** is therefore written locally. A test pins it to
+  `app.database.identity.canonical_utc`.
+- **Checked at runtime:** a fresh interpreter that imports the formatter and
+  runs it loads no `app.database`, `app.evaluation`, `app.scheduler`,
+  `app.research`, `app.api` or `app.config` module.
+- **Unchanged guarantees:** the formatter creates no engine or session and
+  executes no SQL.
 
 **Golden files.** `tests/golden/formatter/`:
 - four real rows captured from the Phase 5 pipeline;

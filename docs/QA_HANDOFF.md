@@ -3354,3 +3354,41 @@ review the diff before committing it. Evidence is in
 `reports/PHASE6_STEP10_IMPLEMENTATION.md`.
 
 **Independent review is required before Step 10 can be officially accepted.**
+
+---
+
+## 36. Phase 6 — Step 10 remediation: P6S10-01..04 and DOC-01
+
+This remediates Astra's FAIL on `80b2110`. Parent: the rejected Step 10
+commit `80b211097ff9c930da880bc2121c45138667151f`. It is implementation
+evidence, **not re-acceptance**. No Step 11, merge, migration or dependency
+change is included.
+
+- **P6S10-01 — every rendered string is display-safe.** Mapping keys,
+  `report_id`, `report_kind`, `report_hash`, values and unknown-field names
+  all pass through `display_text`: credential masking, then escaping of any
+  line-breaking or control character.
+- **P6S10-02 — the log redactor is no longer used for fidelity.** Masking
+  covers credential shapes only and parses nothing. Non-secret text is kept
+  byte-for-byte.
+- **P6S10-03 — one renderer, one list rule at every depth.** The JSON
+  fallback path is gone.
+- **P6S10-04 — bounded rendering and an iterative integrity preflight.**
+  Deep rows return normally, unverified. Tested to 100,000 levels.
+- **DOC-01 — the claim is now true.** The formatter no longer imports
+  `app.database`, and a runtime test proves no database module is loaded.
+
+The 8 golden files are unchanged, byte-for-byte. Astra's suite was run
+unchanged from a copy in
+`reports/evidence/phase6_step10_remediation_20260927/astra_rerun/`:
+- All mandatory reproductions pass on SQLite and PostgreSQL.
+- Three tests still fail, with the same signatures as in Astra's own run,
+  and are kept raw:
+  - `test_all_real_goldens_rebuild_from_phase5_public_pipeline` ×2: the
+    rebuild leaves `suitability` empty, while the real fixture includes it.
+  - `test_real_locale_timezone_hashseed_changes_and_process_restarts`:
+    `locale.Error: unsupported locale setting` on this Windows host.
+
+Evidence is in `reports/PHASE6_STEP10_REMEDIATION.md`.
+
+**Astra re-acceptance is required.**

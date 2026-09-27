@@ -222,8 +222,8 @@ def test_formatter_imports_no_evaluation_session_scheduler_or_network():
     tree = ast.parse(inspect.getsource(formatter))
     modules = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     modules |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
-    assert modules <= {"__future__", "hashlib", "json", "dataclasses", "datetime", "typing",
-                       "app.database.identity", "app.redaction"}, modules
+    assert modules <= {"__future__", "hashlib", "json", "re", "dataclasses", "datetime",
+                       "typing", "app.redaction"}, modules
     signature = inspect.signature(format_report)
     assert list(signature.parameters) == ["row"]
 
@@ -295,3 +295,164 @@ def test_no_network_is_touched(monkeypatch):
     monkeypatch.setattr(socket, "create_connection", refuse)
     for fixture in all_cases().values():
         format_report(row(fixture))
+
+
+# --- remediation: P6S10-01 .. P6S10-04 and DOC-01 --------------------------------------
+
+UUID = "3f2a9c1e-1b2c-4d5e-8f90-123456789abc"
+HASH = "a" * 64
+
+
+def fx(payload, **overrides):
+    """A walk-forward fixture with a replaced payload and a matching hash."""
+    fixture = load("walk_forward_summary")
+    fixture["payload"] = payload
+    fixture["report_hash"] = report_hash(payload)
+    fixture.update(overrides)
+    return row(fixture)
+
+
+@pytest.mark.parametrize("key", [
+    f"password={SECRET}",
+    f"https://qa:{SECRET}@example.invalid/x",
+    f"postgresql://atlas:{SECRET}@db:5432/atlas",
+    f"note Authorization: Bearer {SECRET}",
+])
+def test_p6s10_01_secret_in_a_mapping_key_is_masked(key):
+    message = format_report(fx({"filters": {key: "ordinary-value", "citation": "c-safe"}}))
+    assert SECRET not in message.text
+    assert "citation: c-safe" in message.text and message.integrity_verified
+
+
+@pytest.mark.parametrize("field", ["report_id", "report_kind", "report_hash"])
+def test_p6s10_01_secret_in_an_identity_field_is_masked(field):
+    message = format_report(fx({"k": "v"}, **{field: f"password={SECRET}"}))
+    assert SECRET not in message.text
+    assert f"{field}: password=***" in message.text.splitlines()
+
+
+@pytest.mark.parametrize("breaker", ["\n", "\r", "\r\n", "\x0b", "\x0c", "\x1c", "\x1d",
+                                     "\x1e", "\x85", " ", " ", "\x00", "\x7f"])
+def test_p6s10_01_no_stored_key_or_id_can_start_a_new_line(breaker):
+    injected = f"ok{breaker}INJECTED_HEADER: true"
+    message = format_report(fx({"filters": {injected: injected}}, report_id=injected))
+    assert all(not line.startswith("INJECTED_HEADER") for line in message.text.splitlines())
+    assert len(message.text.split("\n")) == len(message.text.splitlines()) + 1
+
+
+def test_p6s10_01_safe_identifiers_hashes_and_citations_are_untouched():
+    payload = {"citations": {"experiment_ids": [UUID], "config_hashes": [HASH]},
+               "filters": {"symbol": "BTC/USDT", "tokens_counted": "12", UUID: HASH}}
+    message = format_report(fx(payload, report_id=UUID))
+    for expected in (f"report_id: {UUID}", f"  - {UUID}", f"  - {HASH}", "symbol: BTC/USDT",
+                     f"{UUID}: {HASH}"):
+        assert expected in message.text.splitlines(), expected
+
+
+@pytest.mark.parametrize("stored", [
+    '{"ratio":0.12345678901234567890123456789,"citation":"c-safe"}',
+    "0E-12", "-0.0", "1E-999", "12.50%", '{"a": [1, 2.50, "x"]}', "key=value; other=thing",
+    "https://example.invalid/public/path?q=1",
+])
+def test_p6s10_02_nonsecret_text_is_kept_byte_for_byte(stored):
+    message = format_report(fx({"filters": {"note": stored}}))
+    assert f"note: {stored}" in message.text.splitlines()
+
+
+@pytest.mark.parametrize("levels", [14, 20, 31])
+def test_p6s10_02_deep_nonsecret_data_is_rendered_not_masked(levels):
+    nested = "evidence-reference-deep"
+    for _ in range(levels):
+        nested = {"child": nested}
+    message = format_report(fx({"filters": {"trace": nested}}))
+    assert "evidence-reference-deep" in message.text and "***" not in message.text
+
+
+@pytest.mark.parametrize("value", [
+    f"password={SECRET}", f"RuntimeError: password={SECRET}", f"Authorization: Bearer {SECRET}",
+    f"Basic {SECRET}", json.dumps({"api_key": SECRET}), repr({"password": SECRET}),
+    f"postgresql://qa:{SECRET}@[::1]/qa", f"db_password : {SECRET}",
+])
+def test_p6s10_02_secrets_inside_values_are_still_masked(value):
+    message = format_report(fx({"filters": {"note": value}}))
+    assert SECRET not in message.text
+
+
+@pytest.mark.parametrize("levels", [0, 1, 9, 25])
+def test_p6s10_03_twenty_item_rule_holds_at_every_depth(levels):
+    nested = [f"entry-{i:03d}" for i in range(25)]
+    for _ in range(levels):
+        nested = {"child": nested}
+    message = format_report(fx({"filters": {"trace": nested}}))
+    assert message.truncated and formatter.TRUNCATED in message.text
+    assert "entry-019" in message.text and "entry-020" not in message.text
+
+
+def test_p6s10_03_nesting_past_the_limit_is_stated_not_dropped_silently():
+    nested = "deep-leaf"
+    for _ in range(formatter.MAX_DEPTH + 5):
+        nested = [nested]
+    message = format_report(fx({"filters": {"trace": nested}}))
+    assert message.truncated and formatter.DEPTH_TRUNCATED in message.text
+
+
+@pytest.mark.parametrize("levels", [600, 5_000, 100_000])
+def test_p6s10_04_deep_rows_never_crash_and_are_unverified(levels):
+    nested = "ordinary-leaf"
+    for _ in range(levels):
+        nested = [nested]
+    fixture = load("walk_forward_summary")
+    fixture["payload"] = {"unknown": nested}
+    fixture["report_hash"] = "0" * 64
+    # No deepcopy here: copy.deepcopy itself recurses, the formatter must not.
+    message = format_report(SimpleNamespace(**fixture))
+    assert not message.integrity_verified and message.truncated
+    assert message == format_report(SimpleNamespace(**fixture))
+
+
+def test_p6s10_04_a_deep_but_valid_payload_still_verifies_below_the_limit():
+    nested = "leaf"
+    for _ in range(100):
+        nested = {"child": nested}
+    message = format_report(fx({"deep": nested}))
+    assert message.integrity_verified and message.truncated  # rendered to MAX_DEPTH
+
+
+def test_p6s10_04_shared_structure_is_bounded_by_the_render_budget():
+    layer = ["x"] * MAX_LIST_ITEMS
+    for _ in range(12):  # 20**12 paths if expanded: must stop at the budget
+        layer = [layer] * MAX_LIST_ITEMS
+    fixture = load("walk_forward_summary")
+    fixture["payload"] = {"shared": layer}
+    message = format_report(SimpleNamespace(**fixture))
+    assert message.truncated and formatter.OUTPUT_TRUNCATED in message.text
+    assert not message.integrity_verified
+
+
+@pytest.mark.parametrize("value", [
+    datetime(2026, 9, 27, 12, 0), datetime(2026, 9, 27, 12, 0, tzinfo=UTC),
+    datetime(2026, 9, 27, 15, 0, 0, 123456, tzinfo=timezone(timedelta(hours=3))),
+])
+def test_doc_01_local_as_of_spelling_agrees_with_the_shared_identity_rule(value):
+    from app.database.identity import canonical_utc
+
+    fixture = load("walk_forward_summary")
+    fixture["as_of"] = value
+    assert format_report(row(fixture)).as_of == canonical_utc(value)
+
+
+def test_doc_01_importing_and_running_the_formatter_loads_no_database_module():
+    script = (
+        "import sys, json\n"
+        "from datetime import datetime\n"
+        "from types import SimpleNamespace\n"
+        "from app.reporting.formatter import format_report\n"
+        f"f=json.loads(open({str(GOLDEN / 'provenance.json')!r},encoding='utf-8').read())\n"
+        "f['as_of']=datetime.fromisoformat(f['as_of'])\n"
+        "format_report(SimpleNamespace(**f))\n"
+        "print(sorted(m for m in sys.modules if m.startswith(('app.database','app.evaluation',"
+        "'app.scheduler','app.research','app.api','app.config'))))\n"
+    )
+    out = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
+                         check=True, cwd=Path(__file__).resolve().parents[2]).stdout
+    assert out.strip() == "[]"
