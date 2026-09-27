@@ -3314,3 +3314,43 @@ python -m pip check
 Evidence is in `reports/PHASE6_STEP9_IMPLEMENTATION.md`.
 
 **Independent review is required before Step 9 can be officially accepted.**
+
+---
+
+## 35. Phase 6 — Step 10: deterministic report formatter
+
+Parent: independently accepted Step 9 `a09b202eb5d7c73b4c9a73b8379e5b349870ea05`.
+This is implementation evidence, **not independent acceptance**. No Step 11,
+merge, delivery, adapter, Telegram, recipient logic or network access is included.
+
+The scope is §22 item 10: *"The formatter, with golden files."* The contract is
+§15 with §6, and the implementation is described in §15.1.
+
+- `app/reporting/formatter.py`: `format_report(row) -> MessagePayload`. It is
+  pure and total, and it reads only the row's loaded attributes, so it issues
+  no SQL even for an expired ORM row. It never recomputes or re-orders a value.
+- Output carries `report_id`, `report_hash` and canonical-UTC `as_of`.
+  Absence is explicit (`not available` / `none`), truncation is stated, and
+  integrity is reported.
+- Golden files in `tests/golden/formatter/` are four real Phase 5 rows plus
+  four derived edge cases. `.gitattributes` keeps them byte-exact
+  (`tests/golden/** -text`).
+- Property test: every number in the output appears in the row.
+
+Runner, claims, locks, policy, reconciliation, the collection job, the health
+read model, Phase 5, schema, migrations and dependencies are unchanged.
+
+```text
+python -m pytest tests/unit/test_report_formatter.py
+python -m pytest tests/integration/test_report_formatter_postgres.py -o addopts=-q -m integration
+python -m pytest tests
+python -m pytest tests/integration -o addopts=-q -m integration
+python -m ruff check .
+python -m pip check
+```
+
+Deliberately regenerate the golden text with `ATLAS_REGENERATE_GOLDEN=1`, and
+review the diff before committing it. Evidence is in
+`reports/PHASE6_STEP10_IMPLEMENTATION.md`.
+
+**Independent review is required before Step 10 can be officially accepted.**

@@ -1429,6 +1429,73 @@ silently drop a citation.
 An LLM summary, if ever wanted, is an optional presentation layer beside the
 deterministic payload — never the source of a number. Not in Phase 6.
 
+### 15.1 As implemented (step 10)
+
+`app/reporting/formatter.py` exposes two functions and one result type:
+
+- `format_report(row) -> MessagePayload`, a frozen type with `report_id`,
+  `report_hash`, `report_kind`, `as_of`, `text`, `integrity_verified` and
+  `truncated`;
+- `payload_matches_hash(payload, stored_hash)`.
+
+**Input.** One persisted `analysis_reports` row. The formatter takes no
+session, and it reads only attributes the row already holds (`vars(row)`), so
+an expired ORM instance cannot trigger a lazy `SELECT`. A missing attribute
+renders as an absence. The caller loads the row, for example with
+`report_by_id`.
+
+**Output shape.** Plain text with `\n` line endings and a trailing newline.
+- **Header:** title, `report_kind`, `report_id`, `report_hash`, `as_of`,
+  `simulated`, `schema_version` and `integrity`. `as_of` is the row's instant in
+  canonical UTC.
+- **Sections, in fixed order:** Filters, Comparability key, Aggregates,
+  Ranking, Suitability, Provenance, Citations, Versions.
+- **Other:** any other payload key is rendered here, so nothing is dropped.
+- **Disclaimer:** the stored disclaimer, verbatim.
+- **Mismatched header:** if the payload's `report_kind` or `as_of` disagrees
+  with the row, it is shown as `payload_…`, not hidden.
+
+**Rules.**
+- **No recomputation.** Every value is the stored value. Numbers are rendered
+  from their stored canonical strings, as spelled (`0E-12` stays `0E-12`).
+  Counts are the stored integers. Lists keep their stored order, so
+  `ranking.ranked` is never re-ordered. Only mapping keys are sorted.
+- **Absence.** `None` renders as `not available`, and an empty section or
+  list as `none`. Neither is ever `0` or a dash.
+- **Truncation.** A list over 20 entries shows its first 20 and then the line
+  `... list truncated: further entries omitted`, and `truncated` is true.
+  Labels contain no digits, so every number in the text comes from the row.
+- **Determinism and totality.** The formatter reads no clock, locale,
+  environment, randomness, network or model. Control characters in stored
+  strings are escaped so they cannot break lines. Every input renders, and
+  nothing raises.
+- **Integrity is reported, never assumed.** The formatter computes SHA-256 over
+  the payload's canonical JSON, spelled exactly as Phase 5 spells it, with
+  floats refused. A mismatch renders
+  `integrity: NOT VERIFIED - the stored report_hash does not match this payload`.
+  This is a check on the row, not a Phase 5 number. It is computed locally
+  because `app.evaluation.report` transitively imports the §6-prohibited
+  modules. A test proves agreement with `verify_report`.
+- **Security.** The rendered copy passes through `app.redaction.redact_value`:
+  sensitive keys show `***`, and URL credentials are masked. Identifiers,
+  hashes and citations are unaffected by redaction.
+
+**Imports.** Only `app.database.identity` and `app.redaction`, plus the
+standard library. The formatter imports no evaluation, research, scheduler,
+session, API or network module, directly or transitively.
+
+**Golden files.** `tests/golden/formatter/`:
+- four real rows captured from the Phase 5 pipeline;
+- four derived edge cases: absent values, truncation, a tampered hash, and
+  hostile text.
+
+`.gitattributes` marks `tests/golden/**` as `-text`, so line endings are never
+converted and the byte comparison holds on every checkout.
+
+**Not in step 10.** No delivery rows, adapter, Telegram, recipients, per-channel
+message-length limit, job or schedule. A real report renders to several
+kilobytes, and fitting a channel's limit is the adapter's job (step 11).
+
 ---
 
 ## 16. Security
@@ -1690,6 +1757,8 @@ No architectural question remains open.
    **Done:** read model, component semantics and the extended import test are
    §17.1. No new route; readiness is not gated on the scheduler.
 10. The formatter, with golden files.
+    **Done:** contract, rules and golden files are §15.1. No delivery,
+    adapter or network access is included.
 11. Delivery: `deliveries`/`delivery_attempts` writes, `NullAdapter`, allowlist
     enforcement, then `TelegramAdapter` and the §14.2 guarantees.
 12. The research job (DEV/VALIDATION only) and the report job.

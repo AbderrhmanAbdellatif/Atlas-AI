@@ -1,0 +1,129 @@
+Atlas AI research report
+report_kind: provenance
+report_id: 2f993bd8-c90b-499e-8e36-38fe7ef99554
+report_hash: 7022acb4d718751e223e9d45d6988beac6062e64aeb79711205b72f6a3b1d0f8
+as_of: 2027-01-01T00:00:00+00:00
+simulated: true
+schema_version: 1.0
+integrity: verified
+
+== Filters ==
+none
+
+== Comparability key ==
+not available
+
+== Aggregates ==
+none
+
+== Ranking ==
+not available
+
+== Suitability ==
+none
+
+== Provenance ==
+-
+  complete: true
+  links:
+    -
+      detail:
+        evaluation_id: ad97737f-e8de-4a85-8817-48b557ea2296
+        hypothesis_id: c19657ba-9ebf-4163-acd7-65cc414bf345
+        hypothesis_version: 2
+        period_end: 2026-01-01T06:00:00+00:00
+        period_start: 2026-01-01T00:00:00+00:00
+        specification_hash: 969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75
+        specification_version: 1
+        split_role: development
+        validation_status: accepted
+        verdict: insufficient_data
+      name: evaluation
+      reason: not available
+      resolved: true
+    -
+      detail:
+        code_version: golden-fixture
+        dataset_rows: 6
+        engine: atlas-native-v1
+        exchange: testex
+        experiment_id: c4ea27b7-52ae-4678-aa2a-af8b5078f9e0
+        period_end: 2026-01-01T06:00:00+00:00
+        period_start: 2026-01-01T00:00:00+00:00
+        requested_end: 2026-01-01T05:00:00+00:00
+        requested_start: 2026-01-01T00:00:00+00:00
+        status: completed
+        strategy_name: close_above_threshold
+        symbol: BTC/USDT
+        timeframe: 1h
+      name: experiment
+      reason: not available
+      resolved: true
+    -
+      detail:
+        config_hash: 9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b
+      name: config_hash
+      reason: not available
+      resolved: true
+    -
+      detail:
+        dataset_fingerprint: 9f219d2d5cdba656d38e5edebcc44dead7641a22aff5b925f9ee3465bbef21ab
+        dataset_parent_fingerprint: not available
+      name: dataset_fingerprint
+      reason: not available
+      resolved: true
+    -
+      detail:
+        count: 6
+        expected: 6
+        first_open_time: 2026-01-01T00:00:00+00:00
+        last_open_time: 2026-01-01T05:00:00+00:00
+        unlinked_to_run: 0
+      name: candles
+      reason: not available
+      resolved: true
+    -
+      detail:
+        candles_not_linked_to_a_run: 0
+        run_ids:
+          - 1
+        statuses:
+          - succeeded
+        unresolved_run_ids: none
+      name: collection_runs
+      reason: not available
+      resolved: true
+    -
+      detail:
+        by_severity: none
+        count: 0
+        issue_ids: none
+        kinds: none
+      name: data_quality_issues
+      reason: not available
+      resolved: true
+  missing: none
+  subject:
+    evaluation_id: ad97737f-e8de-4a85-8817-48b557ea2296
+    experiment_id: c4ea27b7-52ae-4678-aa2a-af8b5078f9e0
+    metric: not available
+
+== Citations ==
+collection_run_ids:
+  - 1
+config_hashes:
+  - 9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b
+dataset_fingerprints:
+  - 9f219d2d5cdba656d38e5edebcc44dead7641a22aff5b925f9ee3465bbef21ab
+evaluation_ids:
+  - ad97737f-e8de-4a85-8817-48b557ea2296
+experiment_ids:
+  - c4ea27b7-52ae-4678-aa2a-af8b5078f9e0
+
+== Versions ==
+aggregator_version: 1.0.0
+code_version: golden-fixture
+schema_version: 1.0
+
+== Disclaimer ==
+Historical simulation on recorded data. A ranking describes what already happened in sample; it is not a prediction of future performance.
