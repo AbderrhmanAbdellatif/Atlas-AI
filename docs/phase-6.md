@@ -1480,6 +1480,10 @@ renders as an absence. The caller loads the row, for example with
     fixed in number and outside the budget.
   - **At the limit:** value 100,001 is never rendered. The marker is emitted
     once, and nothing from the payload follows it.
+    All lines pass through one output sink, guarded by the same exhausted
+    state. This also suppresses list markers on container unwind, later
+    section headings, Other and the disclaimer. Only the final newline follows
+    the global marker; being free of accounting does not bypass this stop.
   - **Checked from the text:** each budgeted value is exactly one line, so
     the boundaries 99,999, 100,000, 100,001 and 100,005 are tested for
     mappings, lists and nested mixtures. The integrity preflight is an iterative walk: a
@@ -1503,7 +1507,12 @@ renders as an absence. The caller loads the row, for example with
     through `display_text`: values, mapping keys, `report_id`, `report_kind`,
     `report_hash` and unknown-field names.
   - **Masking.** It masks, in place, only recognisable credential material:
-    - URL userinfo passwords, up to the **last** `@` before the host;
+    - URL userinfo passwords, up to the **last** `@` within that URL's
+      authority. The authority is bounded first by whitespace, string quotes,
+      backslashes, commas or path/query/fragment delimiters, so an
+      adjacent public field or a query's `@` is never consumed (P6S10F-01);
+      only the password span is replaced, and scanning resumes after userinfo
+      so a subsequent URL's scheme cannot be swallowed with public suffixes;
     - `Bearer` and `Basic` tokens;
     - `name=value`, `name: value` or `"name": "value"` assignments whose name
       contains a part from the shared sensitive-key vocabulary
@@ -1515,6 +1524,12 @@ renders as an absence. The caller loads the row, for example with
       commas, semicolons and escaped quotes inside it;
     - a quote that is never closed masks to the end of the text;
     - only a bare, unquoted value ends at whitespace or punctuation.
+    The scanner counts backslash runs instead of matching the first escaped
+    quote. With an opening run of `B` backslashes, a closing quote's run is
+    `B` modulo `2*(B+1)`: encoding through JSON string layers preserves the
+    original odd/escaped versus even/closing distinction. It copies public
+    text without decoding or re-serialising it, including trailing secret
+    backslashes and repeated escaped quotes inside nested JSON strings.
   - **Escaping.** It then JSON-escapes the string if it contains any
     character that `str.splitlines` treats as a line boundary (including
     `\x85`, ` ` and ` `) or any other control character. Stored

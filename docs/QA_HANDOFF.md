@@ -3423,3 +3423,33 @@ unsupported Windows locale, with the same signatures as before.
 Evidence is in `reports/PHASE6_STEP10_FINAL_REMEDIATION.md`.
 
 **Astra final re-acceptance is required.**
+
+---
+
+## 38. Phase 6 — Step 10 final-final remediation
+
+Parent/rejected: `2ca9bf9778f6a0ae99b634f8e5e76564ae16b19d`.
+Scope: the three mandatory formatter findings in
+`reports/QA_REPORT_PHASE6_STEP10_FINAL_REACCEPTANCE.md`. No Step 11,
+migration, dependency, golden, attribute-file or other runtime change.
+
+- **P6S10-01:** assignment prefixes and credential value spans are separate.
+  The value scanner counts backslash runs at the opening escape layer, so
+  embedded quotes cannot prematurely close a nested JSON credential. No
+  decoding/re-serialization of public text; unclosed values mask to the end.
+- **P6S10R-01:** every line goes through one sink guarded by the existing
+  global exhausted state. Returning from a container, list truncation,
+  sections, Other and disclaimer all respect that terminal state. Counting
+  and the 20-item list limit are unchanged.
+- **P6S10F-01:** bound the URL authority before locating its last userinfo
+  `@`. Quoted text, adjacent JSON fields and path/query/fragment are outside
+  that search, while literal `@` within the password remains supported.
+
+New developer tests: `tests/unit/test_report_formatter_boundaries.py`.
+Two assertions/helpers in the developer's previous final suite now require
+the actual terminal marker rather than presuming a disclaimer after it.
+Astra tests are unchanged. Verification evidence and the implementation
+commit are recorded in `reports/PHASE6_STEP10_FINAL_FINAL_REMEDIATION.md`.
+
+**These are implementation results, not independent acceptance. Stop for
+Astra re-acceptance; do not begin Step 11.**

@@ -110,7 +110,7 @@ def rendered_units(text):
     """
     lines = text.splitlines()
     start = lines.index("== Filters ==")
-    end = lines.index("== Disclaimer ==")
+    end = lines.index("== Disclaimer ==") if "== Disclaimer ==" in lines else len(lines)
     units = 0
     for line in lines[start:end]:
         bare = line.strip()
@@ -165,9 +165,7 @@ def test_value_one_hundred_thousand_and_one_is_never_rendered():
     for index in range(100_000, 100_005):
         assert f"V{index:06d}" not in message.text
     # Nothing is rendered after the marker, from any path.
-    lines = message.text.splitlines()
-    after = lines[lines.index(OUTPUT_TRUNCATED) + 1:lines.index("== Disclaimer ==")]
-    assert all(not line or line.startswith("== ") for line in after)
+    assert message.text.split(OUTPUT_TRUNCATED, 1)[1] == "\n"
 
 
 def test_unknown_fields_spend_the_same_budget():

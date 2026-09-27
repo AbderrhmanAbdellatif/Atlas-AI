@@ -98,30 +98,20 @@ HEADER_FIELDS = ("schema_version", "report_kind", "as_of", "disclaimer")
 # --- display safety -----------------------------------------------------------
 
 _NAMES = "|".join(re.escape(part) for part in SENSITIVE_KEY_PARTS)
-#: ``scheme://user:password@host`` - everything between the first ``:`` of the
-#: userinfo and the **last** ``@`` before the host is the password, so a
-#: password that itself contains ``@`` is masked whole.
-_URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://[^/\s:@]*:)([^\s/]*)(@)")
+#: Bound the URL authority before looking for userinfo. Quotes, backslashes
+#: (including JSON-escaped quotes), commas and whitespace end the URL in text;
+#: path/query/fragment delimiters end its authority. An adjacent citation's
+#: ``@`` must never be mistaken for the end of this URL's password.
+_URL_AUTHORITY = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://)([^\s/\"'\\,?#<>]+)")
 #: ``Bearer <token>`` / ``Basic <token>``.
 _AUTH_SCHEME = re.compile(r"(?i)\b(bearer|basic)(\s+)([A-Za-z0-9._~+/\-]+=*)")
-#: A credential value, with its boundaries understood (P6S10-01). Tried in
-#: order: a backslash-escaped ``\"...\"`` value (JSON inside JSON), a
-#: ``"..."`` value honouring ``\"`` escapes, a ``'...'`` value honouring
-#: ``\'`` escapes, then a bare token. A quoted value runs to its closing quote
-#: - so spaces, commas, semicolons and escaped quotes inside it are masked too
-#: - or, if it is never closed, to the end of the text: better to mask too much
-#: of an unterminated credential than to leak its tail.
-_VALUE = (
-    r'(\\"(?:(?!\\").)*(?:\\"|$)'
-    r'|"(?:\\.|[^"\\])*(?:"|$)'
-    r"|'(?:\\.|[^'\\])*(?:'|$)"
-    r"|[^\s\"',;&}\]]+)"
-)
-#: ``password=x``, ``api_key: "x y"``, ``"token":"x"``, ``\"secret\":\"x\"``.
+#: Match only the assignment prefix. Value boundaries are scanned separately
+#: so a nested JSON escape cannot terminate the credential prematurely.
 _ASSIGNMENT = re.compile(
-    r"(?is)(\\?[\"']?)([A-Za-z0-9_.\-]*(?:" + _NAMES + r")[A-Za-z0-9_.\-]*)\1"
-    r"(\s*[:=]\s*)" + _VALUE
+    r"(?i)(\\*[\"']|)([A-Za-z0-9_.\-]*(?:" + _NAMES + r")[A-Za-z0-9_.\-]*)\1"
+    r"\s*[:=]\s*"
 )
+_BARE_VALUE = re.compile(r"[^\s\"',;&}\]]+")
 #: Every character ``str.splitlines`` splits on, plus the remaining controls.
 _LINE_BREAKING = frozenset("\n\r\x0b\x0c\x1c\x1d\x1e\x85  ")
 
@@ -130,22 +120,72 @@ def _unsafe_char(ch: str) -> bool:
     return ch in _LINE_BREAKING or ord(ch) < 0x20 or ch == "\x7f"
 
 
-def _masked_value(value: str) -> str:
-    """Replace a credential value, keeping only the quotes that delimit it."""
-    for quote in ('\\"', '"', "'"):
-        if value.startswith(quote):
-            closed = len(value) >= 2 * len(quote) and value.endswith(quote)
-            return quote + MASK + (quote if closed else "")
-    return MASK
+def _mask_urls(text: str) -> str:
+    pieces: list[str] = []
+    copied = cursor = 0
+    while match := _URL_AUTHORITY.search(text, cursor):
+        authority = match.group(2)
+        colon, at = authority.find(":"), authority.rfind("@")
+        # Search again after the scheme/userinfo, not after the whole match:
+        # a pathless URL may be followed immediately by ";scheme://...".
+        # Consuming the first authority's public suffix could eat that scheme
+        # and prevent the next password from ever being inspected.
+        cursor = match.start(2)
+        if 0 <= colon < at:
+            start, end = match.start(2) + colon + 1, match.start(2) + at
+            pieces.extend((text[copied:start], MASK))
+            copied, cursor = end, end + 1
+    pieces.append(text[copied:])
+    return "".join(pieces)
+
+
+def _credential_value(text: str, start: int) -> tuple[int, str]:
+    """Return the value's end and replacement without decoding stored text.
+
+    A quote encoded through d JSON string layers has 2**d - 1 leading
+    backslashes. At that layer a closing quote's run is B modulo 2*(B+1),
+    where B is the opening run: original even runs close, odd runs escape.
+    This also handles a password ending in literal backslashes. Only the
+    delimiters survive; an unclosed credential is masked through end of text.
+    """
+    opening = start
+    while opening < len(text) and text[opening] == "\\":
+        opening += 1
+    if opening >= len(text) or text[opening] not in "\"'":
+        bare = _BARE_VALUE.match(text, start)
+        return (bare.end(), MASK) if bare else (start, "")
+
+    quote = text[opening]
+    backslashes = opening - start
+    delimiter = text[start:opening + 1]
+    stride = 2 * (backslashes + 1)
+    index = opening + 1
+    while index < len(text):
+        run_start = index
+        while index < len(text) and text[index] == "\\":
+            index += 1
+        run = index - run_start
+        if index < len(text) and text[index] == quote and run % stride == backslashes:
+            return index + 1, delimiter + MASK + delimiter
+        index += 1
+    return len(text), delimiter + MASK
+
+
+def _mask_assignments(text: str) -> str:
+    pieces: list[str] = []
+    cursor = 0
+    while match := _ASSIGNMENT.search(text, cursor):
+        end, replacement = _credential_value(text, match.end())
+        pieces.extend((text[cursor:match.end()], replacement))
+        cursor = end
+    pieces.append(text[cursor:])
+    return "".join(pieces)
 
 
 def _mask(text: str) -> str:
-    text = _URL_USERINFO.sub(lambda m: m.group(1) + MASK + m.group(3), text)
+    text = _mask_urls(text)
     text = _AUTH_SCHEME.sub(lambda m: m.group(1) + m.group(2) + MASK, text)
-    return _ASSIGNMENT.sub(
-        lambda m: m.group(1) + m.group(2) + m.group(1) + m.group(3) + _masked_value(m.group(4)),
-        text,
-    )
+    return _mask_assignments(text)
 
 
 def display_text(value: str) -> str:
@@ -186,6 +226,11 @@ class _Renderer:
         self.nodes = 0
         self.exhausted = False
 
+    def emit(self, *lines: str) -> None:
+        """The sole output sink: global exhaustion is terminal for every path."""
+        if not self.exhausted:
+            self.lines.extend(lines)
+
     def take(self, pad: str) -> bool:
         """The one output budget (P6S10R-01).
 
@@ -201,7 +246,7 @@ class _Renderer:
         if self.nodes < MAX_RENDERED_NODES:
             self.nodes += 1
             return True
-        self.lines.append(pad + OUTPUT_TRUNCATED)
+        self.emit(pad + OUTPUT_TRUNCATED)
         self.exhausted = self.truncated = True
         return False
 
@@ -210,33 +255,37 @@ class _Renderer:
             return
         pad = "  " * indent
         if isinstance(value, dict | list | tuple) and value and depth >= MAX_DEPTH:
-            self.lines.append(pad + DEPTH_TRUNCATED)
+            self.emit(pad + DEPTH_TRUNCATED)
             self.truncated = True
             return
         if isinstance(value, dict):
             if not value:
-                self.lines.append(pad + EMPTY)
+                self.emit(pad + EMPTY)
             for key in sorted(value, key=str):
                 self.entry(key, value[key], indent, depth)
+                if self.exhausted:
+                    return
             return
         if isinstance(value, list | tuple):
             if not value:
-                self.lines.append(pad + EMPTY)
+                self.emit(pad + EMPTY)
             for item in list(value[:MAX_LIST_ITEMS]):
                 if not self.take(pad):
                     return
                 if not isinstance(item, dict | list | tuple):
-                    self.lines.append(pad + "- " + _scalar(item))
+                    self.emit(pad + "- " + _scalar(item))
                 elif not item:
-                    self.lines.append(pad + "- " + EMPTY)
+                    self.emit(pad + "- " + EMPTY)
                 else:
-                    self.lines.append(pad + "-")
+                    self.emit(pad + "-")
                     self.value(item, indent + 1, depth + 1)
+                if self.exhausted:
+                    return
             if len(value) > MAX_LIST_ITEMS:
-                self.lines.append(pad + TRUNCATED)
+                self.emit(pad + TRUNCATED)
                 self.truncated = True
             return
-        self.lines.append(pad + _scalar(value))
+        self.emit(pad + _scalar(value))
 
     def entry(self, key: Any, value: Any, indent: int, depth: int) -> None:
         pad = "  " * indent
@@ -244,14 +293,14 @@ class _Renderer:
             return
         name = display_text(str(key))
         if is_sensitive_key(str(key)):
-            self.lines.append(f"{pad}{name}: {MASK}")
+            self.emit(f"{pad}{name}: {MASK}")
         elif isinstance(value, dict | list | tuple) and value:
-            self.lines.append(f"{pad}{name}:")
+            self.emit(f"{pad}{name}:")
             self.value(value, indent + 1, depth + 1)
         elif isinstance(value, dict | list | tuple):
-            self.lines.append(f"{pad}{name}: {EMPTY}")
+            self.emit(f"{pad}{name}: {EMPTY}")
         else:
-            self.lines.append(f"{pad}{name}: {_scalar(value)}")
+            self.emit(f"{pad}{name}: {_scalar(value)}")
 
 
 # --- row access and integrity ---------------------------------------------------------
@@ -325,7 +374,7 @@ def format_report(row: Any) -> MessagePayload:
     as_of = _as_of_text(_loaded(row, "as_of"))
 
     out = _Renderer()
-    out.lines += [
+    out.emit(
         TITLE,
         f"report_kind: {kind}",
         f"report_id: {report_id}",
@@ -334,26 +383,30 @@ def format_report(row: Any) -> MessagePayload:
         f"simulated: {_scalar(_loaded(row, 'simulated'))}",
         f"schema_version: {_scalar(body.get('schema_version'))}",
         f"integrity: {'verified' if verified else UNVERIFIED}",
-    ]
+    )
     if not isinstance(payload, dict):
-        out.lines.append(f"payload: {ABSENT}")
+        out.emit(f"payload: {ABSENT}")
 
     # A payload header that disagrees with the row is shown, never hidden.
     for name, row_text in (("report_kind", kind), ("as_of", as_of)):
         if name in body and _scalar(body[name]) != row_text:
-            out.lines.append(f"payload_{name}: {_scalar(body[name])}")
+            out.emit(f"payload_{name}: {_scalar(body[name])}")
 
     for name, label in SECTIONS:
-        out.lines += ["", f"== {label} =="]
+        if out.exhausted:
+            break
+        out.emit("", f"== {label} ==")
         out.value(body.get(name), 0)
 
-    known = {name for name, _ in SECTIONS} | set(HEADER_FIELDS)
-    other = {key: body[key] for key in body if key not in known}
-    if other:
-        out.lines += ["", "== Other =="]
-        out.value(other, 0)
+    if not out.exhausted:
+        known = {name for name, _ in SECTIONS} | set(HEADER_FIELDS)
+        other = {key: body[key] for key in body if key not in known}
+        if other:
+            out.emit("", "== Other ==")
+            out.value(other, 0)
 
-    out.lines += ["", "== Disclaimer ==", _scalar(body.get("disclaimer"))]
+    if not out.exhausted:
+        out.emit("", "== Disclaimer ==", _scalar(body.get("disclaimer")))
     return MessagePayload(
         report_id=report_id,
         report_hash=report_hash,
