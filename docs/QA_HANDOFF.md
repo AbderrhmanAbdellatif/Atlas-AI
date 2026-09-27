@@ -3278,3 +3278,39 @@ new `jobs.py`. Keep them raw and classify them against §22.8; do not edit
 them. Evidence is in `reports/PHASE6_STEP8_IMPLEMENTATION.md`.
 
 **Independent review is required before Step 8 can be officially accepted.**
+
+---
+
+## 34. Phase 6 — Step 9: shared read model and `/health` extension
+
+Parent: independently accepted Step 8 `083e6345fbb1e25b57b24e4818a42219edfdec8f`.
+This is implementation evidence, **not independent acceptance**. No Step 10,
+merge, formatter, delivery, Telegram, service or new route is included.
+
+The scope is §22 item 9: *"The shared read model and the `/health` extension
+(§17), with the import test extended."* The contract is §17.1.
+
+- `app/database/scheduler_status.py` reads the latest `job_attempts` row
+  (status and start time only), in a read-only transaction with a 2 s
+  statement timeout on PostgreSQL. It imports no Phase 6 module and takes no lock.
+- `/health/ready` reports `components.scheduler`: `ok`/`degraded`/`disabled`
+  plus `last_attempt_status` and `last_attempt_age_seconds`. It is reported,
+  never gating readiness. Liveness is unchanged, and the other components keep
+  their exact shape.
+- The import test now asserts the exact §17 condition on the real graph.
+
+Runner, claims, locks, policy, reconciliation, the collection job, schema,
+migrations and dependencies are unchanged.
+
+```text
+python -m pytest tests/unit/test_scheduler_status.py tests/unit/test_import_boundary.py tests/unit/test_api_health.py
+python -m pytest tests/integration/test_scheduler_status_postgres.py -o addopts=-q -m integration
+python -m pytest tests
+python -m pytest tests/integration -o addopts=-q -m integration
+python -m ruff check .
+python -m pip check
+```
+
+Evidence is in `reports/PHASE6_STEP9_IMPLEMENTATION.md`.
+
+**Independent review is required before Step 9 can be officially accepted.**

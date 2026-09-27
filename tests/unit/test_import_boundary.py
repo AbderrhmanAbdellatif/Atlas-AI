@@ -208,3 +208,31 @@ def test_the_repository_graph_is_non_trivial() -> None:
     for package in PHASE_6_PACKAGES:
         assert package in graph
         assert graph[package] == frozenset()
+
+
+# --- Step 9: the /health read model (docs/phase-6.md S17) --------------------
+
+
+def test_the_api_reaches_no_phase_6_module_and_reads_status_through_persistence() -> None:
+    """S17, asserted exactly on the real repository graph.
+
+    ``app.api.*`` imports no ``app.scheduler.*`` and no ``app.reporting.*``,
+    transitively, counting deferred imports. And the route that reports
+    scheduler status does so through the shared read model, which itself sits
+    outside the Phase 6 packages - so the status is read, not imported.
+    """
+    root = Path(__file__).resolve().parents[2]
+    graph = build_import_graph(root, scope="all")
+    is_phase_6 = descendants_of(PHASE_6_PACKAGES)
+    phase_6_nodes = {module for module in graph if is_phase_6(module)}
+    api = sorted(module for module in graph if module.startswith("app.api"))
+    assert "app.api.routes.health" in api
+
+    offenders = [" -> ".join(trail) for module in api
+                 if (trail := find_path(graph, module, phase_6_nodes)) is not None]
+    assert offenders == [], "app.api.* reaches Phase 6:\n" + "\n".join(offenders)
+
+    read_model = "app.database.scheduler_status"
+    assert not is_phase_6(read_model)
+    assert find_path(graph, read_model, phase_6_nodes) is None
+    assert find_path(graph, "app.api.routes.health", {read_model}) is not None

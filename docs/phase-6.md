@@ -1488,6 +1488,60 @@ route, and no import that would reverse the arrow.
 The import-boundary test asserts this **exact** condition, in addition to §1.4:
 `app.api.*` imports no `app.scheduler.*` and no `app.reporting.*`, transitively.
 
+### 17.1 As implemented (step 9)
+
+**Read model:** `app/database/scheduler_status.py`, in the shared persistence
+layer. `read_scheduler_status(engine, *, now) -> SchedulerStatus` issues one
+`SELECT status, started_at FROM job_attempts ORDER BY id DESC LIMIT 1`. "Most
+recent" is by insertion order, not by a runner's clock. It reads no `detail`,
+`config_identity` or correlation id, so its result cannot carry a credential or
+a payload.
+
+- **On PostgreSQL** the read runs in a `SET TRANSACTION READ ONLY` transaction
+  with `SET LOCAL statement_timeout = 2000`, then rolls back. The server would
+  refuse a write, a probe cannot hang behind DDL, and nothing leaks into the
+  pooled connection.
+- It takes no advisory lock, claims nothing, starts nothing and imports nothing
+  from `app.scheduler` or `app.reporting`.
+
+| State | Meaning |
+|---|---|
+| `disabled` | no attempt has ever been recorded, the normal state until the step 13 service runs |
+| `degraded` | the most recent attempt `FAILED`, or the database/read is unavailable |
+| `ok` | the most recent attempt `SUCCEEDED`, was `SKIPPED` (correct behaviour, §12) or is `RUNNING` |
+
+**Endpoint.** `/health/ready` gains `components.scheduler`:
+
+```json
+{"status": "ok|degraded|disabled", "detail": null,
+ "last_attempt_status": "RUNNING|SUCCEEDED|FAILED|SKIPPED|null",
+ "last_attempt_age_seconds": 0}
+```
+
+- **Reported, not gating.** Like `telegram`, the scheduler component never
+  changes overall readiness or the status code. A failed job says nothing about
+  whether the API can serve, and a 503 would get healthy API containers
+  restarted.
+- **Liveness is untouched.** `/health` and `/health/live` still never touch the
+  database. There is no new route.
+- **Database unavailable.** When the database check fails, the scheduler is not
+  queried and is reported `degraded`. A failing read is logged by error code and
+  type only, and answered with the fixed `dependency unavailable` detail.
+
+**Import test.** `tests/unit/test_import_boundary.py` asserts the exact
+condition on the real graph, counting deferred imports:
+- no `app.api.*` module reaches `app.scheduler.*` or `app.reporting.*`;
+- the read model is outside the Phase 6 packages and reaches neither;
+- `app.api.routes.health` reaches the read model.
+
+A fresh-interpreter test serves `/health/ready` and confirms no `app.scheduler`
+or `app.reporting` module was loaded.
+
+**Not in step 9.** No delivery status: §17 specifies only the scheduler
+component, and no delivery writer exists until step 11. No stale-`RUNNING`
+judgement: that is the §10.1 lease, owned by step 7's library, which `/health`
+may not import. The age is reported so an operator can judge it.
+
 ---
 
 ## 18. Observability
@@ -1633,6 +1687,8 @@ No architectural question remains open.
    No trigger, service, retry or new network surface is included.
 9. The shared **read model** and the `/health` extension (§17), with the import
    test extended.
+   **Done:** read model, component semantics and the extended import test are
+   §17.1. No new route; readiness is not gated on the scheduler.
 10. The formatter, with golden files.
 11. Delivery: `deliveries`/`delivery_attempts` writes, `NullAdapter`, allowlist
     enforcement, then `TelegramAdapter` and the §14.2 guarantees.
