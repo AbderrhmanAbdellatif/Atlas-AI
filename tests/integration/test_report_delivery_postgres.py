@@ -22,6 +22,7 @@ from app.evaluation.report import build_payload, persist_report, verify_report
 from app.observability import configure_logging
 from app.reporting.delivery import DeliveryOutcome, deliver_report
 from app.reporting.formatter import format_report
+from app.reporting.outbound import CUT, reassemble
 from tests.delivery_support import (
     DESTINATION,
     TOKEN,
@@ -129,8 +130,7 @@ def test_a_long_report_is_sent_as_ordered_lossless_parts(engine, observer, pg_se
         f"Atlas AI report part {i}/{len(texts)}" for i in range(1, len(texts) + 1)]
     with sessionmaker(engine)() as s:
         formatted = format_report(s.query(AnalysisReport).filter_by(report_id=report_id).one())
-    body = "\n".join("\n".join(t.split("\n")[5:]) for t in texts)
-    assert body == formatted.text.rstrip("\n")
+    assert reassemble(texts) == formatted.text  # exact: final newline included
     assert rows(observer, "delivery_attempts")[0]["detail"]["message_ids"] == list(
         range(101, 101 + len(texts)))
     clean(observer)
@@ -221,7 +221,17 @@ A1 = {
     "digest": 'Authorization: Digest username="u", response="QA11_HEAD"',
     "typographic_quote": "password=“QA11_HEAD QA11_MID”",
     "url_password_slash": "https://qa:QA11_HEAD/QA11_MID@example.invalid/x",
+    # P6S11-01: forms whose delimiters the formatter would consume.
+    "json_escaped_arrow": json.dumps('"password" => "QA11_HEAD QA11_MID QA11_TAIL"'),
+    "right_double_curly": "password=”QA11_HEAD QA11_MID QA11_TAIL”",
+    "right_single_curly": "password=’QA11_HEAD QA11_MID QA11_TAIL’",
+    "unicode_escaped_curly": json.dumps("password=”QA11_HEAD QA11_MID QA11_TAIL”",
+                                        ensure_ascii=True),
+    "curly_quoted_name": '“password”: "QA11_HEAD QA11_MID QA11_TAIL"',
 }
+A1_REASONS = {"arrow_assignment", "authorization_scheme", "typographic_quote",
+              "unmatched_quote", "url_password_slash"}
+FRAGMENTS = ("QA11_HEAD", "QA11_MID", "QA11_TAIL")
 
 
 #: report_id is a 36-character column, so only shapes that fit can be stored there;
@@ -230,16 +240,73 @@ A1_PLACEMENTS = [(case, "filters") for case in sorted(A1)] + [
     (case, "report_id") for case in sorted(A1) if len(A1[case]) <= 36]
 
 
+A1_PLACEMENTS += [(case, "key") for case in sorted(A1)]
+
+
 @pytest.mark.parametrize("case,where", A1_PLACEMENTS)
 def test_a1_shapes_never_leave_the_process(engine, observer, pg_session, case, where):
-    report_id = make_report(pg_session, {"note": A1[case]} if where == "filters" else None,
+    filters = {"note": A1[case]} if where == "filters" else \
+        {A1[case]: "public"} if where == "key" else None
+    report_id = make_report(pg_session, filters,
                             report_id=A1[case] if where == "report_id" else None)
     fake = FakeTelegram()
-    result = deliver(engine, report_id, config(fake))
+    stream = io.StringIO()
+    configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=stream)
+    try:
+        result = deliver(engine, report_id, config(fake))
+    finally:
+        configure_logging(Settings(_env_file=None), force=True)
     assert (result.outcome, result.error_class) == (DeliveryOutcome.FAILED, "payload_rejected")
-    assert fake.requests == []  # the final outbound payload never existed
-    assert rows(observer, "delivery_attempts")[0]["detail"]["reason"] in {
-        "arrow_assignment", "authorization_scheme", "typographic_quote", "url_password_slash"}
+    assert fake.requests == [] and fake.urls == []  # zero transport calls
+    detail = rows(observer, "delivery_attempts")[0]["detail"]
+    assert detail["reason"] in A1_REASONS
+    for fragment in FRAGMENTS:  # no secret fragment in the record or the log
+        assert fragment not in json.dumps(detail) and fragment not in stream.getvalue()
+    clean(observer)
+
+
+@pytest.mark.parametrize("safe", [
+    "https://example.invalid:443/path",
+    "https://example.invalid:8443/path@dataset",
+    '{"url":"https://example.invalid:443/path","citation":"c-safe@dataset"}',
+    "https://[2001:db8::1]:8443/path@dataset",
+    "https://a.invalid:443/p@x https://b.invalid:8443/q@y,https://c.invalid/r@z",
+    "c-safe@dataset",
+])
+def test_a_phase5_report_with_public_urls_is_delivered(engine, observer, pg_session, safe):
+    report_id = make_report(pg_session, {"public_citation": safe})
+    before = reports(observer)
+    fake = FakeTelegram()
+    result = deliver(engine, report_id, config(fake))
+    assert result.outcome is DeliveryOutcome.CONFIRMED_SUCCESS, result
+    assert safe in reassemble(fake.texts()) and reports(observer) == before
+    clean(observer)
+
+
+def test_ordinary_url_userinfo_is_delivered_masked(engine, observer, pg_session):
+    report_id = make_report(pg_session, {"source": "https://qa:QA11_HEAD@example.invalid/x"})
+    fake = FakeTelegram()
+    assert deliver(engine, report_id, config(fake)).outcome is DeliveryOutcome.CONFIRMED_SUCCESS
+    assert "QA11_HEAD" not in "".join(fake.texts()) and "example.invalid/x" in fake.texts()[0]
+    clean(observer)
+
+
+@pytest.mark.parametrize("shift", [-1, 0, 1])
+def test_literal_ellipses_at_a_real_part_boundary_survive_exactly(engine, observer, pg_session,
+                                                                  shift):
+    # Room for a part body when the report splits into single-digit parts:
+    # a 36-character report_id, a 64-character hash and a canonical UTC as_of.
+    as_of = AS_OF.astimezone(UTC).isoformat()
+    room = 4096 - len(f"Atlas AI report part 2/2\nreport_id: {'r' * 36}\n"
+                      f"report_hash: {'h' * 64}\nas_of: {as_of}\n\n")
+    filters = {"a": "x" * (room - 5 + shift) + CUT, CUT + "z": "public citation"}
+    report_id = make_report(pg_session, filters)
+    fake = FakeTelegram()
+    assert deliver(engine, report_id, config(fake)).outcome is DeliveryOutcome.CONFIRMED_SUCCESS
+    with sessionmaker(engine)() as s:
+        formatted = format_report(s.query(AnalysisReport).filter_by(report_id=report_id).one())
+    assert CUT + "\n" + CUT + "z: public citation" in formatted.text
+    assert len(fake.texts()) >= 2 and reassemble(fake.texts()) == formatted.text
     clean(observer)
 
 

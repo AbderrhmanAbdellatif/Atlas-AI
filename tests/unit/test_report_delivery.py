@@ -29,10 +29,12 @@ from app.reporting.delivery import (
 from app.reporting.formatter import format_report
 from app.reporting.outbound import (
     CUT,
+    JOINT,
     MAX_PARTS,
     TELEGRAM_TEXT_LIMIT,
     OversizedMessage,
     adapt,
+    reassemble,
     residual_credential,
     scan_row,
     units,
@@ -50,10 +52,9 @@ def message_of(text, *, rid="3f2a9c1e-1b2c-4d5e-8f90-123456789abc", digest="a" *
 
 
 def body_of(parts):
-    """Strip headers and undo slice markers: must give back the original body."""
-    bodies = ["\n".join(part.split("\n")[HEADER_LINES:]) for part in parts]
-    joined = "\n".join(bodies)
-    return joined.replace(CUT + "\n" + CUT, "")
+    """Strip headers and undo slice markers, independently of :func:`reassemble`."""
+    bodies = [part.split("\n", HEADER_LINES)[HEADER_LINES] for part in parts]
+    return "\n".join(bodies).replace(CUT + "\n" + CUT, "")
 
 
 # --- channel adaptation (S15.1: the adapter's job) -------------------------------------
@@ -64,7 +65,7 @@ def test_real_reports_adapt_losslessly_within_the_limit(name):
     parts = adapt(message)
     assert parts == adapt(message)  # deterministic
     assert all(units(part) <= TELEGRAM_TEXT_LIMIT for part in parts)
-    assert body_of(parts) == message.text.rstrip("\n")
+    assert body_of(parts) == reassemble(parts) == message.text  # final newline included
     for index, part in enumerate(parts, start=1):
         head = part.split("\n")[:4]
         assert head == [f"Atlas AI report part {index}/{len(parts)}",
@@ -76,7 +77,7 @@ def test_the_long_real_ranking_needs_more_than_one_ordered_part():
     message = format_report(row(load("selection_ranking")))
     parts = adapt(message)
     assert len(parts) >= 2
-    assert body_of(parts) == message.text.rstrip("\n")
+    assert body_of(parts) == message.text
 
 
 @pytest.mark.parametrize("limit", [300, 1000, TELEGRAM_TEXT_LIMIT])
@@ -85,7 +86,7 @@ def test_over_long_lines_are_sliced_marked_and_never_dropped(limit):
     text = f"first line\n{long_line}\nlast line\n"
     parts = adapt(message_of(text), limit=limit, max_parts=100)
     assert all(units(part) <= limit for part in parts)
-    assert body_of(parts) == text.rstrip("\n")
+    assert body_of(parts) == text
     assert CUT in "".join(parts)
 
 
@@ -111,6 +112,87 @@ def test_part_count_digits_are_accounted_for_in_the_header():
     assert len(parts) >= 10 and all(units(part) <= TELEGRAM_TEXT_LIMIT for part in parts)
 
 
+# --- P6S11-02: splitting is exactly reversible and injective ------------------------------
+
+def room_of(message, total=1):
+    """Body units a part has, for a header numbering ``total`` parts."""
+    head = (f"Atlas AI report part {total}/{total}\nreport_id: {message.report_id}\n"
+            f"report_hash: {message.report_hash}\nas_of: {message.as_of}\n\n")
+    return TELEGRAM_TEXT_LIMIT - units(head)
+
+
+@pytest.mark.parametrize("text", [
+    "", "\n", "a\n", "a\n\n", "a\n\n\n\n", "\n\na", "last line with no newline",
+    CUT, CUT + "\n", "\n" + CUT, JOINT, JOINT + "\n", CUT + JOINT + "\n" + CUT,
+    "…\n…\n…\n…", "……\n……", "x…\n…y\n", "\U0001F600" * 3000 + "\n\n",
+], ids=lambda text: repr(text)[:40])
+def test_edge_texts_reassemble_exactly(text):
+    parts = adapt(message_of(text))
+    assert reassemble(parts) == body_of(parts) == text
+
+
+def test_random_texts_reassemble_exactly_at_every_split():
+    import random
+    rng = random.Random(20260928)
+    alphabet = [CUT, "\n", "a", "\U0001F600", JOINT, "\n\n", "é"]
+    message = message_of("")
+    for _ in range(3_000):
+        text = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 60)))
+        limit = TELEGRAM_TEXT_LIMIT - room_of(message, 100) + rng.randint(4, 14)
+        parts = adapt(message_of(text), limit=limit, max_parts=10**6)
+        assert all(units(part) <= limit for part in parts)
+        assert reassemble(parts) == body_of(parts) == text
+
+
+def test_distinct_texts_never_share_a_split():
+    # The reviewer's collision: a long line, and the text its cut parts spell.
+    long = message_of("a" * 5000)
+    parts = adapt(long)
+    spelled = message_of("\n".join(part.split("\n", HEADER_LINES)[HEADER_LINES]
+                                   for part in parts))
+    assert spelled.text != long.text
+    assert adapt(spelled) != parts and reassemble(adapt(spelled)) == spelled.text
+
+
+@pytest.mark.parametrize("extra", [0, 1])
+def test_4096_and_4097_boundaries(extra):
+    message = message_of("")
+    message.text = "x" * (room_of(message) + extra)
+    parts = adapt(message)
+    assert len(parts) == 1 + extra and all(units(part) <= TELEGRAM_TEXT_LIMIT for part in parts)
+    if not extra:
+        assert units(parts[0]) == TELEGRAM_TEXT_LIMIT
+    assert reassemble(parts) == message.text
+
+
+@pytest.mark.parametrize("shift", range(-3, 4))
+def test_a_literal_ellipsis_exactly_at_a_split_point(shift):
+    message = message_of("")
+    room = room_of(message, 2)
+    # A long line whose literal "…" lands on, just before or just after a cut.
+    message.text = "y" * (room - 2 + shift) + CUT + "z" * 50 + "\n" + CUT + "tail\n"
+    parts = adapt(message)
+    assert len(parts) >= 2 and reassemble(parts) == message.text
+
+
+def test_literal_ellipses_on_an_actual_part_boundary():
+    message = message_of("")
+    room = room_of(message, 2)
+    message.text = "a: " + "x" * (room - 4) + CUT + "\n" + CUT + "z: public citation\n"
+    parts = adapt(message)
+    assert len(parts) >= 2 and reassemble(parts) == message.text
+
+
+def test_every_part_starts_with_its_header_and_the_split_is_deterministic():
+    text = ("\U0001F600" * 2500 + "\n") * 3 + CUT * 10 + "\n\n"
+    first, second = adapt(message_of(text)), adapt(message_of(text))
+    assert first == second
+    for index, part in enumerate(first, start=1):
+        assert part.startswith(f"Atlas AI report part {index}/{len(first)}\n")
+        part.encode("utf-16-le")  # no lone surrogate: a pair is never split
+    assert reassemble(first) == text
+
+
 # --- Advisory A-1: the outbound credential gate --------------------------------------------
 
 H, M = "QA11_HEAD_29", "QA11_MID_64"
@@ -122,6 +204,20 @@ A1 = {
     "curly_quotes": f"password=“{H} {M}”",
     "curly_single": f"secret: ‘{H} {M}’",
     "url_slash_password": f"https://qa:{H}/{M}@example.invalid/x",
+    # P6S11-01: encoded and typographic forms whose syntax the formatter destroys.
+    "json_escaped_arrow": json.dumps(f'"password" => "{H} {M}"'),
+    "right_double_curly": f"password=”{H} {M}”",
+    "right_single_curly": f"password=’{H} {M}’",
+    "guillemets": f"secret: «{H} {M}»",
+    "low9_quote": f"token=„{H} {M}“",
+    "fullwidth_quote": f"password=＂{H} {M}＂",
+    "unicode_escaped_curly": json.dumps(f"password=”{H} {M}”", ensure_ascii=True),
+    "double_json_curly": json.dumps(json.dumps(f"password=“{H} {M}”")),
+    "html_entity_arrow": f"&quot;password&quot; =&gt; &quot;{H} {M}&quot;",
+    "curly_quoted_name": f'“password”: "{H} {M}"',
+    "unopened_name_quote": f'password": "{H} {M}"',
+    "escaped_authorization": json.dumps(f"Authorization: Token {H}"),
+    "url_slash_password_ipv6": f"https://qa:{H}/{M}@[2001:db8::1]:8443/x",
 }
 
 
@@ -145,9 +241,46 @@ def test_each_a1_shape_is_detected_anywhere_in_a_row(case, where):
     "Authorization: Bearer abc", "Authorization: Basic abc", "password=***", "token: \"***\"",
     "https://example.invalid/path?q=a@b", "https://host.example/a/b@c", "rank => 1",
     '{"ratio":0.12345678901234567890123456789,"citation":"c-safe"}', "c-safe@dataset",
+    '"password": "two words"', "'secret': 'x y'", '\\"password\\": \\"x y\\"',
+    "Tokens identify words; password policies are documented.",
 ])
 def test_the_gate_does_not_flag_ordinary_or_already_masked_text(safe):
     assert residual_credential(safe) is None
+
+
+# --- P6S11-03: a URL's port and path are not its password ---------------------------------
+
+@pytest.mark.parametrize("safe", [
+    "https://example.invalid:443/path",
+    "https://example.invalid:8443/path@dataset",
+    '{"url":"https://example.invalid:443/path","citation":"c-safe@dataset"}',
+    '{\\"url\\":\\"https://example.invalid:443/p\\",\\"citation\\":\\"c@d\\"}',
+    "https://example.invalid:443/path, c-safe@dataset",
+    "citation c-safe@dataset",
+    "https://[2001:db8::1]:8443/path@dataset",
+    "https://[::1]/a@b",
+    "https://a.invalid:443/p@x https://b.invalid:8443/q@y,https://c.invalid/r@z",
+    "https://example.invalid:/path@x",
+    "https://example.invalid/path?q=c-safe@dataset#frag@x",
+    "https://qa:userinfo-password@example.invalid/x",  # ordinary userinfo: formatter masks it
+])
+def test_public_urls_and_adjacent_citations_pass_the_gate(safe):
+    assert residual_credential(safe) is None
+
+
+@pytest.mark.parametrize("credential", [
+    f"https://qa:{H}/{M}@example.invalid/x",
+    f"https://qa:{H}/{M}@example.invalid:8443/x",
+    f"see https://a.invalid:443/p@x and https://qa:{H}/{M}@host/y",
+    f"https://qa:99999/{M}@host/x",  # not a port: out of range
+])
+def test_a_url_password_with_a_raw_slash_is_refused(credential):
+    assert residual_credential(credential) == "url_password_slash"
+
+
+def test_formatter_masks_ordinary_userinfo_so_it_needs_no_refusal():
+    from app.reporting.formatter import display_text
+    assert H not in display_text(f"https://qa:{H}@example.invalid/x")
 
 
 @pytest.mark.parametrize("name", sorted(all_cases()))

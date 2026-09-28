@@ -1468,10 +1468,25 @@ sends nothing.
 - **Residual credential shape** (Step 10 advisory A-1), found in any raw row
   string (keys, values, identity fields) or in any final outbound part:
   `payload_rejected` with reasons `arrow_assignment`, `authorization_scheme`,
-  `typographic_quote` or `url_password_slash`.
+  `typographic_quote`, `unmatched_quote` or `url_password_slash`.
   - **Why refuse, not mask:** masking after the formatter cannot be done
     safely, because the formatter's own masking already consumed these
     shapes' delimiters.
+  - **Before formatting, through every encoding:** each raw string is
+    inspected as stored and through each escape layer (JSON backslash and
+    `\uXXXX` escapes, HTML entities). Every quotation mark counts: ASCII,
+    typographic, guillemets, low-9, fullwidth, primes. A sensitive name's
+    assignment is refused when the formatter cannot mask the value whole: `=>`,
+    a typographic quote closing the name or opening the value, or a quote
+    closing a name it did not open.
+  - **URLs are parsed:** `scheme://[userinfo@]host[:port]/path?query#fragment`.
+    - A URL ends at whitespace, any quote, a backslash, a comma or a bracket,
+      so it never crosses into an adjacent field.
+    - Only userinfo before the authority's `@` is a credential, and the
+      formatter masks it.
+    - A `host:port` with a valid port is never read as `user:password`.
+    - A password holding a raw `/` leaves a "port" that is not one. That is
+      refused (`url_password_slash`).
 - **Too many parts:** `payload_rejected` with reason `oversized`, for more than
   40 channel messages. The report is refused, never truncated.
 
@@ -1480,9 +1495,15 @@ order, into Telegram messages of at most 4,096 UTF-16 code units.
 - **Header on every part:** `Atlas AI report part i/n`, `report_id`,
   `report_hash` and `as_of`, so each message carries the §6 handles.
 - **Over-long lines:** a line longer than a part is cut into slices marked `…`
-  at each cut.
-- **Lossless:** removing the headers and the cut markers reproduces the
-  formatter text exactly.
+  at each cut. One part ends with `…` and the next begins with `…`, so the
+  joined bodies hold `…`, newline, `…` at the cut.
+- **Lossless and injective:** `…`-newline-`…` is the one reserved sequence.
+  - A literal copy in the report is escaped by writing the sequence again
+    straight after its first `…`.
+  - Joining the part bodies with newlines and removing every occurrence, left
+    to right (`outbound.reassemble`), reproduces the formatter text exactly.
+    That includes final newlines, blank lines and literal ellipses.
+  - No two texts share a split.
 - **Deterministic:** the same report always splits the same way.
 
 **Transport.** `TelegramAdapter` makes outbound `sendMessage` calls only, as

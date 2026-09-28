@@ -3494,3 +3494,40 @@ python -m pip check
 Evidence is in `reports/PHASE6_STEP11_IMPLEMENTATION.md`.
 
 **Independent review is required before Step 11 can be officially accepted.**
+
+### 38.1 Step 11 mandatory remediation — P6S11-01, P6S11-02, P6S11-03
+
+Astra's independent review of `0fc6105` failed on three defects. This
+remediation is one commit that changes only `app/reporting/outbound.py`, its
+tests and this documentation. `delivery.py`, the formatter, the golden files,
+migrations and dependencies are unchanged.
+
+- **P6S11-01, A-1 bypass.**
+  - The gate scans every raw string (keys, values, `report_id`) as stored, and
+    through each escape layer: JSON backslash and `\uXXXX` escapes, and HTML
+    entities. It does this before the formatter can consume a delimiter.
+  - Every quotation mark counts: ASCII, typographic, guillemets, low-9,
+    fullwidth, primes.
+  - A sensitive assignment is refused when the formatter cannot mask its value
+    whole:
+    - `=>`;
+    - a typographic quote closing the name or opening the value;
+    - a quote closing a name it did not open (new reason `unmatched_quote`);
+    - a non-Bearer/Basic `Authorization` scheme.
+- **P6S11-02, splitting not reversible.**
+  - Nothing is stripped any more.
+  - `…`-newline-`…` is the one reserved sequence. A literal copy in the report
+    is escaped by writing the sequence again straight after its first `…`.
+  - `outbound.reassemble()` gives back the formatter text exactly: final
+    newlines, blank lines and literal ellipses included. No two texts share a
+    split.
+- **P6S11-03, false positives on public URLs.** URLs are parsed as
+  `scheme://[userinfo@]host[:port]/...`.
+  - A URL ends at whitespace, any quote, a backslash, a comma or a bracket, so
+    it never runs into an adjacent field.
+  - `host:port/path@x` is delivered.
+  - A password holding a raw `/`, whose "port" is then not a port, is refused.
+  - A password made only of digits before its `/` is syntactically a port, so
+    it cannot be told apart. Ordinary userinfo is masked by the formatter.
+
+**Independent re-acceptance is required.** Do not start Step 12.
