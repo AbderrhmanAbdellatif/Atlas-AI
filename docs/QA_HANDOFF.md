@@ -3453,3 +3453,44 @@ commit are recorded in `reports/PHASE6_STEP10_FINAL_FINAL_REMEDIATION.md`.
 
 **These are implementation results, not independent acceptance. Stop for
 Astra re-acceptance; do not begin Step 11.**
+
+---
+
+## 38. Phase 6 — Step 11: delivery and the Telegram adapter
+
+Parent: independently accepted Step 10 `7a58aba3ee1edd7ed690f2e1f760da822fc7678e`.
+This is implementation evidence, **not independent acceptance**. No Step 12,
+merge, inbound Telegram, job, service, backoff or migration is included.
+
+The scope is §22 item 11. The contract is §14.5.
+
+- **Code:** `app/reporting/delivery.py` (lifecycle, allowlist, adapters) and
+  `app/reporting/outbound.py` (channel adaptation, A-1 gate).
+- **Configuration:** `app/config/settings.py` gains the delivery settings.
+- **Vocabulary:** `app/database/models.py` gains
+  `DeliveryErrorClass.RESPONSE_UNCONFIRMED`, an ORM vocabulary change only.
+- **Logging:** `app/errors.py` allow-lists `channel`, `delivery_id`, `outcome`
+  and `recipient_key`.
+- **Redaction:** `app/redaction.py` now masks Telegram bot tokens. `httpx` logs
+  the request URL, token included, at INFO. The step's own log test caught
+  this before commit.
+
+The five Step 10 advisory A-1 shapes are refused at the delivery boundary: the
+raw row is scanned, then the final outbound parts. Nothing is sent. The Step 10
+formatter and its golden files are unchanged.
+
+Tests make no network calls. A deterministic `httpx.MockTransport` fake
+records every outbound request, so security checks inspect the final payload.
+
+```text
+python -m pytest tests/unit/test_report_delivery.py
+python -m pytest tests/integration/test_report_delivery_postgres.py -o addopts=-q -m integration
+python -m pytest tests
+python -m pytest tests/integration -o addopts=-q -m integration
+python -m ruff check .
+python -m pip check
+```
+
+Evidence is in `reports/PHASE6_STEP11_IMPLEMENTATION.md`.
+
+**Independent review is required before Step 11 can be officially accepted.**

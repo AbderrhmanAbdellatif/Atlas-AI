@@ -1415,6 +1415,125 @@ append-only attempt on the same `delivery_key`.
 * Delivery failure **never** consumes held-out TEST budget — a resend reads a
   persisted row; it computes nothing and consults nothing.
 
+### 14.5 As implemented (step 11)
+
+`app/reporting/delivery.py` (lifecycle, allowlist, adapters) and
+`app/reporting/outbound.py` (channel adaptation, outbound credential gate).
+
+**Entry point.**
+`deliver_report(*, engine, session_factory, report_id, recipient, config, correlation_id=None, now=utcnow) -> DeliveryReport`.
+`recipient` names an allowlist entry. The call makes at most one attempt. The
+lifecycle is:
+
+1. Take the Step 3 advisory lock on the logical delivery.
+2. In one short transaction: claim the `deliveries` row
+   (`ON CONFLICT DO NOTHING`), read the attempts, decide, insert one `RUNNING`
+   attempt, and format the report with the Step 10 formatter while the row is
+   loaded.
+3. Outside any transaction: run the gates, adapt the message to the channel,
+   and send.
+4. In one short transaction: close the attempt exactly once.
+5. Release the lock.
+
+| Outcome | Meaning |
+|---|---|
+| `confirmed_success` / `failed` / `unknown` | this call's attempt closed so |
+| `already_delivered` | an earlier attempt is `CONFIRMED_SUCCESS`; nothing is sent (§14.2.1) |
+| `unknown_not_resent` | the latest attempt is `UNKNOWN` and the §14.3 policy forbids a resend now |
+| `attempts_exhausted` | the retry bound is reached; nothing is sent |
+| `not_run` | another sender holds this delivery's lock; nothing is written (§14.2.2) |
+| `report_not_found` | no such persisted report; nothing is written |
+
+**Decisions, in order.**
+- **Confirmed success is final.** It is never resent.
+- **`UNKNOWN` is governed by `DELIVERY_UNKNOWN_POLICY`.** The default,
+  `never_resend`, never resends. `resend_after` resends only once
+  `DELIVERY_UNKNOWN_RESEND_AFTER_SECONDS` have passed since the `UNKNOWN`
+  closed. `resend_if_provider_confirms_absent` is not offered, because
+  Telegram's Bot API has no lookup of sent messages.
+- **`FAILED` is retried only within `DELIVERY_MAX_ATTEMPTS`,** which defaults
+  to 1, meaning no retry unless configured. There is no retry loop, backoff or
+  timer; a retry is a later explicit call, and every retry is a new
+  append-only attempt.
+- **A stale `RUNNING` attempt,** found while holding the lock, means its sender
+  died mid-send. It is closed `UNKNOWN`/`interrupted` and then follows the
+  `UNKNOWN` policy, so it is never silently resent.
+
+**Gates.** A refusal records `FAILED` with a reason code in `detail.reason` and
+sends nothing.
+- **Recipient not on the allowlist:** `recipient_not_allowed`. The logical
+  delivery is still recorded. The adapter re-checks at its own boundary.
+- **Unverified report:** `payload_rejected` with reason `unverified_report`,
+  when the stored hash does not match.
+- **Residual credential shape** (Step 10 advisory A-1), found in any raw row
+  string (keys, values, identity fields) or in any final outbound part:
+  `payload_rejected` with reasons `arrow_assignment`, `authorization_scheme`,
+  `typographic_quote` or `url_password_slash`.
+  - **Why refuse, not mask:** masking after the formatter cannot be done
+    safely, because the formatter's own masking already consumed these
+    shapes' delimiters.
+- **Too many parts:** `payload_rejected` with reason `oversized`, for more than
+  40 channel messages. The report is refused, never truncated.
+
+**Channel adaptation.** The formatter's text is split at line boundaries, in
+order, into Telegram messages of at most 4,096 UTF-16 code units.
+- **Header on every part:** `Atlas AI report part i/n`, `report_id`,
+  `report_hash` and `as_of`, so each message carries the §6 handles.
+- **Over-long lines:** a line longer than a part is cut into slices marked `…`
+  at each cut.
+- **Lossless:** removing the headers and the cut markers reproduces the
+  formatter text exactly.
+- **Deterministic:** the same report always splits the same way.
+
+**Transport.** `TelegramAdapter` makes outbound `sendMessage` calls only, as
+plain text with web previews off. It never polls, sets a webhook or parses
+commands. The token appears only in the request URL. Parts are sent in order,
+and sending stops at the first part without a readable confirmation.
+
+| Result | Attempt |
+|---|---|
+| every part `200 {"ok": true, "result": {"message_id": …}}` | `CONFIRMED_SUCCESS` |
+| connection refused before reaching Telegram, on the first part | `FAILED` / `transport_unavailable` |
+| 400 / 403 / 401, 404, 429 on the first part | `FAILED` / `payload_rejected` / `recipient_not_allowed` / `transport_unavailable` |
+| read or write timeout; any 5xx; any other transport error | `UNKNOWN` / `transport_timeout` or `transport_unavailable` |
+| 200 without a readable confirmation | `UNKNOWN` / `response_unconfirmed` (new code, no migration) |
+| any failure after one or more parts were confirmed | `UNKNOWN`, never `FAILED`, so a resend cannot silently duplicate parts |
+
+`NullAdapter` sends nothing and never claims success. It is the disabled or
+development stand-in and is never selected when Telegram is enabled.
+
+**Configuration and startup validation (§16).**
+`delivery_config_from_settings` returns `None` when Telegram is disabled.
+Enabled with a missing token, a missing destination, or an empty or malformed
+allowlist raises at startup. `TELEGRAM_CHAT_ID` alone is the one-entry
+allowlist named `default`. `TELEGRAM_RECIPIENTS` (`name=destination,…`) is a
+`SecretStr`, so it is redacted from `/info` and logs. `Settings` itself stays
+permissive, so the accepted Phase 1 behaviour is unchanged.
+
+**Security.**
+- **Stored data:** only `recipient_key` = `sha256(channel ␟ name)` is stored.
+  `detail` holds counts, codes and provider message ids only.
+- **Logs:** the log line `delivery.attempt_closed` carries channel,
+  delivery id, attempt, outcome, recipient key, correlation id and error class.
+- **Token redaction:** `app/redaction.py` now masks a Telegram bot token in a
+  URL path (`/bot***/`) and in Telegram's bare token shape. `httpx` logs the
+  request URL at INFO, and a test drives that line through the real log
+  pipeline.
+
+**Independence (§14.4).** Delivery writes only `deliveries` and
+`delivery_attempts`. Reports and their hashes, job attempts, scheduled jobs and
+TEST budgets are untouched, and a failed delivery re-runs nothing.
+
+**Not in step 11.**
+- **Inbound Telegram (§13):** not included.
+- **Jobs, services and timers:** the research and report jobs are step 12; the
+  service and any delivery trigger are step 13.
+- **Notify-on-skip (§12):** a skip notice has no `report_id` to deliver, so it
+  does not fit this schema; the default is off.
+- **Retry backoff:** not included.
+- **Multi-process on SQLite:** delivery requires PostgreSQL, as the runner
+  does.
+
 ---
 
 ## 15. Deterministic formatting
@@ -1830,6 +1949,8 @@ No architectural question remains open.
     adapter or network access is included.
 11. Delivery: `deliveries`/`delivery_attempts` writes, `NullAdapter`, allowlist
     enforcement, then `TelegramAdapter` and the §14.2 guarantees.
+    **Done:** lifecycle, guarantees, gates, channel adaptation and transport
+    classification are §14.5. No inbound path, job, service or backoff.
 12. The research job (DEV/VALIDATION only) and the report job.
 13. The Compose scheduler service and the Docker tests.
 

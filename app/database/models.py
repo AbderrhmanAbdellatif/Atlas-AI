@@ -1297,6 +1297,10 @@ class DeliveryErrorClass(StrEnum):
     RECIPIENT_NOT_ALLOWED = "recipient_not_allowed"
     PAYLOAD_REJECTED = "payload_rejected"
     INTERRUPTED = "interrupted"
+    #: The provider answered, but not with a readable confirmation (step 11).
+    #: Always paired with UNKNOWN: a 200 that cannot be read may still have
+    #: delivered, so it must never license an automatic resend.
+    RESPONSE_UNCONFIRMED = "response_unconfirmed"
 
     @classmethod
     def values(cls) -> tuple[str, ...]:

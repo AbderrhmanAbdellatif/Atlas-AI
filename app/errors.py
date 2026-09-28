@@ -202,6 +202,13 @@ SAFE_DIAGNOSTIC_FIELDS: frozenset[str] = frozenset(
         # Bounded ASCII identifiers only; unsafe keys/values are never logged.
         "dropped_fields",
         "unsafe_dropped_field_count",
+        # Phase 6 delivery (S18). A channel and an outcome are closed
+        # vocabularies; a delivery id is an opaque UUID; recipient_key is the
+        # SHA-256 fingerprint of an allowlist name - never a destination.
+        "channel",
+        "delivery_id",
+        "outcome",
+        "recipient_key",
     }
 )
 

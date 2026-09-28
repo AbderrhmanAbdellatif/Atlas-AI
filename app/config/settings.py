@@ -188,6 +188,18 @@ class Settings(BaseSettings):
     telegram_enabled: bool = False
     telegram_bot_token: SecretStr | None = None
     telegram_chat_id: str | None = None
+    # Step 11 (docs/phase-6.md S11, S14.3). Named allowlist entries,
+    # "name=destination,name2=destination2"; a SecretStr so destinations never
+    # reach /info or a log. Absent: TELEGRAM_CHAT_ID is the one-entry "default".
+    # Validated by app.reporting.delivery at startup, not here, so a disabled or
+    # half-configured Settings stays constructible (Phase 1 behaviour).
+    telegram_recipients: SecretStr | None = None
+    telegram_request_timeout_seconds: int = Field(default=30, ge=1, le=120)
+    # Attempts per logical delivery. 1 means a FAILED delivery is not retried
+    # unless configured; there is no automatic retry loop or backoff here.
+    delivery_max_attempts: int = Field(default=1, ge=1, le=10)
+    delivery_unknown_policy: Literal["never_resend", "resend_after"] = "never_resend"
+    delivery_unknown_resend_after_seconds: int | None = Field(default=None, gt=0)
 
     # --- trading safety rail --------------------------------------------
     # Hard, non-negotiable invariant of this project: simulation only.

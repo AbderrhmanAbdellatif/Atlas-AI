@@ -69,6 +69,13 @@ _AUTH_FIELD = re.compile(
 # `Bearer <token>` / `Basic <token>` wherever it appears, even without a
 # preceding field name.
 _AUTH_SCHEME = re.compile(r"(?i)\b(bearer|basic|digest|apikey)(\s+)([^\s,;\"'}\]]+)")
+# A Telegram bot token, ``<bot id>:<secret>`` (Phase 6, step 11). It travels
+# in the request *path* - ``/bot<token>/sendMessage`` - where neither the
+# userinfo nor the query-parameter rules look, and HTTP client libraries log
+# that URL at INFO. The path form is masked whatever the token's length; a
+# bare token is recognised by Telegram's own shape (id, colon, 30+ chars).
+_TELEGRAM_TOKEN_PATH = re.compile(r"(?i)(/bot)[0-9]+:[A-Za-z0-9_\-]+")
+_TELEGRAM_TOKEN = re.compile(r"\b[0-9]{5,}:[A-Za-z0-9_\-]{30,}\b")
 
 # `password=value`, `password='value'`, `password="two words"`, `"secret": "v"`.
 # The quoted alternatives come first so a quoted value is consumed whole,
@@ -442,6 +449,8 @@ def sanitize_text(text: str, *, suppress_if_unsafe: bool = True) -> str:
     text = _redact_embedded_urls(text)
     text = _AUTH_FIELD.sub(rf"\1\2{REDACTED}", text)
     text = _AUTH_SCHEME.sub(rf"\1\2{REDACTED}", text)
+    text = _TELEGRAM_TOKEN_PATH.sub(rf"\1{REDACTED}", text)
+    text = _TELEGRAM_TOKEN.sub(REDACTED, text)
     text = _INLINE_SECRET.sub(_inline_replacement, text)
 
     if suppress_if_unsafe and contains_credential_marker(text):
