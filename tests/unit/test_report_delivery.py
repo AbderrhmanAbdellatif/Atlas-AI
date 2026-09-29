@@ -338,6 +338,113 @@ def test_the_work_budgets_fail_closed():
     assert residual_credential("plain text") is None  # a fixed point on the first layer
 
 
+# --- P6S11-R02: a credential found only after decoding needs positive proof ------------------
+
+BS = chr(92)  # built, never typed: tools that write this file decode backslash-u escapes
+UNVERIFIED = outbound.ENCODED_CREDENTIAL_UNVERIFIED
+ENC = "ENC_HEAD ENC_MID ENC_TAIL"
+
+
+def u_escape(ch):
+    return f"{BS}u{ord(ch):04x}"
+
+
+ENCODE_CHAR = {
+    "unicode": u_escape,
+    "json_unicode": lambda ch: BS + u_escape(ch),  # a doubled backslash: JSON inside JSON
+    "html_decimal": lambda ch: f"&#{ord(ch)};",
+    "html_hex": lambda ch: f"&#x{ord(ch):x};",
+    "html_double": lambda ch: f"&amp;#{ord(ch)};",
+}
+ASTRA_R02 = [u_escape("p") + f'assword="{ENC}"', f'&#112;assword="{ENC}"',
+             f"password=&quot;{ENC}&quot;", "password=" + u_escape('"') + ENC + u_escape('"')]
+
+
+@pytest.mark.parametrize("value", ASTRA_R02, ids=["unicode-name", "html-name", "html-quotes",
+                                                   "unicode-quotes"])
+def test_astra_encoded_ordinary_credentials_are_refused_raw_and_final(value):
+    assert residual_credential(value) == UNVERIFIED
+    assert outbound.outbound_credential(value) == UNVERIFIED
+
+
+def test_the_unencoded_control_is_still_masked_and_delivered():
+    from app.reporting.formatter import display_text
+    control = f'password="{ENC}"'
+    assert residual_credential(control) is None
+    assert display_text(control) == 'password="***"'
+    assert outbound.outbound_credential(display_text(control)) is None
+
+
+@pytest.mark.parametrize("name", ["password", "token", "api_key", "authorization", "secret",
+                                  "credential", "passwd", "dsn"])
+@pytest.mark.parametrize("encoding", sorted(ENCODE_CHAR))
+@pytest.mark.parametrize("where", ["first", "middle", "last", "all"])
+def test_an_encoded_sensitive_name_cannot_hide_a_credential(name, encoding, where):
+    chosen = {"first": {0}, "middle": {len(name) // 2}, "last": {len(name) - 1},
+              "all": set(range(len(name)))}[where]
+    encoded = "".join(ENCODE_CHAR[encoding](ch) if i in chosen else ch
+                      for i, ch in enumerate(name))
+    for tail in (f'="{ENC}"', f": '{ENC}'", "=" + ENC.replace(" ", "_")):
+        value = encoded + tail
+        assert residual_credential(value) is not None, value
+        assert outbound.outbound_credential(value) is not None, value
+
+
+def test_an_html_named_entity_inside_a_name_cannot_hide_a_credential():
+    assert residual_credential(f'api&lowbar;key="{ENC}"') == UNVERIFIED
+
+
+QUOTE_ENCODINGS = {'"': [u_escape('"'), "&quot;", "&#34;", "&#x22;"],
+                   "'": [u_escape("'"), "&#39;", "&apos;"],
+                   "”": [u_escape("”"), "&rdquo;", "&#8221;"],
+                   "“": [u_escape("“"), "&ldquo;"]}
+
+
+@pytest.mark.parametrize("quote,encoded", [(q, e) for q, es in QUOTE_ENCODINGS.items()
+                                           for e in es])
+@pytest.mark.parametrize("which", ["open", "close", "both"])
+def test_encoded_delimiters_never_let_a_fragment_out(quote, encoded, which):
+    from app.reporting.formatter import display_text
+    opening = encoded if which in ("open", "both") else quote
+    closing = encoded if which in ("close", "both") else quote
+    value = "password=" + opening + ENC + closing
+    code = residual_credential(value)
+    # Refused, or the formatter's actual rendering provably holds no fragment.
+    assert code is not None or not any(p in display_text(value) for p in ENC.split())
+
+
+@pytest.mark.parametrize("value", [
+    "&#112;assword=" + u_escape('"') + ENC + u_escape('"'),        # HTML name, unicode quote
+    u_escape("p") + f"assword=&quot;{ENC}&quot;",                   # unicode name, HTML quote
+    f"&amp;#112;assword=&amp;quot;{ENC}&amp;quot;",                 # two HTML layers
+    json.dumps(f'&#112;assword="{ENC}"'),                           # JSON around HTML
+    u_escape("p") + "a&#115;sword=&#34;" + ENC + u_escape('"'),     # mixed inside one name
+    json.dumps(json.dumps(u_escape("p") + f'assword="{ENC}"')),     # two JSON layers
+    u_escape("p") + f'assword="{ENC}"',                             # encoded name, raw quotes
+])
+def test_mixed_name_and_delimiter_encodings_are_refused(value):
+    assert residual_credential(value) is not None
+
+
+@pytest.mark.parametrize("where", ["value", "key", "report_id"])
+def test_an_encoded_ordinary_credential_refuses_the_row_on_every_surface(where):
+    value = f'&#112;assword="{ENC}"'
+    payload = {"filters": {"k": value} if where == "value" else {value: "v"}}
+    fields = dict(report_id="r", report_kind="provenance", report_hash=report_hash(payload),
+                  payload=payload)
+    if where == "report_id":
+        fields.update(report_id=value, payload={"filters": {}})
+    assert scan_row(SimpleNamespace(**fields)) == UNVERIFIED
+
+
+@pytest.mark.parametrize("safe", [
+    'a &amp; b password="x y"', '&#112;assword="***"', "password=, next",
+    BS + '"password' + BS + '": ' + BS + '"x y' + BS + '"', "Authorization: Bearer abc",
+])
+def test_masked_or_empty_credentials_still_pass(safe):
+    assert residual_credential(safe) is None
+
+
 def test_formatter_masks_ordinary_userinfo_so_it_needs_no_refusal():
     from app.reporting.formatter import display_text
     assert H not in display_text(f"https://qa:{H}@example.invalid/x")

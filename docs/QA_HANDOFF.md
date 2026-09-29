@@ -3552,3 +3552,25 @@ reached the request body.
   too. It is never sent uninspected.
 
 **Independent re-acceptance is required.** Do not start Step 12.
+
+### 38.3 Step 11 final remediation — P6S11-R02
+
+Astra's review of `0cd7f7f` found one remaining defect. A credential that
+appears only after decoding was treated as formatter-masked, but the formatter
+had seen the encoded original. Examples are `\u0070assword="…"`,
+`&#112;assword="…"`, `password=&quot;…&quot;` and `password=\u0022…\u0022`.
+
+- **Positive proof.** The raw pass records every value that a sensitive
+  assignment holds only in a decoded layer. The proof pass then decodes the
+  formatter's actual rendering (`display_text`, unchanged), layer by layer. In
+  every layer, each sensitive assignment must hold `***` or be empty, and no
+  recorded value piece may survive. Otherwise the report is refused as
+  `encoded_credential_unverified`.
+- **Final parts.** Final outbound parts get the same proof as sent
+  (`outbound_credential`, one call site in `delivery.py`).
+- **Decoding.** Backslash escapes are now read left to right, as JSON does, so
+  a doubly escaped `\\uXXXX` decodes one layer at a time.
+- **Unchanged.** R01's budgets and `MAX_ESCAPE_LAYERS = 8` are unchanged. The
+  unencoded control `password="…"` is still masked and delivered.
+
+**Independent re-acceptance is required.** Do not start Step 12.

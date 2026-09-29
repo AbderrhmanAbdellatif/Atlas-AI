@@ -24,6 +24,7 @@ from app.reporting.delivery import DeliveryOutcome, deliver_report
 from app.reporting.formatter import format_report
 from app.reporting.outbound import (
     CUT,
+    ENCODED_CREDENTIAL_UNVERIFIED,
     ENCODING_BUDGET_EXHAUSTED,
     MAX_ESCAPE_LAYERS,
     reassemble,
@@ -235,7 +236,8 @@ A1 = {
     "curly_quoted_name": '“password”: "QA11_HEAD QA11_MID QA11_TAIL"',
 }
 A1_REASONS = {"arrow_assignment", "authorization_scheme", "typographic_quote",
-              "unmatched_quote", "url_password_slash", "encoding_budget_exhausted"}
+              "unmatched_quote", "url_password_slash", "encoding_budget_exhausted",
+              "encoded_credential_unverified"}
 FRAGMENTS = ("QA11_HEAD", "QA11_MID", "QA11_TAIL")
 
 
@@ -300,6 +302,55 @@ def test_escape_layers_never_fail_open(engine, observer, pg_session, monkeypatch
     for fragment in FRAGMENTS:
         assert fragment not in json.dumps(detail) and fragment not in stream.getvalue()
     assert reports(observer) == before
+    clean(observer)
+
+
+BS = chr(92)  # built, never typed: tools that write this file decode backslash-u escapes
+ENC = "QA11_HEAD QA11_MID QA11_TAIL"
+R02 = {
+    "unicode_name": f'{BS}u0070assword="{ENC}"',
+    "html_name": f'&#112;assword="{ENC}"',
+    "html_quotes": f"password=&quot;{ENC}&quot;",
+    "unicode_quotes": f"password={BS}u0022{ENC}{BS}u0022",
+}
+
+
+@pytest.mark.parametrize("case", sorted(R02))
+@pytest.mark.parametrize("where", ["value", "key", "final_chunk"])
+def test_encoded_ordinary_credentials_never_leave(engine, observer, pg_session, monkeypatch,
+                                                   case, where):
+    value = R02[case]
+    filters = {"note": value} if where == "value" else {value: "public"} if where == "key" else None
+    report_id = make_report(pg_session, filters)  # the Phase 5 path: aggregate, build, persist
+    before = reports(observer)
+    if where == "final_chunk":
+        import app.reporting.delivery as delivery_module
+        monkeypatch.setattr(delivery_module, "adapt", lambda message: (value,))
+    fake = FakeTelegram()
+    stream = io.StringIO()
+    configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=stream)
+    try:
+        result = deliver(engine, report_id, config(fake))
+    finally:
+        configure_logging(Settings(_env_file=None), force=True)
+    assert (result.outcome, result.error_class) == (DeliveryOutcome.FAILED, "payload_rejected")
+    assert fake.requests == [] and fake.urls == []
+    detail = rows(observer, "delivery_attempts")[0]["detail"]
+    assert detail["reason"] == ENCODED_CREDENTIAL_UNVERIFIED
+    for fragment in FRAGMENTS:
+        assert fragment not in json.dumps(detail) and fragment not in stream.getvalue()
+    assert reports(observer) == before
+    clean(observer)
+
+
+@pytest.mark.parametrize("where", ["value", "key"])
+def test_the_unencoded_control_is_delivered_masked(engine, observer, pg_session, where):
+    value = f'password="{ENC}"'
+    report_id = make_report(pg_session, {"note": value} if where == "value" else {value: "p"})
+    fake = FakeTelegram()
+    assert deliver(engine, report_id, config(fake)).outcome is DeliveryOutcome.CONFIRMED_SUCCESS
+    sent = "".join(fake.texts())
+    assert not any(fragment in sent for fragment in FRAGMENTS)
     clean(observer)
 
 

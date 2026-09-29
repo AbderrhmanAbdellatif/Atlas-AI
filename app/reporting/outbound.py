@@ -69,10 +69,11 @@ from __future__ import annotations
 import html
 import re
 import unicodedata
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
 from app.redaction import SENSITIVE_KEY_PARTS
+from app.reporting.formatter import MASK, display_text
 
 #: Telegram's ``sendMessage`` text limit, in UTF-16 code units.
 TELEGRAM_TEXT_LIMIT = 4096
@@ -95,6 +96,8 @@ MAX_DECODE_WORK = 4_000_000
 MAX_ROW_DECODE_WORK = 64_000_000
 #: The refusal when inspection cannot reach a fixed point within the budgets.
 ENCODING_BUDGET_EXHAUSTED = "encoding_budget_exhausted"
+#: The refusal when a decoded layer shows a credential the outgoing text never masked.
+ENCODED_CREDENTIAL_UNVERIFIED = "encoded_credential_unverified"
 
 
 class OversizedMessage(ValueError):
@@ -202,34 +205,45 @@ _SCHEME = re.compile(r"(?i)\b[a-z][a-z0-9+.\-]*://")
 _URL_END = re.compile(r"[\s\\,<>{}|^" + re.escape(ASCII_QUOTES + TYPOGRAPHIC_QUOTES) + r"]")
 _PORT = re.compile(r"[0-9]{0,5}")
 
-_UNICODE_ESCAPE = re.compile(r"\\u([0-9a-fA-F]{4})")
-_CHARACTER_ESCAPE = re.compile(r"\\([\\\"'/])")
+#: One backslash escape, read left to right as JSON does: ``\\\\`` is consumed
+#: as a pair before a following ``u`` is looked at, so a doubly escaped
+#: ``\\\\uXXXX`` becomes ``\\uXXXX`` in this layer and its character in the next.
+_BACKSLASH_ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|([\\\"'/]))")
+
+
+def _unescape(match: re.Match[str]) -> str:
+    return chr(int(match.group(1), 16)) if match.group(1) else match.group(2)
 
 
 def _decode_once(text: str) -> str:
     """One layer of every supported escape: ``\\uXXXX``, backslash escapes, HTML entities."""
-    decoded = _UNICODE_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)), text)
-    return html.unescape(_CHARACTER_ESCAPE.sub(r"\1", decoded))
+    return html.unescape(_BACKSLASH_ESCAPE.sub(_unescape, text))
 
 
 class _Budget:
-    """Decoding work one scan may spend, in characters decoded and inspected."""
+    """Decoding work one scan may spend, in characters decoded and inspected.
 
-    def __init__(self, limit: int = MAX_ROW_DECODE_WORK) -> None:
+    The raw pass spends ``left``. The proof pass over the formatter's rendering
+    (P6S11-R02) spends its own equal budget, ``proof``, so the raw-scan
+    accounting accepted for R01 is unchanged and the total stays finite.
+    """
+
+    def __init__(self, limit: int = MAX_ROW_DECODE_WORK, *, proof: bool = True) -> None:
         self.left = limit
+        self.proof = _Budget(limit, proof=False) if proof else self
 
     def spend(self, amount: int) -> bool:
         self.left -= amount
         return self.left >= 0
 
 
-def _inspect(text: str, budget: _Budget) -> str | None:
-    """Inspect ``text`` and every escape layer under it, to a fixed point - or refuse.
+def _inspect(text: str, budget: _Budget, check: Callable[[str, int], str | None]) -> str | None:
+    """Apply ``check`` to ``text`` and every escape layer under it, to a fixed point.
 
-    The layers are decoded one at a time and each is scanned. Inspection is
+    The layers are decoded one at a time and each is checked. Inspection is
     complete only when decoding changes nothing any more: then, and only then,
-    ``None`` means no credential shape exists in any layer. If a budget runs
-    out while another decode would still change the text - more than
+    ``None`` means no layer failed the check. If a budget runs out while
+    another decode would still change the text - more than
     :data:`MAX_ESCAPE_LAYERS` layers, more than :data:`MAX_DECODE_WORK`
     characters for this string, the row's total, or a layer seen before - part
     of the string was never inspected, and the answer is
@@ -240,7 +254,7 @@ def _inspect(text: str, budget: _Budget) -> str | None:
         work += len(current)
         if work > MAX_DECODE_WORK or not budget.spend(len(current)):
             return ENCODING_BUDGET_EXHAUSTED
-        code = _shape(current)
+        code = check(current, layer)
         if code is not None:
             return code
         decoded = _decode_once(current)
@@ -293,25 +307,141 @@ def _url_password_slash(text: str) -> bool:
     return False
 
 
+def _assignments(text: str) -> list[re.Match[str]]:
+    """Every sensitive assignment in ``text``.
+
+    A layer in which no sensitive-name part occurs holds none, so the regex runs
+    only when one does (a plain substring test, not a regex, finds that).
+    """
+    lowered = text.lower()
+    if not any(part in lowered for part in SENSITIVE_KEY_PARTS):
+        return []
+    return list(_ASSIGNMENT.finditer(text))
+
+
 def _shape(text: str) -> str | None:
-    for match in _ASSIGNMENT.finditer(text):
+    for match in _assignments(text):
         code = _unmaskable_assignment(match)
         if code is not None:
             return code
-    if _AUTHORIZATION.search(text):
+    if "authorization" in text.lower() and _AUTHORIZATION.search(text):
         return "authorization_scheme"
-    if _url_password_slash(text):
+    if "://" in text and _url_password_slash(text):
         return "url_password_slash"
     return None
 
 
-def residual_credential(text: str, budget: _Budget | None = None) -> str | None:
-    """The reason code of the first residual credential shape in ``text``, in any layer.
+#: Characters that may sit between a separator and the value's first character.
+_VALUE_OPENERS = "\\" + ASCII_QUOTES + TYPOGRAPHIC_QUOTES
+#: A value that starts with one of these is empty: nothing follows the separator.
+_EMPTY_VALUE = frozenset(",;}]")
 
-    ``None`` only when every layer was inspected to a fixed point and none has a
-    shape; :data:`ENCODING_BUDGET_EXHAUSTED` when inspection could not finish.
+
+def _unproven(text: str) -> str | None:
+    """Is any sensitive assignment in ``text`` holding something other than the mask?
+
+    This is the positive proof (P6S11-R02): the value of every sensitive
+    assignment must be the formatter's :data:`MASK` - after any quotes and
+    backslashes - or empty. Anything else, in any layer, is a secret the
+    outgoing text still carries.
     """
-    return _inspect(text, budget or _Budget())
+    for match in _assignments(text):
+        position = match.start("first") if match.group("first") else match.end()
+        while position < len(text) and text[position] in _VALUE_OPENERS:
+            position += 1
+        if text.startswith(MASK, position):
+            continue
+        if position >= len(text) or text[position].isspace() or text[position] in _EMPTY_VALUE:
+            continue
+        return ENCODED_CREDENTIAL_UNVERIFIED
+    return None
+
+
+#: Characters that end a decoded value: whitespace aside, the delimiters of text.
+_VALUE_END = frozenset(ASCII_QUOTES + TYPOGRAPHIC_QUOTES + "\\,;}]<>")
+
+
+def _assigned_values(text: str) -> set[str]:
+    """Every whitespace-separated piece of every sensitive assignment's value in ``text``.
+
+    A quoted value runs to the next quote, spaces included; a bare one to the
+    next space or delimiter. The mask itself is not a secret.
+    """
+    pieces: set[str] = set()
+    for match in _assignments(text):
+        start = match.start("first") if match.group("first") else match.end()
+        while start < len(text) and text[start] in _VALUE_OPENERS:
+            quoted = text[start] != "\\"
+            start += 1
+            if quoted:
+                break
+        else:
+            quoted = False
+        end = start
+        while (end < len(text) and text[end] not in _VALUE_END
+               and (quoted or not text[end].isspace())):
+            end += 1
+        pieces.update(piece for piece in text[start:end].split() if piece.strip("*"))
+    return pieces
+
+
+def _shape_check(text: str, layer: int) -> str | None:
+    return _shape(text)
+
+
+def _proof_check(text: str, layer: int) -> str | None:
+    return _unproven(text)
+
+
+def residual_credential(text: str, budget: _Budget | None = None) -> str | None:
+    """The reason code that refuses one raw stored string, or ``None``.
+
+    Two passes, each to a fixed point over every escape layer:
+
+    1. **the raw string:** the residual shapes the formatter cannot mask whole.
+       Every value that a sensitive assignment holds *only in a decoded layer*
+       is recorded - the formatter never saw that assignment;
+    2. **the formatter's actual rendering of it** (``display_text``, Step 10,
+       unchanged), as it would really be sent. Positive proof is required, in
+       every decoded layer of the rendering:
+       - every sensitive assignment holds the mask;
+       - no piece of any recorded decoded value survives.
+
+    An encoded name (``\\u0070assword``, ``&#112;assword``) or encoded quotes
+    (``&quot;``, ``\\u0022``) hide an assignment from the formatter, so its
+    rendering still carries the value. That is refused as
+    :data:`ENCODED_CREDENTIAL_UNVERIFIED`. An ordinary assignment with a layer
+    of its own is masked by the formatter, and passes.
+
+    ``None`` only when both passes reach a fixed point with nothing found;
+    :data:`ENCODING_BUDGET_EXHAUSTED` when either cannot finish.
+    """
+    budget = budget or _Budget()
+    decoded_values: set[str] = set()
+
+    def raw(view: str, layer: int) -> str | None:
+        code = _shape(view)
+        if code is None and layer:
+            decoded_values.update(_assigned_values(view))
+        return code
+
+    def proof(view: str, layer: int) -> str | None:
+        if _unproven(view) or any(value in view for value in decoded_values):
+            return ENCODED_CREDENTIAL_UNVERIFIED
+        return None
+
+    return _inspect(text, budget, raw) or _inspect(display_text(text), budget.proof, proof)
+
+
+def outbound_credential(text: str) -> str | None:
+    """The reason code that refuses one final outbound part, or ``None``.
+
+    The part is the text that would be sent, so it is checked as it is, in the
+    same two passes as a raw string: first its shapes in every layer, then
+    positive proof that every sensitive assignment in every layer holds the mask.
+    """
+    budget = _Budget()
+    return _inspect(text, budget, _shape_check) or _inspect(text, budget.proof, _proof_check)
 
 
 def _row_strings(row: Any) -> Iterator[str]:
@@ -353,6 +483,6 @@ def scan_row(row: Any) -> str | None:
     return None
 
 
-__all__ = ["CUT", "ENCODING_BUDGET_EXHAUSTED", "JOINT", "MAX_ESCAPE_LAYERS", "MAX_PARTS",
-           "TELEGRAM_TEXT_LIMIT", "OversizedMessage", "adapt", "reassemble",
-           "residual_credential", "scan_row", "units"]
+__all__ = ["CUT", "ENCODED_CREDENTIAL_UNVERIFIED", "ENCODING_BUDGET_EXHAUSTED", "JOINT",
+           "MAX_ESCAPE_LAYERS", "MAX_PARTS", "TELEGRAM_TEXT_LIMIT", "OversizedMessage", "adapt",
+           "outbound_credential", "reassemble", "residual_credential", "scan_row", "units"]

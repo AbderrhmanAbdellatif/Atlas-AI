@@ -1468,8 +1468,10 @@ sends nothing.
 - **Residual credential shape** (Step 10 advisory A-1), found in any raw row
   string (keys, values, identity fields) or in any final outbound part:
   `payload_rejected` with reasons `arrow_assignment`, `authorization_scheme`,
-  `typographic_quote`, `unmatched_quote` or `url_password_slash`; and
-  `encoding_budget_exhausted` when inspection cannot finish.
+  `typographic_quote`, `unmatched_quote` or `url_password_slash`;
+  `encoded_credential_unverified` when a decoded layer shows a credential the
+  outgoing text is not proven to mask; and `encoding_budget_exhausted` when
+  inspection cannot finish.
   - **Why refuse, not mask:** masking after the formatter cannot be done
     safely, because the formatter's own masking already consumed these
     shapes' delimiters.
@@ -1489,6 +1491,17 @@ sends nothing.
       per row. A layer seen before is also refused.
     - Benign text encoded more than 8 layers deep is refused too. That is the
       accepted operational limit: nothing uninspected is ever sent.
+  - **Positive proof of masking.** A credential found only after decoding was
+    never seen by the formatter. So the gate also takes the formatter's actual
+    rendering of each raw string (`display_text`, unchanged) and decodes it,
+    layer by layer, within the same budgets. In every layer:
+    - every sensitive assignment must hold the mask `***`, or be empty;
+    - no piece of any value found only in a decoded layer may survive.
+
+    Otherwise the report is refused as `encoded_credential_unverified`.
+    Examples are an encoded name (`\u0070assword`, `&#112;assword`) and
+    encoded quotes (`&quot;`, `\u0022`). A final outbound part gets the same
+    proof on the text exactly as it would be sent.
   - **URLs are parsed:** `scheme://[userinfo@]host[:port]/path?query#fragment`.
     - A URL ends at whitespace, any quote, a backslash, a comma or a bracket,
       so it never crosses into an adjacent field.

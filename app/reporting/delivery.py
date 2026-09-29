@@ -76,7 +76,7 @@ from app.reporting.outbound import (
     MAX_PARTS,
     OversizedMessage,
     adapt,
-    residual_credential,
+    outbound_credential,
     scan_row,
 )
 from app.scheduler.locks import job_lock
@@ -463,7 +463,7 @@ def deliver_report(*, engine: Engine, session_factory: Callable[[], Session], re
                 except OversizedMessage:
                     reason = "oversized"
                 else:
-                    reason = next((code for code in map(residual_credential, parts) if code), None)
+                    reason = next((code for code in map(outbound_credential, parts) if code), None)
             if reason is not None:
                 result = TransportResult(DeliveryAttemptStatus.FAILED,
                                          DeliveryErrorClass.PAYLOAD_REJECTED)
