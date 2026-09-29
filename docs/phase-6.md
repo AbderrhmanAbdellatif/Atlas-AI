@@ -1468,7 +1468,8 @@ sends nothing.
 - **Residual credential shape** (Step 10 advisory A-1), found in any raw row
   string (keys, values, identity fields) or in any final outbound part:
   `payload_rejected` with reasons `arrow_assignment`, `authorization_scheme`,
-  `typographic_quote`, `unmatched_quote` or `url_password_slash`.
+  `typographic_quote`, `unmatched_quote` or `url_password_slash`; and
+  `encoding_budget_exhausted` when inspection cannot finish.
   - **Why refuse, not mask:** masking after the formatter cannot be done
     safely, because the formatter's own masking already consumed these
     shapes' delimiters.
@@ -1479,6 +1480,15 @@ sends nothing.
     assignment is refused when the formatter cannot mask the value whole: `=>`,
     a typographic quote closing the name or opening the value, or a quote
     closing a name it did not open.
+  - **Fail closed on a finite budget.** Layers are decoded one at a time, and
+    each is scanned. Inspection is complete only at a fixed point, when
+    decoding changes nothing.
+    - If another decode would still change the text when a budget runs out, the
+      string was not fully inspected and is refused (`encoding_budget_exhausted`).
+    - The budgets are 8 layers, 4,000,000 characters per string and 64,000,000
+      per row. A layer seen before is also refused.
+    - Benign text encoded more than 8 layers deep is refused too. That is the
+      accepted operational limit: nothing uninspected is ever sent.
   - **URLs are parsed:** `scheme://[userinfo@]host[:port]/path?query#fragment`.
     - A URL ends at whitespace, any quote, a backslash, a comma or a bracket,
       so it never crosses into an adjacent field.

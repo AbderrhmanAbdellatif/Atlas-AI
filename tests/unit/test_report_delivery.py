@@ -278,6 +278,66 @@ def test_a_url_password_with_a_raw_slash_is_refused(credential):
     assert residual_credential(credential) == "url_password_slash"
 
 
+# --- P6S11-R01: decoding reaches a fixed point or the string is refused ---------------------
+
+LAYERS = outbound.MAX_ESCAPE_LAYERS
+EXHAUSTED = outbound.ENCODING_BUDGET_EXHAUSTED
+
+
+def html_layers(depth):
+    """A right double quote spelled as an HTML entity ``depth`` times over."""
+    return "&" + "amp;" * (depth - 1) + "rdquo;"
+
+
+@pytest.mark.parametrize("depth", [1, 2, LAYERS - 1, LAYERS, LAYERS + 1, LAYERS + 2, 16, 32, 64])
+def test_an_encoded_credential_is_refused_at_every_depth(depth):
+    quote = html_layers(depth)
+    code = residual_credential(f"password={quote}{H} {M}{quote}")
+    # Within the budget the shape itself is found; beyond it inspection is incomplete.
+    assert code == ("typographic_quote" if depth <= LAYERS else EXHAUSTED)
+
+
+@pytest.mark.parametrize("depth", [1, LAYERS, LAYERS + 1, 16, 32, 64])
+def test_benign_text_encoded_beyond_the_budget_is_refused_not_passed(depth):
+    benign = "note " + "&" + "amp;" * (depth - 1) + "lt; public tag"
+    assert residual_credential(benign) == (None if depth <= LAYERS else EXHAUSTED)
+
+
+@pytest.mark.parametrize("where", ["value", "key", "report_id"])
+def test_an_exhausted_budget_refuses_the_row_on_every_surface(where):
+    quote = html_layers(LAYERS + 1)
+    value = f"password={quote}{H}{quote}"
+    payload = {"filters": {"k": value} if where == "value" else {value: "v"}}
+    fields = dict(report_id="r", report_kind="provenance", report_hash=report_hash(payload),
+                  payload=payload)
+    if where == "report_id":
+        fields.update(report_id=value, payload={"filters": {}})
+    assert scan_row(SimpleNamespace(**fields)) == EXHAUSTED
+
+
+def test_mixed_encodings_of_a_credential_never_pass():
+    import html
+    import random
+    encoders = [lambda s: html.escape(s, quote=False), lambda s: json.dumps(s)[1:-1],
+                lambda s: json.dumps(s, ensure_ascii=True)[1:-1], html.escape]
+    credentials = [f"password=”{H} {M}”", f'"password" => "{H} {M}"',
+                   f"Authorization: Token {H}", f"password=«{H} {M}»"]
+    rng = random.Random(20260929)
+    for _ in range(1_000):
+        value = rng.choice(credentials)
+        for _ in range(rng.randint(0, 12)):
+            value = rng.choice(encoders)(value)
+        assert residual_credential(value) is not None
+
+
+def test_the_work_budgets_fail_closed():
+    long = "x" * (outbound.MAX_DECODE_WORK + 1)
+    assert residual_credential(long) == EXHAUSTED  # a single string over its budget
+    budget = outbound._Budget(limit=10)
+    assert residual_credential("public text, fifteen+", budget) == EXHAUSTED  # row budget
+    assert residual_credential("plain text") is None  # a fixed point on the first layer
+
+
 def test_formatter_masks_ordinary_userinfo_so_it_needs_no_refusal():
     from app.reporting.formatter import display_text
     assert H not in display_text(f"https://qa:{H}@example.invalid/x")

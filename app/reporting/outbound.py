@@ -34,7 +34,11 @@ formatter has consumed any delimiter, and again on the final outbound parts.
 
 Each string is inspected as stored and through its escape layers (JSON
 backslash and ``\\uXXXX`` escapes, HTML entities), so an encoded credential is
-seen with the syntax the formatter would have destroyed. Every quotation mark
+seen with the syntax the formatter would have destroyed. Decoding runs to a
+fixed point within a finite budget (layers, characters per string, characters
+per row). **It fails closed:** a string that is still decoding when a budget
+runs out was never fully inspected, and is refused as
+``encoding_budget_exhausted`` - even if it is benign. Every quotation mark
 counts as a quote - ASCII, typographic (``“ ” ‘ ’ « » „`` ...), fullwidth,
 primes - but only the ASCII two delimit a value the formatter masks whole. A
 sensitive name (``app.redaction.SENSITIVE_KEY_PARTS``) with an assignment is
@@ -82,8 +86,15 @@ JOINT = CUT + "\n" + CUT
 HEADER_LINES = 5
 #: Payload values the credential gate will scan before refusing as unscannable.
 MAX_SCAN_NODES = 2_000_000
-#: Escape layers the gate will decode in one string.
+#: Escape layers the gate will decode in one string. A string still changing
+#: after this many is refused, not passed (fail closed).
 MAX_ESCAPE_LAYERS = 8
+#: Characters decoded and inspected for one string, over all its layers.
+MAX_DECODE_WORK = 4_000_000
+#: Characters decoded and inspected for one whole report row.
+MAX_ROW_DECODE_WORK = 64_000_000
+#: The refusal when inspection cannot reach a fixed point within the budgets.
+ENCODING_BUDGET_EXHAUSTED = "encoding_budget_exhausted"
 
 
 class OversizedMessage(ValueError):
@@ -195,17 +206,51 @@ _UNICODE_ESCAPE = re.compile(r"\\u([0-9a-fA-F]{4})")
 _CHARACTER_ESCAPE = re.compile(r"\\([\\\"'/])")
 
 
-def _views(text: str) -> Iterator[str]:
-    """The string as stored, then each decoded escape layer, until nothing changes."""
-    yield text
-    current = text
-    for _ in range(MAX_ESCAPE_LAYERS):
-        decoded = _UNICODE_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)), current)
-        decoded = html.unescape(_CHARACTER_ESCAPE.sub(r"\1", decoded))
+def _decode_once(text: str) -> str:
+    """One layer of every supported escape: ``\\uXXXX``, backslash escapes, HTML entities."""
+    decoded = _UNICODE_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)), text)
+    return html.unescape(_CHARACTER_ESCAPE.sub(r"\1", decoded))
+
+
+class _Budget:
+    """Decoding work one scan may spend, in characters decoded and inspected."""
+
+    def __init__(self, limit: int = MAX_ROW_DECODE_WORK) -> None:
+        self.left = limit
+
+    def spend(self, amount: int) -> bool:
+        self.left -= amount
+        return self.left >= 0
+
+
+def _inspect(text: str, budget: _Budget) -> str | None:
+    """Inspect ``text`` and every escape layer under it, to a fixed point - or refuse.
+
+    The layers are decoded one at a time and each is scanned. Inspection is
+    complete only when decoding changes nothing any more: then, and only then,
+    ``None`` means no credential shape exists in any layer. If a budget runs
+    out while another decode would still change the text - more than
+    :data:`MAX_ESCAPE_LAYERS` layers, more than :data:`MAX_DECODE_WORK`
+    characters for this string, the row's total, or a layer seen before - part
+    of the string was never inspected, and the answer is
+    :data:`ENCODING_BUDGET_EXHAUSTED`: refused, never sent (fail closed).
+    """
+    current, seen, work = text, {text}, 0
+    for layer in range(MAX_ESCAPE_LAYERS + 1):
+        work += len(current)
+        if work > MAX_DECODE_WORK or not budget.spend(len(current)):
+            return ENCODING_BUDGET_EXHAUSTED
+        code = _shape(current)
+        if code is not None:
+            return code
+        decoded = _decode_once(current)
         if decoded == current:
-            return
-        yield decoded
+            return None  # a fixed point: every layer has been inspected
+        if layer == MAX_ESCAPE_LAYERS or decoded in seen:
+            return ENCODING_BUDGET_EXHAUSTED
+        seen.add(decoded)
         current = decoded
+    raise AssertionError("unreachable: the loop returns on its last layer")
 
 
 def _unmaskable_assignment(match: re.Match[str]) -> str | None:
@@ -260,13 +305,13 @@ def _shape(text: str) -> str | None:
     return None
 
 
-def residual_credential(text: str) -> str | None:
-    """The reason code of the first residual credential shape in ``text``, in any layer."""
-    for view in _views(text):
-        code = _shape(view)
-        if code is not None:
-            return code
-    return None
+def residual_credential(text: str, budget: _Budget | None = None) -> str | None:
+    """The reason code of the first residual credential shape in ``text``, in any layer.
+
+    ``None`` only when every layer was inspected to a fixed point and none has a
+    shape; :data:`ENCODING_BUDGET_EXHAUSTED` when inspection could not finish.
+    """
+    return _inspect(text, budget or _Budget())
 
 
 def _row_strings(row: Any) -> Iterator[str]:
@@ -297,14 +342,17 @@ def _row_strings(row: Any) -> Iterator[str]:
 def scan_row(row: Any) -> str | None:
     """The first residual credential shape among the row's raw strings, if any.
 
+    One decoding budget covers the whole row; running out refuses the row.
     Raises :class:`OversizedMessage` if the payload is too large to scan.
     """
+    budget = _Budget()
     for text in _row_strings(row):
-        code = residual_credential(text)
+        code = residual_credential(text, budget)
         if code is not None:
             return code
     return None
 
 
-__all__ = ["CUT", "JOINT", "MAX_PARTS", "TELEGRAM_TEXT_LIMIT", "OversizedMessage", "adapt",
-           "reassemble", "residual_credential", "scan_row", "units"]
+__all__ = ["CUT", "ENCODING_BUDGET_EXHAUSTED", "JOINT", "MAX_ESCAPE_LAYERS", "MAX_PARTS",
+           "TELEGRAM_TEXT_LIMIT", "OversizedMessage", "adapt", "reassemble",
+           "residual_credential", "scan_row", "units"]

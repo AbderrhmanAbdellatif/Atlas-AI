@@ -3531,3 +3531,24 @@ migrations and dependencies are unchanged.
     it cannot be told apart. Ordinary userinfo is masked by the formatter.
 
 **Independent re-acceptance is required.** Do not start Step 12.
+
+### 38.2 Step 11 final security remediation — P6S11-R01
+
+Astra's re-acceptance of `748a90f` accepted P6S11-02 and P6S11-03. It found
+one remaining defect: at nine escape layers the decoder stopped at its
+8-layer budget and reported "no credential", so encoded secret fragments
+reached the request body.
+
+- **The fix** changes only `app/reporting/outbound.py`, its tests and the docs.
+- **Fixed point or refuse.** Decoding now runs one layer at a time and scans
+  each layer. It succeeds only when decoding changes nothing.
+- **Fail closed.** If a budget runs out while the text would still change,
+  the string is refused with the new reason `encoding_budget_exhausted`. The
+  budgets are 8 layers, 4,000,000 characters per string and 64,000,000 per
+  row; a layer seen before also refuses.
+- **The limit is still 8.** The budget was not raised: 8 layers are inspected,
+  and 9 or more are refused.
+- **Operational limit.** Benign text encoded more than 8 layers deep is refused
+  too. It is never sent uninspected.
+
+**Independent re-acceptance is required.** Do not start Step 12.

@@ -22,7 +22,12 @@ from app.evaluation.report import build_payload, persist_report, verify_report
 from app.observability import configure_logging
 from app.reporting.delivery import DeliveryOutcome, deliver_report
 from app.reporting.formatter import format_report
-from app.reporting.outbound import CUT, reassemble
+from app.reporting.outbound import (
+    CUT,
+    ENCODING_BUDGET_EXHAUSTED,
+    MAX_ESCAPE_LAYERS,
+    reassemble,
+)
 from tests.delivery_support import (
     DESTINATION,
     TOKEN,
@@ -230,7 +235,7 @@ A1 = {
     "curly_quoted_name": '“password”: "QA11_HEAD QA11_MID QA11_TAIL"',
 }
 A1_REASONS = {"arrow_assignment", "authorization_scheme", "typographic_quote",
-              "unmatched_quote", "url_password_slash"}
+              "unmatched_quote", "url_password_slash", "encoding_budget_exhausted"}
 FRAGMENTS = ("QA11_HEAD", "QA11_MID", "QA11_TAIL")
 
 
@@ -262,6 +267,49 @@ def test_a1_shapes_never_leave_the_process(engine, observer, pg_session, case, w
     assert detail["reason"] in A1_REASONS
     for fragment in FRAGMENTS:  # no secret fragment in the record or the log
         assert fragment not in json.dumps(detail) and fragment not in stream.getvalue()
+    clean(observer)
+
+
+def layered_credential(depth):
+    quote = "&" + "amp;" * (depth - 1) + "rdquo;"  # a right double quote, depth layers deep
+    return f"password={quote}QA11_HEAD QA11_MID QA11_TAIL{quote}"
+
+
+@pytest.mark.parametrize("depth", [MAX_ESCAPE_LAYERS, MAX_ESCAPE_LAYERS + 1, 32])
+@pytest.mark.parametrize("where", ["value", "key", "final_chunk"])
+def test_escape_layers_never_fail_open(engine, observer, pg_session, monkeypatch, depth, where):
+    value = layered_credential(depth)
+    filters = {"note": value} if where == "value" else {value: "public"} if where == "key" else None
+    report_id = make_report(pg_session, filters)  # the Phase 5 path: aggregate, build, persist
+    before = reports(observer)
+    if where == "final_chunk":
+        import app.reporting.delivery as delivery_module
+        monkeypatch.setattr(delivery_module, "adapt", lambda message: (value,))
+    fake = FakeTelegram()
+    stream = io.StringIO()
+    configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=stream)
+    try:
+        result = deliver(engine, report_id, config(fake))
+    finally:
+        configure_logging(Settings(_env_file=None), force=True)
+    assert (result.outcome, result.error_class) == (DeliveryOutcome.FAILED, "payload_rejected")
+    assert fake.requests == [] and fake.urls == []
+    detail = rows(observer, "delivery_attempts")[0]["detail"]
+    assert detail["reason"] == ("typographic_quote" if depth <= MAX_ESCAPE_LAYERS
+                                else ENCODING_BUDGET_EXHAUSTED)
+    for fragment in FRAGMENTS:
+        assert fragment not in json.dumps(detail) and fragment not in stream.getvalue()
+    assert reports(observer) == before
+    clean(observer)
+
+
+def test_benign_text_encoded_past_the_budget_is_refused_not_sent(engine, observer, pg_session):
+    report_id = make_report(pg_session, {"note": "&" + "amp;" * 20 + "lt; public tag"})
+    fake = FakeTelegram()
+    result = deliver(engine, report_id, config(fake))
+    assert (result.outcome, result.error_class) == (DeliveryOutcome.FAILED, "payload_rejected")
+    assert fake.requests == []
+    assert rows(observer, "delivery_attempts")[0]["detail"]["reason"] == ENCODING_BUDGET_EXHAUSTED
     clean(observer)
 
 
