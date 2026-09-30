@@ -445,6 +445,56 @@ def test_masked_or_empty_credentials_still_pass(safe):
     assert residual_credential(safe) is None
 
 
+# --- P6S11-R02 quoted-value boundary: the whole value must be the mask ----------------------
+
+BOUNDARY = [";", ",", "}", "]", " ", "\t", ":", "@", "/", BS, "(", "[", "{", "***"]
+
+
+@pytest.mark.parametrize("prefix", BOUNDARY + [";;", ",,"], ids=repr)
+def test_quoted_punctuation_is_content_not_an_end(prefix):
+    from app.reporting.formatter import display_text
+    encoded = u_escape("p") + f'assword="{prefix}{ENC}"'
+    assert residual_credential(encoded) == UNVERIFIED
+    assert outbound.outbound_credential(encoded) == UNVERIFIED
+    plain = f'password="{prefix}{ENC}"'  # the formatter masks the whole quoted value
+    assert display_text(plain) == 'password="***"' and residual_credential(plain) is None
+    assert outbound.outbound_credential(plain) == UNVERIFIED  # as sent, it is a secret
+
+
+@pytest.mark.parametrize("inner", ["abc;def", "abc,def", "abc}def", "abc]def", "abc;", ";;;x",
+                                   "a b", "x:y", "u@h"])
+def test_punctuation_inside_or_at_the_end_of_a_quoted_value(inner):
+    assert residual_credential(u_escape("p") + f'assword="{inner}"') == UNVERIFIED
+
+
+@pytest.mark.parametrize("value", [
+    'password="abc' + BS + '"def ENC_TAIL"',
+    "password='abc" + BS + "'def ENC_TAIL'",
+    "password=" + BS + '"abc' + BS * 3 + '"def ENC_TAIL' + BS + '"',
+    u_escape("p") + 'assword="abc' + BS + '"def ENC_TAIL"',
+    "&#112;assword=&quot;abc" + BS + "&quot;def ENC_TAIL&quot;",
+])
+def test_an_escaped_quote_never_closes_the_value(value):
+    from app.reporting.formatter import display_text
+    # Either refused, or the formatter's rendering provably holds nothing after it.
+    assert residual_credential(value) is not None or "ENC_TAIL" not in display_text(value)
+
+
+@pytest.mark.parametrize("text", ['password="***SECRET"', 'password="*** SECRET"',
+                                  'password="SECRET***"', 'password="***;"', 'password="***,"',
+                                  'password="***}"', 'password="***]"', "password=***SECRET",
+                                  'password="unclosed ENC_TAIL'])
+def test_the_mask_proof_is_exact_not_a_prefix(text):
+    assert outbound.outbound_credential(text) == UNVERIFIED
+
+
+@pytest.mark.parametrize("text", ['password="***"', "password=***", 'password=""', "password=, x",
+                                  BS + '"password' + BS + '": ' + BS + '"***' + BS + '"',
+                                  '"api_secret: ***' + BS + 'nlabel: ' + BS + '"x' + BS + '""'])
+def test_exactly_masked_or_empty_values_pass(text):
+    assert outbound.outbound_credential(text) is None
+
+
 def test_formatter_masks_ordinary_userinfo_so_it_needs_no_refusal():
     from app.reporting.formatter import display_text
     assert H not in display_text(f"https://qa:{H}@example.invalid/x")

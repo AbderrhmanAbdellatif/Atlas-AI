@@ -1499,6 +1499,16 @@ sends nothing.
     - no piece of any value found only in a decoded layer may survive.
 
     Otherwise the report is refused as `encoded_credential_unverified`.
+    - **The whole value is judged.** A value is parsed with the formatter's
+      own grammar. A quoted value runs to its matching closing quote: an ASCII
+      quote closes only when unescaped at its own escape layer, and a
+      typographic quote closes at the next typographic quote. `;`, `,`, `}`,
+      `]`, spaces, `:` and `@` inside the quotes are content.
+    - An unquoted value runs to whitespace, the formatter's bare-value
+      delimiters (`" ' , ; & } ]`) or a JSON escape sequence.
+    - Only a complete value of exactly `***`, or empty, is proof. A prefix
+      (`***SECRET`, `" SECRET"`, `";SECRET"`) is not. An unclosed quote fails
+      closed.
     Examples are an encoded name (`\u0070assword`, `&#112;assword`) and
     encoded quotes (`&quot;`, `\u0022`). A final outbound part gets the same
     proof on the text exactly as it would be sent.

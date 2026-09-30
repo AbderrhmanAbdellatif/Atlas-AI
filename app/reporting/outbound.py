@@ -331,57 +331,90 @@ def _shape(text: str) -> str | None:
     return None
 
 
-#: Characters that may sit between a separator and the value's first character.
-_VALUE_OPENERS = "\\" + ASCII_QUOTES + TYPOGRAPHIC_QUOTES
-#: A value that starts with one of these is empty: nothing follows the separator.
-_EMPTY_VALUE = frozenset(",;}]")
+#: Characters that end an unquoted value - the formatter's own bare-value set
+#: (``app.reporting.formatter._BARE_VALUE``): whitespace and ``" ' , ; & } ]``.
+_BARE_END = frozenset("\"',;&}]")
+#: A JSON escape sequence. The formatter masks a bare value *before* it escapes
+#: a string holding a line break, so an escape after a bare value is where the
+#: original whitespace or delimiter stood: it ends the value.
+_JSON_ESCAPE = re.compile(r"\\(?:[nrtbf\"'/\\]|u[0-9a-fA-F]{4})")
+
+
+def _value(text: str, match: re.Match[str]) -> tuple[str, bool]:
+    """The complete value of one sensitive assignment: ``(content, closed)``.
+
+    Read with the formatter's own grammar (``_credential_value``), so the proof
+    judges exactly the span the formatter would have masked:
+
+    * **quoted** - an ASCII quote opened by ``B`` backslashes closes only at the
+      same quote whose backslash run ``R`` has ``R % 2(B+1) == B``, that is an
+      unescaped quote of the same escape layer. Everything before it - ``;``,
+      ``,``, ``}``, ``]``, spaces, colons, ``@``, escaped quotes - is content.
+      A typographic opener closes at the next typographic quote. No closing
+      quote means ``closed`` is ``False``: the value's end is unknown;
+    * **unquoted** - the value runs to whitespace, the formatter's bare-value
+      delimiters, or a JSON escape sequence. It is always closed.
+    """
+    start = match.end("sep")
+    while start < len(text) and text[start].isspace():
+        start += 1
+    opening = start
+    while opening < len(text) and text[opening] == "\\":
+        opening += 1
+    if opening < len(text) and text[opening] in ASCII_QUOTES:
+        quote, backslashes = text[opening], opening - start
+        stride = 2 * (backslashes + 1)
+        index = opening + 1
+        while index < len(text):
+            run_start = index
+            while index < len(text) and text[index] == "\\":
+                index += 1
+            if index < len(text) and text[index] == quote and \
+                    (index - run_start) % stride == backslashes:
+                return text[opening + 1:index - backslashes], True
+            index += 1
+        return text[opening + 1:], False
+    if opening < len(text) and text[opening] in TYPOGRAPHIC_QUOTES:
+        close = next((i for i in range(opening + 1, len(text))
+                      if text[i] in TYPOGRAPHIC_QUOTES), None)
+        return (text[opening + 1:], False) if close is None else (text[opening + 1:close], True)
+    end = start
+    while (end < len(text) and not text[end].isspace() and text[end] not in _BARE_END
+           and not _JSON_ESCAPE.match(text, end)):
+        end += 1
+    return text[start:end], True
 
 
 def _unproven(text: str) -> str | None:
-    """Is any sensitive assignment in ``text`` holding something other than the mask?
+    """Is any sensitive assignment in ``text`` not provably masked?
 
-    This is the positive proof (P6S11-R02): the value of every sensitive
-    assignment must be the formatter's :data:`MASK` - after any quotes and
-    backslashes - or empty. Anything else, in any layer, is a secret the
-    outgoing text still carries.
+    This is the positive proof (P6S11-R02): the **complete** value of every
+    sensitive assignment - parsed by :func:`_value` through its real closing
+    quote - must be exactly the formatter's :data:`MASK`, or empty. A prefix
+    is not proof: ``***SECRET``, ``" SECRET"``, ``";SECRET"`` are refused, and
+    so is a quoted value whose closing quote cannot be found.
     """
     for match in _assignments(text):
-        position = match.start("first") if match.group("first") else match.end()
-        while position < len(text) and text[position] in _VALUE_OPENERS:
-            position += 1
-        if text.startswith(MASK, position):
-            continue
-        if position >= len(text) or text[position].isspace() or text[position] in _EMPTY_VALUE:
-            continue
-        return ENCODED_CREDENTIAL_UNVERIFIED
+        content, closed = _value(text, match)
+        if not closed or content not in ("", MASK):
+            return ENCODED_CREDENTIAL_UNVERIFIED
     return None
 
 
-#: Characters that end a decoded value: whitespace aside, the delimiters of text.
-_VALUE_END = frozenset(ASCII_QUOTES + TYPOGRAPHIC_QUOTES + "\\,;}]<>")
-
-
 def _assigned_values(text: str) -> set[str]:
-    """Every whitespace-separated piece of every sensitive assignment's value in ``text``.
+    """Every value a sensitive assignment in ``text`` holds, whole and piece by piece.
 
-    A quoted value runs to the next quote, spaces included; a bare one to the
-    next space or delimiter. The mask itself is not a secret.
+    Values are parsed by :func:`_value`, so quoted punctuation stays content.
+    Both the whole value and each whitespace-separated piece are recorded; the
+    mask and empty values are not secrets.
     """
     pieces: set[str] = set()
     for match in _assignments(text):
-        start = match.start("first") if match.group("first") else match.end()
-        while start < len(text) and text[start] in _VALUE_OPENERS:
-            quoted = text[start] != "\\"
-            start += 1
-            if quoted:
-                break
-        else:
-            quoted = False
-        end = start
-        while (end < len(text) and text[end] not in _VALUE_END
-               and (quoted or not text[end].isspace())):
-            end += 1
-        pieces.update(piece for piece in text[start:end].split() if piece.strip("*"))
+        content, _ = _value(text, match)
+        if content in ("", MASK):
+            continue
+        pieces.add(content)
+        pieces.update(piece for piece in content.split() if piece.strip("*"))
     return pieces
 
 

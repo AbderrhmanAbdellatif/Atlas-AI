@@ -312,6 +312,11 @@ R02 = {
     "html_name": f'&#112;assword="{ENC}"',
     "html_quotes": f"password=&quot;{ENC}&quot;",
     "unicode_quotes": f"password={BS}u0022{ENC}{BS}u0022",
+    # the quoted-value boundary: punctuation opening a quoted value is content
+    "semicolon_prefix": f'{BS}u0070assword=";{ENC}"',
+    "comma_prefix": f'{BS}u0070assword=",{ENC}"',
+    "brace_prefix": f'{BS}u0070assword="}}{ENC}"',
+    "bracket_prefix": f'{BS}u0070assword="]{ENC}"',
 }
 
 

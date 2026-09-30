@@ -3574,3 +3574,26 @@ had seen the encoded original. Examples are `\u0070assword="…"`,
   unencoded control `password="…"` is still masked and delivered.
 
 **Independent re-acceptance is required.** Do not start Step 12.
+
+### 38.4 Step 11 R02 quoted-value boundary remediation
+
+Astra's review of `f9781d4` found that the proof stopped a value at `;`, `,`,
+`}` or `]` even inside quotes. It also accepted any value that merely began
+with the mask. So an encoded name followed by `";ENC_HEAD …"` passed, and its
+fragments were sent.
+
+- **One value parser (`outbound._value`),** using the formatter's own grammar,
+  now drives both the proof and the recorded decoded values.
+  - A quoted value runs to its real closing quote. An ASCII quote opened by
+    `B` backslashes closes only at a run `R` with `R % 2(B+1) == B`, so an
+    escaped quote never closes it. Punctuation, spaces, `:` and `@` inside
+    are content.
+  - An unquoted value runs to whitespace, the formatter's bare-value
+    delimiters, or a JSON escape sequence. The formatter masks before it
+    escapes a multi-line string.
+- **Exact proof.** Only a complete value of exactly `***`, or empty, passes. An
+  unclosed quote fails closed.
+- **Unchanged.** Splitting, URL parsing, R01's budgets and
+  `MAX_ESCAPE_LAYERS` are unchanged.
+
+**Independent re-acceptance is required.** Do not start Step 12.
