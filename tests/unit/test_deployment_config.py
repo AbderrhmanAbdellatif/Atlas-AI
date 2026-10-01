@@ -26,7 +26,19 @@ def compose() -> dict:
 
 
 def test_compose_file_is_valid_yaml_with_the_expected_services(compose: dict) -> None:
-    assert set(compose["services"]) == {"postgres", "api"}
+    # Amended in Phase 6 step 13, not deleted: docs/phase-6.md S7 adds exactly one
+    # service, the scheduler, and this set still pins everything else.
+    assert set(compose["services"]) == {"postgres", "api", "scheduler"}
+
+
+def test_the_scheduler_is_its_own_process_in_the_same_image(compose: dict) -> None:
+    scheduler = compose["services"]["scheduler"]
+    assert scheduler["command"] == ["python", "-m", "app.scheduler.service"]
+    assert scheduler["build"] == compose["services"]["api"]["build"]
+    assert scheduler["depends_on"]["postgres"]["condition"] == "service_healthy"
+    assert "ports" not in scheduler  # no ingress (S13)
+    # The API keeps its own command: it never runs the scheduler.
+    assert "command" not in compose["services"]["api"]
 
 
 def test_every_published_port_is_bound_to_loopback(compose: dict) -> None:

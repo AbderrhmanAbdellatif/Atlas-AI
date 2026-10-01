@@ -178,6 +178,24 @@ class Settings(BaseSettings):
             return int(value)
         raise ValueError("reconciliation durations must be positive integer seconds")
 
+    # Step 13: the scheduler service (docs/phase-6.md S7, S9.9). Read only by
+    # app.scheduler.service, which validates them at startup - so a disabled or
+    # half-configured Settings stays constructible, as Phase 1 requires. None of
+    # these names a credential: recipients are allowlist *names*, never
+    # destinations.
+    scheduler_enabled: bool = False
+    scheduler_timezone: str = "UTC"
+    scheduler_pipeline_interval_seconds: int | None = Field(default=None, gt=0)
+    scheduler_reconciliation_interval_seconds: int | None = Field(default=None, gt=0)
+    scheduler_misfire_grace_seconds: int = Field(default=60, ge=1, le=86_400)
+    scheduler_collection_enabled: bool = True
+    # "specification_id:version:role,..." - DEVELOPMENT/VALIDATION only.
+    scheduler_research_jobs: str = ""
+    # "specification_hash:role,..."
+    scheduler_report_jobs: str = ""
+    # "name,name" - names from the Step 11 allowlist.
+    scheduler_delivery_recipients: str = ""
+
     # --- llm provider (adapter is added in Phase 4) ----------------------
     llm_provider: str = "disabled"
     llm_model: str = ""

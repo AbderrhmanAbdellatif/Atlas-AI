@@ -1276,6 +1276,12 @@ class JobErrorClass(StrEnum):
     #: Step 12 (S10.4). Phase 5 refused the report's evidence: untrusted,
     #: incomplete provenance, or an ``as_of`` before the evidence it cites.
     REPORT_EVIDENCE_REFUSED = "report_evidence_refused"
+    #: Step 13 (S10.8). The Step 11 delivery of this fire's report ended FAILED,
+    #: or its attempt bound was already exhausted. The report itself exists.
+    DELIVERY_FAILED = "delivery_failed"
+    #: Step 13 (S10.9). The Step 11 delivery is UNKNOWN - ambiguous, and by
+    #: policy not resent. Not a success, and not invented as one.
+    DELIVERY_UNCONFIRMED = "delivery_unconfirmed"
 
     @classmethod
     def values(cls) -> tuple[str, ...]:

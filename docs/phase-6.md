@@ -1333,6 +1333,109 @@ ORM, so this needs no migration (§8.2).
 - **No wiring:** definitions are built by trusted code. `Settings` binding,
   triggers and the service are step 13.
 
+### 9.9 The scheduler service — as implemented (step 13)
+
+`app/scheduler/service.py` and `app/scheduler/pipeline.py` add the process,
+APScheduler and the per-fire pipeline. They contain no collection, research,
+report, formatting, delivery, policy, lock, claim or reconciliation logic of
+their own.
+- **Dependency:** `APScheduler>=3.10,<4.0`, pinned to `APScheduler==3.11.3`
+  and `tzlocal==5.4.4` in the lock.
+- **Entry point:** `python -m app.scheduler.service`, run as the Compose
+  `scheduler` service (§7).
+
+**Configuration.** `SchedulerConfig.from_settings` validates everything
+before an engine connects or a timer exists. A refusal exits with code 2,
+logged by error type only.
+- **Refused:** a missing interval or lease, an unknown zone, a `test` research
+  role, a malformed definition, and delivery recipients that are not allowlist
+  names or are set without Telegram.
+- **SQLite** is refused, because the advisory lock is the exclusion.
+- **Disabled** (`SCHEDULER_ENABLED=false`): the service idles until it is
+  stopped and schedules nothing. Exiting instead would loop under
+  `restart: unless-stopped`.
+
+**APScheduler.**
+- **Scheduler:** a `BackgroundScheduler` with two interval jobs: the pipeline
+  every `SCHEDULER_PIPELINE_INTERVAL_SECONDS`, and Step 7 reconciliation every
+  `SCHEDULER_RECONCILIATION_INTERVAL_SECONDS`.
+- **The grid:** both triggers start at the fixed anchor `2000-01-01T00:00:00Z`.
+  A fire time is therefore the same on every host and after every restart.
+- **Fire time:** `FireTimeExecutor` gives each job APScheduler's own scheduled
+  run time. That instant, normalised to UTC, is every stage's `scheduled_for`
+  (§9.1).
+- **Overlap and misfires:** `max_instances=1` drops an overlapping fire rather
+  than queueing it. `coalesce=True` collapses a backlog to its latest fire.
+  `SCHEDULER_MISFIRE_GRACE_SECONDS` drops a fire that is too late.
+- **Not the authority:** these are conveniences. The runner's advisory lock is
+  the correctness authority, so a second process gets `NOT_RUN` (§9.6).
+- **Missed fires:** fires missed while the service was down are not replayed.
+
+**Boot and shutdown.**
+1. Validate the configuration.
+2. Run Step 7 `reconcile_stale_attempts`, in bounded pages. It executes
+   nothing.
+3. Register the two jobs and start the scheduler.
+
+SIGINT, SIGTERM or SIGBREAK stops the scheduler, waits for a running fire
+and disposes the engine.
+
+**The per-fire pipeline (`run_pipeline`).** For one fire time T, in order:
+1. the Step 8 collection job;
+2. each Step 12 research job;
+3. each Step 12 report job;
+4. a `deliver_report` job per report definition and allowlisted name, which
+   calls only the Step 11 `deliver_report`.
+
+How the stages relate:
+- **Identity:** every stage is its own logical job (`job_type`, T,
+  `config_identity`), with its own lock, claim and attempts.
+- **Delivery reads persisted state:** it delivers the report recorded on the
+  `SUCCEEDED` attempt of *this fire's* report job, read from `job_attempts`.
+  With no such attempt it is `SKIPPED` / `no_qualifying_evidence`; it never
+  assumes the report stage succeeded.
+- **A stage that raises** is logged by error type, and the next stage still
+  runs.
+- **Delivery outcomes:**
+
+| Step 11 outcome | Delivery job attempt |
+|---|---|
+| `confirmed_success`, `already_delivered` | `SUCCEEDED` |
+| `unknown`, `unknown_not_resent` | `SKIPPED`, `delivery_unconfirmed` |
+| `attempts_exhausted` | `SKIPPED`, `delivery_failed` |
+| `failed` | `FAILED`, `delivery_failed` |
+| `not_run` | `SKIPPED`, `lock_not_acquired` |
+| `report_not_found` | `FAILED`, `report_refused` |
+
+`delivery_failed` and `delivery_unconfirmed` are new `JobErrorClass` codes,
+ORM vocabulary only, so no migration.
+
+**Process boundary.** The API never imports `app.scheduler.service` or
+APScheduler: a fresh-interpreter test serves `/health` and finds neither
+loaded. `/health` keeps reading the Step 9 read model.
+
+**Compose.** The `scheduler` service uses the same image and
+`command: ["python", "-m", "app.scheduler.service"]`, with
+`restart: unless-stopped`. It publishes no ports, disables the HTTP
+healthcheck, and depends on a healthy `postgres`. The accepted
+`test_deployment_config.py` service set was amended, not deleted, to include
+it.
+
+**Docker test.** `tests/docker/test_scheduler_compose.py` is marked `docker`
+and runs only with `ATLAS_ALLOW_DOCKER_TESTS=1` and a running daemon.
+- **What it proves:** the image builds, boots (reconciles, then starts),
+  survives `compose restart` and stops cleanly.
+- **Isolation:** it resets `env_file` and uses synthetic values only.
+- **Fire duplication** across processes is proven by the PostgreSQL
+  two-process test instead.
+
+**Limitations, stated.**
+- **Plan shape:** one pipeline cadence for every stage.
+- **No catch-up:** fires missed while the service was down are not run.
+- **Docker test:** not run where Docker is unavailable.
+- **SQLite:** not supported by the service.
+- **No exactly-once claim:** this rests on the Step 5, 11 and 12 guarantees.
+
 ## 10. Failure semantics
 
 | Situation | Status | Retry | Notes |
@@ -2148,6 +2251,9 @@ No architectural question remains open.
     **Done:** the §6.1 public report façade, and the jobs in §9.8. No
     trigger, service, delivery or retry is included.
 13. The Compose scheduler service and the Docker tests.
+    **Done:** the service, the APScheduler configuration, the boot hook and
+    the per-fire pipeline are §9.9. The Docker test is gated and runs only
+    where Docker is available.
 
 Steps 1–10 add no network access. Steps 3–5 build the concurrency core before
 any real work can run through it; step 6 precedes step 12 so the gate exists

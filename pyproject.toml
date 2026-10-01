@@ -19,6 +19,8 @@ dependencies = [
     "python-dotenv>=1.0,<2.0",
     # Phase 2: unified public market-data access across exchanges.
     "ccxt>=4.4,<5.0",
+    # Phase 6 step 13: the scheduler service (docs/phase-6.md S7, decision 10).
+    "APScheduler>=3.10,<4.0",
 ]
 
 [project.optional-dependencies]
@@ -42,10 +44,11 @@ testpaths = ["tests"]
 markers = [
     "integration: needs a PostgreSQL server; deselect with -m 'not integration'",
     "network: reaches a real public exchange; needs ATLAS_ALLOW_NETWORK_TESTS=1",
+    "docker: builds and runs the Compose stack; needs Docker and ATLAS_ALLOW_DOCKER_TESTS=1",
 ]
 # Neither marker runs by default: a suite whose result depends on a remote
 # venue being up cannot tell you whether your code is correct.
-addopts = "-q --strict-markers -m 'not integration and not network'"
+addopts = "-q --strict-markers -m 'not integration and not network and not docker'"
 
 [tool.ruff]
 line-length = 100

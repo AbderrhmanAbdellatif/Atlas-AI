@@ -3646,3 +3646,52 @@ python -m pip check
 ```
 
 **Independent Step 12 acceptance is required.** Do not start Step 13.
+
+---
+
+## 40. Phase 6 — Step 13: the scheduler service, APScheduler and the boot hook
+
+Parent: independently accepted Step 12 `ca3b5257ca375d4b836923a357e76d0f714e15a7`.
+This is implementation evidence, **not independent acceptance**. It adds no
+inbound Telegram, no live trading, no exchange authentication and no
+migration.
+
+- **Dependency (approved):** `APScheduler>=3.10,<4.0` in `pyproject.toml`;
+  `APScheduler==3.11.3` and `tzlocal==5.4.4` in `requirements.lock.txt`.
+- **Code:**
+  - `app/scheduler/service.py`: configuration, APScheduler,
+    `FireTimeExecutor`, the boot hook and the entry point.
+  - `app/scheduler/pipeline.py`: the per-fire stages and the delivery job.
+  - `app/config/settings.py`: the `SCHEDULER_*` fields.
+  - `app/database/models.py`: `delivery_failed` and `delivery_unconfirmed`.
+  - `app/errors.py`: Step 13 log fields.
+- **Deployment:**
+  - `docker-compose.yml`: the `scheduler` service.
+  - `.env.example`: the new settings.
+  - `pyproject.toml`: the `docker` marker, excluded by default.
+- **Amended accepted test:** `tests/unit/test_deployment_config.py` now pins
+  the service set `{postgres, api, scheduler}` instead of `{postgres, api}`,
+  as §7 requires.
+- **Tests:**
+  - `tests/unit/test_scheduler_service.py`;
+  - `tests/integration/test_scheduler_service_postgres.py`, with real child
+    processes;
+  - `tests/docker/test_scheduler_compose.py`, gated;
+  - `tests/step13_support.py`.
+- **In-memory vs persisted status:** pipeline stages report the runner's
+  lowercase `RunOutcome`. Persisted attempts keep the uppercase
+  `JobAttemptStatus`. Tests compare each in its own vocabulary.
+- **No external network:** the fake venue and the fake Telegram transport
+  only. The real Telegram smoke test of Step 11 is not repeated.
+
+```text
+python -m pytest tests/unit/test_scheduler_service.py
+python -m pytest tests/integration/test_scheduler_service_postgres.py -o addopts=-q -m integration
+python -m pytest tests/docker -o addopts=-q -m docker   # needs ATLAS_ALLOW_DOCKER_TESTS=1 and Docker
+python -m pytest tests
+python -m pytest tests/integration -o addopts=-q -m integration
+python -m ruff check .
+python -m pip check
+```
+
+**Independent Step 13 acceptance is required.**

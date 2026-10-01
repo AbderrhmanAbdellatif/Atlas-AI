@@ -209,6 +209,16 @@ SAFE_DIAGNOSTIC_FIELDS: frozenset[str] = frozenset(
         "delivery_id",
         "outcome",
         "recipient_key",
+        # Phase 6 scheduler service (step 13). A stage is a fixed label built
+        # by trusted code ("collection", "research:development", ...); a fire
+        # time is the trigger's canonical UTC instant; the rest are counts or
+        # a closed vocabulary. No configuration value, recipient or payload.
+        "stage",
+        "stages",
+        "scheduled_for",
+        "jobs",
+        "reconciled",
+        "refused",
     }
 )
 

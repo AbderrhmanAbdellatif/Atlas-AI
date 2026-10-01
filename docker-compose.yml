@@ -51,6 +51,28 @@ services:
       # container replacement.
       - atlas_data:/app/data
 
+  # Phase 6 step 13: the one scheduling authority (docs/phase-6.md S7). Same
+  # image, its own process; it publishes no port and serves no HTTP, so the
+  # image's HTTP healthcheck does not apply. Idle unless SCHEDULER_ENABLED=true.
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["python", "-m", "app.scheduler.service"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: >-
+        postgresql+psycopg://${POSTGRES_USER:-atlas}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-atlas}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    volumes:
+      - atlas_data:/app/data
+
 volumes:
   postgres_data:
   atlas_data:
