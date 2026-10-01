@@ -39,7 +39,7 @@ from sqlalchemy.orm import Session
 from app.backtest.config import canonical_utc_text
 from app.config import Settings
 from app.database.models import AnalysisReport, ReportKind
-from app.evaluation.aggregate import AGGREGATOR_VERSION, Aggregate
+from app.evaluation.aggregate import AGGREGATOR_VERSION, Aggregate, AggregationError, aggregate_runs
 from app.evaluation.selection import (
     DISCLAIMER,
     HELD_OUT_ROLE,
@@ -48,7 +48,7 @@ from app.evaluation.selection import (
     SelectionReason,
     authorise_test_consultation,
 )
-from app.evaluation.suitability import SuitabilityJudgement
+from app.evaluation.suitability import SuitabilityJudgement, judge_suitability
 from app.evaluation.trusted import (
     TrustedEvidenceError,
     TrustReason,
@@ -58,6 +58,7 @@ from app.evaluation.trusted import (
     typed_equal,
 )
 from app.observability import get_logger
+from app.tracking import repository as tracking_repository
 from app.tracking.provenance import ProvenanceChain
 
 logger = get_logger(__name__)
@@ -671,12 +672,194 @@ def report_by_id(session: Session, report_id: str) -> AnalysisReport | None:
     ).scalar_one_or_none()
 
 
+# --- the public report-construction façade (docs/phase-6.md S6.1) ------------
+
+#: What a :class:`ReportBuild` can be.
+REPORT_CREATED = "created"
+REPORT_REUSED = "reused"
+REPORT_REFUSED = "refused"
+
+#: Refusal categories, chosen here by exception type so a caller never needs
+#: to import the Phase 5 modules that raise them.
+REFUSAL_NO_EVIDENCE = "no_evidence"
+REFUSAL_BUDGET = "budget"
+REFUSAL_EVIDENCE = "evidence"
+REFUSAL_OTHER = "other"
+
+
+@dataclass(frozen=True, slots=True)
+class ReportBuild:
+    """The outcome of :func:`build_evaluation_report`. Codes only, never text."""
+
+    status: str
+    report_id: str | None = None
+    report_hash: str | None = None
+    reason: str | None = None
+    category: str | None = None
+
+    @classmethod
+    def refused(cls, reason: object, category: str) -> ReportBuild:
+        code = getattr(reason, "value", reason)
+        return cls(status=REPORT_REFUSED, reason=str(code)[:64], category=category)
+
+
+def _refusal(error: Exception) -> ReportBuild:
+    """Map a Phase 5 refusal onto a safe code and category. Message text is dropped."""
+    reason = getattr(error, "reason", None) or type(error).__name__
+    if isinstance(error, SelectionError) and (
+        getattr(reason, "value", reason) == SelectionReason.TEST_BUDGET_EXCEEDED.value
+    ):
+        return ReportBuild.refused(reason, REFUSAL_BUDGET)
+    if isinstance(error, AggregationError):
+        return ReportBuild.refused(reason, REFUSAL_NO_EVIDENCE)
+    if isinstance(error, TrustedEvidenceError | IncompleteProvenanceError):
+        return ReportBuild.refused(reason, REFUSAL_EVIDENCE)
+    as_of_refusal = SelectionReason.AS_OF_PRECEDES_EVIDENCE.value
+    if isinstance(error, ReportError) and error.reason == as_of_refusal:
+        return ReportBuild.refused(reason, REFUSAL_EVIDENCE)
+    return ReportBuild.refused(reason, REFUSAL_OTHER)
+
+
+def build_evaluation_report(
+    session: Session,
+    *,
+    specification_hash: str,
+    split_role: str,
+    as_of: datetime,
+    exchange: str | None = None,
+    symbol: str | None = None,
+    timeframe: str | None = None,
+    report_id: str | None = None,
+    reuse_identical: bool = False,
+    settings: Settings | None = None,
+) -> ReportBuild:
+    """Build and persist one walk-forward summary report from persisted rows.
+
+    Thin orchestration over accepted Phase 5 functions, in the order the
+    ``/research`` route and the evaluation smoke script already use them:
+    ``tracking.evaluations`` -> ``judge_suitability`` -> ``aggregate_runs`` ->
+    :func:`build_payload` -> :func:`persist_report`. Nothing here computes a
+    number. The caller supplies only the query and ``as_of`` - never a
+    metric, an aggregate, a citation or evidence - and :func:`persist_report`
+    still rebuilds, verifies and budget-checks the report it writes.
+
+    Refusals are returned, not raised, as a :class:`ReportBuild` with a
+    code-chosen reason and a category, and nothing is written for them. With
+    ``reuse_identical`` a report whose verified hash equals an existing row's
+    is that row - Phase 5's own identity rule - and the new row is rolled back
+    inside a savepoint. Without it, Phase 5's default stands: an identical
+    report regenerated later is appended and audited.
+
+    The caller owns the transaction: nothing here commits.
+    """
+    evaluations = tracking_repository.evaluations(
+        session,
+        tracking_repository.EvaluationFilter(
+            specification_hash=specification_hash, split_role=split_role
+        ),
+    )
+    # Exactly the accepted /research selection: an evaluation whose experiment
+    # is missing is passed through as an accounted exclusion, and a window
+    # Phase 2 records as unusable is marked, never silently dropped.
+    pairs: list[tuple[Any, Any]] = []
+    unusable: set[str] = set()
+    for evaluation in evaluations:
+        experiment = (
+            tracking_repository.experiment_by_id(session, evaluation.experiment_id)
+            if evaluation.experiment_id
+            else None
+        )
+        if experiment is not None:
+            if exchange is not None and experiment.exchange != exchange:
+                continue
+            if symbol is not None and experiment.symbol != symbol:
+                continue
+            if timeframe is not None and experiment.timeframe != timeframe:
+                continue
+            if experiment.period_start is not None and experiment.period_end is not None:
+                judgement = judge_suitability(
+                    session,
+                    exchange=experiment.exchange,
+                    symbol=experiment.symbol,
+                    timeframe=experiment.timeframe,
+                    window_start=experiment.period_start,
+                    window_end=experiment.period_end,
+                )
+                if judgement.blocks_analysis:
+                    unusable.add(experiment.experiment_id)
+        pairs.append((experiment, evaluation))
+    if not pairs:
+        return ReportBuild.refused("no_evaluations", REFUSAL_NO_EVIDENCE)
+
+    filters: dict[str, Any] = {"specification_hash": specification_hash, "split_role": split_role}
+    for name, value in (("exchange", exchange), ("symbol", symbol), ("timeframe", timeframe)):
+        if value is not None:
+            filters[name] = value
+    try:
+        aggregate = aggregate_runs(pairs, unusable_experiment_ids=frozenset(unusable))
+        payload = build_payload(
+            kind=ReportKind.WALK_FORWARD_SUMMARY,
+            as_of=as_of,
+            filters=filters,
+            aggregates=[aggregate],
+        )
+    except (AggregationError, ReportError) as error:
+        return _refusal(error)
+
+    savepoint = session.begin_nested()
+    try:
+        row = persist_report(
+            session,
+            payload,
+            report_id=report_id,
+            specification_hash=specification_hash,
+            settings=settings,
+        )
+    except (ReportError, SelectionError, TrustedEvidenceError) as error:
+        savepoint.rollback()
+        return _refusal(error)
+    except BaseException:
+        # Not a refusal: nothing is classified, and nothing half-written stays.
+        savepoint.rollback()
+        raise
+    if reuse_identical:
+        from sqlalchemy import select
+
+        existing = session.execute(
+            select(AnalysisReport)
+            .where(
+                AnalysisReport.report_hash == row.report_hash,
+                AnalysisReport.report_kind == row.report_kind,
+                AnalysisReport.id != row.id,
+            )
+            .order_by(AnalysisReport.id)
+        ).scalars().first()
+        if existing is not None and verify_report(existing):
+            reused = ReportBuild(
+                status=REPORT_REUSED, report_id=existing.report_id,
+                report_hash=existing.report_hash,
+            )
+            savepoint.rollback()
+            return reused
+    savepoint.commit()
+    return ReportBuild(status=REPORT_CREATED, report_id=row.report_id, report_hash=row.report_hash)
+
+
 __all__ = [
+    "REFUSAL_BUDGET",
+    "REFUSAL_EVIDENCE",
+    "REFUSAL_NO_EVIDENCE",
+    "REFUSAL_OTHER",
+    "REPORT_CREATED",
+    "REPORT_REFUSED",
+    "REPORT_REUSED",
     "REPORT_SCHEMA_VERSION",
     "IncompleteProvenanceError",
+    "ReportBuild",
     "ReportError",
     "ReportPayload",
     "SelectionError",
+    "build_evaluation_report",
     "build_payload",
     "canonical_json",
     "persist_report",

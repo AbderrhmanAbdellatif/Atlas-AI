@@ -210,6 +210,7 @@ undelivered message must never corrupt anything upstream of it.
 | Module | Responsibility | Writes |
 |---|---|---|
 | `app/scheduler/jobs.py` | job definitions: identity, schedule, the callable | nothing |
+| `app/scheduler/research_jobs.py` | step 12: the research and report jobs (§9.8), kept apart so `jobs.py` keeps its accepted step 8 import boundary | nothing directly |
 | `app/scheduler/policy.py` | the §2 authorization gate, as data | nothing |
 | `app/scheduler/claims.py` | atomic logical-job claim + attempt creation (§8) | `scheduled_jobs`, `job_attempts` |
 | `app/scheduler/locks.py` | session-level advisory lock lifecycle (§9) | nothing |
@@ -235,6 +236,52 @@ conclusion; importing `app.evaluation.aggregate`, `app.evaluation.selection` or
 `app.evaluation.trusted` except for type hints.
 
 Every message carries `report_id`, `report_hash` and `as_of`.
+
+### 6.1 Resolution: the public report-construction façade (step 12)
+
+**The gap.** §4 #3 puts scheduled Phase 5 report creation in scope, and §1.4
+lets Phase 6 use `persist_report`. But `persist_report` needs a finished
+payload, and building one requires `aggregate_runs` - an import this section
+forbids in `app/scheduler/`. Phase 5 had no single public "build a report"
+service; its callers (the `/research` route, the evaluation smoke script)
+assemble the pipeline themselves.
+
+**The resolution (approved).** One thin public function in the existing
+public module `app/evaluation/report.py`:
+`build_evaluation_report(session, *, specification_hash, split_role, as_of,
+exchange=None, symbol=None, timeframe=None, report_id=None,
+reuse_identical=False, settings=None) -> ReportBuild`.
+
+It is **orchestration over accepted Phase 5 functions only**, in the order the
+accepted `/research` route and smoke script already use:
+1. read the persisted evaluations (`tracking.evaluations`);
+2. judge each window's suitability (`judge_suitability`);
+3. aggregate (`aggregate_runs`);
+4. build the canonical payload (`build_payload`);
+5. write it through `persist_report`, which still rebuilds the whole report
+   from persisted rows, verifies it and enforces the held-out budget.
+
+**What a caller can pass.** Only the query - specification hash, research
+role, the optional exchange, symbol and timeframe - and the `as_of` instant.
+It cannot pass metrics, aggregates, rankings, citations or evidence.
+
+**The result.** Every Phase 5 refusal becomes a `ReportBuild` with a safe
+reason code and a category (`no_evidence`, `budget`, `evidence`, `other`).
+No message text is included, so a scheduler never needs to import
+`selection` or `trusted` exception types. No Phase 5 algorithm or semantic
+changes.
+
+**Reuse.** Only on request (`reuse_identical=True`), and only on Phase 5's
+own identity rule: a report whose rebuilt, verified `report_hash` is
+identical to an existing row's is the same report. The new row is rolled
+back inside a savepoint and the existing row is returned. The default
+remains Phase 5's: an identical report regenerated later is appended and
+audited, not refused.
+
+**Imports.** `app/scheduler/` may import from Phase 5 **only**
+`app.evaluation.report` (this façade and `verify_report`), never
+`aggregate`, `selection`, `suitability` or `trusted`. A test walks the
+imports to prove it.
 
 ---
 
@@ -1194,6 +1241,98 @@ for §10.1. Series already committed stay committed; the in-flight series'
 run row was only flushed, so it rolls back with the dead session and leaves
 no record. The lease must exceed the longest collection pass.
 
+### 9.8 The research and report jobs — as implemented (step 12)
+
+`app/scheduler/research_jobs.py`. It composes Phase 4's
+`evaluate_specification` and the Phase 5 façade of §6.1 with the accepted
+runner, and adds no lifecycle of its own.
+- **Imports:** from Phase 5 it imports only `app.evaluation.report`.
+- **Module:** it is a separate file because the accepted step 8 test pins
+  `jobs.py` to the collection job's narrower import boundary.
+
+| Name | Purpose |
+|---|---|
+| `ResearchJob(specification_id, specification_version, split_role, cadence_seconds)` | one stored specification version, on `development` or `validation` only; `test` is refused at construction |
+| `run_research_job(*, engine, session_factory, scheduled_for, job, settings, policy=None, correlation_id=None, now=utcnow) -> RunReport` | one fire time, through `run_scheduled_job` |
+| `ReportJob(specification_hash, split_role, cadence_seconds)` | one walk-forward summary of one rule and research role |
+| `run_report_job(*, engine, session_factory, scheduled_for, job, settings, policy=None, correlation_id=None, now=utcnow) -> RunReport` | one fire time; the report's `as_of` is the fire time |
+
+**Identity.** A definition is built by trusted code and hashed into
+`config_identity`, cadence included. Neither job reads `JobContext.config`.
+
+**Research job.**
+- **Where the inputs come from:** the stored rows.
+  - The rules come from the specification record.
+  - The hypothesis is its latest stored version. Its canonical document is
+    re-validated by the Phase 4 model and must hash to the record.
+  - The window is the one the hypothesis declared.
+- **Held-out gate:** DEV/VALIDATION research never needs TEST, so
+  `RESEARCH_REQUIRES_NEW_TEST_CONSULTATION = False` is applied through
+  `HeldOutPolicy.guard`.
+- **Outcomes:**
+
+| Outcome | Attempt |
+|---|---|
+| evaluation recorded | `SUCCEEDED`, `detail` = `evaluation_id`, `experiment_id` |
+| verdict `INVALID_DATA` | `SKIPPED`, `no_qualifying_evidence` (§10.3), with the same pointers |
+| Phase 4 boundary refusal (unaccepted rule, unverifiable hypothesis, period guard) | `FAILED`, `research_refused` |
+| anything else | `FAILED`, `unhandled_error` (runner) |
+
+**Report job.**
+1. Persisted reuse.
+2. The §2 gate, through `HeldOutPolicy.check`. The report job does not use
+   `guard`, because retrieval must come before the gate.
+3. The Phase 5 façade, with `reuse_identical=True`.
+4. The Step 10 formatter check: the row verifies and renders
+   `integrity_verified`.
+5. Commit.
+
+A `test` role makes the report TEST-dependent. Rebuilding it is a new
+consultation, so both the gate and Phase 5's own budget, which `persist_report`
+enforces, must permit it. `ATLAS_ALLOW_NEW_TEST_CONSULTATION` never bypasses
+that budget.
+
+| Outcome | Attempt |
+|---|---|
+| report created or reused | `SUCCEEDED`, `report_id`, `detail` = `report_id`, `report_hash`, `report_kind` |
+| TEST-dependent and the gate refuses | `SKIPPED`, `test_consultation_not_authorised` (§10.5) |
+| Phase 5 budget refusal | `SKIPPED`, `test_budget_exhausted` (§10.4) |
+| no evaluations, or aggregation refused | `SKIPPED`, `no_qualifying_evidence` |
+| untrusted evidence, incomplete provenance, `as_of` before evidence | `SKIPPED`, `report_evidence_refused` (§10.4) |
+| any other Phase 5 refusal, or a rendering that does not verify | `FAILED`, `report_refused` |
+| formatter or persistence raises | `FAILED`, `unhandled_error`; nothing is written |
+
+**Idempotency.**
+- **Research:** an earlier terminal attempt of the same logical job that
+  recorded an evaluation is that job's answer. Attempt *n+1* returns it,
+  with no new experiment or evaluation.
+- **Report:** an earlier successful attempt whose report still verifies is
+  that job's answer. It is retrieved, not rebuilt, so a TEST-dependent report
+  is not consulted again.
+- **Across jobs:** a rebuild whose verified hash equals an existing row
+  reuses that row (§6.1). Two logical jobs asking the same question at the
+  same `as_of` therefore share one report.
+- **Contention:** as in §9.6, `NOT_RUN` with zero writes.
+
+**Delivery is a separate truth.** The jobs neither read nor write `deliveries`
+or `delivery_attempts`. A confirmed or `UNKNOWN` delivery changes nothing, and
+the delivery trigger is step 13 (§14.5).
+
+**New error codes.** `research_refused`, `test_budget_exhausted` and
+`report_evidence_refused` join `JobErrorClass`. The vocabulary lives in the
+ORM, so this needs no migration (§8.2).
+
+**Limitations, stated.**
+- **Crash window:** a process that dies after its research commit but before
+  the attempt closes leaves an evaluation that attempt *n+1* does not know
+  about. Re-running then appends a second DEV/VALIDATION evaluation. That is
+  append-only and budget-neutral, and no exactly-once claim is made. A report
+  in the same window is deduplicated by the identity rule.
+- **Report kind:** one walk-forward summary per definition. Selection-ranking
+  reports stay a human/Phase 5 action.
+- **No wiring:** definitions are built by trusted code. `Settings` binding,
+  triggers and the service are step 13.
+
 ## 10. Failure semantics
 
 | Situation | Status | Retry | Notes |
@@ -2006,6 +2145,8 @@ No architectural question remains open.
     **Done:** lifecycle, guarantees, gates, channel adaptation and transport
     classification are §14.5. No inbound path, job, service or backoff.
 12. The research job (DEV/VALIDATION only) and the report job.
+    **Done:** the §6.1 public report façade, and the jobs in §9.8. No
+    trigger, service, delivery or retry is included.
 13. The Compose scheduler service and the Docker tests.
 
 Steps 1–10 add no network access. Steps 3–5 build the concurrency core before

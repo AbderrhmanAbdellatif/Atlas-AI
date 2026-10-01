@@ -3597,3 +3597,52 @@ fragments were sent.
   `MAX_ESCAPE_LAYERS` are unchanged.
 
 **Independent re-acceptance is required.** Do not start Step 12.
+
+---
+
+## 39. Phase 6 — Step 12: the research job and the report job
+
+Parent: independently accepted Step 11 `bfbb4e8167ac1da3d57ff109dfef7d762a9ed70b`.
+This is implementation evidence, **not independent acceptance**. It adds no
+Step 13 service, no APScheduler, no trigger, no inbound Telegram, no delivery
+composition, no migration and no dependency.
+
+**The §6 public-surface gap and its approved resolution (§6.1).** Building a
+Phase 5 report needs `aggregate_runs`, which §6 forbids in `app/scheduler/`.
+The resolution is one thin public function, `build_evaluation_report`, in
+`app/evaluation/report.py`.
+- **What it does:** it orchestrates the accepted `tracking.evaluations` →
+  `judge_suitability` → `aggregate_runs` → `build_payload` → `persist_report`.
+- **Inputs:** only a query and `as_of`.
+- **Refusals:** returned as safe codes, never message text.
+- **Reuse:** opt-in, and only on Phase 5's own identity rule.
+
+No Phase 5 algorithm changed.
+
+- **Code:**
+  - `app/scheduler/research_jobs.py`: the research and report jobs, §9.8.
+    It is separate from `jobs.py` so the accepted Step 8 import test holds
+    unchanged.
+  - `app/evaluation/report.py`: the façade.
+  - `app/database/models.py`: three new `JobErrorClass` codes, ORM
+    vocabulary only.
+- **Imports:** from Phase 5, the scheduler imports only
+  `app.evaluation.report`. Tests walk every `app/scheduler/*.py` and
+  `app/reporting/*.py` file to prove it.
+- **TEST policy:** the research job is DEV/VALIDATION only. A report job with
+  a `test` role is gated, and Phase 5's budget still applies. The tests cover
+  default deny, allow with budget exhausted, and allow with budget available,
+  followed by retrieval that does not consult.
+- **Tests:** real Telegram is never called; delivery uses the Step 11 fake
+  transport.
+
+```text
+python -m pytest tests/unit/test_scheduler_step12.py
+python -m pytest tests/integration/test_scheduler_step12_postgres.py -o addopts=-q -m integration
+python -m pytest tests
+python -m pytest tests/integration -o addopts=-q -m integration
+python -m ruff check .
+python -m pip check
+```
+
+**Independent Step 12 acceptance is required.** Do not start Step 13.

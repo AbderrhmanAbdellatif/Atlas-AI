@@ -1267,6 +1267,15 @@ class JobErrorClass(StrEnum):
     #: inventing a specific cause for an exception nobody anticipated would be
     #: a worse lie than admitting the class is unknown.
     UNHANDLED_ERROR = "unhandled_error"
+    #: Step 12 (S10.3/S10.4). The Phase 4 research boundary refused the run -
+    #: an unaccepted specification, an unverifiable hypothesis, a window the
+    #: period guard rejects. A verdict about the inputs, not a fault.
+    RESEARCH_REFUSED = "research_refused"
+    #: Step 12 (S10.4). Phase 5's derived held-out budget refused the report.
+    TEST_BUDGET_EXHAUSTED = "test_budget_exhausted"
+    #: Step 12 (S10.4). Phase 5 refused the report's evidence: untrusted,
+    #: incomplete provenance, or an ``as_of`` before the evidence it cites.
+    REPORT_EVIDENCE_REFUSED = "report_evidence_refused"
 
     @classmethod
     def values(cls) -> tuple[str, ...]:
