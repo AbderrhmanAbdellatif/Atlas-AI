@@ -1,0 +1,71 @@
+Atlas AI research report
+report_kind: suitability
+report_id: c12e31ff-b938-41e8-baa4-af1bcec7a6a3
+report_hash: dc4a8ce7f3d28295674ffa6843eca0f4fb73bd1a7b74b0d3086b7d9bfab8c818
+as_of: 2027-01-01T00:00:00+00:00
+simulated: true
+schema_version: 1.0
+integrity: verified
+
+== Filters ==
+config_hash: not available
+dataset_fingerprint: not available
+exchange: testex
+experiment_ids: none
+period_end_at_or_before: not available
+period_start_at_or_after: not available
+specification_hash: not available
+split_role: not available
+status: not available
+strategy_name: not available
+symbol: BTC/USDT
+timeframe: not available
+
+== Comparability key ==
+not available
+
+== Aggregates ==
+none
+
+== Ranking ==
+not available
+
+== Suitability ==
+-
+  candles: 6
+  cause: none
+  citations:
+    collection_run_ids:
+      - 1
+    data_quality_issue_ids: none
+  expected_candles: 6
+  issue_kinds: none
+  issue_severities: none
+  judgement: usable
+  run_statuses:
+    - succeeded
+  series:
+    exchange: testex
+    symbol: BTC/USDT
+    timeframe: 1h
+  window_end: 2026-01-01T06:00:00+00:00
+  window_start: 2026-01-01T00:00:00+00:00
+
+== Provenance ==
+none
+
+== Citations ==
+collection_run_ids:
+  - 1
+config_hashes: none
+dataset_fingerprints: none
+evaluation_ids: none
+experiment_ids: none
+
+== Versions ==
+aggregator_version: 1.0.0
+code_version: golden-fixture
+schema_version: 1.0
+
+== Disclaimer ==
+Historical simulation on recorded data. A ranking describes what already happened in sample; it is not a prediction of future performance.

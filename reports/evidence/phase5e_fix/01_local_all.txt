@@ -1,0 +1,32 @@
+C:\Users\ABDULRAHMAN\AiBot\app\evaluation\selection.py:107: PytestCollectionWarning: cannot collect test class 'TestBudgetExceeded' because it has a __init__ constructor (from: tests/unit/test_phase5_acceptance.py)
+  class TestBudgetExceeded(SelectionError):
+C:\Users\ABDULRAHMAN\AiBot\app\evaluation\selection.py:107: PytestCollectionWarning: cannot collect test class 'TestBudgetExceeded' because it has a __init__ constructor (from: tests/unit/test_phase5_citation_union.py)
+  class TestBudgetExceeded(SelectionError):
+C:\Users\ABDULRAHMAN\AiBot\app\evaluation\selection.py:107: PytestCollectionWarning: cannot collect test class 'TestBudgetExceeded' because it has a __init__ constructor (from: tests/unit/test_phase5_regressions.py)
+  class TestBudgetExceeded(SelectionError):
+........................................................................ [  4%]
+........................................................................ [  8%]
+........................................................................ [ 12%]
+........................................................................ [ 16%]
+........................................................................ [ 20%]
+........................................................................ [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 32%]
+........................................................................ [ 36%]
+........................................................................ [ 40%]
+........................................................................ [ 44%]
+........................................................................ [ 48%]
+........................................................................ [ 52%]
+........................................................................ [ 56%]
+........................................................................ [ 60%]
+........................................................................ [ 64%]
+........................................................................ [ 68%]
+.......................................sssss....................ssssssss [ 72%]
+ssssssssssss.....sssss..ss...sss.s..ss.s...ss..ss....ssss......ssssss..s [ 76%]
+s..ss........sssss........ssssssss...sss..ss..ss....ssss.s.s............ [ 80%]
+ssssssssssss...sss....ssss.s..ss......ssssss..ss....ssss.s...sss.s.s.... [ 84%]
+..ssssss.s....ssss..ss.s..ss..ss..ss....ssss.s.s..ss.s.s.s..ss...sss.s.. [ 88%]
+.sss.......sssssss...sss...sss....ssss.........sssssssss..ss......ssssss [ 92%]
+.s....ssss.s.s.....sssss.s.s......ssssss.s....ssss.s.s.s.........sssssss [ 96%]
+ss....ssss.......sssssss.s.s.....sssss....ssss.s..ss.sssssssss.s.s       [100%]
+1524 passed, 270 skipped, 115 deselected in 204.54s (0:03:24)

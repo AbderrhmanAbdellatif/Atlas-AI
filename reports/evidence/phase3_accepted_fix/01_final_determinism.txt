@@ -1,0 +1,5 @@
+$ pytest reports/evidence/phase3_accepted/test_final_determinism.py -c pyproject.toml -rs  (AFTER the fix)
+........................................................................ [ 75%]
+.......................                                                  [100%]
+95 passed in 14.18s
+EXIT=0

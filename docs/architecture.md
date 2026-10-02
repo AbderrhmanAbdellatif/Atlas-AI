@@ -53,8 +53,10 @@ Three separations that are deliberate and load-bearing:
    **read-only** access to simulation results and never writes to them.
 2. **Proposals vs execution.** The LLM never emits executable code. It emits
    a JSON strategy *proposal* validated against a Pydantic schema. A
-   deterministic layer (Phase 3/5) converts an approved proposal into
-   predefined, parameterised strategy rules. There is no `exec`/`eval` path.
+   deterministic layer converts an approved proposal into predefined,
+   parameterised strategy rules. There is no `exec`/`eval` path.
+   (This document originally attributed that layer to "Phase 3/5". **Phase 4
+   built it** - see §9; the reference was stale and is corrected here.)
 3. **Public content is untrusted data.** Anything fetched by the browser or
    an RSS feed is treated as data, never as instructions to the agent.
    Prompts will carry it inside explicit data delimiters with an instruction
@@ -97,11 +99,14 @@ Three separations that are deliberate and load-bearing:
 | `app/observability` | Structured logging, redaction | 1 ✅ |
 | `app/database` | Engine/session lifecycle, models, Alembic migrations | 1 ✅ |
 | `app/api` | FastAPI app, health/readiness, request context | 1 ✅ |
-| `app/collectors` | Public OHLCV/ticker collection, retry, rate limits, freshness | 2 |
-| `app/browser` | Playwright access to public pages (no login, no forms) | 4 |
-| `app/research` | LLM adapter, research reports, hypothesis generation | 4 |
-| `app/strategies` | Proposal schema, versioning, approval, deterministic compilation | 3–5 |
-| `app/evaluation` | Metrics, out-of-sample splits, baseline comparison, experiments | 5 |
+| `app/collectors` | Public OHLCV/ticker collection, retry, rate limits, freshness | 2 ✅ |
+| `app/backtest` | Datasets, look-ahead boundary, deterministic simulator, experiments | 3 ✅ |
+| `app/browser` | Playwright access to public pages (no login, no forms) | **unassigned** - listed under 4, never built, and explicitly out of scope for 5 (docs/phase-5.md §19.4) |
+| `app/research` | Hypotheses, evidence, the LLM boundary, the research lifecycle | 4 ✅ |
+| `app/strategies` | Strategy contract + baselines (3); specification DSL, validator, compiler (4) | 3-4 ✅ |
+| `app/evaluation` | Metrics (3); research verdicts on simulated runs (4) | 3-4 ✅ |
+| `app/tracking` | Read-only registry + provenance resolution over Phase 2-4 records | 5 ✅ |
+| `app/evaluation` (cont.) | Suitability, cross-run aggregation, selection discipline, report payloads | 5 ✅ |
 | `app/reporting` | Arabic Telegram report, read-only commands | 6 |
 | `app/scheduler` | APScheduler jobs, graceful shutdown | 6 |
 
@@ -117,4 +122,105 @@ Three separations that are deliberate and load-bearing:
 4. **Freqtrade "paper trading with public market data"** — Freqtrade's dry-run
    mode normally still authenticates for some exchange calls. Phase 3 must
    verify which public-only configuration works, and document the result
-   rather than assume it.
+   rather than assume it. **Resolved in Phase 3 (see §8).**
+
+## 8. Amendment, Phase 3: the backtesting engine
+
+The diagram in §1 shows "Freqtrade simulator (own DB, dry-run)" as the
+execution box. Phase 3 replaced it with an **Atlas-native deterministic
+simulator** (`app/backtest`), for the reasons set out in full in
+docs/phase-3.md §1. The short version:
+
+* Freqtrade is a live trading bot. Installing it puts `create_order`,
+  `cancel_order` and exchange authentication in the image, which contradicts
+  the hard invariant that this system has no code path capable of executing
+  a real financial transaction. Safety by configuration flag is weaker than
+  safety by absence of the code.
+* It computes in float via pandas; Atlas stores exact `NUMERIC(38, 18)`
+  decimals, and Phase 2 spent three QA rounds on precisely that contract.
+* It owns its own data files and database, so the dataset fingerprint and
+  the data-quality policy would stop applying to what the backtest read.
+
+What this changes in the diagram: the simulator box is `app/backtest`, and
+there is no second database - experiments live in the research database, in
+insert-only tables. The option is not closed: `BacktestEngine` is a Protocol
+and every result records its `engine_id`, so a Freqtrade adapter can be added
+later as a second implementation for cross-checking, isolated behind that
+seam. The "Simulation database (Freqtrade's own)" line in the README is
+superseded accordingly.
+
+## 9. Amendment, Phase 4: the research layer
+
+§3 of this document promised that "the LLM never emits executable code. It
+emits a JSON strategy *proposal* validated against a Pydantic schema. A
+deterministic layer converts an approved proposal into predefined,
+parameterised strategy rules." Phase 4 is that layer, and the shape is
+stricter than the promise:
+
+```
+Research model -> Hypothesis -> Specification -> Validator -> Compiler -> Phase 3 -> Evaluation
+```
+
+* The specification is a **closed, typed data structure** (`app/strategies/spec.py`):
+  a fixed set of indicators, comparisons and boolean combinators, parsed
+  with ``extra="forbid"``. There is no expression string, so there is
+  nothing to `eval`, and no field in which a model could express a path, a
+  URL, SQL or a command.
+* The **validator** (`app/strategies/validator.py`) is the only gate, and it
+  reports structured, storable refusals. The compiler re-validates rather
+  than trusting its caller.
+* The **compiler** (`app/strategies/compiler.py`) walks the tree and
+  evaluates it; it generates no code. Its `parameters()` are the canonical
+  document, so a Phase 3 experiment's identity covers the rules.
+* Research records are **append-only and versioned** - a status change
+  writes a new hypothesis version, a changed rule a new specification hash -
+  with the same ORM guard and PostgreSQL trigger as the Phase 3 experiment
+  tables.
+* A research model receives no session, no engine, no exchange client and no
+  credential, and is never called during a backtest. Phase 4 ships a
+  deterministic model, so the whole phase works with **no external LLM**.
+
+Full detail, including the evidence semantics and the anti-overfitting
+period guard, is in docs/phase-4.md.
+
+## 10. Note on the import graph
+
+`app/backtest/__init__.py` re-exports lazily (PEP 562). It used to import
+its whole API eagerly, which meant importing any submodule pulled in the
+engine, the service layer and the strategy baselines - and made
+``import app.strategies`` or ``import app.evaluation`` fail on a clean
+interpreter depending on what had been imported first. docs/phase-4.md §12
+records the repair; no behaviour changed.
+
+## 11. Amendment, Phase 5: the evaluation boundary
+
+Phase 5 is **experiment tracking and cross-run evaluation**: a read-only
+registry over the Phase 2-4 records, cross-run aggregation, comparability
+enforcement, selection discipline with a test-consultation budget,
+three-valued data suitability, provenance resolution, and deterministic
+report *payloads*. Full contract: docs/phase-5.md.
+
+Two boundaries this fixes in the diagram of §1:
+
+* The `app/evaluation` box now has two tenants with different jobs. Phases
+  3-4 answer "what did this run do?" (metrics, one research verdict per
+  run). Phase 5 answers "what holds up across runs, and what did we choose?"
+  - and keeps *aggregation* and *selection* in separate modules, because
+  comparing rules is where multiple-comparisons risk enters and a sort at
+  the end of an aggregate would hide it.
+* The arrow from `app/evaluation` to `app/reporting` carries a **payload and
+  a report hash**, not a message. Phase 5 contains no delivery-channel
+  logic; Phase 6 owns Telegram, formatting, scheduling and notification, and
+  cites a `report_id` rather than re-deriving numbers.
+
+Phase 5 writes only its own two append-only tables (`analysis_reports`,
+`selection_decisions`, migration `0afe4998f42d`), reads everything else, and
+adds no network access, no credential, no LLM call and no order path. The
+read surface is nine `GET` routes under `/research`.
+
+Two naming hazards this phase documented because they cost real debugging
+time, both in docs/phase-5.md §20: `experiments.split_role` (Phase 3's
+walk-forward role) is *not* `hypothesis_evaluations.split_role` (the research
+role), and a public function named `test_*` is collected as a test case by
+pytest in every module that imports it.
+

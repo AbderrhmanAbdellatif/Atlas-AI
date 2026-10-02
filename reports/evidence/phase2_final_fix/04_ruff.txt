@@ -1,0 +1,1545 @@
+$ ruff check .
+All checks passed!
+EXIT=0
+$ ruff format --check .
+unformatted: File would be reformatted
+   --> .claude\skills\ccxt\SKILL.md:58:25
+    |
+57  |
+    - exchange = ccxt.binance({
+    -     'apiKey': os.environ['BINANCE_API_KEY'],
+    -     'secret': os.environ['BINANCE_SECRET'],
+    -     'enableRateLimit': True,   # on by default; never turn it off
+    -     'options': {'defaultType': 'spot'},  # or 'future', 'swap', 'margin'
+    - })
+58  + exchange = ccxt.binance(
+59  +     {
+60  +         "apiKey": os.environ["BINANCE_API_KEY"],
+61  +         "secret": os.environ["BINANCE_SECRET"],
+62  +         "enableRateLimit": True,  # on by default; never turn it off
+63  +         "options": {"defaultType": "spot"},  # or 'future', 'swap', 'margin'
+64  +     }
+65  + )
+66  | exchange.set_sandbox_mode(True)
+--------------------------------------------------------------------------------
+91  | ```python
+    - ticker    = exchange.fetch_ticker('BTC/USDT')       # last, bid, ask, volume
+    - tickers   = exchange.fetch_tickers()                # all symbols, one call
+    - orderbook = exchange.fetch_order_book('BTC/USDT', limit=20)
+    - trades    = exchange.fetch_trades('BTC/USDT', limit=100)
+    - candles   = exchange.fetch_ohlcv('BTC/USDT', timeframe='1h', limit=500)
+92  + ticker = exchange.fetch_ticker("BTC/USDT")  # last, bid, ask, volume
+93  + tickers = exchange.fetch_tickers()  # all symbols, one call
+94  + orderbook = exchange.fetch_order_book("BTC/USDT", limit=20)
+95  + trades = exchange.fetch_trades("BTC/USDT", limit=100)
+96  + candles = exchange.fetch_ohlcv("BTC/USDT", timeframe="1h", limit=500)
+97  | ```
+--------------------------------------------------------------------------------
+119 |         if len(batch) < limit:
+    -             break                      # reached the present
+    -         since = batch[-1][0] + 1       # +1ms so the last row isn't repeated
+120 +             break  # reached the present
+121 +         since = batch[-1][0] + 1  # +1ms so the last row isn't repeated
+122 |     return all_candles
+--------------------------------------------------------------------------------
+138 | order = exchange.create_order(
+    -     symbol='BTC/USDT',
+    -     type='limit',              # or 'market'
+    -     side='buy',
+    -     amount=exchange.amount_to_precision('BTC/USDT', 0.0123456),
+    -     price=exchange.price_to_precision('BTC/USDT', 42000.5),
+139 +     symbol="BTC/USDT",
+140 +     type="limit",  # or 'market'
+141 +     side="buy",
+142 +     amount=exchange.amount_to_precision("BTC/USDT", 0.0123456),
+143 +     price=exchange.price_to_precision("BTC/USDT", 42000.5),
+144 | )
+--------------------------------------------------------------------------------
+166 | ```python
+    - exchange.fetch_order(order_id, symbol)      # status of one
+    - exchange.fetch_open_orders(symbol)          # everything live
+167 + exchange.fetch_order(order_id, symbol)  # status of one
+168 + exchange.fetch_open_orders(symbol)  # everything live
+169 | exchange.cancel_order(order_id, symbol)
+    - exchange.fetch_balance()                    # ['free'], ['used'], ['total']
+170 + exchange.fetch_balance()  # ['free'], ['used'], ['total']
+171 | ```
+--------------------------------------------------------------------------------
+193 | try:
+    -     order = exchange.create_order(symbol, 'limit', 'buy', amount, price)
+194 +     order = exchange.create_order(symbol, "limit", "buy", amount, price)
+195 | except ccxt.InsufficientFunds:
+    -     logger.warning('Skipping %s: not enough balance', symbol)
+196 +     logger.warning("Skipping %s: not enough balance", symbol)
+197 | except ccxt.NetworkError as e:
+    -     logger.warning('Transient failure, will retry: %s', e)
+198 +     logger.warning("Transient failure, will retry: %s", e)
+199 | except ccxt.ExchangeError as e:
+    -     logger.error('Exchange rejected the order: %s', e)
+200 +     logger.error("Exchange rejected the order: %s", e)
+201 | ```
+--------------------------------------------------------------------------------
+218 |
+219 +
+220 | async def main():
+221 |     exchange = ccxt.binance()
+222 |     try:
+223 |         while True:
+    -             candles = await exchange.watch_ohlcv('BTC/USDT', '1m')
+224 +             candles = await exchange.watch_ohlcv("BTC/USDT", "1m")
+225 |             print(candles[-1])
+226 |     finally:
+227 |         await exchange.close()
+228 |
+229 +
+230 | asyncio.run(main())
+    |
+
+unformatted: File would be reformatted
+   --> .claude\skills\ccxt\references\python.md:62:25
+    |
+61  |
+    - exchange = ccxt.binance({
+    -     'apiKey': os.environ['BINANCE_API_KEY'],
+    -     'secret': os.environ['BINANCE_SECRET'],
+    -     # 'password': os.environ['OKX_PASSPHRASE'],  # OKX, KuCoin, Coinbase need this
+    -     'enableRateLimit': True,
+    -     'timeout': 30000,
+    -     'options': {'defaultType': 'spot'},
+    - })
+62  + exchange = ccxt.binance(
+63  +     {
+64  +         "apiKey": os.environ["BINANCE_API_KEY"],
+65  +         "secret": os.environ["BINANCE_SECRET"],
+66  +         # 'password': os.environ['OKX_PASSPHRASE'],  # OKX, KuCoin, Coinbase need this
+67  +         "enableRateLimit": True,
+68  +         "timeout": 30000,
+69  +         "options": {"defaultType": "spot"},
+70  +     }
+71  + )
+72  | ```
+--------------------------------------------------------------------------------
+88  |
+89  +
+90  | def ohlcv_to_df(rows):
+    -     df = pd.DataFrame(rows, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
+    -     df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
+    -     return df.set_index('timestamp')
+91  +     df = pd.DataFrame(rows, columns=["timestamp", "open", "high", "low", "close", "volume"])
+92  +     df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
+93  +     return df.set_index("timestamp")
+94  | ```
+--------------------------------------------------------------------------------
+102 | ```python
+    - df = ohlcv_to_df(exchange.fetch_ohlcv('BTC/USDT', '1h', limit=500)).iloc[:-1]
+103 + df = ohlcv_to_df(exchange.fetch_ohlcv("BTC/USDT", "1h", limit=500)).iloc[:-1]
+104 | ```
+--------------------------------------------------------------------------------
+114 |
+115 +
+116 | async def stream_symbol(exchange, symbol):
+117 |     while True:
+118 |         try:
+119 |             trades = await exchange.watch_trades(symbol)
+    -             print(exchange.iso8601(exchange.milliseconds()), symbol, trades[-1]['price'])
+120 +             print(exchange.iso8601(exchange.milliseconds()), symbol, trades[-1]["price"])
+121 |         except Exception as e:
+    -             print(f'{symbol} stream error: {e}')
+122 +             print(f"{symbol} stream error: {e}")
+123 |             break
+124 |
+125 +
+126 | async def main():
+    -     exchange = ccxt.binance({'newUpdates': True})
+127 +     exchange = ccxt.binance({"newUpdates": True})
+128 |     try:
+    -         await asyncio.gather(*(stream_symbol(exchange, s)
+    -                                for s in ['BTC/USDT', 'ETH/USDT']))
+129 +         await asyncio.gather(*(stream_symbol(exchange, s) for s in ["BTC/USDT", "ETH/USDT"]))
+130 |     finally:
+131 |         await exchange.close()
+132 |
+133 +
+134 | asyncio.run(main())
+--------------------------------------------------------------------------------
+152 |
+153 +
+154 | async def with_retry(fn, attempts=5, base_delay=1.0):
+--------------------------------------------------------------------------------
+160 |                 raise
+    -             delay = base_delay * (2 ** attempt)
+    -             print(f'network error ({e}), retrying in {delay:.1f}s')
+161 +             delay = base_delay * (2**attempt)
+162 +             print(f"network error ({e}), retrying in {delay:.1f}s")
+163 |             await asyncio.sleep(delay)
+164 |         except ccxt.ExchangeError:
+    -             raise   # the request is wrong; retrying repeats the failure
+165 +             raise  # the request is wrong; retrying repeats the failure
+166 | ```
+    |
+
+unformatted: File would be reformatted
+   --> app\collectors\ohlcv.py:195:39
+    |
+194 |                 )
+    -                 raise OhlcvFetchError(
+    -                     ErrorCode.MARKET_DATA_UNAVAILABLE, error.error_type
+    -                 ) from None
+195 +                 raise OhlcvFetchError(ErrorCode.MARKET_DATA_UNAVAILABLE, error.error_type) from None
+196 |             delay = backoff * (2 ** (attempt - 1))
+--------------------------------------------------------------------------------
+212 |             )
+    -             raise OhlcvFetchError(
+    -                 ErrorCode.MARKET_DATA_REJECTED, error.error_type
+    -             ) from None
+213 +             raise OhlcvFetchError(ErrorCode.MARKET_DATA_REJECTED, error.error_type) from None
+214 |
+    |
+
+unformatted: File would be reformatted
+   --> app\collectors\repository.py:74:33
+    |
+73  |         .values(rows)
+    -         .on_conflict_do_nothing(
+    -             index_elements=["exchange", "symbol", "timeframe", "open_time"]
+    -         )
+74  +         .on_conflict_do_nothing(index_elements=["exchange", "symbol", "timeframe", "open_time"])
+75  |         .returning(OhlcvCandle.id)
+--------------------------------------------------------------------------------
+134 |
+    - def count_candles(
+    -     session: Session, exchange: str, symbol: str, timeframe: str
+    - ) -> int:
+135 + def count_candles(session: Session, exchange: str, symbol: str, timeframe: str) -> int:
+136 |     return int(
+--------------------------------------------------------------------------------
+246 |     # inserted it or another collector won the race and this call updated.
+    -     return (
+    -         session.execute(statement, execution_options={"populate_existing": True})
+    -         .scalars()
+    -         .one()
+    -     )
+247 +     return session.execute(statement, execution_options={"populate_existing": True}).scalars().one()
+248 |
+    |
+
+unformatted: File would be reformatted
+   --> app\collectors\service.py:103:23
+    |
+102 |
+    - def _malformed_issues(
+    -     result: object, symbol: str, timeframe: str
+    - ) -> list[QualityIssue]:
+103 + def _malformed_issues(result: object, symbol: str, timeframe: str) -> list[QualityIssue]:
+104 |     """Turn unreadable source rows into recorded quality issues.
+--------------------------------------------------------------------------------
+121 |
+    - def _status_for(
+    -     issues: list[QualityIssue], *, truncated: bool
+    - ) -> CollectionStatus:
+122 + def _status_for(issues: list[QualityIssue], *, truncated: bool) -> CollectionStatus:
+123 |     """Apply the documented policy: any issue at all means not clean.
+--------------------------------------------------------------------------------
+157 |
+    -     resume_from = since or _default_since(
+    -         session, exchange_id, symbol, timeframe, settings, now
+    -     )
+    -     run = repository.start_run(
+    -         session, exchange_id, symbol, timeframe, requested_since=resume_from
+    -     )
+158 +     resume_from = since or _default_since(session, exchange_id, symbol, timeframe, settings, now)
+159 +     run = repository.start_run(session, exchange_id, symbol, timeframe, requested_since=resume_from)
+160 |
+--------------------------------------------------------------------------------
+176 |         )
+    -         repository.finish_run(
+    -             session, failed_run, status=CollectionStatus.FAILED, error_code=code
+    -         )
+177 +         repository.finish_run(session, failed_run, status=CollectionStatus.FAILED, error_code=code)
+178 |         session.commit()
+--------------------------------------------------------------------------------
+202 |
+    -         stored = repository.store_candles(
+    -             session, exchange_id, report.accepted, run_id=run.id
+    -         )
+203 +         stored = repository.store_candles(session, exchange_id, report.accepted, run_id=run.id)
+204 |
+--------------------------------------------------------------------------------
+217 |
+    -         repository.record_issues(
+    -             session, exchange_id, symbol, timeframe, issues, run_id=run.id
+    -         )
+218 +         repository.record_issues(session, exchange_id, symbol, timeframe, issues, run_id=run.id)
+219 |
+    |
+
+unformatted: File would be reformatted
+   --> app\collectors\timeframes.py:101:16
+    |
+100 |         # cannot be checked by modulo against it.
+    -         return (
+    -             moment.weekday() == 0
+    -             and (moment.hour, moment.minute, moment.second, moment.microsecond)
+    -             == (0, 0, 0, 0)
+    -         )
+101 +         return moment.weekday() == 0 and (
+102 +             moment.hour,
+103 +             moment.minute,
+104 +             moment.second,
+105 +             moment.microsecond,
+106 +         ) == (0, 0, 0, 0)
+107 |     return to_milliseconds(moment) % int(delta.total_seconds() * 1000) == 0
+--------------------------------------------------------------------------------
+134 |
+    - def expected_open_times(
+    -     start: datetime, end: datetime, timeframe: str
+    - ) -> list[datetime]:
+135 + def expected_open_times(start: datetime, end: datetime, timeframe: str) -> list[datetime]:
+136 |     """Every boundary in ``[start, end]`` inclusive, for gap detection.
+    |
+
+unformatted: File would be reformatted
+   --> app\collectors\validation.py:106:72
+    |
+105 |                 DataQualitySeverity.REJECTED,
+    -                 f"open_time {candle.open_time.isoformat()} is not on a "
+    -                 f"{timeframe} boundary",
+106 +                 f"open_time {candle.open_time.isoformat()} is not on a {timeframe} boundary",
+107 |                 candle.open_time,
+--------------------------------------------------------------------------------
+233 |                     DataQualitySeverity.WARNING,
+    -                     f"{current.open_time.isoformat()} follows "
+    -                     f"{previous.open_time.isoformat()}",
+234 +                     f"{current.open_time.isoformat()} follows {previous.open_time.isoformat()}",
+235 |                     current.open_time,
+--------------------------------------------------------------------------------
+279 |                 DataQualitySeverity.WARNING,
+    -                 f"{len(missing)} intervals missing in total; "
+    -                 f"{max_reported} reported individually",
+280 +                 f"{len(missing)} intervals missing in total; {max_reported} reported individually",
+281 |                 None,
+    |
+
+unformatted: File would be reformatted
+   --> app\config\settings.py:111:34
+    |
+110 |             if "/" not in symbol:
+    -                 raise ValueError(
+    -                     f"{symbol!r} is not a unified CCXT symbol; expected BASE/QUOTE"
+    -                 )
+111 +                 raise ValueError(f"{symbol!r} is not a unified CCXT symbol; expected BASE/QUOTE")
+112 |         return value
+    |
+
+unformatted: File would be reformatted
+   --> app\database\base.py:94:40
+    |
+93  |             return dialect.type_descriptor(String(_TEXT_WIDTH))
+    -         return dialect.type_descriptor(
+    -             Numeric(DECIMAL_PRECISION, DECIMAL_SCALE, asdecimal=True)
+    -         )
+94  +         return dialect.type_descriptor(Numeric(DECIMAL_PRECISION, DECIMAL_SCALE, asdecimal=True))
+95  |
+--------------------------------------------------------------------------------
+154 |             raise ValueError(
+    -                 f"non-finite value {value} is not a price; "
+    -                 "NaN and Infinity are rejected"
+155 +                 f"non-finite value {value} is not a price; NaN and Infinity are rejected"
+156 |             )
+    |
+
+unformatted: File would be reformatted
+   --> app\database\migrations\env.py:70:16
+   |
+69 |         # floats - silently undoing the whole point of the type.
+   -         return (
+   -             'sa.Numeric(precision=38, scale=18)'
+   -             '.with_variant(sa.String(39), "sqlite")'
+   -         )
+70 +         return 'sa.Numeric(precision=38, scale=18).with_variant(sa.String(39), "sqlite")'
+71 |     return False
+--------------------------------------------------------------------------------
+96 |         connect_args["connect_timeout"] = 10
+   -     connectable = create_engine(
+   -         DATABASE_URL, poolclass=pool.NullPool, connect_args=connect_args
+   -     )
+97 +     connectable = create_engine(DATABASE_URL, poolclass=pool.NullPool, connect_args=connect_args)
+98 |     with connectable.connect() as connection:
+   |
+
+unformatted: File would be reformatted
+   --> app\database\migrations\versions\446507b390b4_phase2_market_data_schema.py:12:1
+    |
+11  | """
+12  +
+13  | from __future__ import annotations
+--------------------------------------------------------------------------------
+20  |
+    - revision: str = '446507b390b4'
+    - down_revision: str | None = '2a4f1c9b7d10'
+21  + revision: str = "446507b390b4"
+22  + down_revision: str | None = "2a4f1c9b7d10"
+23  | branch_labels: str | Sequence[str] | None = None
+--------------------------------------------------------------------------------
+28  |     # ### commands auto generated by Alembic - please adjust! ###
+    -     op.create_table('collection_runs',
+    -     sa.Column('id', sa.Integer(), nullable=False),
+    -     sa.Column('exchange', sa.String(length=64), nullable=False),
+    -     sa.Column('symbol', sa.String(length=64), nullable=False),
+    -     sa.Column('timeframe', sa.String(length=16), nullable=False),
+    -     sa.Column('started_at', sa.DateTime(timezone=True), nullable=False),
+    -     sa.Column('finished_at', sa.DateTime(timezone=True), nullable=True),
+    -     sa.Column('status', sa.String(length=16), nullable=False),
+    -     sa.Column('requested_since', sa.DateTime(timezone=True), nullable=True),
+    -     sa.Column('candles_fetched', sa.Integer(), nullable=False),
+    -     sa.Column('candles_stored', sa.Integer(), nullable=False),
+    -     sa.Column('duplicates_skipped', sa.Integer(), nullable=False),
+    -     sa.Column('pages_fetched', sa.Integer(), nullable=False),
+    -     sa.Column('error_code', sa.String(length=64), nullable=True),
+    -     sa.Column('source', sa.String(length=64), nullable=False),
+    -     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    -     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
+    -     sa.CheckConstraint("status IN ('succeeded', 'partial', 'failed')", name=op.f('ck_collection_runs_status_allowed_values')),
+    -     sa.CheckConstraint('candles_fetched >= 0', name=op.f('ck_collection_runs_fetched_not_negative')),
+    -     sa.CheckConstraint('candles_stored >= 0', name=op.f('ck_collection_runs_stored_not_negative')),
+    -     sa.PrimaryKeyConstraint('id', name=op.f('pk_collection_runs'))
+29  +     op.create_table(
+30  +         "collection_runs",
+31  +         sa.Column("id", sa.Integer(), nullable=False),
+32  +         sa.Column("exchange", sa.String(length=64), nullable=False),
+33  +         sa.Column("symbol", sa.String(length=64), nullable=False),
+34  +         sa.Column("timeframe", sa.String(length=16), nullable=False),
+35  +         sa.Column("started_at", sa.DateTime(timezone=True), nullable=False),
+36  +         sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),
+37  +         sa.Column("status", sa.String(length=16), nullable=False),
+38  +         sa.Column("requested_since", sa.DateTime(timezone=True), nullable=True),
+39  +         sa.Column("candles_fetched", sa.Integer(), nullable=False),
+40  +         sa.Column("candles_stored", sa.Integer(), nullable=False),
+41  +         sa.Column("duplicates_skipped", sa.Integer(), nullable=False),
+42  +         sa.Column("pages_fetched", sa.Integer(), nullable=False),
+43  +         sa.Column("error_code", sa.String(length=64), nullable=True),
+44  +         sa.Column("source", sa.String(length=64), nullable=False),
+45  +         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+46  +         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
+47  +         sa.CheckConstraint(
+48  +             "status IN ('succeeded', 'partial', 'failed')",
+49  +             name=op.f("ck_collection_runs_status_allowed_values"),
+50  +         ),
+51  +         sa.CheckConstraint(
+52  +             "candles_fetched >= 0", name=op.f("ck_collection_runs_fetched_not_negative")
+53  +         ),
+54  +         sa.CheckConstraint(
+55  +             "candles_stored >= 0", name=op.f("ck_collection_runs_stored_not_negative")
+56  +         ),
+57  +         sa.PrimaryKeyConstraint("id", name=op.f("pk_collection_runs")),
+58  |     )
+    -     with op.batch_alter_table('collection_runs', schema=None) as batch_op:
+    -         batch_op.create_index('ix_collection_runs_series_started', ['exchange', 'symbol', 'timeframe', 'started_at'], unique=False)
+59  +     with op.batch_alter_table("collection_runs", schema=None) as batch_op:
+60  +         batch_op.create_index(
+61  +             "ix_collection_runs_series_started",
+62  +             ["exchange", "symbol", "timeframe", "started_at"],
+63  +             unique=False,
+64  +         )
+65  |
+    -     op.create_table('markets',
+    -     sa.Column('id', sa.Integer(), nullable=False),
+    -     sa.Column('exchange', sa.String(length=64), nullable=False),
+    -     sa.Column('symbol', sa.String(length=64), nullable=False),
+    -     sa.Column('base', sa.String(length=32), nullable=False),
+    -     sa.Column('quote', sa.String(length=32), nullable=False),
+    -     sa.Column('market_type', sa.String(length=32), nullable=False),
+    -     sa.Column('active', sa.Boolean(), nullable=False),
+    -     sa.Column('metadata_snapshot', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=True),
+    -     sa.Column('source', sa.String(length=64), nullable=False),
+    -     sa.Column('retrieved_at', sa.DateTime(timezone=True), nullable=False),
+    -     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    -     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
+    -     sa.PrimaryKeyConstraint('id', name=op.f('pk_markets')),
+    -     sa.UniqueConstraint('exchange', 'symbol', name='exchange_symbol')
+66  +     op.create_table(
+67  +         "markets",
+68  +         sa.Column("id", sa.Integer(), nullable=False),
+69  +         sa.Column("exchange", sa.String(length=64), nullable=False),
+70  +         sa.Column("symbol", sa.String(length=64), nullable=False),
+71  +         sa.Column("base", sa.String(length=32), nullable=False),
+72  +         sa.Column("quote", sa.String(length=32), nullable=False),
+73  +         sa.Column("market_type", sa.String(length=32), nullable=False),
+74  +         sa.Column("active", sa.Boolean(), nullable=False),
+75  +         sa.Column(
+76  +             "metadata_snapshot",
+77  +             sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), "postgresql"),
+78  +             nullable=True,
+79  +         ),
+80  +         sa.Column("source", sa.String(length=64), nullable=False),
+81  +         sa.Column("retrieved_at", sa.DateTime(timezone=True), nullable=False),
+82  +         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+83  +         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
+84  +         sa.PrimaryKeyConstraint("id", name=op.f("pk_markets")),
+85  +         sa.UniqueConstraint("exchange", "symbol", name="exchange_symbol"),
+86  |     )
+    -     op.create_table('data_quality_issues',
+    -     sa.Column('id', sa.Integer(), nullable=False),
+    -     sa.Column('exchange', sa.String(length=64), nullable=False),
+    -     sa.Column('symbol', sa.String(length=64), nullable=False),
+    -     sa.Column('timeframe', sa.String(length=16), nullable=False),
+    -     sa.Column('kind', sa.String(length=32), nullable=False),
+    -     sa.Column('severity', sa.String(length=16), nullable=False),
+    -     sa.Column('detected_at', sa.DateTime(timezone=True), nullable=False),
+    -     sa.Column('open_time', sa.DateTime(timezone=True), nullable=True),
+    -     sa.Column('detail', sa.Text(), nullable=False),
+    -     sa.Column('context', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=True),
+    -     sa.Column('collection_run_id', sa.Integer(), nullable=True),
+    -     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    -     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
+    -     sa.CheckConstraint("severity IN ('rejected', 'warning')", name=op.f('ck_data_quality_issues_severity_allowed_values')),
+    -     sa.ForeignKeyConstraint(['collection_run_id'], ['collection_runs.id'], name=op.f('fk_data_quality_issues_collection_run_id_collection_runs'), ondelete='SET NULL'),
+    -     sa.PrimaryKeyConstraint('id', name=op.f('pk_data_quality_issues'))
+87  +     op.create_table(
+88  +         "data_quality_issues",
+89  +         sa.Column("id", sa.Integer(), nullable=False),
+90  +         sa.Column("exchange", sa.String(length=64), nullable=False),
+91  +         sa.Column("symbol", sa.String(length=64), nullable=False),
+92  +         sa.Column("timeframe", sa.String(length=16), nullable=False),
+93  +         sa.Column("kind", sa.String(length=32), nullable=False),
+94  +         sa.Column("severity", sa.String(length=16), nullable=False),
+95  +         sa.Column("detected_at", sa.DateTime(timezone=True), nullable=False),
+96  +         sa.Column("open_time", sa.DateTime(timezone=True), nullable=True),
+97  +         sa.Column("detail", sa.Text(), nullable=False),
+98  +         sa.Column(
+99  +             "context",
+100 +             sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), "postgresql"),
+101 +             nullable=True,
+102 +         ),
+103 +         sa.Column("collection_run_id", sa.Integer(), nullable=True),
+104 +         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+105 +         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
+106 +         sa.CheckConstraint(
+107 +             "severity IN ('rejected', 'warning')",
+108 +             name=op.f("ck_data_quality_issues_severity_allowed_values"),
+109 +         ),
+110 +         sa.ForeignKeyConstraint(
+111 +             ["collection_run_id"],
+112 +             ["collection_runs.id"],
+113 +             name=op.f("fk_data_quality_issues_collection_run_id_collection_runs"),
+114 +             ondelete="SET NULL",
+115 +         ),
+116 +         sa.PrimaryKeyConstraint("id", name=op.f("pk_data_quality_issues")),
+117 |     )
+    -     with op.batch_alter_table('data_quality_issues', schema=None) as batch_op:
+    -         batch_op.create_index('ix_data_quality_series_detected', ['exchange', 'symbol', 'timeframe', 'detected_at'], unique=False)
+118 +     with op.batch_alter_table("data_quality_issues", schema=None) as batch_op:
+119 +         batch_op.create_index(
+120 +             "ix_data_quality_series_detected",
+121 +             ["exchange", "symbol", "timeframe", "detected_at"],
+122 +             unique=False,
+123 +         )
+124 |
+    -     op.create_table('ohlcv_candles',
+    -     sa.Column('id', sa.BigInteger().with_variant(sa.Integer(), 'sqlite'), nullable=False),
+    -     sa.Column('exchange', sa.String(length=64), nullable=False),
+    -     sa.Column('symbol', sa.String(length=64), nullable=False),
+    -     sa.Column('timeframe', sa.String(length=16), nullable=False),
+    -     sa.Column('open_time', sa.DateTime(timezone=True), nullable=False),
+    -     sa.Column('close_time', sa.DateTime(timezone=True), nullable=False),
+    -     sa.Column('open', sa.Numeric(precision=38, scale=18).with_variant(sa.String(39), "sqlite"), nullable=False),
+    -     sa.Column('high', sa.Numeric(precision=38, scale=18).with_variant(sa.String(39), "sqlite"), nullable=False),
+    -     sa.Column('low', sa.Numeric(precision=38, scale=18).with_variant(sa.String(39), "sqlite"), nullable=False),
+    -     sa.Column('close', sa.Numeric(precision=38, scale=18).with_variant(sa.String(39), "sqlite"), nullable=False),
+    -     sa.Column('volume', sa.Numeric(precision=38, scale=18).with_variant(sa.String(39), "sqlite"), nullable=False),
+    -     sa.Column('source', sa.String(length=64), nullable=False),
+    -     sa.Column('exchange_time', sa.DateTime(timezone=True), nullable=False),
+    -     sa.Column('retrieved_at', sa.DateTime(timezone=True), nullable=False),
+    -     sa.Column('collection_run_id', sa.Integer(), nullable=True),
+    -     sa.CheckConstraint('close_time > open_time', name=op.f('ck_ohlcv_candles_close_after_open')),
+    -     sa.CheckConstraint('high >= low', name=op.f('ck_ohlcv_candles_high_at_least_low')),
+    -     sa.CheckConstraint('high >= open AND high >= close', name=op.f('ck_ohlcv_candles_high_is_highest')),
+    -     sa.CheckConstraint('low <= open AND low <= close', name=op.f('ck_ohlcv_candles_low_is_lowest')),
+    -     sa.CheckConstraint('volume >= 0', name=op.f('ck_ohlcv_candles_volume_not_negative')),
+    -     sa.ForeignKeyConstraint(['collection_run_id'], ['collection_runs.id'], name=op.f('fk_ohlcv_candles_collection_run_id_collection_runs'), ondelete='SET NULL'),
+    -     sa.PrimaryKeyConstraint('id', name=op.f('pk_ohlcv_candles')),
+    -     sa.UniqueConstraint('exchange', 'symbol', 'timeframe', 'open_time', name='candle_identity')
+125 +     op.create_table(
+126 +         "ohlcv_candles",
+127 +         sa.Column("id", sa.BigInteger().with_variant(sa.Integer(), "sqlite"), nullable=False),
+128 +         sa.Column("exchange", sa.String(length=64), nullable=False),
+129 +         sa.Column("symbol", sa.String(length=64), nullable=False),
+130 +         sa.Column("timeframe", sa.String(length=16), nullable=False),
+131 +         sa.Column("open_time", sa.DateTime(timezone=True), nullable=False),
+132 +         sa.Column("close_time", sa.DateTime(timezone=True), nullable=False),
+133 +         sa.Column(
+134 +             "open",
+135 +             sa.Numeric(precision=38, scale=18).with_variant(sa.String(39), "sqlite"),
+136 +             nullable=False,
+137 +         ),
+138 +         sa.Column(
+139 +             "high",
+140 +             sa.Numeric(precision=38, scale=18).with_variant(sa.String(39), "sqlite"),
+141 +             nullable=False,
+142 +         ),
+143 +         sa.Column(
+144 +             "low",
+145 +             sa.Numeric(precision=38, scale=18).with_variant(sa.String(39), "sqlite"),
+146 +             nullable=False,
+147 +         ),
+148 +         sa.Column(
+149 +             "close",
+150 +             sa.Numeric(precision=38, scale=18).with_variant(sa.String(39), "sqlite"),
+151 +             nullable=False,
+152 +         ),
+153 +         sa.Column(
+154 +             "volume",
+155 +             sa.Numeric(precision=38, scale=18).with_variant(sa.String(39), "sqlite"),
+156 +             nullable=False,
+157 +         ),
+158 +         sa.Column("source", sa.String(length=64), nullable=False),
+159 +         sa.Column("exchange_time", sa.DateTime(timezone=True), nullable=False),
+160 +         sa.Column("retrieved_at", sa.DateTime(timezone=True), nullable=False),
+161 +         sa.Column("collection_run_id", sa.Integer(), nullable=True),
+162 +         sa.CheckConstraint(
+163 +             "close_time > open_time", name=op.f("ck_ohlcv_candles_close_after_open")
+164 +         ),
+165 +         sa.CheckConstraint("high >= low", name=op.f("ck_ohlcv_candles_high_at_least_low")),
+166 +         sa.CheckConstraint(
+167 +             "high >= open AND high >= close", name=op.f("ck_ohlcv_candles_high_is_highest")
+168 +         ),
+169 +         sa.CheckConstraint(
+170 +             "low <= open AND low <= close", name=op.f("ck_ohlcv_candles_low_is_lowest")
+171 +         ),
+172 +         sa.CheckConstraint("volume >= 0", name=op.f("ck_ohlcv_candles_volume_not_negative")),
+173 +         sa.ForeignKeyConstraint(
+174 +             ["collection_run_id"],
+175 +             ["collection_runs.id"],
+176 +             name=op.f("fk_ohlcv_candles_collection_run_id_collection_runs"),
+177 +             ondelete="SET NULL",
+178 +         ),
+179 +         sa.PrimaryKeyConstraint("id", name=op.f("pk_ohlcv_candles")),
+180 +         sa.UniqueConstraint("exchange", "symbol", "timeframe", "open_time", name="candle_identity"),
+181 |     )
+    -     with op.batch_alter_table('ohlcv_candles', schema=None) as batch_op:
+    -         batch_op.create_index('ix_ohlcv_candles_series_time', ['exchange', 'symbol', 'timeframe', 'open_time'], unique=False)
+182 +     with op.batch_alter_table("ohlcv_candles", schema=None) as batch_op:
+183 +         batch_op.create_index(
+184 +             "ix_ohlcv_candles_series_time",
+185 +             ["exchange", "symbol", "timeframe", "open_time"],
+186 +             unique=False,
+187 +         )
+188 |
+--------------------------------------------------------------------------------
+193 |     # ### commands auto generated by Alembic - please adjust! ###
+    -     with op.batch_alter_table('ohlcv_candles', schema=None) as batch_op:
+    -         batch_op.drop_index('ix_ohlcv_candles_series_time')
+194 +     with op.batch_alter_table("ohlcv_candles", schema=None) as batch_op:
+195 +         batch_op.drop_index("ix_ohlcv_candles_series_time")
+196 |
+    -     op.drop_table('ohlcv_candles')
+    -     with op.batch_alter_table('data_quality_issues', schema=None) as batch_op:
+    -         batch_op.drop_index('ix_data_quality_series_detected')
+197 +     op.drop_table("ohlcv_candles")
+198 +     with op.batch_alter_table("data_quality_issues", schema=None) as batch_op:
+199 +         batch_op.drop_index("ix_data_quality_series_detected")
+200 |
+    -     op.drop_table('data_quality_issues')
+    -     op.drop_table('markets')
+    -     with op.batch_alter_table('collection_runs', schema=None) as batch_op:
+    -         batch_op.drop_index('ix_collection_runs_series_started')
+201 +     op.drop_table("data_quality_issues")
+202 +     op.drop_table("markets")
+203 +     with op.batch_alter_table("collection_runs", schema=None) as batch_op:
+204 +         batch_op.drop_index("ix_collection_runs_series_started")
+205 |
+    -     op.drop_table('collection_runs')
+206 +     op.drop_table("collection_runs")
+207 |     # ### end Alembic commands ###
+    |
+
+unformatted: File would be reformatted
+   --> app\database\models.py:138:23
+    |
+137 |
+    -     __table_args__ = (
+    -         UniqueConstraint("exchange", "symbol", name="exchange_symbol"),
+    -     )
+138 +     __table_args__ = (UniqueConstraint("exchange", "symbol", name="exchange_symbol"),)
+139 |
+--------------------------------------------------------------------------------
+187 |         # for the same interval.
+    -         UniqueConstraint(
+    -             "exchange", "symbol", "timeframe", "open_time", name="candle_identity"
+    -         ),
+188 +         UniqueConstraint("exchange", "symbol", "timeframe", "open_time", name="candle_identity"),
+189 |         Index(
+--------------------------------------------------------------------------------
+245 |     __table_args__ = (
+    -         Index("ix_collection_runs_series_started", "exchange", "symbol", "timeframe",
+    -               "started_at"),
+246 +         Index("ix_collection_runs_series_started", "exchange", "symbol", "timeframe", "started_at"),
+247 |         CheckConstraint(
+--------------------------------------------------------------------------------
+254 |     def __repr__(self) -> str:  # pragma: no cover - debugging aid
+    -         return (
+    -             f"<CollectionRun {self.exchange}:{self.symbol} {self.timeframe} "
+    -             f"{self.status}>"
+    -         )
+255 +         return f"<CollectionRun {self.exchange}:{self.symbol} {self.timeframe} {self.status}>"
+256 |
+--------------------------------------------------------------------------------
+311 |     __table_args__ = (
+    -         Index("ix_data_quality_series_detected", "exchange", "symbol", "timeframe",
+    -               "detected_at"),
+    -         CheckConstraint(
+    -             "severity IN ('rejected', 'warning')", name="severity_allowed_values"
+    -         ),
+312 +         Index("ix_data_quality_series_detected", "exchange", "symbol", "timeframe", "detected_at"),
+313 +         CheckConstraint("severity IN ('rejected', 'warning')", name="severity_allowed_values"),
+314 |     )
+    |
+
+unformatted: File would be reformatted
+  --> app\database\session.py:84:32
+   |
+83 |     if factory is None:
+   -         factory = sessionmaker(
+   -             bind=get_engine(settings), autoflush=False, expire_on_commit=False
+   -         )
+84 +         factory = sessionmaker(bind=get_engine(settings), autoflush=False, expire_on_commit=False)
+85 |         _session_factories[key] = factory
+   |
+
+unformatted: File would be reformatted
+  --> app\errors.py:31:58
+   |
+30 |     # Phase 2: market-data collection. Split by whether a retry could help.
+   -     MARKET_DATA_UNAVAILABLE = "market_data_unavailable"   # transient: network
+   -     MARKET_DATA_REJECTED = "market_data_rejected"         # the request is wrong
+   -     MARKET_DATA_INVALID = "market_data_invalid"           # the response is unusable
+31 +     MARKET_DATA_UNAVAILABLE = "market_data_unavailable"  # transient: network
+32 +     MARKET_DATA_REJECTED = "market_data_rejected"  # the request is wrong
+33 +     MARKET_DATA_INVALID = "market_data_invalid"  # the response is unusable
+34 |
+--------------------------------------------------------------------------------
+38 | # driver-specific ones are not all importable at this layer.
+   - _CONFIG_ERROR_NAMES = frozenset(
+   -     {"ArgumentError", "ValueError", "NoSuchModuleError", "TypeError"}
+   - )
+39 + _CONFIG_ERROR_NAMES = frozenset({"ArgumentError", "ValueError", "NoSuchModuleError", "TypeError"})
+40 |
+   |
+
+unformatted: File would be reformatted
+ --> app\main.py:3:1
+  |
+2 |
+  -     python -m app.main            # run the API with graceful shutdown
+  -     uvicorn app.main:app          # equivalent, uvicorn-managed
+3 + python -m app.main            # run the API with graceful shutdown
+4 + uvicorn app.main:app          # equivalent, uvicorn-managed
+5 | """
+  |
+
+unformatted: File would be reformatted
+   --> app\redaction.py:462:1
+    |
+461 |
+462 +
+463 | def _normalize_bytes(value: bytes | bytearray | memoryview) -> str:
+    |
+
+unformatted: File would be reformatted
+   --> scripts\local_postgres.py:111:28
+    |
+110 |                 tool("initdb"),
+    -                 "--pgdata", str(DATA_DIR),
+    -                 "--username", SUPERUSER,
+    -                 "--pwfile", str(PASSWORD_FILE),
+    -                 "--encoding", "UTF8",
+    -                 "--locale", "C",
+    -                 "--auth-local", "trust",
+    -                 "--auth-host", "scram-sha-256",
+111 +                 "--pgdata",
+112 +                 str(DATA_DIR),
+113 +                 "--username",
+114 +                 SUPERUSER,
+115 +                 "--pwfile",
+116 +                 str(PASSWORD_FILE),
+117 +                 "--encoding",
+118 +                 "UTF8",
+119 +                 "--locale",
+120 +                 "C",
+121 +                 "--auth-local",
+122 +                 "trust",
+123 +                 "--auth-host",
+124 +                 "scram-sha-256",
+125 |             ]
+--------------------------------------------------------------------------------
+157 |     existing = subprocess.run(  # noqa: S603
+    -         [tool("psql"), "--username", SUPERUSER, "--port", str(PORT), "--host", "127.0.0.1",
+    -          "--dbname", "postgres", "--tuples-only", "--no-align",
+    -          "--command", f"SELECT 1 FROM pg_database WHERE datname='{TEST_DATABASE}'"],
+    -         capture_output=True, text=True, env={**os.environ, "PGPASSWORD": PASSWORD},
+158 +         [
+159 +             tool("psql"),
+160 +             "--username",
+161 +             SUPERUSER,
+162 +             "--port",
+163 +             str(PORT),
+164 +             "--host",
+165 +             "127.0.0.1",
+166 +             "--dbname",
+167 +             "postgres",
+168 +             "--tuples-only",
+169 +             "--no-align",
+170 +             "--command",
+171 +             f"SELECT 1 FROM pg_database WHERE datname='{TEST_DATABASE}'",
+172 +         ],
+173 +         capture_output=True,
+174 +         text=True,
+175 +         env={**os.environ, "PGPASSWORD": PASSWORD},
+176 |     )
+177 |     if existing.stdout.strip() != "1":
+178 |         run(
+    -             [tool("createdb"), "--username", SUPERUSER, "--port", str(PORT),
+    -              "--host", "127.0.0.1", TEST_DATABASE],
+179 +             [
+180 +                 tool("createdb"),
+181 +                 "--username",
+182 +                 SUPERUSER,
+183 +                 "--port",
+184 +                 str(PORT),
+185 +                 "--host",
+186 +                 "127.0.0.1",
+187 +                 TEST_DATABASE,
+188 +             ],
+189 |             env={**os.environ, "PGPASSWORD": PASSWORD},
+    |
+
+unformatted: File would be reformatted
+  --> tests\integration\conftest.py:59:28
+   |
+58 |     config = Config(str(PROJECT_ROOT / "alembic.ini"))
+   -     config.set_main_option(
+   -         "script_location", str(PROJECT_ROOT / "app" / "database" / "migrations")
+   -     )
+59 +     config.set_main_option("script_location", str(PROJECT_ROOT / "app" / "database" / "migrations"))
+60 |     config.set_main_option("sqlalchemy.url", engine.url.render_as_string(hide_password=False))
+   |
+
+unformatted: File would be reformatted
+   --> tests\integration\test_live_exchange.py:124:23
+    |
+123 |     result = fetch_closed_candles(
+    -         live_exchange, "BTC/USDT", TIMEFRAME, now - timedelta(hours=6),
+    -         now=now, settings=live_settings,
+124 +         live_exchange,
+125 +         "BTC/USDT",
+126 +         TIMEFRAME,
+127 +         now - timedelta(hours=6),
+128 +         now=now,
+129 +         settings=live_settings,
+130 |     )
+    |
+
+unformatted: File would be reformatted
+   --> tests\integration\test_market_data_postgres.py:99:33
+    |
+98  |             OPEN_TIME - timedelta(hours=i),
+    -             open=Decimal("0.1"), high=Decimal("0.1"),
+    -             low=Decimal("0.1"), close=Decimal("0.1"),
+99  +             open=Decimal("0.1"),
+100 +             high=Decimal("0.1"),
+101 +             low=Decimal("0.1"),
+102 +             close=Decimal("0.1"),
+103 |         )
+--------------------------------------------------------------------------------
+146 |     [
+    -         ("100", "90", "95", "100", "1"),   # high below low
+    -         ("100", "99", "90", "95", "1"),    # high below open
+    -         ("100", "110", "101", "105", "1"), # low above open
+    -         ("100", "110", "90", "105", "-1"), # negative volume
+147 +         ("100", "90", "95", "100", "1"),  # high below low
+148 +         ("100", "99", "90", "95", "1"),  # high below open
+149 +         ("100", "110", "101", "105", "1"),  # low above open
+150 +         ("100", "110", "90", "105", "-1"),  # negative volume
+151 |     ],
+--------------------------------------------------------------------------------
+165 |             {
+    -                 "e": EXCHANGE, "s": SYMBOL, "t": TIMEFRAME,
+    -                 "ot": OPEN_TIME, "ct": OPEN_TIME + timedelta(hours=1),
+    -                 "o": Decimal(open_), "h": Decimal(high), "l": Decimal(low),
+    -                 "c": Decimal(close), "v": Decimal(volume),
+166 +                 "e": EXCHANGE,
+167 +                 "s": SYMBOL,
+168 +                 "t": TIMEFRAME,
+169 +                 "ot": OPEN_TIME,
+170 +                 "ct": OPEN_TIME + timedelta(hours=1),
+171 +                 "o": Decimal(open_),
+172 +                 "h": Decimal(high),
+173 +                 "l": Decimal(low),
+174 +                 "c": Decimal(close),
+175 +                 "v": Decimal(volume),
+176 |             },
+--------------------------------------------------------------------------------
+191 |             {
+    -                 "e": EXCHANGE, "s": SYMBOL, "t": TIMEFRAME,
+    -                 "ot": OPEN_TIME, "ct": OPEN_TIME - timedelta(hours=1),
+192 +                 "e": EXCHANGE,
+193 +                 "s": SYMBOL,
+194 +                 "t": TIMEFRAME,
+195 +                 "ot": OPEN_TIME,
+196 +                 "ct": OPEN_TIME - timedelta(hours=1),
+197 |             },
+--------------------------------------------------------------------------------
+214 |         MarketInfo(
+    -             exchange=EXCHANGE, symbol=SYMBOL, base="BTC", quote="USDT",
+    -             market_type="spot", active=True, raw=snapshot,
+215 +             exchange=EXCHANGE,
+216 +             symbol=SYMBOL,
+217 +             base="BTC",
+218 +             quote="USDT",
+219 +             market_type="spot",
+220 +             active=True,
+221 +             raw=snapshot,
+222 |         ),
+--------------------------------------------------------------------------------
+234 |         MarketInfo(
+    -             exchange=EXCHANGE, symbol=SYMBOL, base="BTC", quote="USDT",
+    -             market_type="spot", active=True, raw={"precision": {"price": 2}},
+235 +             exchange=EXCHANGE,
+236 +             symbol=SYMBOL,
+237 +             base="BTC",
+238 +             quote="USDT",
+239 +             market_type="spot",
+240 +             active=True,
+241 +             raw={"precision": {"price": 2}},
+242 |         ),
+--------------------------------------------------------------------------------
+248 |             "SELECT symbol FROM markets "
+    -             "WHERE metadata_snapshot @> '{\"precision\": {\"price\": 2}}'::jsonb"
+249 +             'WHERE metadata_snapshot @> \'{"precision": {"price": 2}}\'::jsonb'
+250 |         )
+--------------------------------------------------------------------------------
+273 |
+    -     run = repository.start_run(
+    -         pg_session, EXCHANGE, SYMBOL, TIMEFRAME, requested_since=OPEN_TIME
+    -     )
+274 +     run = repository.start_run(pg_session, EXCHANGE, SYMBOL, TIMEFRAME, requested_since=OPEN_TIME)
+275 |     repository.record_issues(
+    -         pg_session, EXCHANGE, SYMBOL, TIMEFRAME,
+276 +         pg_session,
+277 +         EXCHANGE,
+278 +         SYMBOL,
+279 +         TIMEFRAME,
+280 |         [
+--------------------------------------------------------------------------------
+362 |
+    -     equal_to_zero = pg_session.execute(
+    -         select(OhlcvCandle).where(OhlcvCandle.volume == Decimal("0"))
+    -     ).scalars().all()
+    -     non_negative = pg_session.execute(
+    -         select(OhlcvCandle).where(OhlcvCandle.volume >= Decimal("0"))
+    -     ).scalars().all()
+    -     below_zero = pg_session.execute(
+    -         select(OhlcvCandle).where(OhlcvCandle.volume < Decimal("0"))
+    -     ).scalars().all()
+363 +     equal_to_zero = (
+364 +         pg_session.execute(select(OhlcvCandle).where(OhlcvCandle.volume == Decimal("0")))
+365 +         .scalars()
+366 +         .all()
+367 +     )
+368 +     non_negative = (
+369 +         pg_session.execute(select(OhlcvCandle).where(OhlcvCandle.volume >= Decimal("0")))
+370 +         .scalars()
+371 +         .all()
+372 +     )
+373 +     below_zero = (
+374 +         pg_session.execute(select(OhlcvCandle).where(OhlcvCandle.volume < Decimal("0")))
+375 +         .scalars()
+376 +         .all()
+377 +     )
+378 |
+--------------------------------------------------------------------------------
+418 |             return MarketInfo(
+    -                 exchange=self.id, symbol=symbol, base="BTC", quote="USDT",
+    -                 market_type="spot", active=True, raw={},
+419 +                 exchange=self.id,
+420 +                 symbol=symbol,
+421 +                 base="BTC",
+422 +                 quote="USDT",
+423 +                 market_type="spot",
+424 +                 active=True,
+425 +                 raw={},
+426 |             )
+--------------------------------------------------------------------------------
+445 |     assert (outcome.fetched, outcome.stored, outcome.rejected) == (3, 3, 0)
+    -     zeros = pg_session.execute(
+    -         select(OhlcvCandle).where(OhlcvCandle.volume == Decimal("0"))
+    -     ).scalars().all()
+446 +     zeros = (
+447 +         pg_session.execute(select(OhlcvCandle).where(OhlcvCandle.volume == Decimal("0")))
+448 +         .scalars()
+449 +         .all()
+450 +     )
+451 |     assert len(zeros) == 3
+    |
+
+unformatted: File would be reformatted
+   --> tests\integration\test_postgres.py:85:35
+    |
+84  |     found = pg_session.execute(
+    -         select(SystemEvent).where(SystemEvent.details.op("@>")(
+    -             text("""'{"symbol": "BTC/USDT"}'::jsonb""")
+    -         ))
+85  +         select(SystemEvent).where(
+86  +             SystemEvent.details.op("@>")(text("""'{"symbol": "BTC/USDT"}'::jsonb"""))
+87  +         )
+88  |     ).scalar_one()
+--------------------------------------------------------------------------------
+95  |     pg_session.add(
+    -         SystemEvent(
+    -             occurred_at=original, component="qa", event_type="tz", message="offset test"
+    -         )
+96  +         SystemEvent(occurred_at=original, component="qa", event_type="tz", message="offset test")
+97  |     )
+--------------------------------------------------------------------------------
+232 |     with pg_schema.connect() as connection:
+    -         names = connection.execute(
+    -             text(
+    -                 "SELECT conname FROM pg_constraint "
+    -                 "WHERE contype = 'c' AND conrelid = 'system_events'::regclass"
+233 +         names = (
+234 +             connection.execute(
+235 +                 text(
+236 +                     "SELECT conname FROM pg_constraint "
+237 +                     "WHERE contype = 'c' AND conrelid = 'system_events'::regclass"
+238 +                 )
+239 |             )
+    -         ).scalars().all()
+240 +             .scalars()
+241 +             .all()
+242 +         )
+243 |
+--------------------------------------------------------------------------------
+269 |
+    -     data_dir = Path(
+    -         os.getenv("ATLAS_PG_STATE", Path.home() / "pgtools" / "atlas-test-cluster")
+    -     ) / "data"
+    -     pg_ctl = shutil.which("pg_ctl") or str(
+    -         Path.home() / "pgtools" / "pgsql" / "bin" / "pg_ctl.exe"
+270 +     data_dir = (
+271 +         Path(os.getenv("ATLAS_PG_STATE", Path.home() / "pgtools" / "atlas-test-cluster")) / "data"
+272 |     )
+273 +     pg_ctl = shutil.which("pg_ctl") or str(Path.home() / "pgtools" / "pgsql" / "bin" / "pg_ctl.exe")
+274 |     if not data_dir.exists() or not Path(pg_ctl).exists():
+--------------------------------------------------------------------------------
+292 |         # the new postmaster inherits DEVNULL and its log is discarded.
+    -         [pg_ctl, "-D", str(data_dir), "-l", str(data_dir.parent / "server.log"),
+    -          "restart", "-m", "fast", "-w"],
+293 +         [
+294 +             pg_ctl,
+295 +             "-D",
+296 +             str(data_dir),
+297 +             "-l",
+298 +             str(data_dir.parent / "server.log"),
+299 +             "restart",
+300 +             "-m",
+301 +             "fast",
+302 +             "-w",
+303 +         ],
+304 |         check=True,
+    |
+
+unformatted: File would be reformatted
+  --> tests\unit\test_api_health.py:41:58
+   |
+40 |
+   - def test_readiness_degrades_to_503_when_database_is_down(
+   -     client: TestClient, monkeypatch
+   - ) -> None:
+41 + def test_readiness_degrades_to_503_when_database_is_down(client: TestClient, monkeypatch) -> None:
+42 |     monkeypatch.setattr(
+   |
+
+unformatted: File would be reformatted
+   --> tests\unit\test_deployment_config.py:108:25
+    |
+107 | def test_workflow_runs_the_untouched_independent_qa_suites(workflow: dict) -> None:
+    -     commands = " ".join(
+    -         str(step.get("run", "")) for step in workflow["jobs"]["tests"]["steps"]
+    -     )
+108 +     commands = " ".join(str(step.get("run", "")) for step in workflow["jobs"]["tests"]["steps"])
+109 |     for suite in [
+--------------------------------------------------------------------------------
+121 |     urls = " ".join(
+    -         str(step.get("env", {}).get("ATLAS_TEST_DATABASE_URL", ""))
+    -         for step in job["steps"]
+122 +         str(step.get("env", {}).get("ATLAS_TEST_DATABASE_URL", "")) for step in job["steps"]
+123 |     )
+--------------------------------------------------------------------------------
+146 |     commands = " ".join(str(step.get("run", "")) for step in workflow["jobs"]["docker"]["steps"])
+    -     assert "grep -q \"ci_only_not_a_real_secret\" stack.log" in commands
+147 +     assert 'grep -q "ci_only_not_a_real_secret" stack.log' in commands
+148 |     assert "info.json" in commands
+    |
+
+unformatted: File would be reformatted
+   --> tests\unit\test_market_data_storage.py:90:23
+    |
+89  |     big = Candle(
+    -         symbol=SYMBOL, timeframe=TIMEFRAME, open_time=LAST_CLOSED,
+    -         open=Decimal("99999999999999999999"), high=Decimal("99999999999999999999"),
+    -         low=Decimal("99999999999999999999"), close=Decimal("99999999999999999999"),
+90  +         symbol=SYMBOL,
+91  +         timeframe=TIMEFRAME,
+92  +         open_time=LAST_CLOSED,
+93  +         open=Decimal("99999999999999999999"),
+94  +         high=Decimal("99999999999999999999"),
+95  +         low=Decimal("99999999999999999999"),
+96  +         close=Decimal("99999999999999999999"),
+97  |         volume=Decimal("0"),
+--------------------------------------------------------------------------------
+221 |     info = MarketInfo(
+    -         exchange=EXCHANGE, symbol=SYMBOL, base="BTC", quote="USDT",
+    -         market_type="spot", active=True, raw={"precision": {"price": 2}},
+222 +         exchange=EXCHANGE,
+223 +         symbol=SYMBOL,
+224 +         base="BTC",
+225 +         quote="USDT",
+226 +         market_type="spot",
+227 +         active=True,
+228 +         raw={"precision": {"price": 2}},
+229 |     )
+--------------------------------------------------------------------------------
+233 |     updated = MarketInfo(
+    -         exchange=EXCHANGE, symbol=SYMBOL, base="BTC", quote="USDT",
+    -         market_type="spot", active=False, raw={"precision": {"price": 4}},
+234 +         exchange=EXCHANGE,
+235 +         symbol=SYMBOL,
+236 +         base="BTC",
+237 +         quote="USDT",
+238 +         market_type="spot",
+239 +         active=False,
+240 +         raw={"precision": {"price": 4}},
+241 |     )
+--------------------------------------------------------------------------------
+292 |         return MarketInfo(
+    -             exchange=self.id, symbol=symbol, base="BTC", quote="USDT",
+    -             market_type="spot", active=True, raw={},
+293 +             exchange=self.id,
+294 +             symbol=symbol,
+295 +             base="BTC",
+296 +             quote="USDT",
+297 +             market_type="spot",
+298 +             active=True,
+299 +             raw={},
+300 |         )
+--------------------------------------------------------------------------------
+322 |     outcome = collect_series(
+    -         db_session, ScriptedExchange(), SYMBOL, TIMEFRAME,
+    -         settings=collector_settings, now=NOW,
+323 +         db_session,
+324 +         ScriptedExchange(),
+325 +         SYMBOL,
+326 +         TIMEFRAME,
+327 +         settings=collector_settings,
+328 +         now=NOW,
+329 |     )
+--------------------------------------------------------------------------------
+354 |     outcome = collect_series(
+    -         db_session, ScriptedExchange(), SYMBOL, TIMEFRAME,
+    -         settings=collector_settings, now=NOW,
+355 +         db_session,
+356 +         ScriptedExchange(),
+357 +         SYMBOL,
+358 +         TIMEFRAME,
+359 +         settings=collector_settings,
+360 +         now=NOW,
+361 |     )
+--------------------------------------------------------------------------------
+380 |     outcome = collect_series(
+    -         db_session, ScriptedExchange(), SYMBOL, TIMEFRAME,
+    -         settings=collector_settings, now=NOW,
+381 +         db_session,
+382 +         ScriptedExchange(),
+383 +         SYMBOL,
+384 +         TIMEFRAME,
+385 +         settings=collector_settings,
+386 +         now=NOW,
+387 |     )
+--------------------------------------------------------------------------------
+403 |         ScriptedExchange(error=ExchangeNotUsableError("no such symbol")),
+    -         SYMBOL, TIMEFRAME, settings=collector_settings, now=NOW,
+404 +         SYMBOL,
+405 +         TIMEFRAME,
+406 +         settings=collector_settings,
+407 +         now=NOW,
+408 |     )
+    |
+
+unformatted: File would be reformatted
+   --> tests\unit\test_market_data_validation.py:126:27
+    |
+125 | def test_non_positive_prices_are_rejected(field: str) -> None:
+    -     issues = check_candle(
+    -         candle(LAST_CLOSED, **{field: "0"}), TIMEFRAME, cutoff=LAST_CLOSED
+    -     )
+126 +     issues = check_candle(candle(LAST_CLOSED, **{field: "0"}), TIMEFRAME, cutoff=LAST_CLOSED)
+127 |     kinds = {issue.kind for issue in issues}
+    |
+
+unformatted: File would be reformatted
+   --> tests\unit\test_ohlcv_fetch.py:116:26
+    |
+115 |     with pytest.raises(RowParseError, match="unreadable field"):
+    -         Candle.from_ccxt(
+    -             [to_milliseconds(LAST_CLOSED), None, 1, 1, 1, 1], "BTC/USDT", TIMEFRAME
+    -         )
+116 +         Candle.from_ccxt([to_milliseconds(LAST_CLOSED), None, 1, 1, 1, 1], "BTC/USDT", TIMEFRAME)
+117 |
+--------------------------------------------------------------------------------
+136 |     result = fetch_closed_candles(
+    -         FakeExchange(client), "BTC/USDT", TIMEFRAME, LAST_CLOSED - timedelta(hours=2),
+    -         now=NOW, settings=settings_for(),
+137 +         FakeExchange(client),
+138 +         "BTC/USDT",
+139 +         TIMEFRAME,
+140 +         LAST_CLOSED - timedelta(hours=2),
+141 +         now=NOW,
+142 +         settings=settings_for(),
+143 |     )
+--------------------------------------------------------------------------------
+163 |     rows = fetch_page(
+    -         FakeExchange(client), "BTC/USDT", TIMEFRAME, None, 3,
+164 +         FakeExchange(client),
+165 +         "BTC/USDT",
+166 +         TIMEFRAME,
+167 +         None,
+168 +         3,
+169 |         settings=settings_for(exchange_retry_backoff_seconds=1.0),
+--------------------------------------------------------------------------------
+182 |         fetch_page(
+    -             FakeExchange(client), "BTC/USDT", TIMEFRAME, None, 3,
+    -             settings=settings_for(exchange_max_retries=2), sleep=lambda _: None,
+183 +             FakeExchange(client),
+184 +             "BTC/USDT",
+185 +             TIMEFRAME,
+186 +             None,
+187 +             3,
+188 +             settings=settings_for(exchange_max_retries=2),
+189 +             sleep=lambda _: None,
+190 |         )
+--------------------------------------------------------------------------------
+202 |         fetch_page(
+    -             FakeExchange(client), "BTC/USDT", TIMEFRAME, None, 3,
+    -             settings=settings_for(), sleep=lambda _: None,
+203 +             FakeExchange(client),
+204 +             "BTC/USDT",
+205 +             TIMEFRAME,
+206 +             None,
+207 +             3,
+208 +             settings=settings_for(),
+209 +             sleep=lambda _: None,
+210 |         )
+--------------------------------------------------------------------------------
+222 |         fetch_page(
+    -             FakeExchange(client), "BTC/USDT", TIMEFRAME, None, 3,
+    -             settings=settings_for(), sleep=lambda _: None,
+223 +             FakeExchange(client),
+224 +             "BTC/USDT",
+225 +             TIMEFRAME,
+226 +             None,
+227 +             3,
+228 +             settings=settings_for(),
+229 +             sleep=lambda _: None,
+230 |         )
+--------------------------------------------------------------------------------
+262 |
+    -     assert [c.open_time for c in result.candles] == [
+    -         base + timedelta(hours=h) for h in range(5)
+    -     ]
+263 +     assert [c.open_time for c in result.candles] == [base + timedelta(hours=h) for h in range(5)]
+264 |     assert result.truncated is False
+--------------------------------------------------------------------------------
+314 |     base = LAST_CLOSED - timedelta(hours=1000)
+    -     pages = [
+    -         [row(base + timedelta(hours=i * 3 + j)) for j in range(3)]
+    -         for i in range(50)
+    -     ]
+315 +     pages = [[row(base + timedelta(hours=i * 3 + j)) for j in range(3)] for i in range(50)]
+316 |     client = FakeClient(pages=pages)
+317 |
+318 |     result = fetch_closed_candles(
+    -         FakeExchange(client), "BTC/USDT", TIMEFRAME, base, now=NOW,
+319 +         FakeExchange(client),
+320 +         "BTC/USDT",
+321 +         TIMEFRAME,
+322 +         base,
+323 +         now=NOW,
+324 |         settings=settings_for(ohlcv_max_pages=4),
+--------------------------------------------------------------------------------
+333 |     result = fetch_closed_candles(
+    -         FakeExchange(client), "BTC/USDT", TIMEFRAME, LAST_CLOSED, now=NOW,
+334 +         FakeExchange(client),
+335 +         "BTC/USDT",
+336 +         TIMEFRAME,
+337 +         LAST_CLOSED,
+338 +         now=NOW,
+339 |         settings=settings_for(),
+--------------------------------------------------------------------------------
+352 |     result = fetch_closed_candles(
+    -         FakeExchange(client), "BTC/USDT", TIMEFRAME, LAST_CLOSED, now=NOW,
+353 +         FakeExchange(client),
+354 +         "BTC/USDT",
+355 +         TIMEFRAME,
+356 +         LAST_CLOSED,
+357 +         now=NOW,
+358 |         settings=settings_for(),
+--------------------------------------------------------------------------------
+370 |     result = fetch_closed_candles(
+    -         FakeExchange(client), "BTC/USDT", TIMEFRAME, LAST_CLOSED, now=NOW,
+371 +         FakeExchange(client),
+372 +         "BTC/USDT",
+373 +         TIMEFRAME,
+374 +         LAST_CLOSED,
+375 +         now=NOW,
+376 |         settings=settings_for(),
+    |
+
+unformatted: File would be reformatted
+   --> tests\unit\test_phase2_regressions.py:52:23
+    |
+51  |     return Candle(
+    -         symbol=SYMBOL, timeframe=TIMEFRAME, open_time=open_time,
+    -         open=Decimal("100"), high=Decimal("110"), low=Decimal("90"),
+    -         close=Decimal(close), volume=Decimal("10"),
+52  +         symbol=SYMBOL,
+53  +         timeframe=TIMEFRAME,
+54  +         open_time=open_time,
+55  +         open=Decimal("100"),
+56  +         high=Decimal("110"),
+57  +         low=Decimal("90"),
+58  +         close=Decimal(close),
+59  +         volume=Decimal("10"),
+60  |     )
+--------------------------------------------------------------------------------
+91  |         return MarketInfo(
+    -             exchange=self.id, symbol=symbol, base="BTC", quote="USDT",
+    -             market_type="spot", active=True, raw={},
+92  +             exchange=self.id,
+93  +             symbol=symbol,
+94  +             base="BTC",
+95  +             quote="USDT",
+96  +             market_type="spot",
+97  +             active=True,
+98  +             raw={},
+99  |         )
+--------------------------------------------------------------------------------
+143 |
+    - def test_p2_03_truncation_is_reported_when_it_really_happens(
+    -     db_session: Session
+    - ) -> None:
+144 + def test_p2_03_truncation_is_reported_when_it_really_happens(db_session: Session) -> None:
+145 |     """The page limit is a real truncation and must say so."""
+146 |     settings = Settings(
+    -         _env_file=None, market_symbols=(SYMBOL,), market_timeframes=(TIMEFRAME,),
+    -         ohlcv_page_limit=2, ohlcv_max_pages=2,
+147 +         _env_file=None,
+148 +         market_symbols=(SYMBOL,),
+149 +         market_timeframes=(TIMEFRAME,),
+150 +         ohlcv_page_limit=2,
+151 +         ohlcv_max_pages=2,
+152 |     )
+--------------------------------------------------------------------------------
+176 |     assert any(i.kind == DataQualityKind.DUPLICATE_CANDLE for i in issues)
+    -     at_conflict = (
+    -         db_session.query(OhlcvCandle).filter(OhlcvCandle.open_time == start).count()
+    -     )
+177 +     at_conflict = db_session.query(OhlcvCandle).filter(OhlcvCandle.open_time == start).count()
+178 |     assert at_conflict == 0, "an arbitrary winner must not be stored"
+--------------------------------------------------------------------------------
+287 |     outcome = collect_series(
+    -         db_session, ScriptedExchange([[row(LAST_CLOSED)]]), SYMBOL, TIMEFRAME,
+    -         settings=collector_settings, now=NOW,
+288 +         db_session,
+289 +         ScriptedExchange([[row(LAST_CLOSED)]]),
+290 +         SYMBOL,
+291 +         TIMEFRAME,
+292 +         settings=collector_settings,
+293 +         now=NOW,
+294 |     )
+--------------------------------------------------------------------------------
+318 |         return SeriesOutcome(
+    -             exchange=EXCHANGE, symbol=symbol, timeframe=timeframe,
+319 +             exchange=EXCHANGE,
+320 +             symbol=symbol,
+321 +             timeframe=timeframe,
+322 |             status=CollectionStatus.SUCCEEDED,
+--------------------------------------------------------------------------------
+347 |     "value",
+    -     ["0", "0.000000000000000001", "1", "12345.6789", "99999999999999999999",
+    -      "1.234567890123456789"],
+348 +     [
+349 +         "0",
+350 +         "0.000000000000000001",
+351 +         "1",
+352 +         "12345.6789",
+353 +         "99999999999999999999",
+354 +         "1.234567890123456789",
+355 +     ],
+356 | )
+--------------------------------------------------------------------------------
+363 |     too_precise = Candle(
+    -         symbol=SYMBOL, timeframe=TIMEFRAME, open_time=LAST_CLOSED,
+    -         open=Decimal("1.0000000000000000005"), high=Decimal("2"), low=Decimal("1"),
+    -         close=Decimal("1.5"), volume=Decimal("1"),
+364 +         symbol=SYMBOL,
+365 +         timeframe=TIMEFRAME,
+366 +         open_time=LAST_CLOSED,
+367 +         open=Decimal("1.0000000000000000005"),
+368 +         high=Decimal("2"),
+369 +         low=Decimal("1"),
+370 +         close=Decimal("1.5"),
+371 +         volume=Decimal("1"),
+372 |     )
+--------------------------------------------------------------------------------
+386 |         for forbidden in (
+    -             "create_order", "create_limit_buy_order", "create_market_buy_order",
+    -             "cancel_order", "cancel_all_orders", "edit_order",
+    -             "fetch_balance", "withdraw", "transfer", "set_leverage",
+387 +             "create_order",
+388 +             "create_limit_buy_order",
+389 +             "create_market_buy_order",
+390 +             "cancel_order",
+391 +             "cancel_all_orders",
+392 +             "edit_order",
+393 +             "fetch_balance",
+394 +             "withdraw",
+395 +             "transfer",
+396 +             "set_leverage",
+397 |         ):
+--------------------------------------------------------------------------------
+498 |     result = FetchResult(
+    -         candles=[candle(LAST_CLOSED)], pages=1, dropped_forming=0, truncated=False,
+499 +         candles=[candle(LAST_CLOSED)],
+500 +         pages=1,
+501 +         dropped_forming=0,
+502 +         truncated=False,
+503 |         malformed=[MalformedRow(page=1, index=0, reason="unreadable field: ValueError")],
+--------------------------------------------------------------------------------
+541 |
+    - @pytest.mark.parametrize(
+    -     "value", ["-0.000000000000000001", "-1", "-0.5", "-99999999999999999999"]
+    - )
+542 + @pytest.mark.parametrize("value", ["-0.000000000000000001", "-1", "-0.5", "-99999999999999999999"])
+543 | def test_p2f_01_negative_non_zero_values_are_still_rejected(value: str) -> None:
+--------------------------------------------------------------------------------
+570 |     return Candle(
+    -         symbol=SYMBOL, timeframe=TIMEFRAME, open_time=open_time,
+    -         open=Decimal("100"), high=Decimal("110"), low=Decimal("90"),
+    -         close=Decimal("105"), volume=Decimal(volume),
+571 +         symbol=SYMBOL,
+572 +         timeframe=TIMEFRAME,
+573 +         open_time=open_time,
+574 +         open=Decimal("100"),
+575 +         high=Decimal("110"),
+576 +         low=Decimal("90"),
+577 +         close=Decimal("105"),
+578 +         volume=Decimal(volume),
+579 |     )
+--------------------------------------------------------------------------------
+633 |
+    -     volumes = [
+    -         c.volume
+    -         for c in db_session.query(OhlcvCandle).order_by(OhlcvCandle.volume).all()
+    -     ]
+634 +     volumes = [c.volume for c in db_session.query(OhlcvCandle).order_by(OhlcvCandle.volume).all()]
+635 |     assert volumes == [Decimal("0"), Decimal("0.000000000000000001")]
+    |
+
+unformatted: File would be reformatted
+   --> tests\unit\test_qa_regressions.py:168:20
+    |
+167 | def test_every_declared_severity_is_accepted(db_session: Session, severity: EventSeverity) -> None:
+    -     db_session.add(
+    -         SystemEvent(component="qa", event_type="t", message="m", severity=severity)
+    -     )
+168 +     db_session.add(SystemEvent(component="qa", event_type="t", message="m", severity=severity))
+169 |     db_session.flush()
+    |
+
+unformatted: File would be reformatted
+   --> tests\unit\test_redaction.py:255:52
+    |
+254 | )
+    - def test_credential_formats_are_scrubbed_from_logs(
+    -     message: str, log_stream: io.StringIO
+    - ) -> None:
+255 + def test_credential_formats_are_scrubbed_from_logs(message: str, log_stream: io.StringIO) -> None:
+256 |     get_logger("qa.final").warning(message)
+    |
+
+unformatted: File would be reformatted
+   --> tests\unit\test_secret_containment.py:86:55
+    |
+85  | @pytest.mark.parametrize("shape", list(SHAPES))
+    - def test_exception_traceback_never_carries_the_secret(
+    -     shape: str, log_stream: io.StringIO
+    - ) -> None:
+86  + def test_exception_traceback_never_carries_the_secret(shape: str, log_stream: io.StringIO) -> None:
+87  |     try:
+--------------------------------------------------------------------------------
+111 |
+112 +
+113 | def test_python_literal_is_parsed_not_pattern_matched() -> None:
+--------------------------------------------------------------------------------
+129 |     for separator in ["#", "/", " ", "?", "%", ":", "[", "'", '"']:
+    -         message = (
+    -             f"connect failed postgresql://atlas:pre{separator}{SECRET}@host:5432/db (retry 1)"
+    -         )
+130 +         message = f"connect failed postgresql://atlas:pre{separator}{SECRET}@host:5432/db (retry 1)"
+131 |         assert SECRET not in sanitize_text(message), separator
+--------------------------------------------------------------------------------
+135 |
+136 +
+137 | def test_ambiguous_text_is_suppressed_entirely_not_partially() -> None:
+--------------------------------------------------------------------------------
+162 |
+163 +
+164 | def test_database_failure_reports_a_code_not_a_driver_message() -> None:
+    |
+
+unformatted: File would be reformatted
+   --> tests\unit\test_serialization_safety.py:187:25
+    |
+186 | def test_settings_object_is_never_serialized_verbatim() -> None:
+    -     settings = Settings(
+    -         _env_file=None, database_url=f"postgresql://atlas:{SECRET}@host:5432/atlas"
+    -     )
+187 +     settings = Settings(_env_file=None, database_url=f"postgresql://atlas:{SECRET}@host:5432/atlas")
+188 |     sink = io.StringIO()
+    |
+
+unformatted: File would be reformatted
+   --> tests\unit\test_stdlib_record_policy.py:103:41
+    |
+102 | )
+    - def test_percent_formatting_still_works(
+    -     template: str, args: object, expected: str
+    - ) -> None:
+103 + def test_percent_formatting_still_works(template: str, args: object, expected: str) -> None:
+104 |     sink = configured()
+--------------------------------------------------------------------------------
+112 |     record = logging.LogRecord(
+    -         name="qa", level=logging.WARNING, pathname=__file__, lineno=1,
+    -         msg="value=%s", args=("plain",), exc_info=None,
+113 +         name="qa",
+114 +         level=logging.WARNING,
+115 +         pathname=__file__,
+116 +         lineno=1,
+117 +         msg="value=%s",
+118 +         args=("plain",),
+119 +         exc_info=None,
+120 |     )
+    |
+
+32 files would be reformatted, 35 files already formatted
+EXIT=1

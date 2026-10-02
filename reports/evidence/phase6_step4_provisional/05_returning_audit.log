@@ -1,0 +1,17 @@
+=== rowcount references in app/scheduler ===
+app/scheduler/claims.py:124:    The answer comes from ``RETURNING``, not from ``rowcount``. That was the
+app/scheduler/claims.py:126:    reports ``rowcount == -1`` for this statement, so "did we insert?" read as
+app/scheduler/claims.py:127:    ``rowcount == 1`` is *always false* on PostgreSQL. Every claim would have
+Binary file app/scheduler/__pycache__/claims.cpython-311.pyc matches
+
+=== the claim statement ===
+140-    else:  # pragma: no cover - the project supports two engines
+141-        raise ClaimError(f"no ON CONFLICT support for dialect {dialect!r}")
+142:    statement = statement.on_conflict_do_nothing(
+143-        index_elements=["logical_job_key"]
+144-    ).returning(table.c.id)
+145-    return session.execute(statement).first() is not None
+
+=== AST: attributes accessed on the execute result ===
+attributes used: ['__table__', 'c', 'dialect', 'execute', 'first', 'get_bind', 'id', 'insert', 'name', 'on_conflict_do_nothing', 'returning', 'values']
+OK: no rowcount attribute access

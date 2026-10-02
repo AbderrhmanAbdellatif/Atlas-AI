@@ -1,0 +1,2 @@
+2026-09-20 16:39:08 [info     ] database_engine_created        database=atlas_phase3_a dialect=postgresql+psycopg host=postgres port=5432
+persisted: survives

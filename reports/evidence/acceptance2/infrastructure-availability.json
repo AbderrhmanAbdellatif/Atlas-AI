@@ -1,0 +1,17 @@
+{
+  "platform": "Windows-10-10.0.26200-SP0",
+  "python": "3.11.9",
+  "docker": "NOT FOUND in PATH",
+  "docker-compose": "NOT FOUND in PATH",
+  "podman": "NOT FOUND in PATH",
+  "psql": "NOT FOUND in PATH",
+  "pg_ctl": "NOT FOUND in PATH",
+  "gh": "NOT FOUND in PATH",
+  "act": "NOT FOUND in PATH",
+  "wsl_distributions": "none installed",
+  "network_github_api": "reachable (HTTP 200 on api.github.com)",
+  "repo_anonymous_access": "HTTP 404 - repository is private",
+  "run_35492602927_anonymous": "HTTP 404 - requires authentication",
+  "gh_cli": "not installed",
+  "verdict": "BLOCKED: Docker/PostgreSQL absent locally; Actions run diagnostics need an authenticated token"
+}

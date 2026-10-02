@@ -1,0 +1,866 @@
+diff --git a/Dockerfile b/Dockerfile
+index f44493f..3452711 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -21,7 +21,11 @@ RUN apt-get update \
+ # same image as today (QA-010). Copied first: this layer is cached until the
+ # lock file itself changes.
+ COPY requirements.lock.txt ./
+-RUN pip install --no-cache-dir --require-hashes=false -r requirements.lock.txt
++# --require-hashes is a flag, not a key=value option: the previous form made
++# pip exit 2 before installing anything, so the image never built (F-04).
++# The lock file carries no hashes today, so hash checking stays off and that
++# limitation is recorded in docs/QA_HANDOFF.md rather than papered over.
++RUN pip install --no-cache-dir -r requirements.lock.txt
+ 
+ COPY pyproject.toml ./
+ COPY app ./app
+diff --git a/app/api/app.py b/app/api/app.py
+index 1c3fdf9..62bfe90 100644
+--- a/app/api/app.py
++++ b/app/api/app.py
+@@ -41,7 +41,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+     try:
+         yield
+     finally:
+-        dispose_engine()
++        # Only this application's engine: another app in the same process may
++        # still be serving from its own pool (F-03).
++        dispose_engine(settings)
+         logger.info("application_stopped")
+ 
+ 
+diff --git a/app/api/dependencies.py b/app/api/dependencies.py
+index 9cc334c..5f875cb 100644
+--- a/app/api/dependencies.py
++++ b/app/api/dependencies.py
+@@ -10,9 +10,13 @@ monkeypatching the module-level accessor.
+ 
+ from __future__ import annotations
+ 
+-from fastapi import Request
++from collections.abc import Iterator
++
++from fastapi import Depends, Request
++from sqlalchemy.orm import Session
+ 
+ from app.config import Settings, get_settings
++from app.database.session import session_scope
+ 
+ 
+ def settings_from_request(request: Request) -> Settings:
+@@ -21,3 +25,13 @@ def settings_from_request(request: Request) -> Settings:
+     if settings is None:  # pragma: no cover - only if create_app is bypassed
+         return get_settings()
+     return settings
++
++
++def get_db(settings: Settings = Depends(settings_from_request)) -> Iterator[Session]:
++    """Request-scoped session on the database *this* application configures.
++
++    Previously a process-global session factory, which meant a second
++    application in the same process wrote to the first one's database (F-03).
++    """
++    with session_scope(settings) as session:
++        yield session
+diff --git a/app/database/__init__.py b/app/database/__init__.py
+index 8cfcee6..46894b6 100644
+--- a/app/database/__init__.py
++++ b/app/database/__init__.py
+@@ -1,8 +1,8 @@
+ from app.database.base import Base, utcnow
+ from app.database.session import (
++    active_engine_count,
+     check_database_connection,
+     dispose_engine,
+-    get_db,
+     get_engine,
+     get_session_factory,
+     session_scope,
+@@ -10,9 +10,9 @@ from app.database.session import (
+ 
+ __all__ = [
+     "Base",
++    "active_engine_count",
+     "check_database_connection",
+     "dispose_engine",
+-    "get_db",
+     "get_engine",
+     "get_session_factory",
+     "session_scope",
+diff --git a/app/database/session.py b/app/database/session.py
+index a77a2a1..5852e50 100644
+--- a/app/database/session.py
++++ b/app/database/session.py
+@@ -1,8 +1,15 @@
+ """Engine/session management for the research database.
+ 
+-The engine is created lazily so that importing the app (e.g. in unit tests)
+-never opens a socket. ``dispose_engine`` is called on shutdown so the pool is
+-released cleanly.
++Engines are created lazily - importing the app (e.g. in unit tests) never
++opens a socket - and are **keyed by the configuration that produced them**.
++
++That keying is the whole point. A single process-wide engine meant the first
++application to start decided which database every later application talked
++to: a second app configured with a different DSN silently inherited the
++first one's connection, and its readiness probe reported the *other*
++database's health (F-03). Connection pooling is still shared where it should
++be - two applications with identical settings reuse one engine and one pool -
++but never where the settings differ.
+ """
+ 
+ from __future__ import annotations
+@@ -15,11 +22,26 @@ from sqlalchemy.orm import Session, sessionmaker
+ 
+ from app.config import Settings, get_settings
+ from app.observability import get_logger
++from app.redaction import redact_url
+ 
+ logger = get_logger(__name__)
+ 
+-_engine: Engine | None = None
+-_session_factory: sessionmaker[Session] | None = None
++# Keyed by the engine-affecting settings, not just the URL: two apps pointing
++# at the same database with different pool sizes are different engines.
++EngineKey = tuple[str, bool, int, int, int]
++
++_engines: dict[EngineKey, Engine] = {}
++_session_factories: dict[EngineKey, sessionmaker[Session]] = {}
++
++
++def _engine_key(settings: Settings) -> EngineKey:
++    return (
++        settings.database_url,
++        settings.database_echo,
++        settings.database_pool_size,
++        settings.database_pool_timeout_seconds,
++        settings.database_connect_timeout_seconds,
++    )
+ 
+ 
+ def _engine_kwargs(settings: Settings) -> dict[str, object]:
+@@ -41,22 +63,32 @@ def _engine_kwargs(settings: Settings) -> dict[str, object]:
+ 
+ 
+ def get_engine(settings: Settings | None = None) -> Engine:
+-    """Return the process-wide engine, creating it on first use."""
+-    global _engine
+-    if _engine is None:
+-        settings = settings or get_settings()
+-        _engine = create_engine(settings.database_url, **_engine_kwargs(settings))
+-        logger.info("database_engine_created", dialect=_engine.dialect.name)
+-    return _engine
++    """Return the engine for these settings, creating it on first use."""
++    settings = settings or get_settings()
++    key = _engine_key(settings)
++    engine = _engines.get(key)
++    if engine is None:
++        engine = create_engine(settings.database_url, **_engine_kwargs(settings))
++        _engines[key] = engine
++        logger.info(
++            "database_engine_created",
++            dialect=engine.dialect.name,
++            target=redact_url(settings.database_url),
++        )
++    return engine
+ 
+ 
+ def get_session_factory(settings: Settings | None = None) -> sessionmaker[Session]:
+-    global _session_factory
+-    if _session_factory is None:
+-        _session_factory = sessionmaker(
++    """Return the session factory bound to these settings' engine."""
++    settings = settings or get_settings()
++    key = _engine_key(settings)
++    factory = _session_factories.get(key)
++    if factory is None:
++        factory = sessionmaker(
+             bind=get_engine(settings), autoflush=False, expire_on_commit=False
+         )
+-    return _session_factory
++        _session_factories[key] = factory
++    return factory
+ 
+ 
+ @contextmanager
+@@ -73,14 +105,8 @@ def session_scope(settings: Settings | None = None) -> Iterator[Session]:
+         session.close()
+ 
+ 
+-def get_db() -> Iterator[Session]:
+-    """FastAPI dependency yielding a request-scoped session."""
+-    with session_scope() as session:
+-        yield session
+-
+-
+ def check_database_connection(settings: Settings | None = None) -> tuple[bool, str | None]:
+-    """Cheap liveness probe. Returns (ok, error_message)."""
++    """Cheap liveness probe for one configuration. Returns (ok, error)."""
+     try:
+         with get_engine(settings).connect() as connection:
+             connection.execute(text("SELECT 1"))
+@@ -90,11 +116,31 @@ def check_database_connection(settings: Settings | None = None) -> tuple[bool, s
+         return False, f"{type(exc).__name__}: {exc}"
+ 
+ 
+-def dispose_engine() -> None:
+-    """Release pooled connections (graceful shutdown / test teardown)."""
+-    global _engine, _session_factory
+-    if _engine is not None:
+-        _engine.dispose()
+-        logger.info("database_engine_disposed")
+-    _engine = None
+-    _session_factory = None
++def dispose_engine(settings: Settings | None = None) -> None:
++    """Release pooled connections.
++
++    With ``settings``, only that configuration's engine is disposed - an
++    application shutting down must not close the pool another application in
++    the same process is still using. Without, every engine is disposed
++    (process shutdown, test teardown).
++    """
++    if settings is not None:
++        key = _engine_key(settings)
++        engine = _engines.pop(key, None)
++        _session_factories.pop(key, None)
++        if engine is not None:
++            engine.dispose()
++            logger.info("database_engine_disposed", target=redact_url(settings.database_url))
++        return
++
++    for engine in list(_engines.values()):
++        engine.dispose()
++    if _engines:
++        logger.info("database_engine_disposed", engines=len(_engines))
++    _engines.clear()
++    _session_factories.clear()
++
++
++def active_engine_count() -> int:
++    """Number of live engines. Used by tests to assert isolation."""
++    return len(_engines)
+diff --git a/app/redaction.py b/app/redaction.py
+index 140e766..e2f4c34 100644
+--- a/app/redaction.py
++++ b/app/redaction.py
+@@ -2,17 +2,24 @@
+ 
+ One implementation, used by configuration dumps, log events and error
+ responses alike. Redaction that lives in several places drifts apart, and the
+-weakest copy becomes the leak - QA-001 and QA-004 were both instances of that.
++weakest copy becomes the leak.
+ 
+ Three layers, applied together:
+ 
+ 1. **Key-based** - a mapping key whose *name* marks it as a credential, at any
+    nesting depth.
+ 2. **URL-based** - userinfo *and* credential-bearing query parameters in a
+-   connection string (``?password=...`` is as much a password as ``:pw@``).
++   connection string. Database URLs are parsed with SQLAlchemy's own parser,
++   because that is the parser that decides what the password actually is: a
++   generic URL splitter disagrees with it on passwords containing ``#`` or
++   ``/``, and the disagreement is a leak (F-01).
+ 3. **Pattern-based** - ``password=<value>`` style text inside free-form
+-   strings, including rendered exception messages and tracebacks, which no
+-   key-based rule can reach.
++   strings, including quoted values, values containing spaces, and
++   ``Authorization: Bearer <token>`` headers (F-02). These reach the logs
++   through rendered exception messages, where no key-based rule can see them.
++
++Every public function here is fail-closed: when the input cannot be parsed
++with confidence, it is redacted more aggressively rather than passed through.
+ """
+ 
+ from __future__ import annotations
+@@ -22,6 +29,8 @@ from collections.abc import Mapping, Sequence
+ from typing import Any
+ from urllib.parse import parse_qsl, urlsplit, urlunsplit
+ 
++from sqlalchemy.engine import make_url
++
+ REDACTED = "***"
+ 
+ # Key names whose value is a credential. Matched case-insensitively, and also
+@@ -47,15 +56,29 @@ SENSITIVE_QUERY_PARAMS = frozenset(
+     {"password", "passwd", "pwd", "sslpassword", "token", "secret", "api_key", "apikey"}
+ )
+ 
+-# `password=value`, `token: value`, `"secret":"value"` inside free text.
++_SECRET_WORD = r"(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)"
++
++# An Authorization header or field: the whole value is the credential,
++# including the scheme's argument, so it is consumed to the end of the line.
++_AUTH_FIELD = re.compile(
++    r"(?i)\b(proxy-authorization|authorization)(\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|[^\n,;}]+)"
++)
++
++# `Bearer <token>` / `Basic <token>` wherever it appears, even without a
++# preceding field name.
++_AUTH_SCHEME = re.compile(r"(?i)\b(bearer|basic|digest|apikey)(\s+)([^\s,;\"'}\]]+)")
++
++# `password=value`, `password='value'`, `password="two words"`, `"secret": "v"`.
++# The quoted alternatives come first so a quoted value is consumed whole,
++# spaces included - matching the bare alternative first would stop at the
++# first space and leave the rest of the secret in the clear.
+ _INLINE_SECRET = re.compile(
+-    r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|authorization)"
+-    r"(\"?\s*[:=]\s*\"?)"
+-    r"([^\s,;&'\"}\)]+)"
++    rf"(?i)(\"?{_SECRET_WORD}\"?)(\s*[:=]\s*)"
++    r"(?:\"([^\"]*)\"|'([^']*)'|([^\s,;&\"'}\)\]]+))"
+ )
+ 
+ # userinfo inside any URL that appears in free text.
+-_URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://)([^/\s:@]+)(:[^/\s@]*)?@")
++_URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://)([^/\s:@]+)(:[^\s@]*)?@")
+ 
+ 
+ def is_sensitive_key(key: object) -> bool:
+@@ -65,15 +88,126 @@ def is_sensitive_key(key: object) -> bool:
+     return any(part in lowered for part in SENSITIVE_KEY_PARTS)
+ 
+ 
++def _redact_query(query: str) -> tuple[str, bool]:
++    """Redact credential query parameters. Returns (query, changed)."""
++    if not query:
++        return query, False
++    pairs = parse_qsl(query, keep_blank_values=True)
++    if not any(key.lower() in SENSITIVE_QUERY_PARAMS for key, _ in pairs):
++        return query, False
++    return (
++        "&".join(
++            f"{key}={REDACTED}" if key.lower() in SENSITIVE_QUERY_PARAMS else f"{key}={value}"
++            for key, value in pairs
++        ),
++        True,
++    )
++
++
++def _redact_query_mapping(query: object) -> tuple[dict[str, object], bool]:
++    """Redact SQLAlchemy's already-parsed query mapping."""
++    if not isinstance(query, Mapping) or not query:
++        return {}, False
++    changed = any(key.lower() in SENSITIVE_QUERY_PARAMS for key in query)
++    if not changed:
++        return dict(query), False
++    return (
++        {
++            key: (_PLACEHOLDER if key.lower() in SENSITIVE_QUERY_PARAMS else value)
++            for key, value in query.items()
++        },
++        True,
++    )
++
++
++# Substituted after rendering. SQLAlchemy percent-encodes whatever it is
++# given, so `***` would come out as `%2A%2A%2A`; an alphanumeric placeholder
++# passes through untouched and is swapped for the real marker afterwards.
++_PLACEHOLDER = "ATLASREDACTEDVALUE"
++
++
++def _is_ambiguous_authority(url: str) -> bool:
++    """True when the authority section cannot be split with confidence.
++
++    More than one ``@`` before the path means the host/password boundary
++    depends on the parser, and parsers disagree. Anything ambiguous is
++    redacted wholesale rather than guessed at.
++    """
++    after_scheme = url.split("://", 1)[1]
++    authority = re.split(r"[/?#]", after_scheme, maxsplit=1)[0]
++    return authority.count("@") > 1
++
++
++def _redact_database_url(url: str) -> str | None:
++    """Redact a URL using SQLAlchemy's parser, or return None if it is not one.
++
++    SQLAlchemy's parser is authoritative here: whatever it reports as the
++    password is what the driver will send, regardless of which characters it
++    contains. A generic URL splitter disagrees with it on ``#`` and ``/``,
++    and that disagreement was F-01.
++    """
++    try:
++        parsed = make_url(url)
++    except Exception:
++        return None
++
++    password = parsed.password
++    # SQLAlchemy has already parsed the query; re-splitting the raw string
++    # with urlsplit would raise on values it accepts but RFC-3986 does not
++    # (a bracket, for instance, is read as a malformed IPv6 literal).
++    redacted_query, query_changed = _redact_query_mapping(parsed.query)
++
++    if _is_ambiguous_authority(url):
++        return f"{parsed.drivername}://{REDACTED}"
++
++    if password is None and not query_changed:
++        # Nothing to redact; returned verbatim so that a SQLite path such as
++        # ``sqlite:///./local.db`` is not normalised into something else.
++        return url
++
++    redacted = parsed
++    if password is not None:
++        redacted = redacted.set(password=_PLACEHOLDER)
++    if query_changed:
++        redacted = redacted.set(query=redacted_query)
++
++    result = redacted.render_as_string(hide_password=False).replace(_PLACEHOLDER, REDACTED)
++
++    # Fail closed: if the original credential survived rendering, fall back to
++    # something that cannot contain it. Only the part after the scheme is
++    # examined - a one-character password would otherwise match a letter of
++    # the driver name and make every URL collapse to the conservative form.
++    if password and password in result.split("://", 1)[-1]:
++        return f"{parsed.drivername}://{REDACTED}"
++    return result
++
++
+ def redact_url(url: str) -> str:
+-    """Redact userinfo and credential query parameters in a connection URL.
++    """Redact userinfo and credential query parameters in a URL.
++
++    Non-URL input is returned unchanged. A URL that cannot be parsed with
++    confidence is scrubbed by the text rules rather than trusted.
+ 
+-    Non-URL input is returned unchanged, and a URL that cannot be parsed is
+-    redacted conservatively by the text scrubber rather than passed through.
++    This function must never raise: it runs inside the /info handler and
++    inside the logging pipeline, where an exception would either turn a
++    configuration read into a 500 or lose the log line entirely.
+     """
+     if not isinstance(url, str) or "://" not in url:
+         return url
+ 
++    try:
++        return _redact_url_unsafe(url)
++    except Exception:  # noqa: BLE001 - fail closed, never fail loud
++        scheme = url.split("://", 1)[0]
++        return f"{scheme}://{REDACTED}"
++
++
++def _redact_url_unsafe(url: str) -> str:
++    from_database_parser = _redact_database_url(url)
++    if from_database_parser is not None:
++        return from_database_parser
++
++    # Not a URL SQLAlchemy recognises: fall back to a generic split.
+     try:
+         parts = urlsplit(url)
+     except ValueError:
+@@ -82,37 +216,36 @@ def redact_url(url: str) -> str:
+     netloc = parts.netloc
+     has_userinfo = "@" in netloc
+     if has_userinfo:
+-        host = netloc.rsplit("@", 1)[1]
+-        netloc = f"{REDACTED}:{REDACTED}@{host}"
+-
+-    query = parts.query
+-    pairs = parse_qsl(query, keep_blank_values=True) if query else []
+-    has_secret_param = any(key.lower() in SENSITIVE_QUERY_PARAMS for key, _ in pairs)
+-    if has_secret_param:
+-        query = "&".join(
+-            f"{key}={REDACTED}" if key.lower() in SENSITIVE_QUERY_PARAMS else f"{key}={value}"
+-            for key, value in pairs
+-        )
++        netloc = f"{REDACTED}:{REDACTED}@{netloc.rsplit('@', 1)[1]}"
+ 
+-    if not has_userinfo and not has_secret_param:
+-        # Nothing to redact. Returned verbatim rather than round-tripped
+-        # through urlunsplit, which normalises away meaningful detail - a
+-        # SQLite path such as ``sqlite:///./local.db`` loses a slash.
+-        return url
++    query, query_changed = _redact_query(parts.query)
++    if not has_userinfo and not query_changed:
++        return scrub_text(url)
+ 
+     return urlunsplit((parts.scheme, netloc, parts.path, query, parts.fragment))
+ 
+ 
++def _inline_replacement(match: re.Match[str]) -> str:
++    key, separator = match.group(1), match.group(2)
++    if match.group(3) is not None:  # double-quoted value
++        return f'{key}{separator}"{REDACTED}"'
++    if match.group(4) is not None:  # single-quoted value
++        return f"{key}{separator}'{REDACTED}'"
++    return f"{key}{separator}{REDACTED}"
++
++
+ def scrub_text(text: str) -> str:
+     """Remove credential-looking substrings from free-form text.
+ 
+-    Applied to exception messages and tracebacks, where a secret can appear
+-    with no key name attached to it.
++    Applied to exception messages, tracebacks and log messages, where a
++    secret can appear with no key name attached to it.
+     """
+     if not isinstance(text, str) or not text:
+         return text
+     scrubbed = _URL_USERINFO.sub(rf"\1{REDACTED}:{REDACTED}@", text)
+-    scrubbed = _INLINE_SECRET.sub(rf"\1\2{REDACTED}", scrubbed)
++    scrubbed = _AUTH_FIELD.sub(rf"\1\2{REDACTED}", scrubbed)
++    scrubbed = _AUTH_SCHEME.sub(rf"\1\2{REDACTED}", scrubbed)
++    scrubbed = _INLINE_SECRET.sub(_inline_replacement, scrubbed)
+     return scrubbed
+ 
+ 
+diff --git a/tests/integration/test_postgres.py b/tests/integration/test_postgres.py
+index 28f03d3..1e0a015 100644
+--- a/tests/integration/test_postgres.py
++++ b/tests/integration/test_postgres.py
+@@ -23,8 +23,9 @@ import pytest
+ from alembic import command
+ from alembic.config import Config
+ from sqlalchemy import Engine, create_engine, inspect, select, text
+-from sqlalchemy.exc import DBAPIError, IntegrityError
++from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
+ from sqlalchemy.orm import Session, sessionmaker
++from sqlalchemy.pool import NullPool
+ 
+ from app.database.base import Base
+ from app.database.models import EventSeverity, SystemEvent
+@@ -236,18 +237,33 @@ def test_committed_rows_survive_engine_disposal(pg_schema: Engine) -> None:
+ 
+ 
+ def test_pool_recovers_after_the_server_closes_a_connection(pg_schema: Engine) -> None:
+-    """pool_pre_ping must replace a connection the server terminated."""
+-    with pg_schema.connect() as connection:
+-        backend_pid = connection.execute(text("SELECT pg_backend_pid()")).scalar_one()
++    """pool_pre_ping must replace a connection the server terminated.
+ 
++    The backend is killed from a *separate* administrative engine while the
++    pooled connection is still checked out. Issuing the kill from the same
++    engine risks the pool handing back the very connection being terminated,
++    which would make this test pass without proving anything - a limitation
++    the QA review flagged in the previous version of this test.
++    """
++    admin = create_engine(_database_url(), poolclass=NullPool)
++    try:
++        with pg_schema.connect() as pooled:
++            backend_pid = pooled.execute(text("SELECT pg_backend_pid()")).scalar_one()
++
++            with admin.connect() as administrative:
++                administrative.execute(
++                    text("SELECT pg_terminate_backend(:pid)"), {"pid": backend_pid}
++                )
++                administrative.commit()
++    except OperationalError:
++        pass  # the checked-out connection dies with the backend; expected
++
++    # A fresh checkout must succeed, on a different backend.
+     with pg_schema.connect() as connection:
+-        connection.execute(
+-            text("SELECT pg_terminate_backend(:pid)"), {"pid": backend_pid}
+-        )
+-
+-    # A fresh checkout must succeed despite the terminated backend.
+-    with pg_schema.connect() as connection:
++        new_pid = connection.execute(text("SELECT pg_backend_pid()")).scalar_one()
+         assert connection.execute(text("SELECT 1")).scalar_one() == 1
++        assert new_pid != backend_pid, "the terminated backend must not be reused"
++    admin.dispose()
+ 
+ 
+ def test_uncommitted_work_is_invisible_to_other_sessions(pg_schema: Engine) -> None:
+diff --git a/tests/unit/test_api_health.py b/tests/unit/test_api_health.py
+index 05a2571..d54e68d 100644
+--- a/tests/unit/test_api_health.py
++++ b/tests/unit/test_api_health.py
+@@ -90,4 +90,4 @@ def test_openapi_schema_is_served(client: TestClient) -> None:
+ def test_engine_is_disposed_on_shutdown(client: TestClient) -> None:
+     """Exercised by the fixture teardown; assert the hook exists and is safe."""
+     session_module.dispose_engine()
+-    assert session_module._engine is None
++    assert session_module.active_engine_count() == 0
+diff --git a/tests/unit/test_config.py b/tests/unit/test_config.py
+index e85a8c2..f0be759 100644
+--- a/tests/unit/test_config.py
++++ b/tests/unit/test_config.py
+@@ -76,7 +76,9 @@ def test_dry_run_only_cannot_be_disabled() -> None:
+ @pytest.mark.parametrize(
+     ("url", "expected"),
+     [
+-        ("postgresql+psycopg://u:p@host:5432/db", "postgresql+psycopg://***:***@host:5432/db"),
++        # The username is not a credential and is kept: it makes a support
++        # ticket actionable. Only the password is removed.
++        ("postgresql+psycopg://u:p@host:5432/db", "postgresql+psycopg://u:***@host:5432/db"),
+         ("sqlite+pysqlite:///./local.sqlite3", "sqlite+pysqlite:///./local.sqlite3"),
+         ("not-a-url", "not-a-url"),
+     ],
+diff --git a/tests/unit/test_qa_regressions.py b/tests/unit/test_qa_regressions.py
+index 99a82c7..654146e 100644
+--- a/tests/unit/test_qa_regressions.py
++++ b/tests/unit/test_qa_regressions.py
+@@ -7,6 +7,9 @@ points straight at the original report entry.
+ from __future__ import annotations
+ 
+ import io
++import shlex
++import subprocess
++import sys
+ from pathlib import Path
+ 
+ import pytest
+@@ -242,4 +245,120 @@ def test_dockerignore_does_not_exclude_the_lock_file() -> None:
+ def test_dispose_engine_is_idempotent() -> None:
+     session_module.dispose_engine()
+     session_module.dispose_engine()
+-    assert session_module._engine is None
++    assert session_module.active_engine_count() == 0
++
++
++# --- F-03: one process, several apps, no shared engine --------------------
++
++
++def test_each_app_checks_its_own_database(tmp_path: Path) -> None:
++    """The defect: the first app to start decided which database every later
++    app talked to, so a misconfigured app reported the other one's health."""
++    good = create_app(
++        Settings(
++            _env_file=None, app_name="Good", database_url=f"sqlite:///{tmp_path / 'good.sqlite3'}"
++        )
++    )
++    bad = create_app(
++        Settings(
++            _env_file=None,
++            app_name="Bad",
++            database_url=f"sqlite:///{tmp_path / 'missing' / 'absent.sqlite3'}",
++        )
++    )
++    with TestClient(good) as healthy:
++        assert healthy.get("/health/ready").status_code == 200
++        with TestClient(bad, raise_server_exceptions=False) as unhealthy:
++            assert unhealthy.get("/health/ready").status_code == 503
++
++
++def test_engines_are_keyed_by_configuration(tmp_path: Path) -> None:
++    first = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'one.sqlite3'}")
++    second = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'two.sqlite3'}")
++
++    session_module.dispose_engine()
++    engine_one = session_module.get_engine(first)
++    engine_two = session_module.get_engine(second)
++
++    assert engine_one is not engine_two
++    assert session_module.get_engine(first) is engine_one, "same settings must reuse the pool"
++    assert session_module.active_engine_count() == 2
++    session_module.dispose_engine()
++
++
++def test_writes_land_in_the_configured_database(tmp_path: Path) -> None:
++    """Not just readiness: a write must reach this app's database only."""
++    first = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'first.sqlite3'}")
++    second = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'second.sqlite3'}")
++    session_module.dispose_engine()
++    Base.metadata.create_all(session_module.get_engine(first))
++    Base.metadata.create_all(session_module.get_engine(second))
++
++    with session_module.session_scope(first) as session:
++        session.add(SystemEvent(component="qa", event_type="isolation", message="only in first"))
++
++    with session_module.session_scope(first) as session:
++        assert session.execute(select(SystemEvent)).scalar_one().message == "only in first"
++    with session_module.session_scope(second) as session:
++        assert session.execute(select(SystemEvent)).all() == []
++    session_module.dispose_engine()
++
++
++def test_disposing_one_app_leaves_the_other_usable(tmp_path: Path) -> None:
++    """Shutting one app down must not close the pool another app is serving
++    from - that is the flip side of sharing a module-level engine."""
++    first = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'a.sqlite3'}")
++    second = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'b.sqlite3'}")
++    session_module.dispose_engine()
++    session_module.get_engine(first)
++    session_module.get_engine(second)
++
++    session_module.dispose_engine(first)
++
++    assert session_module.active_engine_count() == 1
++    assert session_module.check_database_connection(second) == (True, None)
++    session_module.dispose_engine()
++
++
++# --- F-04: the image's install command must actually be valid -------------
++
++
++def test_dockerfile_lock_install_command_is_accepted_by_pip() -> None:
++    """A static grep for the filename proved nothing: the previous command
++    contained `--require-hashes=false` and pip exited 2 before installing."""
++    install_line = next(
++        line
++        for line in (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8").splitlines()
++        if line.startswith("RUN pip install") and "-r requirements.lock.txt" in line
++    )
++    arguments = shlex.split(install_line.removeprefix("RUN pip "))
++    result = subprocess.run(  # noqa: S603 - fixed argv, no shell
++        [sys.executable, "-m", "pip", *arguments, "--dry-run", "--no-index"],
++        text=True,
++        capture_output=True,
++        timeout=120,
++    )
++    assert "does not take a value" not in result.stderr, result.stderr
++    assert "no such option" not in result.stderr, result.stderr
++    assert "unrecognized arguments" not in result.stderr, result.stderr
++
++
++def test_every_dockerfile_pip_command_is_syntactically_valid() -> None:
++    """Covers the project-install line too, not only the lock line."""
++    dockerfile = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
++    pip_lines = [
++        line.rstrip(" \\")
++        for line in dockerfile.splitlines()
++        if line.startswith("RUN pip ") or line.strip().startswith("&& pip ")
++    ]
++    assert pip_lines, "the image must install something"
++    for line in pip_lines:
++        arguments = shlex.split(line.removeprefix("RUN pip ").removeprefix("&& pip ").strip())
++        result = subprocess.run(  # noqa: S603 - fixed argv, no shell
++            [sys.executable, "-m", "pip", *arguments, "--help"],
++            text=True,
++            capture_output=True,
++            timeout=60,
++        )
++        assert "no such option" not in result.stderr, f"{line}: {result.stderr}"
++        assert "does not take a value" not in result.stderr, f"{line}: {result.stderr}"
+diff --git a/tests/unit/test_redaction.py b/tests/unit/test_redaction.py
+index 2ad36a9..8200bc0 100644
+--- a/tests/unit/test_redaction.py
++++ b/tests/unit/test_redaction.py
+@@ -13,6 +13,7 @@ import logging
+ 
+ import pytest
+ from fastapi.testclient import TestClient
++from sqlalchemy.engine import make_url
+ 
+ from app.api.app import create_app
+ from app.config import Settings
+@@ -166,3 +167,129 @@ def test_redact_value_is_depth_bounded() -> None:
+ 
+ def test_scrub_text_preserves_ordinary_text() -> None:
+     assert scrub_text("fetched 100 candles for BTC/USDT") == "fetched 100 candles for BTC/USDT"
++
++
++# --- F-01: SQLAlchemy is the authority on what the password is -----------
++
++
++@pytest.mark.parametrize(
++    "separator",
++    ["#", "/", "?", ":", "&", "=", "%", " ", "[", "]", "'", '"', "\\"],
++)
++def test_passwords_sqlalchemy_accepts_are_redacted(separator: str) -> None:
++    """A generic URL splitter disagrees with SQLAlchemy on these characters,
++    and the disagreement used to leak the password (F-01)."""
++    password = f"prefix{separator}{SECRET}"
++    url = f"postgresql+psycopg://atlas:{password}@localhost/atlas"
++    # Guard: only meaningful while SQLAlchemy really does accept this form.
++    assert make_url(url).password == password
++
++    settings = Settings(_env_file=None, database_url=url)
++    client = TestClient(create_app(settings))
++    rendered = client.get("/info").text + repr(settings) + str(settings.safe_dump())
++    assert SECRET not in rendered
++
++
++@pytest.mark.parametrize("encoded", ["%40", "%23", "%2F", "%25"])
++def test_percent_encoded_passwords_are_redacted(encoded: str) -> None:
++    """SQLAlchemy decodes these before the driver sees them; whatever it
++    decodes to must still never be printed."""
++    url = f"postgresql+psycopg://atlas:prefix{encoded}{SECRET}@localhost/atlas"
++    redacted = redact_url(url)
++    assert SECRET not in redacted
++
++
++def test_ambiguous_authority_is_redacted_wholesale() -> None:
++    """Two '@' before the path: parsers disagree on where the password ends,
++    so the whole authority goes rather than guessing."""
++    url = f"postgresql+psycopg://atlas:prefix@{SECRET}@localhost/atlas"
++    redacted = redact_url(url)
++    assert SECRET not in redacted
++    assert redacted == "postgresql+psycopg://***"
++
++
++def test_username_and_host_survive_redaction() -> None:
++    """Fail-closed must not mean fail-useless for ordinary URLs."""
++    redacted = redact_url("postgresql+psycopg://atlas:pw@db.internal:5432/atlas")
++    assert redacted == "postgresql+psycopg://atlas:***@db.internal:5432/atlas"
++
++
++def test_short_password_does_not_collapse_the_whole_url() -> None:
++    """A one-character password must not match a letter of the driver name
++    and trigger the conservative fallback."""
++    assert redact_url("postgresql://u:p@host/db") == "postgresql://u:***@host/db"
++
++
++# --- F-02: credential formats that appear in real log lines --------------
++
++
++@pytest.mark.parametrize(
++    "message",
++    [
++        f"password='{SECRET}'",
++        f'password="{SECRET}"',
++        f'password="two words {SECRET}"',
++        f"password='two words {SECRET}'",
++        f"Authorization: Bearer {SECRET}",
++        f"authorization={SECRET}",
++        f"Proxy-Authorization: Basic {SECRET}",
++        f"bearer {SECRET}",
++        f"api_key = {SECRET}",
++        f'{{"secret": "{SECRET}"}}',
++        f"token:{SECRET}",
++        f"access_key={SECRET}",
++    ],
++)
++def test_credential_formats_are_scrubbed_from_text(message: str) -> None:
++    assert SECRET not in scrub_text(message)
++
++
++@pytest.mark.parametrize(
++    "message",
++    [
++        f"password='{SECRET}'",
++        f"Authorization: Bearer {SECRET}",
++        f'password="two words {SECRET}"',
++    ],
++)
++def test_credential_formats_are_scrubbed_from_logs(
++    message: str, log_stream: io.StringIO
++) -> None:
++    get_logger("qa.final").warning(message)
++    assert SECRET not in log_stream.getvalue()
++
++
++@pytest.mark.parametrize(
++    "message",
++    [
++        f"password='{SECRET}'",
++        f"Authorization: Bearer {SECRET}",
++        f'password="two words {SECRET}"',
++    ],
++)
++def test_credential_formats_are_scrubbed_from_exceptions(
++    message: str, log_stream: io.StringIO
++) -> None:
++    try:
++        raise RuntimeError(message)
++    except RuntimeError:
++        get_logger("qa.final").exception("operation_failed")
++    assert SECRET not in log_stream.getvalue()
++
++
++@pytest.mark.parametrize(
++    "message",
++    [f"password='{SECRET}'", f"Authorization: Bearer {SECRET}"],
++)
++def test_credential_formats_are_scrubbed_from_stdlib_logging(
++    message: str, log_stream: io.StringIO
++) -> None:
++    logging.getLogger("qa.thirdparty").warning(message)
++    assert SECRET not in log_stream.getvalue()
++
++
++def test_scrubbing_keeps_the_surrounding_message_readable() -> None:
++    scrubbed = scrub_text(f"connecting to broker with password='{SECRET}' after 3 retries")
++    assert "connecting to broker" in scrubbed
++    assert "after 3 retries" in scrubbed
++    assert SECRET not in scrubbed

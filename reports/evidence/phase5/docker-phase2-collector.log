@@ -1,0 +1,2 @@
+2026-09-21 17:19:46 [info     ] database_engine_created        database=atlas_phase5 dialect=postgresql+psycopg host=postgres port=5432
+phase2 collector ok: 5 candles stored, exact decimals, signed zero volume

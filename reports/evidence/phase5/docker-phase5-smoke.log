@@ -1,0 +1,132 @@
+2026-09-21 17:20:24 [info     ] database_engine_created        database=atlas_phase5 dialect=postgresql+psycopg host=postgres port=5432
+2026-09-21 17:20:25 [info     ] test_consultation_refused      component=evaluation event_type=test_consultation_refused reason=test_budget_exceeded specification_hash=9a4769dcba4b1cd679cb3245217cffd20347570195d68659bb079f78a6ff67fc
+2026-09-21 17:20:25 [info     ] analysis_report_recorded       component=evaluation event_type=analysis_report_recorded report_hash=e8c7cb19a55e020d1333e28f5c62cf9104720c9ac6a5ab44cd61963b95d333bd report_kind=walk_forward_summary
+2026-09-21 17:20:25 [info     ] selection_decision_recorded    component=evaluation event_type=selection_decision_recorded reason=smoke_check specification_hash=9a4769dcba4b1cd679cb3245217cffd20347570195d68659bb079f78a6ff67fc status=held
+{
+  "database": "postgresql+psycopg://atlas:***@postgres:5432/atlas_phase5",
+  "checks": [
+    {
+      "name": "registry-reads-experiments",
+      "passed": true,
+      "experiments": 14
+    },
+    {
+      "name": "registry-reads-evaluations",
+      "passed": true,
+      "evaluations": 10
+    },
+    {
+      "name": "suitability-classified",
+      "passed": true,
+      "judgement": "imperfect",
+      "cause": "unknown",
+      "candles": 20
+    },
+    {
+      "name": "unknown-cause-not-guessed",
+      "passed": true,
+      "judgement": "unusable",
+      "cause": "unknown"
+    },
+    {
+      "name": "one-rule-selected-for-aggregation",
+      "passed": true
+    },
+    {
+      "name": "aggregate-balances-its-books",
+      "passed": true,
+      "candidate_count": 1,
+      "included": 1,
+      "excluded": 0
+    },
+    {
+      "name": "comparability-mismatch-refused",
+      "passed": true,
+      "disagreeing_fields": [
+        "symbol"
+      ]
+    },
+    {
+      "name": "ranking-uses-validation",
+      "passed": true,
+      "criterion": "validation_compounded_excess_return",
+      "ranked": 1,
+      "unrankable": 0
+    },
+    {
+      "name": "no-validation-means-unrankable",
+      "passed": true,
+      "had_validation": true
+    },
+    {
+      "name": "test-criterion-refused",
+      "passed": true
+    },
+    {
+      "name": "budget-derived-from-ledger",
+      "passed": true,
+      "used": 1,
+      "budget": 1
+    },
+    {
+      "name": "budget-enforced",
+      "passed": true,
+      "refused": true,
+      "exhausted": true
+    },
+    {
+      "name": "report-is-deterministic",
+      "passed": true,
+      "report_hash": "e8c7cb19a55e020d1333e28f5c62cf9104720c9ac6a5ab44cd61963b95d333bd"
+    },
+    {
+      "name": "report-hash-verifies",
+      "passed": true,
+      "report_id": "df49a936-8005-4652-aeb7-4ea610dbbb36"
+    },
+    {
+      "name": "provenance-resolves-or-says-why",
+      "passed": true,
+      "complete": false,
+      "missing": [
+        "collection_runs",
+        "data_quality_issues"
+      ]
+    },
+    {
+      "name": "provenance-never-guesses",
+      "passed": true,
+      "missing": [
+        "experiment",
+        "config_hash",
+        "dataset_fingerprint",
+        "candles",
+        "collection_runs",
+        "data_quality_issues"
+      ]
+    },
+    {
+      "name": "decision-cites-source-rows",
+      "passed": true,
+      "decision_id": "07206c08-4d65-42a0-bfdc-1e81e635d817",
+      "candidates_compared": 1
+    },
+    {
+      "name": "decision-recorded",
+      "passed": true
+    },
+    {
+      "name": "reports-are-append-only",
+      "passed": true
+    },
+    {
+      "name": "decisions-are-append-only",
+      "passed": true
+    },
+    {
+      "name": "accepted-tables-unmodified",
+      "passed": true
+    }
+  ],
+  "passed": true
+}

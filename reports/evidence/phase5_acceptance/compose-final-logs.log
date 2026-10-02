@@ -1,0 +1,272 @@
+postgres-1  | The files belonging to this database system will be owned by user "postgres".
+postgres-1  | This user must also own the server process.
+postgres-1  | 
+postgres-1  | The database cluster will be initialized with locale "en_US.utf8".
+postgres-1  | The default database encoding has accordingly been set to "UTF8".
+postgres-1  | The default text search configuration will be set to "english".
+postgres-1  | 
+postgres-1  | Data page checksums are disabled.
+postgres-1  | 
+api-1       | {"event": "Started server process [1]", "color_message": "Started server process [\u001b[36m%d\u001b[0m]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T05:12:05.475629Z"}
+postgres-1  | fixing permissions on existing directory /var/lib/postgresql/data ... ok
+postgres-1  | creating subdirectories ... ok
+postgres-1  | selecting dynamic shared memory implementation ... posix
+postgres-1  | selecting default max_connections ... 100
+api-1       | {"event": "Waiting for application startup.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T05:12:05.476245Z"}
+api-1       | {"app": "Atlas AI", "version": "0.1.0", "environment": "test", "dry_run_only": true, "event": "application_starting", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:12:05.476831Z"}
+api-1       | {"dialect": "postgresql+psycopg", "host": "postgres", "port": 5432, "database": "atlas_qa_phase2", "event": "database_engine_created", "level": "info", "logger": "app.database.session", "timestamp": "2026-09-22T05:12:05.598933Z"}
+api-1       | {"event": "database_reachable", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:12:05.634504Z"}
+api-1       | {"event": "Application startup complete.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T05:12:05.635145Z"}
+api-1       | {"event": "Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)", "color_message": "Uvicorn running on \u001b[1m%s://%s:%d\u001b[0m (Press CTRL+C to quit)", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T05:12:05.637671Z"}
+postgres-1  | selecting default shared_buffers ... 128MB
+postgres-1  | selecting default time zone ... UTC
+api-1       | {"status_code": 200, "duration_ms": 3.72, "event": "request_completed", "method": "GET", "request_id": "a5c929ead1ca4642a3f8ba57893b7321", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:12:07.778216Z"}
+postgres-1  | creating configuration files ... ok
+api-1       | {"event": "127.0.0.1:48180 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "a5c929ead1ca4642a3f8ba57893b7321", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:12:07.779200Z"}
+postgres-1  | running bootstrap script ... ok
+postgres-1  | sh: locale: not found
+api-1       | {"status_code": 200, "duration_ms": 3.59, "event": "request_completed", "method": "GET", "request_id": "4034499f6505429f8c0b7df9b06bfcd2", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:12:23.278700Z"}
+api-1       | {"event": "172.18.0.1:46788 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "4034499f6505429f8c0b7df9b06bfcd2", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:12:23.280032Z"}
+postgres-1  | 2026-09-22 05:11:57.633 UTC [35] WARNING:  no usable system locales were found
+postgres-1  | performing post-bootstrap initialization ... ok
+postgres-1  | initdb: warning: enabling "trust" authentication for local connections
+api-1       | {"status_code": 200, "duration_ms": 5.46, "event": "request_completed", "method": "GET", "request_id": "88c59444266641b29caf1eb52c6a9a05", "path": "/health/ready", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:12:23.289218Z"}
+postgres-1  | initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+postgres-1  | syncing data to disk ... ok
+postgres-1  | 
+api-1       | {"event": "172.18.0.1:46790 - \"GET /health/ready HTTP/1.1\" 200", "method": "GET", "request_id": "88c59444266641b29caf1eb52c6a9a05", "path": "/health/ready", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:12:23.289847Z"}
+api-1       | {"status_code": 200, "duration_ms": 3.12, "event": "request_completed", "method": "GET", "request_id": "88a08fa68f134c7eadbb48a775c49ad4", "path": "/info", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:12:23.321273Z"}
+postgres-1  | 
+api-1       | {"event": "172.18.0.1:46802 - \"GET /info HTTP/1.1\" 200", "method": "GET", "request_id": "88a08fa68f134c7eadbb48a775c49ad4", "path": "/info", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:12:23.321929Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.37, "event": "request_completed", "method": "GET", "request_id": "163cbca32b214d42aba946c16392181a", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:12:37.858182Z"}
+postgres-1  | Success. You can now start the database server using:
+postgres-1  | 
+postgres-1  |     pg_ctl -D /var/lib/postgresql/data -l logfile start
+api-1       | {"event": "127.0.0.1:42978 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "163cbca32b214d42aba946c16392181a", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:12:37.859459Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.14, "event": "request_completed", "method": "GET", "request_id": "5f10d57624224c7f9ca50963e2d4e850", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:13:07.941124Z"}
+api-1       | {"event": "127.0.0.1:55298 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "5f10d57624224c7f9ca50963e2d4e850", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:13:07.942099Z"}
+postgres-1  | 
+api-1       | {"status_code": 200, "duration_ms": 1.69, "event": "request_completed", "method": "GET", "request_id": "99799e3c78b14f2e9e75c2f4d587c373", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:13:38.020075Z"}
+postgres-1  | waiting for server to start....2026-09-22 05:11:59.225 UTC [41] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+postgres-1  | 2026-09-22 05:11:59.228 UTC [41] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+api-1       | {"event": "127.0.0.1:36556 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "99799e3c78b14f2e9e75c2f4d587c373", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:13:38.020986Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.0, "event": "request_completed", "method": "GET", "request_id": "d9a6b183113e4c6e90711c365a927342", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:14:08.092778Z"}
+api-1       | {"event": "127.0.0.1:46666 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "d9a6b183113e4c6e90711c365a927342", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:14:08.094268Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.91, "event": "request_completed", "method": "GET", "request_id": "4507055a373249b9be5a480b4841d192", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:14:38.172391Z"}
+api-1       | {"event": "127.0.0.1:47798 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "4507055a373249b9be5a480b4841d192", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:14:38.173227Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.31, "event": "request_completed", "method": "GET", "request_id": "708e5d54655c469bb30d03b1eda7587a", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:15:08.249704Z"}
+postgres-1  | 2026-09-22 05:11:59.239 UTC [44] LOG:  database system was shut down at 2026-09-22 05:11:58 UTC
+postgres-1  | 2026-09-22 05:11:59.247 UTC [41] LOG:  database system is ready to accept connections
+postgres-1  |  done
+api-1       | {"event": "127.0.0.1:58738 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "708e5d54655c469bb30d03b1eda7587a", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:15:08.250443Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.63, "event": "request_completed", "method": "GET", "request_id": "d51b3775cc9f41bcbcc69f107e4028db", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:15:38.323659Z"}
+api-1       | {"event": "127.0.0.1:49928 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "d51b3775cc9f41bcbcc69f107e4028db", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:15:38.324582Z"}
+postgres-1  | server started
+api-1       | {"status_code": 200, "duration_ms": 2.16, "event": "request_completed", "method": "GET", "request_id": "512cb6a9e5a840d79cd5bdd80323326a", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:16:08.406323Z"}
+postgres-1  | CREATE DATABASE
+postgres-1  | 
+postgres-1  | 
+api-1       | {"event": "127.0.0.1:39382 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "512cb6a9e5a840d79cd5bdd80323326a", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:16:08.407148Z"}
+postgres-1  | /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+postgres-1  | 
+postgres-1  | waiting for server to shut down....2026-09-22 05:11:59.400 UTC [41] LOG:  received fast shutdown request
+postgres-1  | 2026-09-22 05:11:59.402 UTC [41] LOG:  aborting any active transactions
+postgres-1  | 2026-09-22 05:11:59.405 UTC [41] LOG:  background worker "logical replication launcher" (PID 47) exited with exit code 1
+api-1       | {"status_code": 200, "duration_ms": 1.72, "event": "request_completed", "method": "GET", "request_id": "d0f6e6a01b37491e918007e62b855108", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:16:38.482248Z"}
+api-1       | {"event": "127.0.0.1:48480 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "d0f6e6a01b37491e918007e62b855108", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:16:38.483013Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.42, "event": "request_completed", "method": "GET", "request_id": "70421475c2064532af77dfc08c475210", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:17:08.555230Z"}
+postgres-1  | 2026-09-22 05:11:59.406 UTC [42] LOG:  shutting down
+postgres-1  | 2026-09-22 05:11:59.408 UTC [42] LOG:  checkpoint starting: shutdown immediate
+api-1       | {"event": "127.0.0.1:60912 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "70421475c2064532af77dfc08c475210", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:17:08.556087Z"}
+postgres-1  | 2026-09-22 05:11:59.583 UTC [42] LOG:  checkpoint complete: wrote 926 buffers (5.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.022 s, sync=0.145 s, total=0.178 s; sync files=301, longest=0.009 s, average=0.001 s; distance=4283 kB, estimate=4283 kB; lsn=0/1925D60, redo lsn=0/1925D60
+postgres-1  | 2026-09-22 05:11:59.591 UTC [41] LOG:  database system is shut down
+postgres-1  |  done
+api-1       | {"status_code": 200, "duration_ms": 1.83, "event": "request_completed", "method": "GET", "request_id": "4f1a75f8cc94471c80375a5b1e3385d1", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:17:38.637544Z"}
+postgres-1  | server stopped
+postgres-1  | 
+postgres-1  | PostgreSQL init process complete; ready for start up.
+api-1       | {"event": "127.0.0.1:41764 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "4f1a75f8cc94471c80375a5b1e3385d1", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:17:38.638642Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.12, "event": "request_completed", "method": "GET", "request_id": "b872e9d4bf29445383cddc512e551d33", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:18:08.712429Z"}
+postgres-1  | 
+postgres-1  | 2026-09-22 05:11:59.628 UTC [1] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+postgres-1  | 2026-09-22 05:11:59.629 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+postgres-1  | 2026-09-22 05:11:59.629 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+api-1       | {"event": "127.0.0.1:49322 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "b872e9d4bf29445383cddc512e551d33", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:18:08.713207Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.62, "event": "request_completed", "method": "GET", "request_id": "dec16b90d824474b995e851528fd4257", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:18:38.782723Z"}
+postgres-1  | 2026-09-22 05:11:59.634 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+postgres-1  | 2026-09-22 05:11:59.642 UTC [57] LOG:  database system was shut down at 2026-09-22 05:11:59 UTC
+postgres-1  | 2026-09-22 05:11:59.651 UTC [1] LOG:  database system is ready to accept connections
+postgres-1  | 2026-09-22 05:12:29.617 UTC [88] ERROR:  table experiments is append-only: experiment records are immutable, record a new experiment instead
+api-1       | {"event": "127.0.0.1:47032 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "dec16b90d824474b995e851528fd4257", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:18:38.783443Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.42, "event": "request_completed", "method": "GET", "request_id": "cef43d6b6acf47008195301236a1c22f", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:19:08.850439Z"}
+postgres-1  | 2026-09-22 05:12:29.617 UTC [88] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:12:29.617 UTC [88] STATEMENT:  UPDATE experiments SET id=id
+api-1       | {"event": "127.0.0.1:48564 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "cef43d6b6acf47008195301236a1c22f", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:19:08.851130Z"}
+postgres-1  | 2026-09-22 05:12:29.619 UTC [88] ERROR:  table experiments is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:12:29.619 UTC [88] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:12:29.619 UTC [88] STATEMENT:  DELETE FROM experiments
+postgres-1  | 2026-09-22 05:12:29.622 UTC [88] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+api-1       | {"status_code": 200, "duration_ms": 1.38, "event": "request_completed", "method": "GET", "request_id": "f24e0047d8884021bb7330fc44251ac5", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:19:38.918122Z"}
+api-1       | {"event": "127.0.0.1:36080 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "f24e0047d8884021bb7330fc44251ac5", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:19:38.919025Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.47, "event": "request_completed", "method": "GET", "request_id": "ddd7a10ad984460ebd52aed86c64e228", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:20:08.984157Z"}
+postgres-1  | 2026-09-22 05:12:29.622 UTC [88] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+api-1       | {"event": "127.0.0.1:36666 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "ddd7a10ad984460ebd52aed86c64e228", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:20:08.984793Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.4, "event": "request_completed", "method": "GET", "request_id": "89e98404f6ab4c9cab498f7db87ccfbe", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T05:20:39.050421Z"}
+postgres-1  | 2026-09-22 05:12:29.622 UTC [88] STATEMENT:  UPDATE simulated_orders SET id=id
+postgres-1  | 2026-09-22 05:12:29.624 UTC [88] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:12:29.624 UTC [88] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:12:29.624 UTC [88] STATEMENT:  DELETE FROM simulated_orders
+postgres-1  | 2026-09-22 05:12:29.627 UTC [88] ERROR:  table simulated_trades is append-only: experiment records are immutable, record a new experiment instead
+api-1       | {"event": "127.0.0.1:52668 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "89e98404f6ab4c9cab498f7db87ccfbe", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T05:20:39.051111Z"}
+postgres-1  | 2026-09-22 05:12:29.627 UTC [88] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:12:29.627 UTC [88] STATEMENT:  UPDATE simulated_trades SET id=id
+postgres-1  | 2026-09-22 05:12:29.628 UTC [88] ERROR:  table simulated_trades is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:12:29.628 UTC [88] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:12:29.628 UTC [88] STATEMENT:  DELETE FROM simulated_trades
+postgres-1  | 2026-09-22 05:13:03.510 UTC [162] ERROR:  new row for relation "simulated_orders" violates check constraint "ck_simulated_orders_fill_after_signal_close"
+postgres-1  | 2026-09-22 05:13:03.510 UTC [162] DETAIL:  Failing row contains (3, 1, 900, buy, filled, 2026-01-01 00:00:00+00, 2026-01-01 00:59:59+00, 10.000000000000000000, 10.000000000000000000, 100.000000000000000000, 1000.000000000000000000, 0.000000000000000000, null, 2026-01-01 01:00:00+00).
+postgres-1  | 2026-09-22 05:13:03.510 UTC [162] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, signal_bar_close_time, execution_bar_open_time, reference_price, fill_price, quantity, notional, fee, detail) VALUES ($1::INTEGER, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::TIMESTAMP WITH TIME ZONE, $6::TIMESTAMP WITH TIME ZONE, $7::TIMESTAMP WITH TIME ZONE, $8, $9, $10, $11, $12, $13::VARCHAR) RETURNING simulated_orders.id
+postgres-1  | 2026-09-22 05:13:08.600 UTC [168] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:13:08.600 UTC [168] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:13:08.600 UTC [168] STATEMENT:  UPDATE simulated_orders SET status=status
+postgres-1  | 2026-09-22 05:13:14.127 UTC [168] ERROR:  new row for relation "simulated_orders" violates check constraint "ck_simulated_orders_fill_after_signal_close"
+postgres-1  | 2026-09-22 05:13:14.127 UTC [168] DETAIL:  Failing row contains (43, 1, 999, buy, filled, 2026-01-01 00:00:00+00, 2026-01-01 00:00:59+00, 10.000000000000000000, 10.000000000000000000, 100.000000000000000000, 1000.000000000000000000, 0.000000000000000000, null, 2026-01-01 00:01:00+00).
+postgres-1  | 2026-09-22 05:13:14.127 UTC [168] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, signal_bar_close_time, execution_bar_open_time, reference_price, fill_price, quantity, notional, fee, detail) VALUES ($1::INTEGER, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::TIMESTAMP WITH TIME ZONE, $6::TIMESTAMP WITH TIME ZONE, $7::TIMESTAMP WITH TIME ZONE, $8, $9, $10, $11, $12, $13::VARCHAR) RETURNING simulated_orders.id
+postgres-1  | 2026-09-22 05:13:14.129 UTC [168] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:13:14.129 UTC [168] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:13:14.129 UTC [168] STATEMENT:  DELETE FROM simulated_orders
+postgres-1  | 2026-09-22 05:13:16.772 UTC [168] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:13:16.772 UTC [168] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:13:16.772 UTC [168] STATEMENT:  UPDATE simulated_orders SET status=status
+postgres-1  | 2026-09-22 05:13:22.803 UTC [168] ERROR:  new row for relation "simulated_orders" violates check constraint "ck_simulated_orders_fill_after_signal_close"
+postgres-1  | 2026-09-22 05:13:22.803 UTC [168] DETAIL:  Failing row contains (44, 1, 999, buy, filled, 2026-01-01 00:00:00+00, 2026-01-01 00:00:59+00, 10.000000000000000000, 10.000000000000000000, 100.000000000000000000, 1000.000000000000000000, 0.000000000000000000, null, 2026-01-01 00:01:00+00).
+postgres-1  | 2026-09-22 05:13:22.803 UTC [168] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, signal_bar_close_time, execution_bar_open_time, reference_price, fill_price, quantity, notional, fee, detail) VALUES ($1::INTEGER, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::TIMESTAMP WITH TIME ZONE, $6::TIMESTAMP WITH TIME ZONE, $7::TIMESTAMP WITH TIME ZONE, $8, $9, $10, $11, $12, $13::VARCHAR) RETURNING simulated_orders.id
+postgres-1  | 2026-09-22 05:13:22.806 UTC [168] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:13:22.806 UTC [168] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:13:22.806 UTC [168] STATEMENT:  DELETE FROM simulated_orders
+postgres-1  | 2026-09-22 05:13:28.778 UTC [194] ERROR:  check constraint "ck_simulated_orders_fill_after_signal_close" of relation "simulated_orders" is violated by some row
+postgres-1  | 2026-09-22 05:13:28.778 UTC [194] STATEMENT:  ALTER TABLE simulated_orders ADD CONSTRAINT ck_simulated_orders_fill_after_signal_close CHECK (execution_bar_open_time IS NULL OR execution_bar_open_time >= signal_bar_close_time)
+postgres-1  | 2026-09-22 05:14:25.999 UTC [325] ERROR:  table research_hypotheses is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:14:25.999 UTC [325] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:14:25.999 UTC [325] STATEMENT:  UPDATE research_hypotheses SET id=id
+postgres-1  | 2026-09-22 05:14:26.764 UTC [327] ERROR:  table research_evidence is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:14:26.764 UTC [327] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:14:26.764 UTC [327] STATEMENT:  UPDATE research_evidence SET id=id
+postgres-1  | 2026-09-22 05:14:27.611 UTC [329] ERROR:  table strategy_specifications is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:14:27.611 UTC [329] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:14:27.611 UTC [329] STATEMENT:  UPDATE strategy_specifications SET id=id
+postgres-1  | 2026-09-22 05:14:28.409 UTC [331] ERROR:  table hypothesis_evaluations is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:14:28.409 UTC [331] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:14:28.409 UTC [331] STATEMENT:  UPDATE hypothesis_evaluations SET id=id
+postgres-1  | 2026-09-22 05:14:29.160 UTC [333] ERROR:  table research_hypotheses is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:14:29.160 UTC [333] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:14:29.160 UTC [333] STATEMENT:  DELETE FROM research_hypotheses
+postgres-1  | 2026-09-22 05:14:29.956 UTC [335] ERROR:  table research_evidence is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:14:29.956 UTC [335] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:14:29.956 UTC [335] STATEMENT:  DELETE FROM research_evidence
+postgres-1  | 2026-09-22 05:14:31.008 UTC [338] ERROR:  table strategy_specifications is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:14:31.008 UTC [338] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:14:31.008 UTC [338] STATEMENT:  DELETE FROM strategy_specifications
+postgres-1  | 2026-09-22 05:14:31.791 UTC [340] ERROR:  table hypothesis_evaluations is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:14:31.791 UTC [340] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:14:31.791 UTC [340] STATEMENT:  DELETE FROM hypothesis_evaluations
+postgres-1  | 2026-09-22 05:14:37.183 UTC [361] ERROR:  duplicate key value violates unique constraint "hypothesis_version_identity"
+postgres-1  | 2026-09-22 05:14:37.183 UTC [361] DETAIL:  Key (hypothesis_id, version)=(34b28340-4c80-41be-a603-9490b1f4f7be, 1) already exists.
+postgres-1  | 2026-09-22 05:14:37.183 UTC [361] STATEMENT:  INSERT INTO research_hypotheses (hypothesis_id, version, content_hash, title, statement, rationale, content, symbol_list, timeframe, status, author_type, provenance, transition_reason, created_at) VALUES ($1::VARCHAR, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::JSONB, $8::VARCHAR, $9::VARCHAR, $10::VARCHAR, $11::VARCHAR, $12::JSONB, $13::VARCHAR, $14::TIMESTAMP WITH TIME ZONE) RETURNING research_hypotheses.id
+postgres-1  | 2026-09-22 05:14:40.004 UTC [376] ERROR:  relation "strategy_specifications" already exists
+postgres-1  | 2026-09-22 05:14:40.004 UTC [376] STATEMENT:  
+postgres-1  | 	CREATE TABLE strategy_specifications (
+postgres-1  | 		id SERIAL NOT NULL, 
+postgres-1  | 		specification_id VARCHAR(36) NOT NULL, 
+postgres-1  | 		version INTEGER NOT NULL, 
+postgres-1  | 		specification_hash VARCHAR(64) NOT NULL, 
+postgres-1  | 		hypothesis_id VARCHAR(36) NOT NULL, 
+postgres-1  | 		hypothesis_version INTEGER NOT NULL, 
+postgres-1  | 		name VARCHAR(64) NOT NULL, 
+postgres-1  | 		declared_version VARCHAR(32) NOT NULL, 
+postgres-1  | 		schema_version VARCHAR(16) NOT NULL, 
+postgres-1  | 		timeframe VARCHAR(16) NOT NULL, 
+postgres-1  | 		symbol_list VARCHAR(256) NOT NULL, 
+postgres-1  | 		document JSONB NOT NULL, 
+postgres-1  | 		status VARCHAR(16) NOT NULL, 
+postgres-1  | 		validator_version VARCHAR(32) NOT NULL, 
+postgres-1  | 		compiler_version VARCHAR(32), 
+postgres-1  | 		validation_issues JSONB, 
+postgres-1  | 		required_lookback INTEGER NOT NULL, 
+postgres-1  | 		effective_warmup INTEGER NOT NULL, 
+postgres-1  | 		author_type VARCHAR(16) NOT NULL, 
+postgres-1  | 		provenance JSONB, 
+postgres-1  | 		created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+postgres-1  | 		CONSTRAINT pk_strategy_specifications PRIMARY KEY (id), 
+postgres-1  | 		CONSTRAINT ck_strategy_specifications_author_type_allowed_values CHECK (author_type IN ('human', 'model', 'system')), 
+postgres-1  | 		CONSTRAINT ck_strategy_specifications_status_allowed_values CHECK (status IN ('accepted', 'rejected')), 
+postgres-1  | 		CONSTRAINT ck_strategy_specifications_lookback_not_negative CHECK (required_lookback >= 0), 
+postgres-1  | 		CONSTRAINT ck_strategy_specifications_version_positive CHECK (version >= 1), 
+postgres-1  | 		CONSTRAINT specification_version_identity UNIQUE (specification_id, version)
+postgres-1  | 	)
+postgres-1  | 	
+postgres-1  | 	
+postgres-1  | 2026-09-22 05:14:57.180 UTC [432] ERROR:  insert or update on table "strategy_specifications" violates foreign key constraint "specification_hypothesis_version"
+postgres-1  | 2026-09-22 05:14:57.180 UTC [432] DETAIL:  Key (hypothesis_id, hypothesis_version)=(023c19cd-c9f3-4e04-baab-e9f33e252c10, 999) is not present in table "research_hypotheses".
+postgres-1  | 2026-09-22 05:14:57.180 UTC [432] STATEMENT:  INSERT INTO strategy_specifications (specification_id, version, specification_hash, hypothesis_id, hypothesis_version, name, declared_version, schema_version, timeframe, symbol_list, document, status, validator_version, compiler_version, validation_issues, required_lookback, effective_warmup, author_type, provenance, created_at) VALUES ($1::VARCHAR, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::INTEGER, $6::VARCHAR, $7::VARCHAR, $8::VARCHAR, $9::VARCHAR, $10::VARCHAR, $11::JSONB, $12::VARCHAR, $13::VARCHAR, $14::VARCHAR, $15::JSONB, $16::INTEGER, $17::INTEGER, $18::VARCHAR, $19::JSONB, $20::TIMESTAMP WITH TIME ZONE) RETURNING strategy_specifications.id
+postgres-1  | 2026-09-22 05:14:57.959 UTC [434] ERROR:  insert or update on table "hypothesis_evaluations" violates foreign key constraint "evaluation_hypothesis_version"
+postgres-1  | 2026-09-22 05:14:57.959 UTC [434] DETAIL:  Key (hypothesis_id, hypothesis_version)=(e7121f69-c1a6-418f-8420-8c229f86e362, 999) is not present in table "research_hypotheses".
+postgres-1  | 2026-09-22 05:14:57.959 UTC [434] STATEMENT:  INSERT INTO hypothesis_evaluations (evaluation_id, hypothesis_id, hypothesis_version, specification_id, specification_version, specification_hash, validator_version, compiler_version, experiment_id, experiment_row_id, config_hash, dataset_fingerprint, split_role, period_start, period_end, verdict, data_quality_verdict, validation_status, total_return, benchmark_return, excess_return, max_drawdown, sharpe_ratio, exposure, turnover, fees_paid, trades, metrics, simulated, evaluated_at) VALUES ($1::VARCHAR, $2::VARCHAR, $3::INTEGER, $4::VARCHAR, $5::INTEGER, $6::VARCHAR, $7::VARCHAR, $8::VARCHAR, $9::VARCHAR, $10::INTEGER, $11::VARCHAR, $12::VARCHAR, $13::VARCHAR, $14::TIMESTAMP WITH TIME ZONE, $15::TIMESTAMP WITH TIME ZONE, $16::VARCHAR, $17::VARCHAR, $18::VARCHAR, $19, $20, $21, $22, $23, $24, $25, $26, $27::INTEGER, $28::JSONB, $29, $30::TIMESTAMP WITH TIME ZONE) RETURNING hypothesis_evaluations.id
+postgres-1  | 2026-09-22 05:14:58.748 UTC [436] ERROR:  insert or update on table "hypothesis_evaluations" violates foreign key constraint "evaluation_specification_version"
+postgres-1  | 2026-09-22 05:14:58.748 UTC [436] DETAIL:  Key (specification_id, specification_version)=(e4990306-3e34-4e2f-8f92-abe3a0c81e52, 999) is not present in table "strategy_specifications".
+postgres-1  | 2026-09-22 05:14:58.748 UTC [436] STATEMENT:  INSERT INTO hypothesis_evaluations (evaluation_id, hypothesis_id, hypothesis_version, specification_id, specification_version, specification_hash, validator_version, compiler_version, experiment_id, experiment_row_id, config_hash, dataset_fingerprint, split_role, period_start, period_end, verdict, data_quality_verdict, validation_status, total_return, benchmark_return, excess_return, max_drawdown, sharpe_ratio, exposure, turnover, fees_paid, trades, metrics, simulated, evaluated_at) VALUES ($1::VARCHAR, $2::VARCHAR, $3::INTEGER, $4::VARCHAR, $5::INTEGER, $6::VARCHAR, $7::VARCHAR, $8::VARCHAR, $9::VARCHAR, $10::INTEGER, $11::VARCHAR, $12::VARCHAR, $13::VARCHAR, $14::TIMESTAMP WITH TIME ZONE, $15::TIMESTAMP WITH TIME ZONE, $16::VARCHAR, $17::VARCHAR, $18::VARCHAR, $19, $20, $21, $22, $23, $24, $25, $26, $27::INTEGER, $28::JSONB, $29, $30::TIMESTAMP WITH TIME ZONE) RETURNING hypothesis_evaluations.id
+postgres-1  | 2026-09-22 05:16:59.038 UTC [55] LOG:  checkpoint starting: time
+postgres-1  | 2026-09-22 05:17:48.126 UTC [893] ERROR:  new row for relation "selection_decisions" violates check constraint "ck_selection_decisions_approver_matches_decided_by"
+postgres-1  | 2026-09-22 05:17:48.126 UTC [893] DETAIL:  Failing row contains (1, 605a6669-9295-4c0d-b37b-5513dee2895d, 89425e7b-2846-4dfe-a562-9b18eea65064, 1, f4cfe56e-53fc-47e5-b95e-85ef8d24d069, 1, 969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75, held, system, qa-person, null, qa_evidence, null, null, {"validation": {"excluded_evaluation_ids": [], "excluded_experim..., 1, 0, {"engine": "atlas-native-v1", "symbol": "BTC/USDT", "fee_bps": "..., validation_compounded_excess_return, 2027-01-01 00:00:00+00, 2026-09-22 05:17:48.124134+00, fad17bf36775e547bbfc3b5f1c4afb42f21a6acb90b667d2b2f127e2221b019c).
+postgres-1  | 2026-09-22 05:17:48.126 UTC [893] STATEMENT:  INSERT INTO selection_decisions (decision_id, hypothesis_id, hypothesis_version, specification_id, specification_version, specification_hash, decision, decided_by, approver_id, approved_at, reason_code, reason_note, report_id, evidence, candidates_compared, test_consultations, comparability_key, ranking_criterion, as_of, decided_at, selection_hash) VALUES ($1::VARCHAR, $2::VARCHAR, $3::INTEGER, $4::VARCHAR, $5::INTEGER, $6::VARCHAR, $7::VARCHAR, $8::VARCHAR, $9::VARCHAR, $10::TIMESTAMP WITH TIME ZONE, $11::VARCHAR, $12::VARCHAR, $13::VARCHAR, $14::JSONB, $15::INTEGER, $16::INTEGER, $17::JSONB, $18::VARCHAR, $19::TIMESTAMP WITH TIME ZONE, $20::TIMESTAMP WITH TIME ZONE, $21::VARCHAR) RETURNING selection_decisions.id
+postgres-1  | 2026-09-22 05:17:49.410 UTC [895] ERROR:  table analysis_reports is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:17:49.410 UTC [895] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:17:49.410 UTC [895] STATEMENT:  UPDATE analysis_reports SET report_hash='edited'
+postgres-1  | 2026-09-22 05:17:50.332 UTC [897] ERROR:  table analysis_reports is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:17:50.332 UTC [897] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:17:50.332 UTC [897] STATEMENT:  DELETE FROM analysis_reports
+postgres-1  | 2026-09-22 05:17:51.248 UTC [899] ERROR:  table selection_decisions is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:17:51.248 UTC [899] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:17:51.248 UTC [899] STATEMENT:  UPDATE selection_decisions SET reason_code='edited'
+postgres-1  | 2026-09-22 05:17:52.186 UTC [901] ERROR:  table selection_decisions is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:17:52.186 UTC [901] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:17:52.186 UTC [901] STATEMENT:  DELETE FROM selection_decisions
+postgres-1  | 2026-09-22 05:18:58.602 UTC [960] ERROR:  table analysis_reports is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:18:58.602 UTC [960] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:18:58.602 UTC [960] STATEMENT:  UPDATE analysis_reports SET report_hash = $1 WHERE report_id = $2
+postgres-1  | 2026-09-22 05:18:58.608 UTC [960] ERROR:  table analysis_reports is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:18:58.608 UTC [960] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:18:58.608 UTC [960] STATEMENT:  DELETE FROM analysis_reports WHERE report_id = $1
+postgres-1  | 2026-09-22 05:18:59.607 UTC [960] ERROR:  table selection_decisions is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:18:59.607 UTC [960] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:18:59.607 UTC [960] STATEMENT:  UPDATE selection_decisions SET decision = 'promoted' WHERE decision_id = $1
+postgres-1  | 2026-09-22 05:19:00.540 UTC [960] ERROR:  insert or update on table "selection_decisions" violates foreign key constraint "decision_hypothesis_version"
+postgres-1  | 2026-09-22 05:19:00.540 UTC [960] DETAIL:  Key (hypothesis_id, hypothesis_version)=(45bc7b4b-cabd-4c77-9ab5-a49c03d2b9d6, 999) is not present in table "research_hypotheses".
+postgres-1  | 2026-09-22 05:19:00.540 UTC [960] STATEMENT:  INSERT INTO selection_decisions (decision_id, hypothesis_id, hypothesis_version, specification_id, specification_version, specification_hash, decision, decided_by, reason_code, evidence, candidates_compared, test_consultations, comparability_key, ranking_criterion, as_of, decided_at, selection_hash) VALUES ($1, $2, 999, $3, $4, $5, 'held', 'system', 'x', '{}', 1, 0, '{}', 'validation_compounded_excess_return', now(), now(), $6)
+postgres-1  | 2026-09-22 05:19:01.510 UTC [960] ERROR:  insert or update on table "selection_decisions" violates foreign key constraint "decision_hypothesis_version"
+postgres-1  | 2026-09-22 05:19:01.510 UTC [960] DETAIL:  Key (hypothesis_id, hypothesis_version)=(00000000-0000-0000-0000-000000000000, 1) is not present in table "research_hypotheses".
+postgres-1  | 2026-09-22 05:19:01.510 UTC [960] STATEMENT:  INSERT INTO selection_decisions (decision_id, hypothesis_id, hypothesis_version, specification_id, specification_version, specification_hash, decision, decided_by, reason_code, evidence, candidates_compared, test_consultations, comparability_key, ranking_criterion, as_of, decided_at, selection_hash) VALUES ($1, '00000000-0000-0000-0000-000000000000', 1, '00000000-0000-0000-0000-000000000000', 1, $2, 'held', 'system', 'x', '{}', 1, 0, '{}', 'validation_compounded_excess_return', now(), now(), $3)
+postgres-1  | 2026-09-22 05:20:31.095 UTC [1161] ERROR:  table research_hypotheses is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:20:31.095 UTC [1161] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:20:31.095 UTC [1161] STATEMENT:  UPDATE research_hypotheses SET id=id
+postgres-1  | 2026-09-22 05:20:31.097 UTC [1161] ERROR:  table research_hypotheses is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:20:31.097 UTC [1161] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:20:31.097 UTC [1161] STATEMENT:  DELETE FROM research_hypotheses
+postgres-1  | 2026-09-22 05:20:31.099 UTC [1161] ERROR:  table research_evidence is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:20:31.099 UTC [1161] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:20:31.099 UTC [1161] STATEMENT:  UPDATE research_evidence SET id=id
+postgres-1  | 2026-09-22 05:20:31.101 UTC [1161] ERROR:  table research_evidence is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:20:31.101 UTC [1161] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:20:31.101 UTC [1161] STATEMENT:  DELETE FROM research_evidence
+postgres-1  | 2026-09-22 05:20:31.103 UTC [1161] ERROR:  table strategy_specifications is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:20:31.103 UTC [1161] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:20:31.103 UTC [1161] STATEMENT:  UPDATE strategy_specifications SET id=id
+postgres-1  | 2026-09-22 05:20:31.104 UTC [1161] ERROR:  table strategy_specifications is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:20:31.104 UTC [1161] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:20:31.104 UTC [1161] STATEMENT:  DELETE FROM strategy_specifications
+postgres-1  | 2026-09-22 05:20:31.108 UTC [1161] ERROR:  table hypothesis_evaluations is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:20:31.108 UTC [1161] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:20:31.108 UTC [1161] STATEMENT:  UPDATE hypothesis_evaluations SET id=id
+postgres-1  | 2026-09-22 05:20:31.110 UTC [1161] ERROR:  table hypothesis_evaluations is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 05:20:31.110 UTC [1161] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 05:20:31.110 UTC [1161] STATEMENT:  DELETE FROM hypothesis_evaluations

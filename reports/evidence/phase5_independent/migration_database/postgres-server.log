@@ -1,0 +1,31 @@
+2026-09-21 20:38:49.699 +03 [39184] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-21 20:38:49.701 +03 [39184] LOG:  listening on IPv4 address "127.0.0.1", port 53794
+2026-09-21 20:38:49.773 +03 [39876] LOG:  database system was shut down at 2026-09-21 20:38:43 +03
+2026-09-21 20:38:49.811 +03 [39184] LOG:  database system is ready to accept connections
+2026-09-21 20:39:07.867 +03 [36040] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+2026-09-21 20:39:07.867 +03 [36040] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-21 20:39:07.867 +03 [36040] STATEMENT:  UPDATE simulated_orders SET status=status
+2026-09-21 20:39:13.298 +03 [36040] ERROR:  new row for relation "simulated_orders" violates check constraint "ck_simulated_orders_fill_after_signal_close"
+2026-09-21 20:39:13.298 +03 [36040] DETAIL:  Failing row contains (43, 1, 999, buy, filled, 2026-01-01 03:00:00+03, 2026-01-01 03:00:59+03, 10.000000000000000000, 10.000000000000000000, 100.000000000000000000, 1000.000000000000000000, 0.000000000000000000, null, 2026-01-01 03:01:00+03).
+2026-09-21 20:39:13.298 +03 [36040] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, signal_bar_close_time, execution_bar_open_time, reference_price, fill_price, quantity, notional, fee, detail) VALUES ($1::INTEGER, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::TIMESTAMP WITH TIME ZONE, $6::TIMESTAMP WITH TIME ZONE, $7::TIMESTAMP WITH TIME ZONE, $8, $9, $10, $11, $12, $13::VARCHAR) RETURNING simulated_orders.id
+2026-09-21 20:39:13.301 +03 [36040] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+2026-09-21 20:39:13.301 +03 [36040] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-21 20:39:13.301 +03 [36040] STATEMENT:  DELETE FROM simulated_orders
+2026-09-21 20:39:15.869 +03 [36040] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+2026-09-21 20:39:15.869 +03 [36040] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-21 20:39:15.869 +03 [36040] STATEMENT:  UPDATE simulated_orders SET status=status
+2026-09-21 20:39:21.252 +03 [36040] ERROR:  new row for relation "simulated_orders" violates check constraint "ck_simulated_orders_fill_after_signal_close"
+2026-09-21 20:39:21.252 +03 [36040] DETAIL:  Failing row contains (44, 1, 999, buy, filled, 2026-01-01 03:00:00+03, 2026-01-01 03:00:59+03, 10.000000000000000000, 10.000000000000000000, 100.000000000000000000, 1000.000000000000000000, 0.000000000000000000, null, 2026-01-01 03:01:00+03).
+2026-09-21 20:39:21.252 +03 [36040] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, signal_bar_close_time, execution_bar_open_time, reference_price, fill_price, quantity, notional, fee, detail) VALUES ($1::INTEGER, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::TIMESTAMP WITH TIME ZONE, $6::TIMESTAMP WITH TIME ZONE, $7::TIMESTAMP WITH TIME ZONE, $8, $9, $10, $11, $12, $13::VARCHAR) RETURNING simulated_orders.id
+2026-09-21 20:39:21.255 +03 [36040] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+2026-09-21 20:39:21.255 +03 [36040] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-21 20:39:21.255 +03 [36040] STATEMENT:  DELETE FROM simulated_orders
+2026-09-21 20:39:26.905 +03 [21224] ERROR:  check constraint "ck_simulated_orders_fill_after_signal_close" of relation "simulated_orders" is violated by some row
+2026-09-21 20:39:26.905 +03 [21224] STATEMENT:  ALTER TABLE simulated_orders ADD CONSTRAINT ck_simulated_orders_fill_after_signal_close CHECK (execution_bar_open_time IS NULL OR execution_bar_open_time >= signal_bar_close_time)
+2026-09-21 20:39:30.518 +03 [39184] LOG:  received fast shutdown request
+2026-09-21 20:39:30.523 +03 [39184] LOG:  aborting any active transactions
+2026-09-21 20:39:30.533 +03 [39184] LOG:  background worker "logical replication launcher" (PID 40028) exited with exit code 1
+2026-09-21 20:39:30.534 +03 [36872] LOG:  shutting down
+2026-09-21 20:39:30.536 +03 [36872] LOG:  checkpoint starting: shutdown immediate
+2026-09-21 20:39:32.530 +03 [36872] LOG:  checkpoint complete: wrote 1196 buffers (7.3%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.363 s, sync=1.370 s, total=1.997 s; sync files=782, longest=0.008 s, average=0.002 s; distance=8111 kB, estimate=8111 kB; lsn=0/1D63CB0, redo lsn=0/1D63CB0
+2026-09-21 20:39:33.435 +03 [39184] LOG:  database system is shut down

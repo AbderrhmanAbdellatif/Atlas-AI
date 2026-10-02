@@ -1,0 +1,21 @@
+............................................................F.           [100%]
+================================== FAILURES ===================================
+____ test_canonicalizer_source_has_no_decimal_arithmetic_or_context_access ____
+
+    def test_canonicalizer_source_has_no_decimal_arithmetic_or_context_access():
+        tree=ast.parse(textwrap.dedent(inspect.getsource(canonical_decimal_text)))
+        attributes={n.func.attr for n in ast.walk(tree) if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute)}
+        assert attributes=={'is_finite','as_tuple','pop','join'}
+        names={n.id for n in ast.walk(tree) if isinstance(n,ast.Name)}
+        assert not names&{'getcontext','localcontext','deterministic','normalize','quantize','format','float'}
+        for n in ast.walk(tree):
+            if isinstance(n,(ast.BinOp,ast.UnaryOp)):
+>               assert not any(isinstance(c,ast.Name) and c.id=='value' for c in ast.walk(n))
+E               assert not True
+E                +  where True = any(<generator object test_canonicalizer_source_has_no_decimal_arithmetic_or_context_access.<locals>.<genexpr> at 0x000001B78FF8CBA0>)
+
+..\evidence\phase3_p3a_acceptance\test_lossless_canonical.py:84: AssertionError
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase3_p3a_acceptance\lossless.xml -
+=========================== short test summary info ===========================
+FAILED ::test_canonicalizer_source_has_no_decimal_arithmetic_or_context_access
+1 failed, 61 passed in 4.40s

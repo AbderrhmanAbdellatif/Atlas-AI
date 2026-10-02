@@ -1,0 +1,435 @@
+diff --git a/app/observability.py b/app/observability.py
+index d223244..d02e03b 100644
+--- a/app/observability.py
++++ b/app/observability.py
+@@ -25,6 +25,7 @@ from app.config import Settings
+ from app.redaction import (
+     REDACTED,
+     is_sensitive_key,
++    normalize_binary,
+     redact_value,
+     sanitize_text,
+     to_safe_json_value,
+@@ -37,6 +38,35 @@ _configured = False
+ _INTERNAL_KEYS = ("_record", "_from_structlog")
+ 
+ 
++# Keys holding live objects that later processors need intact, and which
++# must therefore not be walked by the binary policy.
++_OPAQUE_KEYS = ("exc_info", "_record", "_from_structlog")
++
++
++def enforce_binary_policy(
++    _logger: Any, _method: str, event_dict: structlog.types.EventDict
++) -> structlog.types.EventDict:
++    """Reduce every binary value to a description, before anything decodes it.
++
++    This is the **first** processor in the chain. Order is the whole point:
++    a decoding stage ahead of the policy turns bytes into text that the
++    policy can no longer recognise as binary, and the content then flows on
++    to the sink. That was AC-01, and it is why
++    ``structlog.processors.UnicodeDecoder`` is no longer installed - its
++    entire purpose (decode bytes to str) contradicts the policy (never
++    render byte content).
++
++    ``exc_info`` and structlog's own bookkeeping keys are skipped: they hold
++    live objects that ``format_exc_info`` and ``remove_processors_meta``
++    consume later.
++    """
++    for key in list(event_dict):
++        if key in _OPAQUE_KEYS:
++            continue
++        event_dict[key] = normalize_binary(event_dict[key])
++    return event_dict
++
++
+ def redact_event(
+     _logger: Any, _method: str, event_dict: structlog.types.EventDict
+ ) -> structlog.types.EventDict:
+@@ -103,12 +133,16 @@ def configure_logging(
+     # Processors shared by structlog loggers and stdlib records, so a line
+     # from uvicorn is shaped exactly like a line from app code.
+     shared_processors: list[structlog.types.Processor] = [
++        # First, before any stage can decode or stringify a value.
++        enforce_binary_policy,
+         structlog.contextvars.merge_contextvars,
+         structlog.stdlib.add_log_level,
+         structlog.stdlib.add_logger_name,
+         structlog.processors.TimeStamper(fmt="iso", utc=True),
+         structlog.processors.StackInfoRenderer(),
+-        structlog.processors.UnicodeDecoder(),
++        # No UnicodeDecoder: decoding bytes to str is exactly what the
++        # binary policy forbids, and it ran before the policy could see
++        # them (AC-01). Binary values are described, never decoded.
+     ]
+ 
+     # `default` is a belt-and-braces guard: normalize_for_serialization
+diff --git a/app/redaction.py b/app/redaction.py
+index 5753904..ecc295c 100644
+--- a/app/redaction.py
++++ b/app/redaction.py
+@@ -482,6 +482,33 @@ def _normalize_bytes(value: bytes | bytearray | memoryview) -> str:
+     return f"<bytes len={len(bytes(value))}>"
+ 
+ 
++def normalize_binary(value: Any, *, _depth: int = 0) -> Any:
++    """Replace every binary value with its description, changing nothing else.
++
++    Deliberately narrower than :func:`to_safe_json_value`: it must be safe to
++    run as the *first* processor in the logging pipeline, where the event
++    still holds live objects such as an ``exc_info`` triple that later stages
++    need intact. So containers keep their type and unknown objects are left
++    alone - only bytes-like values are touched.
++
++    It runs first because any decoding stage ahead of the policy defeats it:
++    that was AC-01.
++    """
++    if _depth > 12:
++        return value
++    if isinstance(value, (bytes, bytearray, memoryview)):
++        return _normalize_bytes(value)
++    if isinstance(value, Mapping):
++        return {key: normalize_binary(item, _depth=_depth + 1) for key, item in value.items()}
++    if isinstance(value, list):
++        return [normalize_binary(item, _depth=_depth + 1) for item in value]
++    if isinstance(value, tuple):
++        return tuple(normalize_binary(item, _depth=_depth + 1) for item in value)
++    if isinstance(value, (set, frozenset)):
++        return type(value)(normalize_binary(item, _depth=_depth + 1) for item in value)
++    return value
++
++
+ def to_safe_json_value(value: Any, *, _depth: int = 0) -> Any:
+     """Convert any value into something a JSON serializer renders verbatim.
+ 
+diff --git a/scripts/diagnose_actions.py b/scripts/diagnose_actions.py
+new file mode 100644
+index 0000000..d3a8e84
+--- /dev/null
++++ b/scripts/diagnose_actions.py
+@@ -0,0 +1,157 @@
++#!/usr/bin/env python
++"""Diagnose a GitHub Actions `startup_failure` for this repository.
++
++Atlas AI's repository is private, so run diagnostics are not readable
++anonymously. This script asks GitHub the questions that distinguish the
++possible causes, and prints what each answer means. Run it yourself so the
++token stays with you:
++
++    # PowerShell
++    $env:GITHUB_TOKEN = "<a token with repo + actions:read>"
++    .venv/Scripts/python.exe scripts/diagnose_actions.py 35492602927
++
++A fine-grained token needs, for this repository: Metadata read, Actions
++read, Contents read, and Administration read (the last only for the
++Actions-permissions check; the script degrades gracefully without it).
++
++The script is read-only: every call is a GET.
++"""
++
++from __future__ import annotations
++
++import json
++import os
++import sys
++import urllib.error
++import urllib.request
++
++OWNER = "AbderrhmanAbdellatif"
++REPO = "Atlas-AI"
++API = "https://api.github.com"
++
++
++def get(path: str, token: str) -> tuple[int, object]:
++    request = urllib.request.Request(
++        f"{API}{path}",
++        headers={
++            "Authorization": f"Bearer {token}",
++            "Accept": "application/vnd.github+json",
++            "X-GitHub-Api-Version": "2022-11-28",
++            "User-Agent": "atlas-ai-ci-diagnostics",
++        },
++    )
++    try:
++        with urllib.request.urlopen(request, timeout=30) as response:
++            return response.status, json.load(response)
++    except urllib.error.HTTPError as error:
++        try:
++            return error.code, json.load(error)
++        except Exception:
++            return error.code, {"message": error.reason}
++    except Exception as error:  # noqa: BLE001 - diagnostics must not crash
++        return 0, {"message": f"{type(error).__name__}: {error}"}
++
++
++def show(title: str, status: int, payload: object, keys: tuple[str, ...] = ()) -> None:
++    print(f"\n--- {title}  (HTTP {status})")
++    if isinstance(payload, dict):
++        if keys:
++            for key in keys:
++                if key in payload:
++                    print(f"    {key}: {payload[key]}")
++        if "message" in payload and status >= 400:
++            print(f"    message: {payload['message']}")
++    elif isinstance(payload, list):
++        print(f"    {len(payload)} entries")
++
++
++def main() -> int:
++    token = os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
++    if not token:
++        print("Set GITHUB_TOKEN (or GH_TOKEN) first; see this file's docstring.")
++        return 2
++
++    run_id = sys.argv[1] if len(sys.argv) > 1 else None
++    base = f"/repos/{OWNER}/{REPO}"
++
++    status, payload = get(base, token)
++    show("repository", status, payload, ("full_name", "private", "visibility", "default_branch"))
++    if status == 401:
++        print("\n    The token is invalid or expired - nothing else can be checked.")
++        return 1
++    if status == 404:
++        print("\n    404 with a token means the token cannot see this repository:")
++        print("    wrong account, or the fine-grained token does not list it.")
++        return 1
++
++    # Cause 1: Actions disabled for the repository.
++    status, payload = get(f"{base}/actions/permissions", token)
++    show("actions permissions", status, payload, ("enabled", "allowed_actions"))
++    if isinstance(payload, dict) and payload.get("enabled") is False:
++        print("\n    >>> CAUSE FOUND: Actions is DISABLED for this repository.")
++        print("        Settings -> Actions -> General -> Allow all actions.")
++
++    # Cause 2: an allow-list blocking actions/checkout etc.
++    if isinstance(payload, dict) and payload.get("allowed_actions") == "selected":
++        status_sel, selected = get(f"{base}/actions/permissions/selected-actions", token)
++        show("allowed actions list", status_sel, selected)
++        print("    >>> Check that actions/checkout@v4, actions/setup-python@v5")
++        print("        and actions/upload-artifact@v4 are permitted.")
++
++    # Cause 3: the run's own reported failure.
++    if run_id:
++        status, payload = get(f"{base}/actions/runs/{run_id}", token)
++        show(
++            f"run {run_id}",
++            status,
++            payload,
++            ("status", "conclusion", "event", "head_branch", "head_sha", "path", "created_at"),
++        )
++
++        status, payload = get(f"{base}/actions/runs/{run_id}/jobs", token)
++        if isinstance(payload, dict):
++            jobs = payload.get("jobs", [])
++            print(f"    jobs reported: {len(jobs)}")
++            for job in jobs:
++                print(f"      {job.get('name')}: {job.get('conclusion')}")
++            if not jobs:
++                print("    >>> Zero jobs is consistent with startup_failure: the run")
++                print("        never got as far as creating them.")
++
++        # The annotation is where GitHub states the startup reason.
++        status, payload = get(f"{base}/check-runs/{run_id}/annotations", token)
++        show("annotations", status, payload)
++        status, payload = get(f"{base}/actions/runs/{run_id}/timing", token)
++        show("timing", status, payload, ("billable", "run_duration_ms"))
++
++    # Cause 4: billing. A private repository with no included minutes left,
++    # or no payment method, produces startup_failure with zero jobs.
++    status, payload = get(f"/users/{OWNER}/settings/billing/actions", token)
++    show(
++        "actions billing",
++        status,
++        payload,
++        ("total_minutes_used", "included_minutes", "total_paid_minutes_used"),
++    )
++    if isinstance(payload, dict) and "included_minutes" in payload:
++        used = payload.get("total_minutes_used", 0)
++        included = payload.get("included_minutes", 0)
++        if included and used >= included:
++            print("\n    >>> LIKELY CAUSE: included Actions minutes are exhausted.")
++            print("        A private repository then fails at startup with zero jobs.")
++
++    # Cause 5: the workflow file GitHub sees on the branch.
++    status, payload = get(f"{base}/actions/workflows", token)
++    if isinstance(payload, dict):
++        print("\n--- workflows GitHub knows about")
++        for workflow in payload.get("workflows", []):
++            print(f"    {workflow.get('path')}: state={workflow.get('state')}")
++            if workflow.get("state") == "disabled_manually":
++                print("    >>> CAUSE FOUND: this workflow was disabled in the UI.")
++
++    print("\nDone. Paste this output back for interpretation.")
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tests/unit/test_serialization_safety.py b/tests/unit/test_serialization_safety.py
+index b23a066..4b73735 100644
+--- a/tests/unit/test_serialization_safety.py
++++ b/tests/unit/test_serialization_safety.py
+@@ -337,3 +337,163 @@ def test_the_application_never_logs_a_raw_exception_message() -> None:
+             if "logger." in code and ("str(exc" in code or "{exc}" in code):
+                 offenders.append(f"{path.name}:{number}")
+     assert not offenders, f"raw exception messages reach the log at: {offenders}"
++
++
++# --- AC-01: the binary policy must run before anything decodes -----------
++#
++# The defect was one of *ordering*, not of the policy itself:
++# `UnicodeDecoder` sat in the shared processors, which run before the type
++# policy, so top-level bytes arrived at the policy already decoded to str -
++# and a str carrying a bare credential is exactly what no sanitizer can
++# recognise. So these tests assert the ordering invariant as well as the
++# observable behaviour.
++
++
++AC01_CHANNELS = ["event", "field", "stdlib-extra"]
++
++
++@pytest.mark.parametrize("channel", AC01_CHANNELS)
++def test_top_level_bytes_are_never_decoded(channel: str) -> None:
++    """A bare credential in bytes, through each channel that reaches a
++    processor chain."""
++    sink = io.StringIO()
++    configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=sink)
++    payload = SECRET.encode()
++
++    if channel == "event":
++        get_logger("qa.ac01").warning(payload)
++    elif channel == "field":
++        get_logger("qa.ac01").warning("diagnostic", details=payload)
++    else:
++        logging.getLogger("qa.ac01.stdlib").warning("diagnostic", extra={"details": payload})
++
++    output = sink.getvalue()
++    assert output.strip(), "an unemitted record is not a pass"
++    assert SECRET not in output, output
++    assert f"<bytes len={len(payload)}>" in output
++    json.loads(output.splitlines()[-1])
++
++
++def test_unicode_decoder_is_not_installed() -> None:
++    """Pins the fix: that processor exists to decode bytes to str, which is
++    precisely what the binary policy forbids."""
++    import structlog
++
++    from app.observability import configure_logging as configure
++
++    configure(Settings(_env_file=None, log_format="json"), force=True, stream=io.StringIO())
++    names = [
++        getattr(processor, "__name__", type(processor).__name__)
++        for processor in structlog.get_config()["processors"]
++    ]
++    assert "UnicodeDecoder" not in names, names
++
++
++# Processors that may legitimately run before the binary policy because
++# they neither read nor transform a value: a level filter only inspects the
++# log level and either drops the event or passes it through unchanged.
++VALUE_NEUTRAL_PROCESSORS = {"filter_by_level"}
++
++
++def test_the_binary_policy_precedes_every_value_touching_processor() -> None:
++    """The ordering invariant itself, which is what AC-01 actually broke.
++
++    Anything that can stringify, decode or render a value must come *after*
++    the policy; otherwise the policy sees text where bytes were and cannot
++    apply. Asserting "the policy is first" would be wrong - a level filter
++    ahead of it is harmless - so the invariant is expressed as a relative
++    position against everything that is not value-neutral.
++    """
++    import structlog
++
++    from app.observability import configure_logging as configure
++
++    configure(Settings(_env_file=None, log_format="json"), force=True, stream=io.StringIO())
++    names = [
++        getattr(processor, "__name__", type(processor).__name__)
++        for processor in structlog.get_config()["processors"]
++    ]
++    assert "enforce_binary_policy" in names, names
++    position = names.index("enforce_binary_policy")
++
++    preceding = set(names[:position])
++    assert preceding <= VALUE_NEUTRAL_PROCESSORS, (
++        f"these run before the binary policy and may transform a value: "
++        f"{sorted(preceding - VALUE_NEUTRAL_PROCESSORS)}"
++    )
++
++
++def test_binary_policy_leaves_exc_info_intact() -> None:
++    """The policy runs before format_exc_info, so it must not disturb the
++    live exception triple that stage consumes."""
++    sink = io.StringIO()
++    configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=sink)
++    try:
++        raise RuntimeError("boom")
++    except RuntimeError:
++        get_logger("qa.ac01").exception("operation_failed", blob=SECRET.encode())
++
++    line = last_line(sink)
++    assert SECRET not in sink.getvalue()
++    assert "RuntimeError: boom" in str(line["exception"]), "the traceback must survive"
++    assert line["blob"] == f"<bytes len={len(SECRET)}>"
++
++
++def test_normalize_binary_preserves_container_types() -> None:
++    """It runs first, on a live event dict, so it must not rewrite shapes."""
++    from app.redaction import normalize_binary
++
++    assert normalize_binary((1, b"x", 3)) == (1, "<bytes len=1>", 3)
++    assert normalize_binary([b"x"]) == ["<bytes len=1>"]
++    assert normalize_binary({"k": {"n": b"xy"}}) == {"k": {"n": "<bytes len=2>"}}
++    assert isinstance(normalize_binary(frozenset({b"x"})), frozenset)
++
++
++def test_normalize_binary_leaves_unknown_objects_alone() -> None:
++    """Unlike to_safe_json_value, it must not collapse objects: a later
++    stage still needs them."""
++    from app.redaction import normalize_binary
++
++    sentinel = object()
++    assert normalize_binary(sentinel) is sentinel
++
++
++@pytest.mark.parametrize(
++    "payload",
++    [
++        SECRET.encode(),
++        bytearray(SECRET.encode()),
++        memoryview(SECRET.encode()),
++        SECRET.encode("utf-16-le"),
++        json.dumps({"password": SECRET}).encode(),
++    ],
++)
++def test_no_binary_encoding_survives_any_channel(payload: object) -> None:
++    sink = io.StringIO()
++    configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=sink)
++    get_logger("qa.ac01").warning("diagnostic", details={"nested": [payload]})
++    assert SECRET not in sink.getvalue()
++    json.loads(sink.getvalue().splitlines()[-1])
++
++
++def test_mixed_payload_keeps_context_while_describing_binaries() -> None:
++    """The AC-01 contract's own mixed case: binaries described, harmless
++    context retained."""
++    sink = io.StringIO()
++    configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=sink)
++    get_logger("qa.ac01").warning(
++        "diagnostic",
++        details={
++            "symbol": "BTC/USDT",
++            "count": 42,
++            "ok": True,
++            "empty": None,
++            "items": [bytearray(SECRET.encode()), memoryview(SECRET.encode())],
++        },
++    )
++    output = sink.getvalue()
++    assert SECRET not in output
++    line = last_line(sink)
++    assert line["details"]["symbol"] == "BTC/USDT"
++    assert line["details"]["count"] == 42
++    assert all(item.startswith("<bytes len=") for item in line["details"]["items"])

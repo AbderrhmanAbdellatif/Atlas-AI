@@ -1,0 +1,22 @@
+{
+  "platform": "Windows-10-10.0.26200-SP0",
+  "python": "3.11.9",
+  "packages": {
+    "pytest": "8.4.2",
+    "pytest-cov": "7.1.0",
+    "fastapi": "0.115.14",
+    "starlette": "0.46.2",
+    "pydantic": "2.13.5",
+    "pydantic-settings": "2.15.0",
+    "SQLAlchemy": "2.0.54",
+    "alembic": "1.20.0",
+    "psycopg": "3.3.6",
+    "structlog": "25.5.0",
+    "httpx": "0.28.1",
+    "ruff": "0.16.8",
+    "PyYAML": "6.0.3"
+  },
+  "docker": "NOT INSTALLED",
+  "psql": "NOT INSTALLED",
+  "wsl_distributions": "none installed"
+}

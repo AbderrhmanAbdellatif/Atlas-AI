@@ -11,9 +11,10 @@ import structlog
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
-from app.api.routes import health
+from app.api.routes import health, research
 from app.config import Settings, get_settings
 from app.database.session import check_database_connection, dispose_engine
+from app.errors import ErrorCode, error_context
 from app.observability import configure_logging, get_logger
 
 logger = get_logger(__name__)
@@ -32,16 +33,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         dry_run_only=settings.dry_run_only,
     )
 
-    db_ok, db_error = check_database_connection(settings)
+    db_ok, db_error_code = check_database_connection(settings)
     if db_ok:
         logger.info("database_reachable")
     else:
-        logger.warning("database_unreachable_at_startup", error=db_error)
+        logger.warning("database_unreachable_at_startup", error_code=db_error_code)
 
     try:
         yield
     finally:
-        dispose_engine()
+        # Only this application's engine: another app in the same process may
+        # still be serving from its own pool (F-03).
+        dispose_engine(settings)
         logger.info("application_stopped")
 
 
@@ -72,12 +75,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         structlog.contextvars.bind_contextvars(
             request_id=request_id, method=request.method, path=request.url.path
         )
+        request.state.request_id = request_id
         started = time.perf_counter()
         try:
             response = await call_next(request)
         except Exception:
             logger.exception("request_failed", duration_ms=_ms_since(started))
-            raise
+            # Build the 500 here rather than re-raising, so that an error
+            # response carries the same x-request-id as a success does and
+            # the client has something to quote in a bug report (QA-009).
+            return JSONResponse(
+                status_code=500,
+                content={"detail": "Internal server error", "request_id": request_id},
+                headers={"x-request-id": request_id},
+            )
         response.headers["x-request-id"] = request_id
         logger.info(
             "request_completed",
@@ -89,10 +100,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         """Never leak internals (paths, SQL, credentials) to a client."""
-        logger.error("unhandled_exception", error_type=type(exc).__name__)
-        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+        request_id = getattr(request.state, "request_id", None)
+        logger.error("unhandled_exception", **error_context(exc, ErrorCode.INTERNAL_ERROR))
+        content: dict[str, str] = {"detail": "Internal server error"}
+        headers: dict[str, str] = {}
+        if request_id:
+            content["request_id"] = request_id
+            headers["x-request-id"] = request_id
+        return JSONResponse(status_code=500, content=content, headers=headers)
 
     app.include_router(health.router)
+    # Phase 5: read-only views over the research record. No route in it
+    # mutates anything, and none serves a stored hostile document.
+    app.include_router(research.router)
     return app
 
 

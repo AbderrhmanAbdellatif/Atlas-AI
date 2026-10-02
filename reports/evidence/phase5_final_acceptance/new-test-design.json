@@ -1,0 +1,18 @@
+{
+  "file": "test_phase5_final_contract.py",
+  "sha256": "a9eca575897e1ee0cd4b22b8b04433de25cfe8cb4184aa7a9049fc9755f1ec27",
+  "cases": 52,
+  "unchanged_after_first_execution": true,
+  "targeted_risks": [
+    "exact windows on both engines",
+    "boundary attribution",
+    "three code-version spoofing doors",
+    "test_consultations JSON type",
+    "complete provenance union on valid within-budget reports"
+  ],
+  "initial_setup_diagnostic": {
+    "count": 6,
+    "cause": "Synthetic ATLAS_CODE_VERSION changed after research_history had already resolved and cached the actual build. Live environment hot reload is not a documented requirement.",
+    "resolution": "Same six tests and assertions rerun with the environment stamp set before process startup; 6 PASS. Full container matrix uses this startup configuration; tests unchanged."
+  }
+}

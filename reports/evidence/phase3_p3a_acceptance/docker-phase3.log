@@ -1,0 +1,8 @@
+2026-09-20 17:08:34 [info     ] database_engine_created        database=atlas_qa_phase2 dialect=postgresql+psycopg host=postgres port=5432
+2026-09-20 17:08:34 [info     ] experiment_completed           bars=5 component=backtest event_type=experiment_completed experiment_id=c361e376-3ec0-4e70-b98f-d92c15941ed6 strategy=qa_phase3 symbol=BTC/USDT timeframe=1h trades=1
+2026-09-20 17:08:34 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=c361e376-3ec0-4e70-b98f-d92c15941ed6 orders=2 status=completed strategy=qa_phase3 trades=1
+2026-09-20 17:08:34 [info     ] experiment_completed           bars=5 component=backtest event_type=experiment_completed experiment_id=983b177f-82ea-4e14-bcfc-52b2f434a277 strategy=qa_phase3 symbol=BTC/USDT timeframe=1h trades=1
+2026-09-20 17:08:34 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=983b177f-82ea-4e14-bcfc-52b2f434a277 orders=2 status=completed strategy=qa_phase3 trades=1
+{'determinism': 'PASS', 'config_hash': '844b4f0d9ee11956ae4ab687e2cc3dbb17219394f13c8ca3740940eb48713d84', 'dataset_fingerprint': '6d6be4e0650f60e0e7526af5442f51dbb4dafe4de32af852f408e246d5f21938', 'trades': 1, 'final_equity': '100.000000000000000000'}
+Six direct SQL UPDATE/DELETE attempts rejected by PostgreSQL immutability triggers
+Freqtrade absent from image runtime

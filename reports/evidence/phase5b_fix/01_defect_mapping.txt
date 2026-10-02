@@ -1,0 +1,17 @@
+Reproduction baseline, HEAD 37b740d01abdcaf0a1e53d19fd108d2648ee0148
+Implementation under test a552a55d05301cbe2d2318b1f88b0989655339c1
+Suites (unmodified):
+  test_phase5_soft_spots.py   sha256 2ae61a7f82c8dfd8ca9ea689330633608e7fe53f4ac7cc4742d3753bce5af35e
+  test_phase5_typed_claims.py sha256 083dd61d3387f0690c5c45bcf4f2bba1687119bdeec921fd1869b21cb7de492b
+Local result: 24 failed, 11 passed, 35 skipped (PostgreSQL variants need a live server)
+
+P5B-01 (12) test_suitability_window_cannot_flatter_the_same_persisted_experiment
+              [aggregate|ranking_only] x [narrow|shifted] x [missing|rejected|warning]
+P5B-02 (8)  test_held_out_provenance_evidence_cannot_escape_report_budget
+              [provenance_only|validation_and_provenance] x budget [0|1|3]
+            test_provenance_evidence_bounds_report_as_of
+              [provenance_only|validation_and_provenance]
+P5B-03 (4)  test_reconstruction_preserves_exact_json_types_not_python_loose_equality
+              [candidate_count|included_count|excluded_count|ranking_count]
+
+Passing before any change (must stay passing): 11 sqlite cases in the same two files.

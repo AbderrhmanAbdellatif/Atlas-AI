@@ -1,0 +1,183 @@
+api-1       | {"event": "Started server process [1]", "color_message": "Started server process [\u001b[36m%d\u001b[0m]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T20:35:08.619444Z"}
+postgres-1  | The files belonging to this database system will be owned by user "postgres".
+postgres-1  | This user must also own the server process.
+api-1       | {"event": "Waiting for application startup.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T20:35:08.620038Z"}
+api-1       | {"app": "Atlas AI", "version": "0.1.0", "environment": "test", "dry_run_only": true, "event": "application_starting", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:35:08.620453Z"}
+api-1       | {"dialect": "postgresql+psycopg", "host": "postgres", "port": 5432, "database": "atlas_reduced", "event": "database_engine_created", "level": "info", "logger": "app.database.session", "timestamp": "2026-09-22T20:35:08.812423Z"}
+api-1       | {"event": "database_reachable", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:35:08.860985Z"}
+postgres-1  | 
+api-1       | {"event": "Application startup complete.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T20:35:08.861727Z"}
+postgres-1  | The database cluster will be initialized with locale "en_US.utf8".
+postgres-1  | The default database encoding has accordingly been set to "UTF8".
+postgres-1  | The default text search configuration will be set to "english".
+api-1       | {"event": "Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)", "color_message": "Uvicorn running on \u001b[1m%s://%s:%d\u001b[0m (Press CTRL+C to quit)", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T20:35:08.863183Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.89, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "8cafe89e889a4dee808402930ec4ce12", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:35:10.328871Z"}
+postgres-1  | 
+postgres-1  | Data page checksums are disabled.
+api-1       | {"event": "127.0.0.1:34438 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "8cafe89e889a4dee808402930ec4ce12", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:35:10.329554Z"}
+api-1       | {"status_code": 200, "duration_ms": 3.16, "event": "request_completed", "path": "/health/ready", "method": "GET", "request_id": "6273f9a7f69e44c9b203e32f55163737", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:35:11.121406Z"}
+postgres-1  | 
+api-1       | {"event": "172.18.0.1:48642 - \"GET /health/ready HTTP/1.1\" 200", "path": "/health/ready", "method": "GET", "request_id": "6273f9a7f69e44c9b203e32f55163737", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:35:11.122075Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.38, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "3c5dc0ca601e4eb1aa80d82a29957bc7", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:35:11.127959Z"}
+api-1       | {"event": "172.18.0.1:48650 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "3c5dc0ca601e4eb1aa80d82a29957bc7", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:35:11.128575Z"}
+postgres-1  | fixing permissions on existing directory /var/lib/postgresql/data ... ok
+postgres-1  | creating subdirectories ... ok
+api-1       | {"status_code": 200, "duration_ms": 3.67, "event": "request_completed", "path": "/health/ready", "method": "GET", "request_id": "ad048d431c62455c89f3006f0b72983f", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:35:11.152015Z"}
+postgres-1  | selecting dynamic shared memory implementation ... posix
+postgres-1  | selecting default max_connections ... 100
+postgres-1  | selecting default shared_buffers ... 128MB
+api-1       | {"event": "172.18.0.1:48652 - \"GET /health/ready HTTP/1.1\" 200", "path": "/health/ready", "method": "GET", "request_id": "ad048d431c62455c89f3006f0b72983f", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:35:11.152653Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.1, "event": "request_completed", "path": "/info", "method": "GET", "request_id": "a8f38fcf91b84401aa8ffd80c0878a7e", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:35:11.181392Z"}
+postgres-1  | selecting default time zone ... UTC
+postgres-1  | creating configuration files ... ok
+postgres-1  | running bootstrap script ... ok
+api-1       | {"event": "172.18.0.1:48658 - \"GET /info HTTP/1.1\" 200", "path": "/info", "method": "GET", "request_id": "a8f38fcf91b84401aa8ffd80c0878a7e", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:35:11.182020Z"}
+postgres-1  | sh: locale: not found
+postgres-1  | 2026-09-22 20:35:00.215 UTC [35] WARNING:  no usable system locales were found
+postgres-1  | performing post-bootstrap initialization ... ok
+postgres-1  | syncing data to disk ... ok
+postgres-1  | 
+api-1       | {"status_code": 200, "duration_ms": 2.85, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "4bb1386e16d8429a830e78e959c98d19", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:35:40.417653Z"}
+api-1       | {"event": "127.0.0.1:45494 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "4bb1386e16d8429a830e78e959c98d19", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:35:40.419000Z"}
+postgres-1  | 
+postgres-1  | Success. You can now start the database server using:
+postgres-1  | 
+api-1       | {"status_code": 200, "duration_ms": 3.36, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "9735ccacb3604a7e9bee9db46ae810ef", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:36:10.500324Z"}
+api-1       | {"event": "127.0.0.1:41236 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "9735ccacb3604a7e9bee9db46ae810ef", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:36:10.501640Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.79, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "4160346b0b5f435aa666f8f929094309", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:36:40.583667Z"}
+postgres-1  |     pg_ctl -D /var/lib/postgresql/data -l logfile start
+postgres-1  | 
+postgres-1  | initdb: warning: enabling "trust" authentication for local connections
+postgres-1  | initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+api-1       | {"event": "127.0.0.1:57350 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "4160346b0b5f435aa666f8f929094309", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:36:40.584866Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.47, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "a56768bb4e3f48fa937b1788699b87cc", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:37:10.657769Z"}
+api-1       | {"event": "127.0.0.1:56424 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "a56768bb4e3f48fa937b1788699b87cc", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:37:10.658935Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.31, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "b09c175af6a844768010bb36696713aa", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:37:40.736273Z"}
+api-1       | {"event": "127.0.0.1:54776 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "b09c175af6a844768010bb36696713aa", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:37:40.737268Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.57, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "80846c8ade7f4cc8b1d00aeaf04a063e", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:38:10.805184Z"}
+api-1       | {"event": "127.0.0.1:39076 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "80846c8ade7f4cc8b1d00aeaf04a063e", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:38:10.805806Z"}
+postgres-1  | waiting for server to start....2026-09-22 20:35:01.418 UTC [41] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+api-1       | {"status_code": 200, "duration_ms": 1.48, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "6d2d4a66729a48c29293de222f1b300b", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:38:40.876067Z"}
+api-1       | {"event": "127.0.0.1:59658 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "6d2d4a66729a48c29293de222f1b300b", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:38:40.876850Z"}
+postgres-1  | 2026-09-22 20:35:01.422 UTC [41] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+postgres-1  | 2026-09-22 20:35:01.436 UTC [44] LOG:  database system was shut down at 2026-09-22 20:35:00 UTC
+postgres-1  | 2026-09-22 20:35:01.445 UTC [41] LOG:  database system is ready to accept connections
+api-1       | {"status_code": 200, "duration_ms": 1.63, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "8991a97c14b146808878234ec6fd4c71", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:39:10.943426Z"}
+postgres-1  |  done
+postgres-1  | server started
+postgres-1  | CREATE DATABASE
+api-1       | {"event": "127.0.0.1:36288 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "8991a97c14b146808878234ec6fd4c71", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:39:10.944054Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.57, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "a5818c4ebb53409eb0307799b1c9c4f1", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:39:41.022289Z"}
+api-1       | {"event": "127.0.0.1:41186 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "a5818c4ebb53409eb0307799b1c9c4f1", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:39:41.024168Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.31, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "5d1af03a7de34382af255f2bb30363d2", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:40:11.098694Z"}
+postgres-1  | 
+postgres-1  | 
+postgres-1  | /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+api-1       | {"event": "127.0.0.1:60552 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "5d1af03a7de34382af255f2bb30363d2", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:40:11.099824Z"}
+postgres-1  | 
+api-1       | {"status_code": 200, "duration_ms": 1.05, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "310155bbc74c486fa1ce76076032c0c8", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:40:41.169460Z"}
+postgres-1  | waiting for server to shut down....2026-09-22 20:35:01.599 UTC [41] LOG:  received fast shutdown request
+postgres-1  | 2026-09-22 20:35:01.604 UTC [41] LOG:  aborting any active transactions
+api-1       | {"event": "127.0.0.1:51002 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "310155bbc74c486fa1ce76076032c0c8", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:40:41.170105Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.81, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "db69ca7e513243e099704be175a3f9d8", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:41:11.242462Z"}
+api-1       | {"event": "127.0.0.1:46392 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "db69ca7e513243e099704be175a3f9d8", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:41:11.243153Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.07, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "71b2335792fe4401aa2ecd9a00040ffd", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:41:41.312804Z"}
+postgres-1  | 2026-09-22 20:35:01.607 UTC [41] LOG:  background worker "logical replication launcher" (PID 47) exited with exit code 1
+postgres-1  | 2026-09-22 20:35:01.608 UTC [42] LOG:  shutting down
+postgres-1  | 2026-09-22 20:35:01.612 UTC [42] LOG:  checkpoint starting: shutdown immediate
+postgres-1  | 2026-09-22 20:35:01.729 UTC [42] LOG:  checkpoint complete: wrote 926 buffers (5.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.025 s, sync=0.082 s, total=0.122 s; sync files=301, longest=0.008 s, average=0.001 s; distance=4283 kB, estimate=4283 kB; lsn=0/1925D60, redo lsn=0/1925D60
+postgres-1  | 2026-09-22 20:35:01.739 UTC [41] LOG:  database system is shut down
+api-1       | {"event": "127.0.0.1:39138 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "71b2335792fe4401aa2ecd9a00040ffd", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:41:41.313781Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.14, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "e535a122ff6b467d84dc5d3defcbf626", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:42:11.383629Z"}
+api-1       | {"event": "127.0.0.1:52510 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "e535a122ff6b467d84dc5d3defcbf626", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:42:11.384265Z"}
+postgres-1  |  done
+postgres-1  | server stopped
+postgres-1  | 
+postgres-1  | PostgreSQL init process complete; ready for start up.
+postgres-1  | 
+postgres-1  | 2026-09-22 20:35:01.834 UTC [1] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+postgres-1  | 2026-09-22 20:35:01.834 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+postgres-1  | 2026-09-22 20:35:01.834 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+postgres-1  | 2026-09-22 20:35:01.841 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+postgres-1  | 2026-09-22 20:35:01.851 UTC [57] LOG:  database system was shut down at 2026-09-22 20:35:01 UTC
+postgres-1  | 2026-09-22 20:35:01.860 UTC [1] LOG:  database system is ready to accept connections
+postgres-1  | 2026-09-22 20:37:04.575 UTC [373] ERROR:  new row for relation "selection_decisions" violates check constraint "ck_selection_decisions_approver_matches_decided_by"
+postgres-1  | 2026-09-22 20:37:04.575 UTC [373] DETAIL:  Failing row contains (1, 32b0fbb1-a783-4330-9ae3-8c0a82ccad91, 0b7d8b59-bf79-43b1-93cd-da4f3f9cfb1c, 1, 848441f9-9a43-4bdf-8624-3bf3bab78b18, 1, 969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75, held, system, qa-person, null, qa_evidence, null, null, {"validation": {"excluded_evaluation_ids": [], "excluded_experim..., 1, 0, {"engine": "atlas-native-v1", "symbol": "BTC/USDT", "fee_bps": "..., validation_compounded_excess_return, 2027-01-01 00:00:00+00, 2026-09-22 20:37:04.573499+00, fad17bf36775e547bbfc3b5f1c4afb42f21a6acb90b667d2b2f127e2221b019c).
+api-1       | {"status_code": 200, "duration_ms": 1.29, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "732d1df88208424a870d77520c5bf064", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:42:41.453854Z"}
+postgres-1  | 2026-09-22 20:37:04.575 UTC [373] STATEMENT:  INSERT INTO selection_decisions (decision_id, hypothesis_id, hypothesis_version, specification_id, specification_version, specification_hash, decision, decided_by, approver_id, approved_at, reason_code, reason_note, report_id, evidence, candidates_compared, test_consultations, comparability_key, ranking_criterion, as_of, decided_at, selection_hash) VALUES ($1::VARCHAR, $2::VARCHAR, $3::INTEGER, $4::VARCHAR, $5::INTEGER, $6::VARCHAR, $7::VARCHAR, $8::VARCHAR, $9::VARCHAR, $10::TIMESTAMP WITH TIME ZONE, $11::VARCHAR, $12::VARCHAR, $13::VARCHAR, $14::JSONB, $15::INTEGER, $16::INTEGER, $17::JSONB, $18::VARCHAR, $19::TIMESTAMP WITH TIME ZONE, $20::TIMESTAMP WITH TIME ZONE, $21::VARCHAR) RETURNING selection_decisions.id
+postgres-1  | 2026-09-22 20:37:05.926 UTC [375] ERROR:  table analysis_reports is append-only: experiment records are immutable, record a new experiment instead
+api-1       | {"event": "127.0.0.1:54378 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "732d1df88208424a870d77520c5bf064", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:42:41.454517Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.3, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "66471c90cb034f56bccc16c11baa382e", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:43:11.519257Z"}
+api-1       | {"event": "127.0.0.1:58728 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "66471c90cb034f56bccc16c11baa382e", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:43:11.519980Z"}
+api-1       | {"event": "Shutting down", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T20:43:28.257424Z"}
+api-1       | {"event": "Waiting for application shutdown.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T20:43:28.358491Z"}
+postgres-1  | 2026-09-22 20:37:05.926 UTC [375] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 20:37:05.926 UTC [375] STATEMENT:  UPDATE analysis_reports SET report_hash='edited'
+postgres-1  | 2026-09-22 20:37:06.830 UTC [384] ERROR:  table analysis_reports is append-only: experiment records are immutable, record a new experiment instead
+api-1       | {"dialect": "postgresql+psycopg", "host": "postgres", "port": 5432, "database": "atlas_reduced", "event": "database_engine_disposed", "level": "info", "logger": "app.database.session", "timestamp": "2026-09-22T20:43:28.362384Z"}
+api-1       | {"event": "application_stopped", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:43:28.363020Z"}
+postgres-1  | 2026-09-22 20:37:06.830 UTC [384] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 20:37:06.830 UTC [384] STATEMENT:  DELETE FROM analysis_reports
+api-1       | {"event": "Application shutdown complete.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T20:43:28.363568Z"}
+postgres-1  | 2026-09-22 20:37:07.722 UTC [386] ERROR:  table selection_decisions is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 20:37:07.722 UTC [386] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 20:37:07.722 UTC [386] STATEMENT:  UPDATE selection_decisions SET reason_code='edited'
+api-1       | {"event": "Finished server process [1]", "color_message": "Finished server process [\u001b[36m%d\u001b[0m]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T20:43:28.363878Z"}
+api-1       | {"event": "Started server process [1]", "color_message": "Started server process [\u001b[36m%d\u001b[0m]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T20:43:31.774648Z"}
+api-1       | {"event": "Waiting for application startup.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T20:43:31.775210Z"}
+postgres-1  | 2026-09-22 20:37:08.606 UTC [388] ERROR:  table selection_decisions is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-22 20:37:08.606 UTC [388] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-22 20:37:08.606 UTC [388] STATEMENT:  DELETE FROM selection_decisions
+postgres-1  | 2026-09-22 20:40:01.507 UTC [55] LOG:  checkpoint starting: time
+api-1       | {"app": "Atlas AI", "version": "0.1.0", "environment": "test", "dry_run_only": true, "event": "application_starting", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:43:31.775672Z"}
+api-1       | {"dialect": "postgresql+psycopg", "host": "postgres", "port": 5432, "database": "atlas_reduced", "event": "database_engine_created", "level": "info", "logger": "app.database.session", "timestamp": "2026-09-22T20:43:31.882668Z"}
+api-1       | {"error_code": "database_unavailable", "error_type": "OperationalError", "error_module": "sqlalchemy.exc", "event": "database_health_check_failed", "level": "warning", "logger": "app.database.session", "timestamp": "2026-09-22T20:43:31.885956Z"}
+postgres-1  | 2026-09-22 20:43:28.189 UTC [1] LOG:  received fast shutdown request
+postgres-1  | 2026-09-22 20:43:28.194 UTC [1] LOG:  aborting any active transactions
+postgres-1  | 2026-09-22 20:43:28.195 UTC [68] FATAL:  terminating connection due to administrator command
+postgres-1  | 2026-09-22 20:43:28.199 UTC [1] LOG:  background worker "logical replication launcher" (PID 60) exited with exit code 1
+postgres-1  | 
+postgres-1  | PostgreSQL Database directory appears to contain a database; Skipping initialization
+api-1       | {"error_code": "database_unavailable", "event": "database_unreachable_at_startup", "level": "warning", "logger": "app.api.app", "timestamp": "2026-09-22T20:43:31.886565Z"}
+postgres-1  | 
+postgres-1  | 2026-09-22 20:43:32.026 UTC [1] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+postgres-1  | 2026-09-22 20:43:32.026 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+postgres-1  | 2026-09-22 20:43:32.026 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+api-1       | {"event": "Application startup complete.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T20:43:31.887328Z"}
+api-1       | {"event": "Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)", "color_message": "Uvicorn running on \u001b[1m%s://%s:%d\u001b[0m (Press CTRL+C to quit)", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T20:43:31.888527Z"}
+api-1       | {"error_code": "database_unavailable", "error_type": "OperationalError", "error_module": "sqlalchemy.exc", "event": "database_health_check_failed", "path": "/health/ready", "method": "GET", "request_id": "b0564998b05e497b8585b5305dac6248", "level": "warning", "logger": "app.database.session", "timestamp": "2026-09-22T20:43:31.951709Z"}
+api-1       | {"error_code": "database_unavailable", "event": "readiness_database_unavailable", "path": "/health/ready", "method": "GET", "request_id": "b0564998b05e497b8585b5305dac6248", "level": "warning", "logger": "app.api.routes.health", "timestamp": "2026-09-22T20:43:31.952624Z"}
+api-1       | {"status_code": 503, "duration_ms": 5.64, "event": "request_completed", "path": "/health/ready", "method": "GET", "request_id": "b0564998b05e497b8585b5305dac6248", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:43:31.954018Z"}
+api-1       | {"event": "172.18.0.1:52910 - \"GET /health/ready HTTP/1.1\" 503", "path": "/health/ready", "method": "GET", "request_id": "b0564998b05e497b8585b5305dac6248", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:43:31.954670Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.37, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "806a5f32dfa24c2383a60a8894cf44bd", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:43:34.353910Z"}
+api-1       | {"event": "127.0.0.1:52880 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "806a5f32dfa24c2383a60a8894cf44bd", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:43:34.354563Z"}
+postgres-1  | 2026-09-22 20:43:32.034 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+api-1       | {"error_code": "database_unavailable", "error_type": "OperationalError", "error_module": "sqlalchemy.exc", "event": "database_health_check_failed", "path": "/health/ready", "method": "GET", "request_id": "de9ff3660ae64ed3983049b89f0877d9", "level": "warning", "logger": "app.database.session", "timestamp": "2026-09-22T20:43:34.965330Z"}
+api-1       | {"error_code": "database_unavailable", "event": "readiness_database_unavailable", "path": "/health/ready", "method": "GET", "request_id": "de9ff3660ae64ed3983049b89f0877d9", "level": "warning", "logger": "app.api.routes.health", "timestamp": "2026-09-22T20:43:34.966058Z"}
+postgres-1  | 2026-09-22 20:43:32.053 UTC [29] LOG:  database system was interrupted; last known up at 2026-09-22 20:35:01 UTC
+api-1       | {"status_code": 503, "duration_ms": 6.52, "event": "request_completed", "path": "/health/ready", "method": "GET", "request_id": "de9ff3660ae64ed3983049b89f0877d9", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:43:34.967218Z"}
+postgres-1  | 2026-09-22 20:43:34.964 UTC [30] FATAL:  the database system is starting up
+api-1       | {"event": "172.18.0.1:52920 - \"GET /health/ready HTTP/1.1\" 503", "path": "/health/ready", "method": "GET", "request_id": "de9ff3660ae64ed3983049b89f0877d9", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:43:34.967831Z"}
+api-1       | {"error_code": "database_unavailable", "error_type": "OperationalError", "error_module": "sqlalchemy.exc", "event": "database_health_check_failed", "path": "/health/ready", "method": "GET", "request_id": "c83f929253164abdaad05bdfe1365c23", "level": "warning", "logger": "app.database.session", "timestamp": "2026-09-22T20:43:37.976995Z"}
+api-1       | {"error_code": "database_unavailable", "event": "readiness_database_unavailable", "path": "/health/ready", "method": "GET", "request_id": "c83f929253164abdaad05bdfe1365c23", "level": "warning", "logger": "app.api.routes.health", "timestamp": "2026-09-22T20:43:37.977913Z"}
+postgres-1  | 2026-09-22 20:43:36.919 UTC [37] FATAL:  the database system is starting up
+postgres-1  | 2026-09-22 20:43:37.976 UTC [38] FATAL:  the database system is starting up
+postgres-1  | 2026-09-22 20:43:38.958 UTC [29] LOG:  database system was not properly shut down; automatic recovery in progress
+postgres-1  | 2026-09-22 20:43:38.972 UTC [29] LOG:  redo starts at 0/1925DD8
+postgres-1  | 2026-09-22 20:43:41.000 UTC [39] FATAL:  the database system is not yet accepting connections
+postgres-1  | 2026-09-22 20:43:41.000 UTC [39] DETAIL:  Consistent recovery state has not been yet reached.
+api-1       | {"status_code": 503, "duration_ms": 6.96, "event": "request_completed", "path": "/health/ready", "method": "GET", "request_id": "c83f929253164abdaad05bdfe1365c23", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:43:37.979689Z"}
+api-1       | {"event": "172.18.0.1:38632 - \"GET /health/ready HTTP/1.1\" 503", "path": "/health/ready", "method": "GET", "request_id": "c83f929253164abdaad05bdfe1365c23", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:43:37.980320Z"}
+api-1       | {"error_code": "database_unavailable", "error_type": "OperationalError", "error_module": "sqlalchemy.exc", "event": "database_health_check_failed", "path": "/health/ready", "method": "GET", "request_id": "56bfae65e2d34e80806d425c204792b1", "level": "warning", "logger": "app.database.session", "timestamp": "2026-09-22T20:43:41.002250Z"}
+postgres-1  | 2026-09-22 20:43:41.680 UTC [46] FATAL:  the database system is not yet accepting connections
+postgres-1  | 2026-09-22 20:43:41.680 UTC [46] DETAIL:  Consistent recovery state has not been yet reached.
+postgres-1  | 2026-09-22 20:43:42.272 UTC [29] LOG:  invalid record length at 0/F875A48: expected at least 24, got 0
+postgres-1  | 2026-09-22 20:43:42.272 UTC [29] LOG:  redo done at 0/F875A20 system usage: CPU: user: 1.78 s, system: 1.46 s, elapsed: 3.30 s
+postgres-1  | 2026-09-22 20:43:42.298 UTC [27] LOG:  checkpoint starting: end-of-recovery immediate wait
+postgres-1  | 2026-09-22 20:43:42.671 UTC [27] LOG:  checkpoint complete: wrote 5276 buffers (32.2%); 0 WAL file(s) added, 0 removed, 14 recycled; write=0.058 s, sync=0.273 s, total=0.377 s; sync files=1200, longest=0.009 s, average=0.001 s; distance=228671 kB, estimate=228671 kB; lsn=0/F875A48, redo lsn=0/F875A48
+api-1       | {"error_code": "database_unavailable", "event": "readiness_database_unavailable", "path": "/health/ready", "method": "GET", "request_id": "56bfae65e2d34e80806d425c204792b1", "level": "warning", "logger": "app.api.routes.health", "timestamp": "2026-09-22T20:43:41.003004Z"}
+postgres-1  | 2026-09-22 20:43:42.681 UTC [1] LOG:  database system is ready to accept connections
+api-1       | {"status_code": 503, "duration_ms": 7.33, "event": "request_completed", "path": "/health/ready", "method": "GET", "request_id": "56bfae65e2d34e80806d425c204792b1", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:43:41.004549Z"}
+api-1       | {"event": "172.18.0.1:38648 - \"GET /health/ready HTTP/1.1\" 503", "path": "/health/ready", "method": "GET", "request_id": "56bfae65e2d34e80806d425c204792b1", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:43:41.005163Z"}
+api-1       | {"status_code": 200, "duration_ms": 38.37, "event": "request_completed", "path": "/health/ready", "method": "GET", "request_id": "0b2248fb287242e692089230883f186f", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T20:43:44.063147Z"}
+api-1       | {"event": "172.18.0.1:38656 - \"GET /health/ready HTTP/1.1\" 200", "path": "/health/ready", "method": "GET", "request_id": "0b2248fb287242e692089230883f186f", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T20:43:44.063789Z"}

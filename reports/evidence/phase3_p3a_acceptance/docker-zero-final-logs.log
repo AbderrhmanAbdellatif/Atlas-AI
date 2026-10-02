@@ -1,0 +1,154 @@
+api-1       | {"event": "Started server process [1]", "color_message": "Started server process [\u001b[36m%d\u001b[0m]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T17:08:11.992515Z"}
+postgres-1  | The files belonging to this database system will be owned by user "postgres".
+postgres-1  | This user must also own the server process.
+postgres-1  | 
+postgres-1  | The database cluster will be initialized with locale "en_US.utf8".
+postgres-1  | The default database encoding has accordingly been set to "UTF8".
+postgres-1  | The default text search configuration will be set to "english".
+postgres-1  | 
+postgres-1  | Data page checksums are disabled.
+postgres-1  | 
+postgres-1  | fixing permissions on existing directory /var/lib/postgresql/data ... ok
+api-1       | {"event": "Waiting for application startup.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T17:08:11.993064Z"}
+api-1       | {"app": "Atlas AI", "version": "0.1.0", "environment": "test", "dry_run_only": true, "event": "application_starting", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:08:11.993746Z"}
+postgres-1  | creating subdirectories ... ok
+postgres-1  | selecting dynamic shared memory implementation ... posix
+api-1       | {"dialect": "postgresql+psycopg", "host": "postgres", "port": 5432, "database": "atlas_qa_phase2", "event": "database_engine_created", "level": "info", "logger": "app.database.session", "timestamp": "2026-09-20T17:08:12.108618Z"}
+api-1       | {"event": "database_reachable", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:08:12.144615Z"}
+api-1       | {"event": "Application startup complete.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T17:08:12.145368Z"}
+postgres-1  | selecting default max_connections ... 100
+postgres-1  | selecting default shared_buffers ... 128MB
+api-1       | {"event": "Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)", "color_message": "Uvicorn running on \u001b[1m%s://%s:%d\u001b[0m (Press CTRL+C to quit)", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T17:08:12.146950Z"}
+api-1       | {"status_code": 200, "duration_ms": 3.45, "event": "request_completed", "method": "GET", "path": "/health", "request_id": "872fff94b823459fb780261051e06782", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:08:14.549984Z"}
+postgres-1  | selecting default time zone ... UTC
+postgres-1  | creating configuration files ... ok
+api-1       | {"event": "127.0.0.1:41916 - \"GET /health HTTP/1.1\" 200", "method": "GET", "path": "/health", "request_id": "872fff94b823459fb780261051e06782", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-20T17:08:14.550689Z"}
+postgres-1  | running bootstrap script ... ok
+postgres-1  | sh: locale: not found
+api-1       | {"status_code": 200, "duration_ms": 2.27, "event": "request_completed", "method": "GET", "path": "/health", "request_id": "53de80ece4924d009bc6449fa162a883", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:08:28.759329Z"}
+postgres-1  | 2026-09-20 17:08:04.436 UTC [35] WARNING:  no usable system locales were found
+postgres-1  | performing post-bootstrap initialization ... ok
+postgres-1  | syncing data to disk ... ok
+postgres-1  | 
+postgres-1  | 
+postgres-1  | Success. You can now start the database server using:
+api-1       | {"event": "172.18.0.1:42446 - \"GET /health HTTP/1.1\" 200", "method": "GET", "path": "/health", "request_id": "53de80ece4924d009bc6449fa162a883", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-20T17:08:28.760351Z"}
+api-1       | {"status_code": 200, "duration_ms": 4.48, "event": "request_completed", "method": "GET", "path": "/health/ready", "request_id": "12ebf40458e44dee96a924153978f88a", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:08:28.792597Z"}
+api-1       | {"event": "172.18.0.1:42450 - \"GET /health/ready HTTP/1.1\" 200", "method": "GET", "path": "/health/ready", "request_id": "12ebf40458e44dee96a924153978f88a", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-20T17:08:28.793509Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.6, "event": "request_completed", "method": "GET", "path": "/info", "request_id": "19705fc6170c41459ea3f962702c11f2", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:08:28.821335Z"}
+api-1       | {"event": "172.18.0.1:42462 - \"GET /info HTTP/1.1\" 200", "method": "GET", "path": "/info", "request_id": "19705fc6170c41459ea3f962702c11f2", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-20T17:08:28.821960Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.89, "event": "request_completed", "method": "GET", "path": "/health", "request_id": "f8f53576ac5f453fa314efc0ba875560", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:08:44.643171Z"}
+api-1       | {"event": "127.0.0.1:53486 - \"GET /health HTTP/1.1\" 200", "method": "GET", "path": "/health", "request_id": "f8f53576ac5f453fa314efc0ba875560", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-20T17:08:44.644050Z"}
+postgres-1  | 
+postgres-1  |     pg_ctl -D /var/lib/postgresql/data -l logfile start
+postgres-1  | 
+postgres-1  | initdb: warning: enabling "trust" authentication for local connections
+api-1       | {"status_code": 200, "duration_ms": 1.51, "event": "request_completed", "method": "GET", "path": "/health", "request_id": "c5d3504ce7204ec7a8a92312e05812ab", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:09:14.713716Z"}
+api-1       | {"event": "127.0.0.1:45180 - \"GET /health HTTP/1.1\" 200", "method": "GET", "path": "/health", "request_id": "c5d3504ce7204ec7a8a92312e05812ab", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-20T17:09:14.714358Z"}
+postgres-1  | initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+api-1       | {"status_code": 200, "duration_ms": 1.84, "event": "request_completed", "method": "GET", "path": "/health", "request_id": "391596430fb14be29a21e7a7bee939df", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:09:44.786531Z"}
+api-1       | {"event": "127.0.0.1:32870 - \"GET /health HTTP/1.1\" 200", "method": "GET", "path": "/health", "request_id": "391596430fb14be29a21e7a7bee939df", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-20T17:09:44.787293Z"}
+api-1       | {"event": "Shutting down", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T17:09:49.660911Z"}
+api-1       | {"event": "Waiting for application shutdown.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T17:09:49.761828Z"}
+api-1       | {"dialect": "postgresql+psycopg", "host": "postgres", "port": 5432, "database": "atlas_qa_phase2", "event": "database_engine_disposed", "level": "info", "logger": "app.database.session", "timestamp": "2026-09-20T17:09:49.763121Z"}
+api-1       | {"event": "application_stopped", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:09:49.763775Z"}
+api-1       | {"event": "Application shutdown complete.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T17:09:49.764198Z"}
+postgres-1  | waiting for server to start....2026-09-20 17:08:05.513 UTC [41] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+api-1       | {"event": "Finished server process [1]", "color_message": "Finished server process [\u001b[36m%d\u001b[0m]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T17:09:49.764438Z"}
+api-1       | {"event": "Started server process [1]", "color_message": "Started server process [\u001b[36m%d\u001b[0m]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T17:09:52.886312Z"}
+api-1       | {"event": "Waiting for application startup.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T17:09:52.886975Z"}
+api-1       | {"app": "Atlas AI", "version": "0.1.0", "environment": "test", "dry_run_only": true, "event": "application_starting", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:09:52.887499Z"}
+api-1       | {"dialect": "postgresql+psycopg", "host": "postgres", "port": 5432, "database": "atlas_qa_phase2", "event": "database_engine_created", "level": "info", "logger": "app.database.session", "timestamp": "2026-09-20T17:09:52.999772Z"}
+api-1       | {"event": "database_reachable", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:09:53.045814Z"}
+postgres-1  | 2026-09-20 17:08:05.516 UTC [41] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+postgres-1  | 2026-09-20 17:08:05.524 UTC [44] LOG:  database system was shut down at 2026-09-20 17:08:05 UTC
+postgres-1  | 2026-09-20 17:08:05.532 UTC [41] LOG:  database system is ready to accept connections
+postgres-1  |  done
+postgres-1  | server started
+postgres-1  | CREATE DATABASE
+postgres-1  | 
+postgres-1  | 
+api-1       | {"event": "Application startup complete.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T17:09:53.046409Z"}
+api-1       | {"event": "Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)", "color_message": "Uvicorn running on \u001b[1m%s://%s:%d\u001b[0m (Press CTRL+C to quit)", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T17:09:53.047583Z"}
+api-1       | {"status_code": 200, "duration_ms": 4.77, "event": "request_completed", "path": "/health/ready", "method": "GET", "request_id": "87bec06358ee4d2fb1ec2b2f23ff58f4", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:09:53.807235Z"}
+api-1       | {"event": "172.18.0.1:34098 - \"GET /health/ready HTTP/1.1\" 200", "path": "/health/ready", "method": "GET", "request_id": "87bec06358ee4d2fb1ec2b2f23ff58f4", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-20T17:09:53.808090Z"}
+api-1       | {"status_code": 200, "duration_ms": 1.64, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "2cfc7ec023fa48f69c071392cdb73084", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T17:09:55.738640Z"}
+postgres-1  | /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+postgres-1  | 
+postgres-1  | waiting for server to shut down....2026-09-20 17:08:05.690 UTC [41] LOG:  received fast shutdown request
+postgres-1  | 2026-09-20 17:08:05.693 UTC [41] LOG:  aborting any active transactions
+postgres-1  | 2026-09-20 17:08:05.698 UTC [41] LOG:  background worker "logical replication launcher" (PID 47) exited with exit code 1
+postgres-1  | 2026-09-20 17:08:05.698 UTC [42] LOG:  shutting down
+postgres-1  | 2026-09-20 17:08:05.700 UTC [42] LOG:  checkpoint starting: shutdown immediate
+api-1       | {"event": "127.0.0.1:32768 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "2cfc7ec023fa48f69c071392cdb73084", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-20T17:09:55.739372Z"}
+postgres-1  | 2026-09-20 17:08:05.808 UTC [42] LOG:  checkpoint complete: wrote 926 buffers (5.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.025 s, sync=0.075 s, total=0.111 s; sync files=301, longest=0.004 s, average=0.001 s; distance=4283 kB, estimate=4283 kB; lsn=0/1925D60, redo lsn=0/1925D60
+postgres-1  | 2026-09-20 17:08:05.817 UTC [41] LOG:  database system is shut down
+postgres-1  |  done
+postgres-1  | server stopped
+postgres-1  | 
+postgres-1  | PostgreSQL init process complete; ready for start up.
+postgres-1  | 
+postgres-1  | 2026-09-20 17:08:05.922 UTC [1] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+postgres-1  | 2026-09-20 17:08:05.922 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+postgres-1  | 2026-09-20 17:08:05.922 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+postgres-1  | 2026-09-20 17:08:05.930 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+postgres-1  | 2026-09-20 17:08:05.938 UTC [57] LOG:  database system was shut down at 2026-09-20 17:08:05 UTC
+postgres-1  | 2026-09-20 17:08:05.946 UTC [1] LOG:  database system is ready to accept connections
+postgres-1  | 2026-09-20 17:08:34.766 UTC [88] ERROR:  table experiments is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-20 17:08:34.766 UTC [88] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-20 17:08:34.766 UTC [88] STATEMENT:  UPDATE experiments SET id=id
+postgres-1  | 2026-09-20 17:08:34.768 UTC [88] ERROR:  table experiments is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-20 17:08:34.768 UTC [88] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-20 17:08:34.768 UTC [88] STATEMENT:  DELETE FROM experiments
+postgres-1  | 2026-09-20 17:08:34.771 UTC [88] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-20 17:08:34.771 UTC [88] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-20 17:08:34.771 UTC [88] STATEMENT:  UPDATE simulated_orders SET id=id
+postgres-1  | 2026-09-20 17:08:34.772 UTC [88] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-20 17:08:34.772 UTC [88] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-20 17:08:34.772 UTC [88] STATEMENT:  DELETE FROM simulated_orders
+postgres-1  | 2026-09-20 17:08:34.775 UTC [88] ERROR:  table simulated_trades is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-20 17:08:34.775 UTC [88] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-20 17:08:34.775 UTC [88] STATEMENT:  UPDATE simulated_trades SET id=id
+postgres-1  | 2026-09-20 17:08:34.777 UTC [88] ERROR:  table simulated_trades is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-20 17:08:34.777 UTC [88] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-20 17:08:34.777 UTC [88] STATEMENT:  DELETE FROM simulated_trades
+postgres-1  | 2026-09-20 17:08:54.827 UTC [147] ERROR:  new row for relation "simulated_orders" violates check constraint "ck_simulated_orders_fill_after_signal_close"
+postgres-1  | 2026-09-20 17:08:54.827 UTC [147] DETAIL:  Failing row contains (3, 1, 900, buy, filled, 2026-01-01 00:00:00+00, 2026-01-01 00:59:59+00, 10.000000000000000000, 10.000000000000000000, 100.000000000000000000, 1000.000000000000000000, 0.000000000000000000, null, 2026-01-01 01:00:00+00).
+postgres-1  | 2026-09-20 17:08:54.827 UTC [147] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, signal_bar_close_time, execution_bar_open_time, reference_price, fill_price, quantity, notional, fee, detail) VALUES ($1::INTEGER, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::TIMESTAMP WITH TIME ZONE, $6::TIMESTAMP WITH TIME ZONE, $7::TIMESTAMP WITH TIME ZONE, $8, $9, $10, $11, $12, $13::VARCHAR) RETURNING simulated_orders.id
+postgres-1  | 2026-09-20 17:08:58.715 UTC [153] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-20 17:08:58.715 UTC [153] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-20 17:08:58.715 UTC [153] STATEMENT:  UPDATE simulated_orders SET status=status
+postgres-1  | 2026-09-20 17:09:03.752 UTC [153] ERROR:  new row for relation "simulated_orders" violates check constraint "ck_simulated_orders_fill_after_signal_close"
+postgres-1  | 2026-09-20 17:09:03.752 UTC [153] DETAIL:  Failing row contains (43, 1, 999, buy, filled, 2026-01-01 00:00:00+00, 2026-01-01 00:00:59+00, 10.000000000000000000, 10.000000000000000000, 100.000000000000000000, 1000.000000000000000000, 0.000000000000000000, null, 2026-01-01 00:01:00+00).
+postgres-1  | 2026-09-20 17:09:03.752 UTC [153] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, signal_bar_close_time, execution_bar_open_time, reference_price, fill_price, quantity, notional, fee, detail) VALUES ($1::INTEGER, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::TIMESTAMP WITH TIME ZONE, $6::TIMESTAMP WITH TIME ZONE, $7::TIMESTAMP WITH TIME ZONE, $8, $9, $10, $11, $12, $13::VARCHAR) RETURNING simulated_orders.id
+postgres-1  | 2026-09-20 17:09:03.754 UTC [153] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-20 17:09:03.754 UTC [153] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-20 17:09:03.754 UTC [153] STATEMENT:  DELETE FROM simulated_orders
+postgres-1  | 2026-09-20 17:09:06.199 UTC [153] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-20 17:09:06.199 UTC [153] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-20 17:09:06.199 UTC [153] STATEMENT:  UPDATE simulated_orders SET status=status
+postgres-1  | 2026-09-20 17:09:11.140 UTC [153] ERROR:  new row for relation "simulated_orders" violates check constraint "ck_simulated_orders_fill_after_signal_close"
+postgres-1  | 2026-09-20 17:09:11.140 UTC [153] DETAIL:  Failing row contains (44, 1, 999, buy, filled, 2026-01-01 00:00:00+00, 2026-01-01 00:00:59+00, 10.000000000000000000, 10.000000000000000000, 100.000000000000000000, 1000.000000000000000000, 0.000000000000000000, null, 2026-01-01 00:01:00+00).
+postgres-1  | 2026-09-20 17:09:11.140 UTC [153] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, signal_bar_close_time, execution_bar_open_time, reference_price, fill_price, quantity, notional, fee, detail) VALUES ($1::INTEGER, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::TIMESTAMP WITH TIME ZONE, $6::TIMESTAMP WITH TIME ZONE, $7::TIMESTAMP WITH TIME ZONE, $8, $9, $10, $11, $12, $13::VARCHAR) RETURNING simulated_orders.id
+postgres-1  | 2026-09-20 17:09:11.142 UTC [153] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+postgres-1  | 2026-09-20 17:09:11.142 UTC [153] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+postgres-1  | 2026-09-20 17:09:11.142 UTC [153] STATEMENT:  DELETE FROM simulated_orders
+postgres-1  | 2026-09-20 17:09:16.273 UTC [180] ERROR:  check constraint "ck_simulated_orders_fill_after_signal_close" of relation "simulated_orders" is violated by some row
+postgres-1  | 2026-09-20 17:09:16.273 UTC [180] STATEMENT:  ALTER TABLE simulated_orders ADD CONSTRAINT ck_simulated_orders_fill_after_signal_close CHECK (execution_bar_open_time IS NULL OR execution_bar_open_time >= signal_bar_close_time)
+postgres-1  | 2026-09-20 17:09:49.624 UTC [1] LOG:  received fast shutdown request
+postgres-1  | 2026-09-20 17:09:49.628 UTC [1] LOG:  aborting any active transactions
+postgres-1  | 2026-09-20 17:09:49.629 UTC [68] FATAL:  terminating connection due to administrator command
+postgres-1  | 2026-09-20 17:09:49.631 UTC [1] LOG:  background worker "logical replication launcher" (PID 60) exited with exit code 1
+postgres-1  | 2026-09-20 17:09:49.632 UTC [55] LOG:  shutting down
+postgres-1  | 2026-09-20 17:09:49.636 UTC [55] LOG:  checkpoint starting: shutdown immediate
+postgres-1  | 2026-09-20 17:09:50.827 UTC [55] LOG:  checkpoint complete: wrote 3128 buffers (19.1%); 0 WAL file(s) added, 0 removed, 2 recycled; write=0.071 s, sync=1.050 s, total=1.195 s; sync files=3613, longest=0.004 s, average=0.001 s; distance=31843 kB, estimate=31843 kB; lsn=0/383E9B0, redo lsn=0/383E9B0
+postgres-1  | 2026-09-20 17:09:50.839 UTC [1] LOG:  database system is shut down
+postgres-1  | 
+postgres-1  | PostgreSQL Database directory appears to contain a database; Skipping initialization
+postgres-1  | 
+postgres-1  | 2026-09-20 17:09:51.570 UTC [1] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+postgres-1  | 2026-09-20 17:09:51.570 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+postgres-1  | 2026-09-20 17:09:51.570 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+postgres-1  | 2026-09-20 17:09:51.576 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+postgres-1  | 2026-09-20 17:09:51.585 UTC [29] LOG:  database system was shut down at 2026-09-20 17:09:50 UTC
+postgres-1  | 2026-09-20 17:09:51.595 UTC [1] LOG:  database system is ready to accept connections

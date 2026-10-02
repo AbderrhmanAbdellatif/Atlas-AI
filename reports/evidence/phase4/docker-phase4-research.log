@@ -1,0 +1,70 @@
+2026-09-20 19:33:17 [info     ] database_engine_created        database=atlas_phase4 dialect=postgresql+psycopg host=postgres port=5432
+2026-09-20 19:33:17 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
+2026-09-20 19:33:17 [info     ] specification_recorded         component=research event_type=specification_recorded status=accepted timeframe=1h
+2026-09-20 19:33:17 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=validated status=validated
+2026-09-20 19:33:17 [info     ] experiment_completed           bars=13 component=backtest event_type=experiment_completed experiment_id=2aab9c21-9252-493e-be77-13cde6c8b8fd strategy=sma_2_4_cross symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 19:33:17 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=2aab9c21-9252-493e-be77-13cde6c8b8fd orders=2 status=completed strategy=sma_2_4_cross trades=1
+2026-09-20 19:33:17 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-20 19:33:17 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=2aab9c21-9252-493e-be77-13cde6c8b8fd status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 19:33:17 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=tested status=tested
+2026-09-20 19:33:17 [info     ] specification_recorded         component=research event_type=specification_recorded status=rejected timeframe=
+{
+  "database": "postgresql+psycopg://atlas:***@postgres:5432/atlas_phase4",
+  "hypothesis_id": "df99cc0d-711c-42aa-8186-0dad42ffd40b",
+  "specification_hash": "c3bd868025148ed890127edd1f11c717f5c734f1d1f374015bd9d79b011b867a",
+  "verdict": "insufficient_data",
+  "experiment_id": "2aab9c21-9252-493e-be77-13cde6c8b8fd",
+  "checks": [
+    {
+      "name": "candles-available",
+      "passed": true,
+      "candles": 20
+    },
+    {
+      "name": "specification-accepted",
+      "passed": true,
+      "specification_hash": "c3bd868025148ed890127edd1f11c717f5c734f1d1f374015bd9d79b011b867a"
+    },
+    {
+      "name": "cycle-evaluated",
+      "passed": true,
+      "verdict": "insufficient_data"
+    },
+    {
+      "name": "lifecycle-versioned",
+      "passed": true,
+      "versions": [
+        "draft",
+        "validated",
+        "tested"
+      ]
+    },
+    {
+      "name": "malformed-output-rejected",
+      "passed": true,
+      "issues": [
+        "malformed_expression",
+        "malformed_expression",
+        "malformed_expression"
+      ]
+    },
+    {
+      "name": "stored-specification-replays",
+      "passed": true
+    },
+    {
+      "name": "evaluation-reproducible",
+      "passed": true,
+      "experiment_id": "2aab9c21-9252-493e-be77-13cde6c8b8fd"
+    },
+    {
+      "name": "provenance-preserved",
+      "passed": true
+    },
+    {
+      "name": "simulation-only",
+      "passed": true
+    }
+  ],
+  "passed": true
+}

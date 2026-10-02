@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="5" skipped="0" tests="22" time="0.953" timestamp="2026-09-20T00:27:29.358922+03:00" hostname="Taha"><testcase classname="" name="test_final_output_contains_no_credential[event-structured]" time="0.004" /><testcase classname="" name="test_final_output_contains_no_credential[event-python-repr]" time="0.004" /><testcase classname="" name="test_final_output_contains_no_credential[event-json-escaped]" time="0.003" /><testcase classname="" name="test_final_output_contains_no_credential[event-embedded-url]" time="0.005"><failure message="AssertionError: {&quot;event&quot;: &quot;database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas&quot;, &quot;level&quot;: &quot;warning&quot;, &quot;logger&quot;: &quot;qa.independent.final&quot;, &quot;timestamp&quot;: &quot;2026-09-19T21:27:30.041378Z&quot;}&#10;  &#10;assert 'QA_LAST_SYN...C_CREDENTIAL' not in '{&quot;event&quot;: &quot;....041378Z&quot;}\n'&#10;  &#10;  'QA_LAST_SYNTHETIC_CREDENTIAL' is contained here:&#10;    as:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas&quot;, &quot;level&quot;: &quot;warning&quot;, &quot;logger&quot;: &quot;qa.independent.final&quot;, &quot;timestamp&quot;: &quot;2026-09-19T21:27:30.041378Z&quot;}&#10;  ?           ++++++++++++++++++++++++++++">shape = 'embedded-url', channel = 'event'
+
+    @pytest.mark.parametrize("shape", list(CASES))
+    @pytest.mark.parametrize("channel", ["event", "field", "stdlib", "exception"])
+    def test_final_output_contains_no_credential(shape, channel):
+        stream = io.StringIO()
+        configure_logging(Settings(_env_file=None), force=True, stream=stream)
+        logger = get_logger("qa.independent.final")
+        value = CASES[shape]
+        if channel == "event":
+            logger.warning(value)
+        elif channel == "field":
+            logger.warning("operation_failed", details={"payload": value})
+        elif channel == "stdlib":
+            logging.getLogger("qa.independent.stdlib").warning("operation_failed %s", value)
+        else:
+            try:
+                raise RuntimeError(str(value))
+            except RuntimeError:
+                logger.exception("operation_failed")
+        output = stream.getvalue()
+        assert output.strip(), "Empty logs are not a successful security result"
+&gt;       assert SECRET not in output, output
+E       AssertionError: {"event": "database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas", "level": "warning", "logger": "qa.independent.final", "timestamp": "2026-09-19T21:27:30.041378Z"}
+E         
+E       assert 'QA_LAST_SYN...C_CREDENTIAL' not in '{"event": "....041378Z"}\n'
+E         
+E         'QA_LAST_SYNTHETIC_CREDENTIAL' is contained here:
+E           as:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas", "level": "warning", "logger": "qa.independent.final", "timestamp": "2026-09-19T21:27:30.041378Z"}
+E         ?           ++++++++++++++++++++++++++++
+
+..\evidence\release_final\test_security_review.py:57: AssertionError</failure></testcase><testcase classname="" name="test_final_output_contains_no_credential[event-bearer]" time="0.003" /><testcase classname="" name="test_final_output_contains_no_credential[field-structured]" time="0.003" /><testcase classname="" name="test_final_output_contains_no_credential[field-python-repr]" time="0.003" /><testcase classname="" name="test_final_output_contains_no_credential[field-json-escaped]" time="0.003" /><testcase classname="" name="test_final_output_contains_no_credential[field-embedded-url]" time="0.004"><failure message="AssertionError: {&quot;details&quot;: {&quot;payload&quot;: &quot;database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas&quot;}, &quot;event&quot;: &quot;operation_failed&quot;, &quot;level&quot;: &quot;warning&quot;, &quot;logger&quot;: &quot;qa.independent.final&quot;, &quot;timestamp&quot;: &quot;2026-09-19T21:27:30.232764Z&quot;}&#10;  &#10;assert 'QA_LAST_SYN...C_CREDENTIAL' not in '{&quot;details&quot;:....232764Z&quot;}\n'&#10;  &#10;  'QA_LAST_SYNTHETIC_CREDENTIAL' is contained here:&#10;    as:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas&quot;}, &quot;event&quot;: &quot;operation_failed&quot;, &quot;level&quot;: &quot;warning&quot;, &quot;logger&quot;: &quot;qa.independent.final&quot;, &quot;timestamp&quot;: &quot;2026-09-19T21:27:30.232764Z&quot;}&#10;  ?           ++++++++++++++++++++++++++++">shape = 'embedded-url', channel = 'field'
+
+    @pytest.mark.parametrize("shape", list(CASES))
+    @pytest.mark.parametrize("channel", ["event", "field", "stdlib", "exception"])
+    def test_final_output_contains_no_credential(shape, channel):
+        stream = io.StringIO()
+        configure_logging(Settings(_env_file=None), force=True, stream=stream)
+        logger = get_logger("qa.independent.final")
+        value = CASES[shape]
+        if channel == "event":
+            logger.warning(value)
+        elif channel == "field":
+            logger.warning("operation_failed", details={"payload": value})
+        elif channel == "stdlib":
+            logging.getLogger("qa.independent.stdlib").warning("operation_failed %s", value)
+        else:
+            try:
+                raise RuntimeError(str(value))
+            except RuntimeError:
+                logger.exception("operation_failed")
+        output = stream.getvalue()
+        assert output.strip(), "Empty logs are not a successful security result"
+&gt;       assert SECRET not in output, output
+E       AssertionError: {"details": {"payload": "database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas"}, "event": "operation_failed", "level": "warning", "logger": "qa.independent.final", "timestamp": "2026-09-19T21:27:30.232764Z"}
+E         
+E       assert 'QA_LAST_SYN...C_CREDENTIAL' not in '{"details":....232764Z"}\n'
+E         
+E         'QA_LAST_SYNTHETIC_CREDENTIAL' is contained here:
+E           as:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas"}, "event": "operation_failed", "level": "warning", "logger": "qa.independent.final", "timestamp": "2026-09-19T21:27:30.232764Z"}
+E         ?           ++++++++++++++++++++++++++++
+
+..\evidence\release_final\test_security_review.py:57: AssertionError</failure></testcase><testcase classname="" name="test_final_output_contains_no_credential[field-bearer]" time="0.003" /><testcase classname="" name="test_final_output_contains_no_credential[stdlib-structured]" time="0.002" /><testcase classname="" name="test_final_output_contains_no_credential[stdlib-python-repr]" time="0.003" /><testcase classname="" name="test_final_output_contains_no_credential[stdlib-json-escaped]" time="0.004" /><testcase classname="" name="test_final_output_contains_no_credential[stdlib-embedded-url]" time="0.004"><failure message="AssertionError: {&quot;event&quot;: &quot;operation_failed database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas&quot;, &quot;level&quot;: &quot;warning&quot;, &quot;logger&quot;: &quot;qa.independent.stdlib&quot;, &quot;timestamp&quot;: &quot;2026-09-19T21:27:30.256693Z&quot;}&#10;  &#10;assert 'QA_LAST_SYN...C_CREDENTIAL' not in '{&quot;event&quot;: &quot;....256693Z&quot;}\n'&#10;  &#10;  'QA_LAST_SYNTHETIC_CREDENTIAL' is contained here:&#10;    as:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas&quot;, &quot;level&quot;: &quot;warning&quot;, &quot;logger&quot;: &quot;qa.independent.stdlib&quot;, &quot;timestamp&quot;: &quot;2026-09-19T21:27:30.256693Z&quot;}&#10;  ?           ++++++++++++++++++++++++++++">shape = 'embedded-url', channel = 'stdlib'
+
+    @pytest.mark.parametrize("shape", list(CASES))
+    @pytest.mark.parametrize("channel", ["event", "field", "stdlib", "exception"])
+    def test_final_output_contains_no_credential(shape, channel):
+        stream = io.StringIO()
+        configure_logging(Settings(_env_file=None), force=True, stream=stream)
+        logger = get_logger("qa.independent.final")
+        value = CASES[shape]
+        if channel == "event":
+            logger.warning(value)
+        elif channel == "field":
+            logger.warning("operation_failed", details={"payload": value})
+        elif channel == "stdlib":
+            logging.getLogger("qa.independent.stdlib").warning("operation_failed %s", value)
+        else:
+            try:
+                raise RuntimeError(str(value))
+            except RuntimeError:
+                logger.exception("operation_failed")
+        output = stream.getvalue()
+        assert output.strip(), "Empty logs are not a successful security result"
+&gt;       assert SECRET not in output, output
+E       AssertionError: {"event": "operation_failed database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas", "level": "warning", "logger": "qa.independent.stdlib", "timestamp": "2026-09-19T21:27:30.256693Z"}
+E         
+E       assert 'QA_LAST_SYN...C_CREDENTIAL' not in '{"event": "....256693Z"}\n'
+E         
+E         'QA_LAST_SYNTHETIC_CREDENTIAL' is contained here:
+E           as:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas", "level": "warning", "logger": "qa.independent.stdlib", "timestamp": "2026-09-19T21:27:30.256693Z"}
+E         ?           ++++++++++++++++++++++++++++
+
+..\evidence\release_final\test_security_review.py:57: AssertionError</failure></testcase><testcase classname="" name="test_final_output_contains_no_credential[stdlib-bearer]" time="0.003" /><testcase classname="" name="test_final_output_contains_no_credential[exception-structured]" time="0.003" /><testcase classname="" name="test_final_output_contains_no_credential[exception-python-repr]" time="0.003" /><testcase classname="" name="test_final_output_contains_no_credential[exception-json-escaped]" time="0.003" /><testcase classname="" name="test_final_output_contains_no_credential[exception-embedded-url]" time="0.005"><failure message="AssertionError: {&quot;event&quot;: &quot;operation_failed&quot;, &quot;level&quot;: &quot;error&quot;, &quot;logger&quot;: &quot;qa.independent.final&quot;, &quot;timestamp&quot;: &quot;2026-09-19T21:27:30.281704Z&quot;, &quot;exception&quot;: &quot;Traceback (most recent call last):\n  File \&quot;C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\release_final\\test_security_review.py\&quot;, line 52, in test_final_output_contains_no_credential\n    raise RuntimeError(str(value))\nRuntimeError: database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas&quot;}&#10;  &#10;assert 'QA_LAST_SYN...C_CREDENTIAL' not in '{&quot;event&quot;: &quot;...32/atlas&quot;}\n'&#10;  &#10;  'QA_LAST_SYNTHETIC_CREDENTIAL' is contained here:&#10;    as:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas&quot;}">shape = 'embedded-url', channel = 'exception'
+
+    @pytest.mark.parametrize("shape", list(CASES))
+    @pytest.mark.parametrize("channel", ["event", "field", "stdlib", "exception"])
+    def test_final_output_contains_no_credential(shape, channel):
+        stream = io.StringIO()
+        configure_logging(Settings(_env_file=None), force=True, stream=stream)
+        logger = get_logger("qa.independent.final")
+        value = CASES[shape]
+        if channel == "event":
+            logger.warning(value)
+        elif channel == "field":
+            logger.warning("operation_failed", details={"payload": value})
+        elif channel == "stdlib":
+            logging.getLogger("qa.independent.stdlib").warning("operation_failed %s", value)
+        else:
+            try:
+                raise RuntimeError(str(value))
+            except RuntimeError:
+                logger.exception("operation_failed")
+        output = stream.getvalue()
+        assert output.strip(), "Empty logs are not a successful security result"
+&gt;       assert SECRET not in output, output
+E       AssertionError: {"event": "operation_failed", "level": "error", "logger": "qa.independent.final", "timestamp": "2026-09-19T21:27:30.281704Z", "exception": "Traceback (most recent call last):\n  File \"C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\release_final\\test_security_review.py\", line 52, in test_final_output_contains_no_credential\n    raise RuntimeError(str(value))\nRuntimeError: database failed: postgresql+psycopg://atlas:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas"}
+E         
+E       assert 'QA_LAST_SYN...C_CREDENTIAL' not in '{"event": "...32/atlas"}\n'
+E         
+E         'QA_LAST_SYNTHETIC_CREDENTIAL' is contained here:
+E           as:prefix QA_LAST_SYNTHETIC_CREDENTIAL@[::1]:5432/atlas"}
+
+..\evidence\release_final\test_security_review.py:57: AssertionError</failure></testcase><testcase classname="" name="test_final_output_contains_no_credential[exception-bearer]" time="0.004" /><testcase classname="" name="test_nested_serialized_bytes_are_safe_after_json_rendering" time="0.004"><failure message="AssertionError: {&quot;details&quot;: {&quot;response_body&quot;: &quot;b'{\&quot;password\&quot;: \&quot;QA_LAST_SYNTHETIC_CREDENTIAL\&quot;}'&quot;}, &quot;event&quot;: &quot;upstream_failed&quot;, &quot;level&quot;: &quot;warning&quot;, &quot;logger&quot;: &quot;qa.independent.final&quot;, &quot;timestamp&quot;: &quot;2026-09-19T21:27:30.295972Z&quot;}&#10;  &#10;assert 'QA_LAST_SYN...C_CREDENTIAL' not in '{&quot;details&quot;:....295972Z&quot;}\n'&#10;  &#10;  'QA_LAST_SYNTHETIC_CREDENTIAL' is contained here:&#10;    word\&quot;: \&quot;QA_LAST_SYNTHETIC_CREDENTIAL\&quot;}'&quot;}, &quot;event&quot;: &quot;upstream_failed&quot;, &quot;level&quot;: &quot;warning&quot;, &quot;logger&quot;: &quot;qa.independent.final&quot;, &quot;timestamp&quot;: &quot;2026-09-19T21:27:30.295972Z&quot;}&#10;  ?           ++++++++++++++++++++++++++++">def test_nested_serialized_bytes_are_safe_after_json_rendering():
+        stream = io.StringIO()
+        configure_logging(Settings(_env_file=None), force=True, stream=stream)
+        serialized = json.dumps({"password": SECRET}).encode("utf-8")
+        get_logger("qa.independent.final").warning("upstream_failed", details={"response_body": serialized})
+        output = stream.getvalue()
+        assert output.strip()
+&gt;       assert SECRET not in output, output
+E       AssertionError: {"details": {"response_body": "b'{\"password\": \"QA_LAST_SYNTHETIC_CREDENTIAL\"}'"}, "event": "upstream_failed", "level": "warning", "logger": "qa.independent.final", "timestamp": "2026-09-19T21:27:30.295972Z"}
+E         
+E       assert 'QA_LAST_SYN...C_CREDENTIAL' not in '{"details":....295972Z"}\n'
+E         
+E         'QA_LAST_SYNTHETIC_CREDENTIAL' is contained here:
+E           word\": \"QA_LAST_SYNTHETIC_CREDENTIAL\"}'"}, "event": "upstream_failed", "level": "warning", "logger": "qa.independent.final", "timestamp": "2026-09-19T21:27:30.295972Z"}
+E         ?           ++++++++++++++++++++++++++++
+
+..\evidence\release_final\test_security_review.py:68: AssertionError</failure></testcase><testcase classname="" name="test_database_error_boundary_never_reads_exception_message" time="0.004" /></testsuite></testsuites>

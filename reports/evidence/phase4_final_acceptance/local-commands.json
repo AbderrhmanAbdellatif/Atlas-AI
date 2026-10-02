@@ -1,0 +1,81 @@
+[
+  {
+    "name": "project",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "--junitxml=../evidence/phase4_final_acceptance/project.xml",
+      "--cov=app",
+      "--cov-report=term-missing",
+      "--cov-report=json:../evidence/phase4_final_acceptance/coverage.json"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "independent",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "reports/qa_tests/test_independent.py",
+      "../evidence/phase4_final_acceptance/test_release_edges.py",
+      "../evidence/phase4_final_acceptance/test_additional_edges.py",
+      "../evidence/phase4_final_acceptance/test_security_review.py",
+      "../evidence/phase4_final_acceptance/test_logging_contract.py",
+      "../evidence/phase4_final_acceptance/test_binary_boundaries.py",
+      "../evidence/phase4_final_acceptance/test_exception_contract.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase4_final_acceptance/independent.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "live-http",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase4_final_acceptance/test_live_http.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase4_final_acceptance/live-http.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "ruff",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "ruff",
+      "check",
+      "."
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "pip-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pip",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "network",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "-m",
+      "network",
+      "-rs",
+      "--junitxml=../evidence/phase4_final_acceptance/network.xml"
+    ],
+    "exit_code": 0
+  }
+]

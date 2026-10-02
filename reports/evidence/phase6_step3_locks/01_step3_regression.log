@@ -1,0 +1,25 @@
+### lock unit tests
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+22 passed, 1 warning in 1.73s
+### lock PostgreSQL integration
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+16 passed, 1 warning in 4.09s
+### step 1 import boundary + phase 5 acceptance
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+85 passed, 2 warnings in 31.74s
+### accepted step 2 SQLite
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+70 passed, 1 warning in 18.23s
+### accepted step 2 PostgreSQL
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+70 passed, 1 warning in 46.18s
+### full PostgreSQL integration suite
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+193 passed, 1 skipped, 7 deselected, 1 warning in 128.93s (0:02:08)
+### project suite
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1372 passed, 201 deselected, 4 warnings in 198.41s (0:03:18)
+### ruff
+All checks passed!
+### pip check
+No broken requirements found.

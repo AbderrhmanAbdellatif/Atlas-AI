@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="7" time="3.683" timestamp="2026-09-20T14:29:55.264254+03:00" hostname="Taha"><testcase classname="" name="test_benchmark_computed_by_service_matches_manual_accounting" time="0.010" /><testcase classname="" name="test_all_losses_metrics_match_manual_two_trade_example" time="0.001" /><testcase classname="" name="test_exit_cannot_execute_before_signal_candle_close[sqlite]" time="0.135"><failure message="AssertionError: completed: EXIT bar closes at 04:00 but execution=OrderRecord(sequence=2, side=&lt;OrderSide.SELL: 'sell'&gt;, status=&lt;OrderStatus.FILLED: 'filled'&gt;, signal_bar_index=2, signal_bar_open_time=datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc), execution_bar_index=3, execution_bar_open_time=datetime.datetime(2026, 1, 1, 3, 0, tzinfo=datetime.timezone.utc), reference_price=Decimal('10.000000000000000000'), fill_price=Decimal('10.000000000000000000'), quantity=Decimal('100'), notional=Decimal('1000.000000000000000000'), fee=Decimal('0E-18'), detail=None)&#10;assert 'completed' == 'invalid'&#10;  &#10;  - invalid&#10;  + completed">db = Engine(sqlite://)
+
+    def test_exit_cannot_execute_before_signal_candle_close(db):
+        seed(db,[bar(i) for i in range(5)])
+        with db.begin() as connection:
+            connection.execute(OhlcvCandle.__table__.update().where(OhlcvCandle.open_time==START+timedelta(hours=2)).values(close_time=START+timedelta(hours=4)))
+        with Session(db) as session:
+            result=experiment(session)
+&gt;           assert result.status.value=='invalid',f'{result.status}: EXIT bar closes at 04:00 but execution={result.result.orders[-1] if result.result else None}'
+E           AssertionError: completed: EXIT bar closes at 04:00 but execution=OrderRecord(sequence=2, side=&lt;OrderSide.SELL: 'sell'&gt;, status=&lt;OrderStatus.FILLED: 'filled'&gt;, signal_bar_index=2, signal_bar_open_time=datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc), execution_bar_index=3, execution_bar_open_time=datetime.datetime(2026, 1, 1, 3, 0, tzinfo=datetime.timezone.utc), reference_price=Decimal('10.000000000000000000'), fill_price=Decimal('10.000000000000000000'), quantity=Decimal('100'), notional=Decimal('1000.000000000000000000'), fee=Decimal('0E-18'), detail=None)
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+..\evidence\phase3_independent\test_phase3_followup.py:36: AssertionError</failure></testcase><testcase classname="" name="test_exit_cannot_execute_before_signal_candle_close[postgres]" time="0.740"><failure message="AssertionError: completed: EXIT bar closes at 04:00 but execution=OrderRecord(sequence=2, side=&lt;OrderSide.SELL: 'sell'&gt;, status=&lt;OrderStatus.FILLED: 'filled'&gt;, signal_bar_index=2, signal_bar_open_time=datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc), execution_bar_index=3, execution_bar_open_time=datetime.datetime(2026, 1, 1, 3, 0, tzinfo=datetime.timezone.utc), reference_price=Decimal('10.000000000000000000'), fill_price=Decimal('10.000000000000000000'), quantity=Decimal('100'), notional=Decimal('1000.000000000000000000'), fee=Decimal('0E-18'), detail=None)&#10;assert 'completed' == 'invalid'&#10;  &#10;  - invalid&#10;  + completed">db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:51859/atlas_phase2_test)
+
+    def test_exit_cannot_execute_before_signal_candle_close(db):
+        seed(db,[bar(i) for i in range(5)])
+        with db.begin() as connection:
+            connection.execute(OhlcvCandle.__table__.update().where(OhlcvCandle.open_time==START+timedelta(hours=2)).values(close_time=START+timedelta(hours=4)))
+        with Session(db) as session:
+            result=experiment(session)
+&gt;           assert result.status.value=='invalid',f'{result.status}: EXIT bar closes at 04:00 but execution={result.result.orders[-1] if result.result else None}'
+E           AssertionError: completed: EXIT bar closes at 04:00 but execution=OrderRecord(sequence=2, side=&lt;OrderSide.SELL: 'sell'&gt;, status=&lt;OrderStatus.FILLED: 'filled'&gt;, signal_bar_index=2, signal_bar_open_time=datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc), execution_bar_index=3, execution_bar_open_time=datetime.datetime(2026, 1, 1, 3, 0, tzinfo=datetime.timezone.utc), reference_price=Decimal('10.000000000000000000'), fill_price=Decimal('10.000000000000000000'), quantity=Decimal('100'), notional=Decimal('1000.000000000000000000'), fee=Decimal('0E-18'), detail=None)
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+..\evidence\phase3_independent\test_phase3_followup.py:36: AssertionError</failure></testcase><testcase classname="" name="test_orm_immutability_for_each_record_type[sqlite]" time="0.041" /><testcase classname="" name="test_orm_immutability_for_each_record_type[postgres]" time="0.509" /><testcase classname="" name="test_supported_exchange_surface_and_installed_runtime_are_simulation_only" time="0.019" /></testsuite></testsuites>

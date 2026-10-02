@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase4_independent\contract_audit.py", line 36, in <module>
+    assert not first.valid and value == original
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

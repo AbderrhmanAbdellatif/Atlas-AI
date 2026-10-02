@@ -1,0 +1,29 @@
+2026-09-20 10:27:20.285 +03 [25892] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-20 10:27:20.287 +03 [25892] LOG:  listening on IPv4 address "127.0.0.1", port 63850
+2026-09-20 10:27:20.360 +03 [38588] LOG:  database system was shut down at 2026-09-20 10:27:11 +03
+2026-09-20 10:27:20.402 +03 [25892] LOG:  database system is ready to accept connections
+2026-09-20 10:27:26.030 +03 [19260] ERROR:  new row for relation "system_events" violates check constraint "ck_system_events_severity_allowed_values"
+2026-09-20 10:27:26.030 +03 [19260] DETAIL:  Failing row contains (1, 2026-09-20 10:27:26.029779+03, qa, test, INVALID, synthetic, null, 2026-09-20 10:27:26.029779+03, 2026-09-20 10:27:26.029779+03).
+2026-09-20 10:27:26.030 +03 [19260] STATEMENT:  INSERT INTO system_events (occurred_at, component, event_type, severity, message, created_at, updated_at) VALUES (now(), 'qa', 'test', 'INVALID', 'synthetic', now(), now())
+2026-09-20 10:27:27.216 +03 [19260] ERROR:  null value in column "message" of relation "system_events" violates not-null constraint
+2026-09-20 10:27:27.216 +03 [19260] DETAIL:  Failing row contains (1, 2026-09-20 10:27:27.215122+03, qa, t, info, null, null, 2026-09-20 10:27:27.215122+03, 2026-09-20 10:27:27.215122+03).
+2026-09-20 10:27:27.216 +03 [19260] STATEMENT:  INSERT INTO system_events (occurred_at, component, event_type, severity, message, created_at, updated_at) VALUES ($1::TIMESTAMP WITH TIME ZONE, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::TIMESTAMP WITH TIME ZONE, $7::TIMESTAMP WITH TIME ZONE) RETURNING system_events.id
+2026-09-20 10:27:27.865 +03 [37228] FATAL:  terminating connection due to administrator command
+2026-09-20 10:27:28.876 +03 [25892] LOG:  received fast shutdown request
+2026-09-20 10:27:28.879 +03 [25892] LOG:  aborting any active transactions
+2026-09-20 10:27:28.894 +03 [25892] LOG:  background worker "logical replication launcher" (PID 41820) exited with exit code 1
+2026-09-20 10:27:28.895 +03 [35284] LOG:  shutting down
+2026-09-20 10:27:28.896 +03 [35284] LOG:  checkpoint starting: shutdown immediate
+2026-09-20 10:27:29.510 +03 [35284] LOG:  checkpoint complete: wrote 1006 buffers (6.1%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.224 s, sync=0.348 s, total=0.616 s; sync files=422, longest=0.005 s, average=0.001 s; distance=5185 kB, estimate=5185 kB; lsn=0/1A88810, redo lsn=0/1A88810
+2026-09-20 10:27:30.695 +03 [25892] LOG:  database system is shut down
+2026-09-20 10:27:30.921 +03 [37360] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-20 10:27:30.922 +03 [37360] LOG:  listening on IPv4 address "127.0.0.1", port 63850
+2026-09-20 10:27:30.988 +03 [24300] LOG:  database system was shut down at 2026-09-20 10:27:29 +03
+2026-09-20 10:27:31.039 +03 [37360] LOG:  database system is ready to accept connections
+2026-09-20 10:27:39.987 +03 [37360] LOG:  received fast shutdown request
+2026-09-20 10:27:39.990 +03 [37360] LOG:  aborting any active transactions
+2026-09-20 10:27:40.006 +03 [37360] LOG:  background worker "logical replication launcher" (PID 8084) exited with exit code 1
+2026-09-20 10:27:40.006 +03 [41588] LOG:  shutting down
+2026-09-20 10:27:40.008 +03 [41588] LOG:  checkpoint starting: shutdown immediate
+2026-09-20 10:27:40.114 +03 [41588] LOG:  checkpoint complete: wrote 58 buffers (0.4%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.039 s, sync=0.052 s, total=0.108 s; sync files=45, longest=0.003 s, average=0.002 s; distance=252 kB, estimate=252 kB; lsn=0/1AC7BE0, redo lsn=0/1AC7BE0
+2026-09-20 10:27:40.146 +03 [37360] LOG:  database system is shut down

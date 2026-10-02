@@ -1,0 +1,19 @@
+2026-09-20 12:49:00 [info     ] database_engine_created        database=atlas_phase3_r dialect=postgresql+psycopg host=postgres port=5432
+P3-01 ok: identical under prec 6/9/28/60
+2026-09-20 12:49:01 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=70681705-b8cd-4b8c-ad8b-0e78cd6f149a reason=insufficient_warmup symbol=BTC/USDT timeframe=1h
+2026-09-20 12:49:01 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=1e70c7ff-2f4d-4902-a431-aee5339927aa reason=insufficient_warmup symbol=BTC/USDT timeframe=1h
+2026-09-20 12:49:01 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=2f0cd28b-fe28-4dad-92c7-fc5713018ac1 reason=insufficient_warmup symbol=BTC/USDT timeframe=1h
+2026-09-20 12:49:01 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=81e29b5e-b505-4889-ba0c-a089eb22c675 reason=insufficient_warmup symbol=BTC/USDT timeframe=1h
+2026-09-20 12:49:01 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=6ead96fe-940f-4012-baae-f0d7991948cf reason=insufficient_warmup symbol=BTC/USDT timeframe=1h
+2026-09-20 12:49:01 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=9a2f9443-a9e2-4990-80dc-826ff773deec reason=insufficient_warmup symbol=BTC/USDT timeframe=1h
+2026-09-20 12:49:01 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=0c42e905-1355-411a-a3bd-6110f671dbdb reason=insufficient_warmup symbol=BTC/USDT timeframe=1h
+2026-09-20 12:49:01 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=517959ef-7dc6-471f-9fcb-c7608af56e45 reason=insufficient_warmup symbol=BTC/USDT timeframe=1h
+2026-09-20 12:49:01 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=56b05219-3c1e-4995-afe8-2f2f49a1f636 reason=insufficient_warmup symbol=BTC/USDT timeframe=1h
+2026-09-20 12:49:01 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=697695e6-1990-4645-9884-8d170a71b90d reason=insufficient_warmup symbol=BTC/USDT timeframe=1h
+2026-09-20 12:49:01 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=fabbde67-ea48-49e4-b15b-8580b2fc8ae9 reason=insufficient_warmup symbol=BTC/USDT timeframe=1h
+2026-09-20 12:49:01 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=ff2e53ca-faa8-4e27-8848-7ecce054f818 reason=insufficient_warmup symbol=BTC/USDT timeframe=1h
+P3-02 ok: 12 short windows invalid
+2026-09-20 12:49:01 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=b0f458cd-f015-409e-bbdf-471f09f1bf99 reason=inconsistent_candle_duration symbol=BTC/USDT timeframe=1h
+P3-03 ok: stretched candle rejected
+P3-03 ok: server constraint refuses an early fill
+remediation gates ok

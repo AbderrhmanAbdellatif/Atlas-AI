@@ -1,0 +1,58 @@
+[project]
+name = "atlas-ai"
+version = "0.1.0"
+description = "Autonomous cryptocurrency market research and paper-trading system (research/simulation only)"
+requires-python = ">=3.11,<3.13"
+license = { text = "Proprietary" }
+
+# Upper bounds keep transitive resolution reproducible; exact versions used in
+# CI/deploy live in requirements.lock.txt (generated with pip freeze).
+dependencies = [
+    "fastapi>=0.115,<0.116",
+    "uvicorn[standard]>=0.34,<0.35",
+    "pydantic>=2.10,<3.0",
+    "pydantic-settings>=2.7,<3.0",
+    "sqlalchemy>=2.0.36,<2.1",
+    "alembic>=1.14,<2.0",
+    "psycopg[binary]>=3.2,<4.0",
+    "structlog>=24.4,<26.0",
+    "python-dotenv>=1.0,<2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3,<9.0",
+    "pytest-cov>=6.0,<8.0",
+    "httpx>=0.28,<0.29",
+    "ruff>=0.8,<1.0",
+    "pyyaml>=6.0,<7.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = [
+    "integration: needs external services (PostgreSQL, network); deselect with -m 'not integration'",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# reports/ holds the independent QA reviewer's own artefacts. They are
+# evidence and are kept byte-for-byte as delivered, so they are not ours to
+# reformat.
+extend-exclude = ["reports"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Depends(...) in a signature default is the documented FastAPI idiom.
+"app/api/**" = ["B008"]

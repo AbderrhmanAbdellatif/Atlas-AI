@@ -1,0 +1,87 @@
+{
+  "write_paths": [
+    {
+      "model": "AnalysisReport",
+      "writer": "app/evaluation/report.py:587",
+      "reconstructor": "reconstruct_report",
+      "line": 473
+    },
+    {
+      "model": "SelectionDecision",
+      "writer": "app/evaluation/selection.py:791",
+      "reconstructor": "reconstruct_decision",
+      "line": 716
+    }
+  ],
+  "analysis_report_fields": {
+    "id": "Database serial primary key; not research evidence",
+    "report_id": "Generated UUID or caller external handle; unique constraint",
+    "report_kind": "Caller query kind; enum and DB check",
+    "schema_version": "REPORT_SCHEMA_VERSION constant",
+    "as_of": "Caller timestamp, validated against payload and latest aggregate/ranking/provenance evidence.",
+    "filters": "Documented caller-owned top-level metadata; body and optional column override tested inert",
+    "comparability_key": "First reconstructed aggregate key",
+    "payload": "A: reconstructed body, IDs substituted from accumulator after reverse discovery.",
+    "report_hash": "SHA-256 of canonical JSON from persisted body",
+    "aggregator_version": "AGGREGATOR_VERSION constant",
+    "code_version": "A: current nonempty ATLAS_CODE_VERSION wins; empty environment falls back to cached Phase 3 resolver (conditional stale-stamp risk tested).",
+    "cited_experiment_ids": "A: copied from trusted.citations made before final reverse discovery.",
+    "cited_evaluation_ids": "A: pre-discovery citation snapshot may disagree with reconstructed body; reproduced with experiment-only aggregate.",
+    "simulated": "Hard-coded true on report path",
+    "generated_at": "Database/ORM current UTC audit timestamp outside identity"
+  },
+  "selection_decision_fields": {
+    "id": "Database serial primary key",
+    "decision_id": "Generated UUID or caller external handle; unique constraint",
+    "hypothesis_id": "Rebuilt ranked candidate and composite-reference verification",
+    "hypothesis_version": "Exact rebuilt hypothesis/specification relationship",
+    "specification_id": "Rebuilt ranked candidate",
+    "specification_version": "Rebuilt ranked candidate",
+    "specification_hash": "Rebuilt ranked candidate; evidence ownership verified",
+    "decision": "Documented caller-owned human/system judgement; enum and DB check",
+    "decided_by": "Documented act metadata; human and system cases tested",
+    "approver_id": "Documented audit metadata; DB consistency check; no mandatory approval gate",
+    "approved_at": "Documented audit timestamp; UTC type",
+    "reason_code": "Caller act/reason metadata, not a metric source",
+    "reason_note": "Caller free text, stored without interpreting; tested with JSON-like override text",
+    "report_id": "Optional convenience pointer, existence checked; not used to derive decision",
+    "evidence": "Written from exact rebuilt ranked candidate; uses_test_evidence declaration separately honoured",
+    "candidates_compared": "Rebuilt ranking",
+    "comparability_key": "Rebuilt ranking",
+    "ranking_criterion": "Rebuilt ranking from validation; TEST criterion rejected",
+    "as_of": "Rebuilt ranking, bounded by cited evidence",
+    "decided_at": "ORM current UTC audit timestamp",
+    "test_consultations": "Fresh ledger query inside write",
+    "selection_hash": "Rebuilt ranking identity"
+  },
+  "all_mapped_fields_accounted_for": true,
+  "source_modified": false,
+  "payload_classification": {
+    "aggregates": "A: reconstructed trusted evidence",
+    "ranking": "A: reconstructed trusted evidence",
+    "suitability": "A: reconstructed trusted evidence",
+    "provenance": "A: reconstructed trusted evidence",
+    "citations": "A: reconstructed trusted evidence",
+    "comparability_key": "A: reconstructed trusted evidence",
+    "schema_version": "A: reconstructed trusted evidence",
+    "versions.aggregator_version": "A: reconstructed trusted evidence",
+    "versions.schema_version": "A: reconstructed trusted evidence",
+    "versions.code_version": "A: reconstructed trusted evidence",
+    "disclaimer": "A: reconstructed trusted evidence",
+    "filters": "B: inert descriptive caller metadata",
+    "report_kind": "B: enum-validated query kind",
+    "as_of": "B: caller-chosen commitment timestamp; constrained by all evidence"
+  },
+  "notes": [
+    "Every 37 mapped field is classified; classification does not prove correctness of its derivation.",
+    "Original P5C-01 positive-path tests pass; new probes cover remaining one-union and ordering boundaries.",
+    "Complete individual experiment chain does not cover discovered evaluation identity; coverage refusal classified separately from a bypass."
+  ],
+  "mapped_columns_checked": 37,
+  "mandatory_defects": [
+    "Reverse-discovered evaluation IDs diverge between payload and indexed columns",
+    "Ranking-only top-level config/dataset citations are empty",
+    "Other citation transport lists are order-sensitive and rejected when reversed"
+  ],
+  "new_tests_unmodified_since_first_run": true
+}

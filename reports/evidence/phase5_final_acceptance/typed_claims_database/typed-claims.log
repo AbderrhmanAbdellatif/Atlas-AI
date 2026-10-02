@@ -1,0 +1,103 @@
+{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.441585Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.450584Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.453592Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "7f5462e9-6f49-4556-bad3-3918502c5f43", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:19:29.470003Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "7f5462e9-6f49-4556-bad3-3918502c5f43", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:19:29.530552Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.536564Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "7f5462e9-6f49-4556-bad3-3918502c5f43", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:19:29.537568Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "b5479cd6-13f8-4b9f-8bba-67cfcd643994", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:19:29.544564Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "b5479cd6-13f8-4b9f-8bba-67cfcd643994", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:19:29.551785Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.554782Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "b5479cd6-13f8-4b9f-8bba-67cfcd643994", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:19:29.555785Z"}
+.{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.630397Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.635933Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.639584Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "a300d30d-c768-441c-a5ca-bea2471dfb2b", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:19:29.650595Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "a300d30d-c768-441c-a5ca-bea2471dfb2b", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:19:29.654597Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.659596Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "a300d30d-c768-441c-a5ca-bea2471dfb2b", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:19:29.660112Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "3be5abaa-f95a-4bbb-89a0-785e8da03cc4", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:19:29.667141Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "3be5abaa-f95a-4bbb-89a0-785e8da03cc4", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:19:29.673944Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.676944Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "3be5abaa-f95a-4bbb-89a0-785e8da03cc4", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:19:29.676944Z"}
+.{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.737018Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.742018Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.745016Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "4a22b7ef-fb35-4f08-b5ef-40b90f152636", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:19:29.756725Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "4a22b7ef-fb35-4f08-b5ef-40b90f152636", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:19:29.760256Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.765710Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "4a22b7ef-fb35-4f08-b5ef-40b90f152636", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:19:29.766260Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "8789e4ef-6af5-4ec1-bf01-65377540fac5", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:19:29.773704Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "8789e4ef-6af5-4ec1-bf01-65377540fac5", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:19:29.778584Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.781044Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "8789e4ef-6af5-4ec1-bf01-65377540fac5", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:19:29.781683Z"}
+.{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.839896Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.845896Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.847896Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "7c6ba391-8007-4463-bb22-f1691eb93d05", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:19:29.859941Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "7c6ba391-8007-4463-bb22-f1691eb93d05", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:19:29.863952Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.868965Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "7c6ba391-8007-4463-bb22-f1691eb93d05", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:19:29.869689Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "3b207365-11b6-48a3-ac29-b65c72cc786e", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T16:19:29.876704Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "3b207365-11b6-48a3-ac29-b65c72cc786e", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T16:19:29.881705Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T16:19:29.884241Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "3b207365-11b6-48a3-ac29-b65c72cc786e", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T16:19:29.884878Z"}
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+..INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+.
+============================== warnings summary ===============================
+..\..\.venv\Lib\site-packages\starlette\testclient.py:37
+  C:\Users\ABDULRAHMAN\AiBot\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_final_acceptance\typed-claims.xml -
+10 passed, 1 warning in 7.67s

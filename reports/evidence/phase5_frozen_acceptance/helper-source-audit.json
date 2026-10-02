@@ -1,0 +1,206 @@
+{
+  "collect_commands.py": {
+    "source_sha256": "acccd4664b56cbc09ffac43146bc05c322111e275d49b43371f81f87ef008ff4",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "deep_replay_seed.py": {
+    "source_sha256": "2969a83d211e48c7da273788e2c14e287641b4517eb6841c9a2fa1e8e85b4232",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "deep_replay_verify.py": {
+    "source_sha256": "1ddf480964e2742644ce1b5d5ca910f1f7b65622b3e31b3b792188dd9ae995fb",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "docker_phase3.py": {
+    "source_sha256": "50ad3c4ad8477d2f4d4c7d593c435816c54b3a8b6665adf95e59544b5d954273",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "docker_phase3_verify.py": {
+    "source_sha256": "e283cf43f86ad7fb8ae910bcf404af4b04d2403dbc1ac7c76226467fabf6eb92",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "docker_zero_collect.py": {
+    "source_sha256": "ff6ba45e019d7acb3ddd3dd69bf3938dede94f2ac802ccc582bfa6d720b32b4c",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "docker_zero_verify.py": {
+    "source_sha256": "83ac27cc3821b37d979ca776bde39facf1ebef0e050e61ad214a8d3c873af2c0",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "final_verify.py": {
+    "source_sha256": "f871a0dc83dea2ce6c4fd5b0839e634e600b806ac641cd40f14c193b94dd1fd8",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "hypothesis_restart_probe.py": {
+    "source_sha256": "3f3bd1b17d1c6735a264cc9882731854b3b5e6a9fe861064d96dd9909f150a75",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "hypothesis_restart_seed.py": {
+    "source_sha256": "a91c748426caf9a73e18972a127b7fc46939a1bc479f8488ce34ae75bc896886",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "hypothesis_restart_verify.py": {
+    "source_sha256": "713ec96738aa68e646487ea9bf32f83919a208f5f4b567c1e24a4411f46c7780",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "phase5_http_probe.py": {
+    "source_sha256": "ffa35e3767a166a724061129ff4ab55a76ade011c48d133c8d05c5ffb386648f",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "phase5_migration_probe.py": {
+    "source_sha256": "67a35d6ccf657d9247ca62c835d60fb715f4280c17e0e9056126ba5b883993d6",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "phase5_restart_probe.py": {
+    "source_sha256": "dd137c58d1ad91f855d120960027816282a9395fd09d5bf67c4b8570463cd9da",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "research_restart_seed.py": {
+    "source_sha256": "206c7dd8e1a23e3b4c1f8a53e429ad57ea535b44db4e4e6ba1425f1792979c0c",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "research_restart_verify.py": {
+    "source_sha256": "62b3702a3c6fd5c5fe26ae6db17f40270a8b9ee4e3e28386734feebe3356e21d",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_boundaries_postgres.py": {
+    "source_sha256": "ad7acb58565f01d8b280289034e4070a626dcaa80af50eb4c0baed45d4d073e1",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_collection_postgres.py": {
+    "source_sha256": "806c93423f3a1b94702d3af92988190a1a575d1f461a2e3f57a95e60a8fad9c9",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_corrected_postgres.py": {
+    "source_sha256": "f1dbac84522b63e46daab40661a673b79bd6242afcbc3b67d2ca1cfc20699cde",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_decimal_stored_postgres.py": {
+    "source_sha256": "6235f76f8124eed1a32d1708dc5ea338a2e8fcd686691c71077d9b3e41a5e9fc",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_determinism_postgres.py": {
+    "source_sha256": "8116851ba7cab5081005d66c8ea5b4ca23eda28d36b5550defde9a2ab21989d8",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_disposable_postgres.py": {
+    "source_sha256": "c05cf9c669be5e0f1ddf3e74672ba5c058b483186ff602bc3dccb5ed18f56419",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_docker_acceptance.py": {
+    "source_sha256": "64027366a9793c44724cc1f5f208a367c940ecddcf2c93db101fee13f9e9d161",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_docker_final.py": {
+    "source_sha256": "62ba7705fda98a000e38fd8a935fce46e3d13137d03482f21c858ab6a23b50a6",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_final_contract.py": {
+    "source_sha256": "bc38b6ca2ad2c56b000dc46f59d030049101e1b2914428c43cd664583f0c50e7",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_final_matrix_postgres.py": {
+    "source_sha256": "b0761cc0684d6877518ca2ee5ce115dea71f894ab745497a7b231bae893b56b4",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_followup_postgres.py": {
+    "source_sha256": "57904008cc639a01df20b8647f338d499ecb3745ad77c8548d60ebaebf7ed95c",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_hypothesis_restart.py": {
+    "source_sha256": "14431ab95a5102a16271aaed02a4aab3fb4e6d3bd6c86a118d8d7f27594add9f",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_hypothesis_trust_postgres.py": {
+    "source_sha256": "af6aa15ec4dc8c5144d25acfcc482d857e1306a9b3adf2bf6d6765d075dd30f4",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_local.py": {
+    "source_sha256": "ff8728901dffcaaad0441e55e4c9952c980d480c9b69d8a39758d2e513c2a786",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_lossless_postgres.py": {
+    "source_sha256": "a183572f86b767ecb957cdf54c2333f7b22c14c284a9ca0732af7ec65ad2bc3a",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_migration_postgres.py": {
+    "source_sha256": "e4c5ee6204b1bc888d7fb303320eb575c7c9400c4c39ec09ead639735da9d730",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_phase4_followup_postgres.py": {
+    "source_sha256": "1bee71e23aed61b7fc264341983974663b85799ffdf7eab5bb9ea22297e98553",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_phase4_postgres.py": {
+    "source_sha256": "7208b16aec1c4287dc3c76171bc8e5bc795e80b4d83d0f5f59340f3225d1770e",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_phase5_boundary.py": {
+    "source_sha256": "66692c2142f9a380b217b40f955582ff8a5c00f3675c59e5165fee63bb4c83d2",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_phase5_postgres.py": {
+    "source_sha256": "47024ea7fed9023e3c1bb57f2f90828eb39a27433f9918b2688e41807b95c2b7",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_phase5_restart.py": {
+    "source_sha256": "6f2efe6ae29c486152d125a78b9054983485592f0b892317ea5b85c17230f357",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_reconstruction.py": {
+    "source_sha256": "6ff44b760b5e6b90f67569ac36939155c0c399821368e567a383c349724b32dc",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_regressions.py": {
+    "source_sha256": "49893e6a3135890bb1aef75c4ff56b263336ba7cd728bc6386e1b597afdbfd7d",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_remediation_postgres.py": {
+    "source_sha256": "8d33c9d664488757dee4ba91e37f24f5b169e529d34e0e28d6ebc189e2f44df5",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_research_restart.py": {
+    "source_sha256": "6f6c500b182c1b3a959b972a535ae97919b0011c67b2a9bf90180b715185e6e8",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_review_postgres.py": {
+    "source_sha256": "69c911a2abe5843177faa8a875cbd5bbf996d48dac7b174831503a3bf1049e09",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_soft_spots.py": {
+    "source_sha256": "739e81e7b1ffa9cec96c58f387d8ffc1853e433e8ba872f30fb9ca17e2ef59e7",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_sqlite_process.py": {
+    "source_sha256": "c8c5618fa3c324e64a072be27cf9d9361b20332c5ebb1120363b0c2e32fab446",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_trusted_edges.py": {
+    "source_sha256": "0bfa93286294e245ae306dbfce0821620ee7d9bfd322682245feead293d22d2b",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_typed_claims.py": {
+    "source_sha256": "c452c9931c6958f3606a25b3cc6f1e625826147f7f6452ad3d9019405f2733b8",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_union_contract.py": {
+    "source_sha256": "3ac4edb1a57e1ca6e78b94a93042cbdf2d17c38ab8bfc9736f37f6526fea4aa6",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "run_version_startup.py": {
+    "source_sha256": "04145e5105f4a8e6a015b1263f3e7d2d9cebca6ea7fb88b9c7c94405ed6223fd",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "security_probe.py": {
+    "source_sha256": "82e0aaf074d78251acacdd598604beeb4f00074a19264188c5ac8691e36db202",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "summarize_results.py": {
+    "source_sha256": "b26594f17c5bf0e3bb23a83f62ee8d6f7d6409dd92863d661ac9331a10682545",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  },
+  "verify_field_audit.py": {
+    "source_sha256": "6d0927fc8cf1d4a96bfea62e691a1b4ba05baf395c3eb5b66d63e10c0c07639a",
+    "changes": "review directory and commit identity substitutions only before adaptations"
+  }
+}

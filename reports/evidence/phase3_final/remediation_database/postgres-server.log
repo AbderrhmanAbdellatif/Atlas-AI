@@ -1,0 +1,14 @@
+2026-09-20 15:16:31.493 +03 [41812] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-20 15:16:31.494 +03 [41812] LOG:  listening on IPv4 address "127.0.0.1", port 64653
+2026-09-20 15:16:31.561 +03 [6796] LOG:  database system was shut down at 2026-09-20 15:16:25 +03
+2026-09-20 15:16:31.605 +03 [41812] LOG:  database system is ready to accept connections
+2026-09-20 15:16:54.833 +03 [18932] ERROR:  new row for relation "simulated_orders" violates check constraint "ck_simulated_orders_fill_after_signal_close"
+2026-09-20 15:16:54.833 +03 [18932] DETAIL:  Failing row contains (3, 1, 900, buy, filled, 2026-01-01 03:00:00+03, 2026-01-01 03:59:59+03, 10.000000000000000000, 10.000000000000000000, 100.000000000000000000, 1000.000000000000000000, 0.000000000000000000, null, 2026-01-01 04:00:00+03).
+2026-09-20 15:16:54.833 +03 [18932] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, signal_bar_close_time, execution_bar_open_time, reference_price, fill_price, quantity, notional, fee, detail) VALUES ($1::INTEGER, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::TIMESTAMP WITH TIME ZONE, $6::TIMESTAMP WITH TIME ZONE, $7::TIMESTAMP WITH TIME ZONE, $8, $9, $10, $11, $12, $13::VARCHAR) RETURNING simulated_orders.id
+2026-09-20 15:16:58.708 +03 [41812] LOG:  received fast shutdown request
+2026-09-20 15:16:58.711 +03 [41812] LOG:  aborting any active transactions
+2026-09-20 15:16:58.722 +03 [41812] LOG:  background worker "logical replication launcher" (PID 19016) exited with exit code 1
+2026-09-20 15:16:58.738 +03 [29244] LOG:  shutting down
+2026-09-20 15:16:58.739 +03 [29244] LOG:  checkpoint starting: shutdown immediate
+2026-09-20 15:16:59.786 +03 [29244] LOG:  checkpoint complete: wrote 1408 buffers (8.6%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.239 s, sync=0.569 s, total=1.048 s; sync files=1450, longest=0.006 s, average=0.001 s; distance=13105 kB, estimate=13105 kB; lsn=0/2244870, redo lsn=0/2244870
+2026-09-20 15:17:00.775 +03 [41812] LOG:  database system is shut down

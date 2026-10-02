@@ -1,0 +1,4958 @@
+[
+  {
+    "source": "local-commands.json",
+    "name": "project",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "--junitxml=../evidence/phase5_independent/project.xml",
+      "--cov=app",
+      "--cov-report=term-missing",
+      "--cov-report=json:../evidence/phase5_independent/coverage.json"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "local-commands.json",
+    "name": "independent",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "reports/qa_tests/test_independent.py",
+      "../evidence/phase5_independent/test_release_edges.py",
+      "../evidence/phase5_independent/test_additional_edges.py",
+      "../evidence/phase5_independent/test_security_review.py",
+      "../evidence/phase5_independent/test_logging_contract.py",
+      "../evidence/phase5_independent/test_binary_boundaries.py",
+      "../evidence/phase5_independent/test_exception_contract.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/independent.xml"
+    ],
+    "exit_code": 1
+  },
+  {
+    "source": "local-commands.json",
+    "name": "live-http",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_live_http.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/live-http.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "local-commands.json",
+    "name": "ruff",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "ruff",
+      "check",
+      "."
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "local-commands.json",
+    "name": "pip-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pip",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "local-commands.json",
+    "name": "network",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "-m",
+      "network",
+      "-rs",
+      "--junitxml=../evidence/phase5_independent/network.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "boundaries_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "boundaries_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-zqm8ue28\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-zqm8ue28\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "boundaries_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-zqm8ue28\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-zqm8ue28\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 54206",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "boundaries_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "54206",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "boundaries_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "boundaries_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "boundaries_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "boundaries_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "boundaries_database\\postgres-disposable.json",
+    "name": "boundaries",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_final_acceptance_boundaries.py",
+      "-s",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/boundaries.xml"
+    ],
+    "exit_code": 1
+  },
+  {
+    "source": "boundaries_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "boundaries_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-zqm8ue28\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "boundaries_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "boundaries_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-zqm8ue28\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "collection_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "collection_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-p0ot0998\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-p0ot0998\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "collection_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-p0ot0998\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-p0ot0998\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 60476",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "collection_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "60476",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "collection_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "collection_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "collection_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "collection_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "collection_database\\postgres-disposable.json",
+    "name": "phase3-collection",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_phase3_collection_boundary.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/phase3-collection.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "collection_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "collection_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-p0ot0998\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "collection_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "collection_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-p0ot0998\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "corrected_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "corrected_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-32jz_szi\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-32jz_szi\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "corrected_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-32jz_szi\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-32jz_szi\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 54287",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "corrected_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "54287",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "corrected_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "corrected_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "corrected_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "corrected_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "corrected_database\\postgres-disposable.json",
+    "name": "corrected-review",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_corrected_acceptance.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/corrected-review.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "corrected_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "corrected_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-32jz_szi\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "corrected_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "corrected_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-32jz_szi\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "decimal_stored_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "decimal_stored_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-jbosrv1a\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-jbosrv1a\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "decimal_stored_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-jbosrv1a\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-jbosrv1a\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 53783",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "decimal_stored_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "53783",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "decimal_stored_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "decimal_stored_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "decimal_stored_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "decimal_stored_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "decimal_stored_database\\postgres-disposable.json",
+    "name": "decimal-stored",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "import app.backtest; import pytest; raise SystemExit(pytest.main(['../evidence/phase5_independent/test_decimal_stored_path.py','-c','pyproject.toml','--junitxml=../evidence/phase5_independent/decimal-stored.xml']))"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "decimal_stored_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "decimal_stored_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-jbosrv1a\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "decimal_stored_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "decimal_stored_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-jbosrv1a\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "determinism_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "determinism_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ntosilbs\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ntosilbs\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "determinism_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ntosilbs\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ntosilbs\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 56326",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "determinism_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "56326",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "determinism_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "determinism_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "determinism_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "determinism_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "determinism_database\\postgres-disposable.json",
+    "name": "determinism",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_final_determinism.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/determinism.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "determinism_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "determinism_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ntosilbs\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "determinism_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "determinism_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ntosilbs\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "final_matrix_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "final_matrix_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-tdntazvz\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-tdntazvz\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "final_matrix_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-tdntazvz\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-tdntazvz\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 56523",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "final_matrix_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "56523",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "final_matrix_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "final_matrix_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "final_matrix_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "final_matrix_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "final_matrix_database\\postgres-disposable.json",
+    "name": "final-matrix",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_final_identity_eligibility.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/final-matrix.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "final_matrix_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "final_matrix_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-tdntazvz\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "final_matrix_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "final_matrix_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-tdntazvz\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "followup_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "followup_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3ttngv4n\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3ttngv4n\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "followup_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3ttngv4n\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3ttngv4n\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 54540",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "followup_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "54540",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "followup_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "followup_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "followup_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "followup_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "followup_database\\postgres-disposable.json",
+    "name": "phase3-followup",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_phase3_followup.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/phase3-followup.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "followup_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "followup_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3ttngv4n\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "followup_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "followup_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3ttngv4n\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-pcbwftnr\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-pcbwftnr\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-pcbwftnr\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-pcbwftnr\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 60938",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "60938",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "deep-replay-seed",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "import sys;sys.path.insert(0,'C:\\\\Users\\\\ABDULRAHMAN\\\\AiBot\\\\reports\\\\evidence\\\\phase5_independent')\nfrom hypothesis_restart_probe import run\nrun('seed')\n"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-pcbwftnr\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "deep-replay-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "import sys;sys.path.insert(0,'C:\\\\Users\\\\ABDULRAHMAN\\\\AiBot\\\\reports\\\\evidence\\\\phase5_independent')\nfrom hypothesis_restart_probe import run\nrun('verify')\n"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_restart_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-pcbwftnr\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_trust_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_trust_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3hqs1a4j\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3hqs1a4j\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_trust_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3hqs1a4j\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3hqs1a4j\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 57906",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_trust_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "57906",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_trust_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_trust_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_trust_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_trust_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_trust_database\\postgres-disposable.json",
+    "name": "hypothesis-trust",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_hypothesis_trust_acceptance.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/hypothesis-trust.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_trust_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_trust_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3hqs1a4j\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_trust_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "hypothesis_trust_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3hqs1a4j\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-2izkbbb8\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-2izkbbb8\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-2izkbbb8\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-2izkbbb8\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 59400",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "59400",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "lossless",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_lossless_canonical.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/lossless.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "deep-replay-seed",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "\"\"\"Seed two exact configurations in an OWN disposable DB before restart.\"\"\"\nimport dataclasses,json,os\nfrom pathlib import Path\nfrom datetime import UTC,datetime,timedelta\nfrom decimal import Decimal as D\nfrom sqlalchemy.orm import Session\nfrom app.database.session import get_engine\nfrom app.database.models import Experiment,SimulatedOrder,SimulatedTrade\nfrom app.collectors.ohlcv import Candle\nfrom app.collectors.repository import store_candles\nfrom app.backtest.config import BacktestConfig\nfrom app.backtest.service import run_experiment\nfrom app.strategies.base import Signal\n\nclass Strategy:\n    name='qa-p3a-restart';version='1';warmup_bars=0\n    def parameters(self):return {'entry':0}\n    def decide(self,history,position):return Signal.ENTER if history.cursor==0 else Signal.HOLD\n\nstart=datetime(2026,1,1,tzinfo=UTC);symbol='BTC/USDT';exchange='qa-p3a-restart'\nrecords=[]\nwith Session(get_engine()) as session:\n    store_candles(session,exchange,[Candle(symbol,'1h',start+timedelta(hours=i),D(p),D(p),D(p),D(p),D('1')) for i,p in enumerate(['10','10','20'])]);session.commit()\n    for threshold,status,equity in [('10','filled','20'),('10.'+'0'*59+'1','skipped_min_notional','10')]:\n        cfg=BacktestConfig(initial_capital=D('10'),fee_bps=D('0'),slippage_bps=D('0'),min_order_quote=D(threshold),quantity_precision=0)\n        out=run_experiment(session,Strategy(),exchange=exchange,symbol=symbol,timeframe='1h',config=cfg,start=start,end=start+timedelta(hours=2),now=start+timedelta(days=1))\n        session.commit()\n        assert out.completed and out.result.orders[0].status.value==status and out.result.final_equity==D(equity)\n        row=session.get(Experiment,out.stored_id)\n        assert D(row.config['min_order_quote'])==cfg.min_order_quote\n        records.append({'experiment_id':out.experiment_id,'threshold':threshold,'status':status,'config_hash':out.config_hash,'dataset_fingerprint':out.dataset_fingerprint,'config':row.config,'metrics':out.metrics.as_dict(),'result':json.loads(json.dumps(dataclasses.asdict(out.result),default=str,sort_keys=True))})\n    assert records[0]['config_hash']!=records[1]['config_hash']\n    assert records[0]['dataset_fingerprint']==records[1]['dataset_fingerprint']\nPath(os.getenv('ATLAS_QA_REPLAY_STATE','/tmp/qa-p3a-replay.json')).write_text(json.dumps(records,indent=2))\nprint(json.dumps({'phase':'before-restart','stored_experiments':len(records),'thresholds_exact':True,'hashes_different':True,'statuses':[r['status'] for r in records],'equities':['20','10']}))\n"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-2izkbbb8\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "deep-replay-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "\"\"\"Reload the original committed experiments AFTER PostgreSQL restart and replay.\"\"\"\nimport dataclasses,json,os\nfrom pathlib import Path\nfrom datetime import UTC,datetime,timedelta\nfrom decimal import Decimal as D\nfrom sqlalchemy import select\nfrom sqlalchemy.orm import Session\nfrom app.database.session import get_engine\nfrom app.database.models import Experiment\nfrom app.backtest.config import BacktestConfig\nfrom app.backtest.service import run_experiment\nfrom app.strategies.base import Signal\n\nclass Strategy:\n    name='qa-p3a-restart';version='1';warmup_bars=0\n    def parameters(self):return {'entry':0}\n    def decide(self,history,position):return Signal.ENTER if history.cursor==0 else Signal.HOLD\n\nrecords=json.loads(Path(os.getenv('ATLAS_QA_REPLAY_STATE','/tmp/qa-p3a-replay.json')).read_text())\nstart=datetime(2026,1,1,tzinfo=UTC)\nwith Session(get_engine()) as session:\n    for record in records:\n        row=session.scalar(select(Experiment).where(Experiment.experiment_id==record['experiment_id']))\n        assert row is not None and row.config==record['config'] and row.metrics==record['metrics']\n        assert (row.config_hash,row.dataset_fingerprint)==(record['config_hash'],record['dataset_fingerprint'])\n        cfg=BacktestConfig.from_canonical(row.config)\n        assert cfg.min_order_quote==D(record['threshold'])\n        out=run_experiment(session,Strategy(),exchange='qa-p3a-restart',symbol='BTC/USDT',timeframe='1h',config=cfg,start=start,end=start+timedelta(hours=2),now=start+timedelta(days=1))\n        session.commit()\n        assert out.completed and out.experiment_id!=record['experiment_id']\n        assert out.result.orders[0].status.value==record['status']\n        assert (out.config_hash,out.dataset_fingerprint)==(record['config_hash'],record['dataset_fingerprint'])\n        assert out.metrics.as_dict()==record['metrics']\n        assert json.loads(json.dumps(dataclasses.asdict(out.result),default=str,sort_keys=True))==record['result']\nprint(json.dumps({'phase':'after-restart','reloaded_and_replayed':len(records),'exact_config':True,'same_hashes':True,'same_decisions_orders_trades_metrics_full_result':True}))\n"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "lossless_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-2izkbbb8\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "migration_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "migration_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-v4voedrk\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-v4voedrk\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "migration_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-v4voedrk\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-v4voedrk\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 53794",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "migration_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "53794",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "migration_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "migration_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "migration_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "migration_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "migration_database\\postgres-disposable.json",
+    "name": "migration-backfill",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_migration_backfill.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/migration-backfill.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "migration_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "migration_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-v4voedrk\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "migration_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "migration_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-v4voedrk\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-04pev946\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-04pev946\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-04pev946\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-04pev946\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 58309",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "58309",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_database\\postgres-disposable.json",
+    "name": "phase4-review",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_phase4_independent.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/phase4-review.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-04pev946\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-04pev946\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_followup_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_followup_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-sd1a0v2c\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-sd1a0v2c\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_followup_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-sd1a0v2c\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-sd1a0v2c\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 58310",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_followup_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "58310",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_followup_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_followup_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_followup_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_followup_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_followup_database\\postgres-disposable.json",
+    "name": "phase4-followup",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_phase4_followup.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/phase4-followup.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_followup_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_followup_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-sd1a0v2c\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_followup_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase4_followup_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-sd1a0v2c\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_boundary_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_boundary_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-bo8mm2f0\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-bo8mm2f0\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_boundary_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-bo8mm2f0\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-bo8mm2f0\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 51031",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_boundary_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "51031",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_boundary_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_boundary_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_boundary_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_boundary_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_boundary_database\\postgres-disposable.json",
+    "name": "phase5-boundary",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_phase5_boundary_matrix.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/phase5-boundary.xml"
+    ],
+    "exit_code": 1
+  },
+  {
+    "source": "phase5_boundary_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_boundary_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-bo8mm2f0\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_boundary_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_boundary_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-bo8mm2f0\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-86v78hee\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-86v78hee\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-86v78hee\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-86v78hee\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 64867",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "64867",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_database\\postgres-disposable.json",
+    "name": "phase5-independent",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_phase5_independent.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/phase5-independent.xml"
+    ],
+    "exit_code": 1
+  },
+  {
+    "source": "phase5_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-86v78hee\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-86v78hee\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-idxkt0oq\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-idxkt0oq\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-idxkt0oq\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-idxkt0oq\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 51449",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "51449",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "phase5-migration-survival",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "\"\"\"New QA check: actual revision reversibility and transactional DDL failure.\"\"\"\nimport json\nimport os\nimport subprocess\nimport sys\nfrom sqlalchemy import create_engine, text, inspect\nfrom sqlalchemy.orm import Session\nfrom app.config import get_settings\nfrom tests.phase5_helpers import research_history, add_collection_run\n\nengine=create_engine(get_settings().database_url)\n\ndef migrate(*args,expected=0):\n    p=subprocess.run([sys.executable,'-m','alembic',*args],capture_output=True,text=True)\n    # No environment/DSN printed; synthetic isolated DB is set by our cluster harness.\n    print(json.dumps({'alembic':list(args),'exit_code':p.returncode,'expected':expected}))\n    assert p.returncode==expected,p.stdout+p.stderr\n\ndef snapshot():\n    with engine.connect() as con:\n        tables=sorted(t for t in inspect(con).get_table_names() if t not in ['analysis_reports','selection_decisions','alembic_version'])\n        return {t: [dict(r) for r in con.execute(text('SELECT * FROM '+t+' ORDER BY id')).mappings()] for t in tables}\n\nmigrate('downgrade','d28f2cabc5e3')\nwith Session(engine) as s:\n    research_history(s);add_collection_run(s);s.commit()\nbefore=snapshot()\nassert before['experiments'] and before['hypothesis_evaluations'] and before['ohlcv_candles']\nmigrate('upgrade','head');migrate('check')\nassert before==snapshot()\nmigrate('downgrade','d28f2cabc5e3')\nassert before==snapshot()\nwith engine.begin() as con:\n    assert not inspect(con).has_table('analysis_reports')\n    con.execute(text('CREATE TABLE selection_decisions (qa_collision int)'))\nmigrate('upgrade','head',expected=1)\nwith engine.begin() as con:\n    assert not inspect(con).has_table('analysis_reports'),'failed upgrade left first table behind'\n    assert con.scalar(text('SELECT version_num FROM alembic_version'))=='d28f2cabc5e3'\n    con.execute(text('DROP TABLE selection_decisions'))\nassert before==snapshot()\nmigrate('upgrade','head');migrate('check')\nassert before==snapshot()\nwith engine.connect() as con:\n    assert len(con.execute(text(\"SELECT tgname FROM pg_trigger WHERE tgname IN ('analysis_reports_immutable','selection_decisions_immutable')\")).all())==2\nprint('PASS accepted Phase 1-4 rows preserved byte-for-value; new-table downgrade/upgrade; failed migration atomic; triggers restored')\n"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "phase5-clean-new-database",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "51449",
+      "-U",
+      "qa_phase2",
+      "atlas_phase5_restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "phase5-restart-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "phase5-seed",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "import sys;sys.path.insert(0,'C:\\\\Users\\\\ABDULRAHMAN\\\\AiBot\\\\reports\\\\evidence\\\\phase5_independent')\nimport phase5_restart_probe as probe\nprobe.seed()"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "phase5-fresh-process",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "import sys;sys.path.insert(0,'C:\\\\Users\\\\ABDULRAHMAN\\\\AiBot\\\\reports\\\\evidence\\\\phase5_independent')\nimport phase5_restart_probe as probe\nprobe.verify()"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-idxkt0oq\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "phase5-reconstruct-after-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "import sys;sys.path.insert(0,'C:\\\\Users\\\\ABDULRAHMAN\\\\AiBot\\\\reports\\\\evidence\\\\phase5_independent')\nimport phase5_restart_probe as probe\nprobe.verify()"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "phase5_restart_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-idxkt0oq\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "remediation_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "remediation_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ihgc9s5u\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ihgc9s5u\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "remediation_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ihgc9s5u\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ihgc9s5u\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 60482",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "remediation_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "60482",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "remediation_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "remediation_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "remediation_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "remediation_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "remediation_database\\postgres-disposable.json",
+    "name": "remediation",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_remediation_acceptance.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/remediation.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "remediation_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "remediation_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ihgc9s5u\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "remediation_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "remediation_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ihgc9s5u\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-65n8x7pk\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-65n8x7pk\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-65n8x7pk\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-65n8x7pk\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 54282",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "54282",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "deep-replay-seed",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "import sys;sys.path.insert(0,'C:\\\\Users\\\\ABDULRAHMAN\\\\AiBot\\\\reports\\\\evidence\\\\phase5_independent')\n\"\"\"Own disposable database only: save a research cycle for real restart verification.\"\"\"\nimport dataclasses,json,os\nfrom pathlib import Path\nfrom sqlalchemy import text\nfrom sqlalchemy.orm import Session\nfrom sqlalchemy.exc import DBAPIError\nfrom app.database.session import get_engine\nfrom app.research import repository as repo\nfrom app.research.hypothesis import HypothesisStatus\nfrom test_phase4_independent import setup_research,evaluate,TABLES\n\nengine=get_engine();d,h,p=setup_research(engine)\nwith Session(engine) as s:\n    first=evaluate(s,d,h,p);second=evaluate(s,d,h,p)\n    assert first.outcome.result==second.outcome.result\n    assert first.outcome.config_hash==second.outcome.config_hash\n    assert first.outcome.dataset_fingerprint==second.outcome.dataset_fingerprint\n    repo.transition_hypothesis(s,h.hypothesis_id,to=HypothesisStatus.VALIDATED,reason='QA restart')\n    repo.transition_hypothesis(s,h.hypothesis_id,to=HypothesisStatus.TESTED,reason='QA replay complete');s.commit()\n    for table in TABLES:\n        for operation in ['UPDATE','DELETE']:\n            try:s.execute(text(f'UPDATE {table} SET id=id' if operation=='UPDATE' else f'DELETE FROM {table}'))\n            except DBAPIError as e:assert e.orig.sqlstate=='23001';s.rollback()\n            else:raise AssertionError('Immutable table allowed '+operation+': '+table)\n    with engine.connect() as c:\n        rows={table:[dict(r) for r in c.execute(text(f'SELECT * FROM {table} ORDER BY id')).mappings()] for table in TABLES}\n    state={'hypothesis_id':h.hypothesis_id,'specification_id':p.stored.specification_id,'records':rows,'result':dataclasses.asdict(first.outcome.result),'metrics':first.outcome.metrics.as_dict(),'config_hash':first.outcome.config_hash,'dataset_fingerprint':first.outcome.dataset_fingerprint}\n    Path(os.getenv('ATLAS_QA_RESEARCH_STATE','/tmp/qa-p4-state.json')).write_text(json.dumps(state,default=str,sort_keys=True))\nprint(json.dumps({'research_cycle':'PASS','repeated_results_equal':True,'append_only_sql_rejections':8,'versions':[1,2,3],'provider_needed':False}))\n"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-65n8x7pk\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "deep-replay-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "import sys;sys.path.insert(0,'C:\\\\Users\\\\ABDULRAHMAN\\\\AiBot\\\\reports\\\\evidence\\\\phase5_independent')\n\"\"\"Reload research records after actual PostgreSQL/container restart.\"\"\"\nimport dataclasses,json,os\nfrom pathlib import Path\nfrom sqlalchemy import text\nfrom sqlalchemy.orm import Session\nfrom app.database.session import get_engine\nfrom app.research import repository as repo\nfrom app.research.hypothesis import HypothesisDraft,HypothesisStatus\nfrom app.research.service import evaluate_specification\nfrom app.strategies.validator import parse_specification\nfrom test_phase4_independent import TABLES,EX,NOW,config\n\nstate=json.loads(Path(os.getenv('ATLAS_QA_RESEARCH_STATE','/tmp/qa-p4-state.json')).read_text())\nengine=get_engine()\nwith engine.connect() as c:\n    current={table:[dict(r) for r in c.execute(text(f'SELECT * FROM {table} ORDER BY id')).mappings()] for table in TABLES}\n    assert json.loads(json.dumps(current,default=str,sort_keys=True))==state['records']\nwith Session(engine) as s:\n    hr=repo.latest_hypothesis(s,state['hypothesis_id']);sr=repo.latest_specification(s,state['specification_id'])\n    d=HypothesisDraft.model_validate(hr.content);spec=parse_specification(sr.document).raise_if_invalid()\n    h=repo.StoredHypothesis(hr.id,hr.hypothesis_id,hr.version,HypothesisStatus(hr.status),hr.content_hash)\n    p=repo.StoredSpecification(sr.id,sr.specification_id,sr.version,sr.specification_hash,True)\n    replay=evaluate_specification(s,draft=d,stored_hypothesis=h,stored_specification=p,specification=spec,exchange=EX,config=config(),now=NOW);s.commit()\n    assert json.loads(json.dumps(dataclasses.asdict(replay.outcome.result),default=str,sort_keys=True))==state['result']\n    assert replay.outcome.metrics.as_dict()==state['metrics']\n    assert (replay.outcome.config_hash,replay.outcome.dataset_fingerprint)==(state['config_hash'],state['dataset_fingerprint'])\nprint(json.dumps({'phase':'after-restart','four_tables_unchanged':True,'hypothesis_versions_persisted':True,'full_result_replay':'PASS','hashes_and_metrics_equal':True}))\n"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "research_restart_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-65n8x7pk\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "review_database\\postgres-disposable.json",
+    "name": "pg-version",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "review_database\\postgres-disposable.json",
+    "name": "pg-init",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-nunyx6ns\\data",
+      "-U",
+      "qa_phase2",
+      "--pwfile",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-nunyx6ns\\init-password.txt",
+      "--auth-host=scram-sha-256",
+      "--auth-local=scram-sha-256",
+      "--encoding=UTF8",
+      "--locale=C"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "review_database\\postgres-disposable.json",
+    "name": "pg-start",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-nunyx6ns\\data",
+      "-l",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-nunyx6ns\\server.log",
+      "-o",
+      "-h 127.0.0.1 -p 61522",
+      "-w",
+      "start"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "review_database\\postgres-disposable.json",
+    "name": "pg-createdb",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "61522",
+      "-U",
+      "qa_phase2",
+      "atlas_phase2_test"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "review_database\\postgres-disposable.json",
+    "name": "pg-upgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "review_database\\postgres-disposable.json",
+    "name": "pg-check",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "review_database\\postgres-disposable.json",
+    "name": "pg-downgrade",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "review_database\\postgres-disposable.json",
+    "name": "pg-upgrade-again",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "review_database\\postgres-disposable.json",
+    "name": "phase3-review",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "../evidence/phase5_independent/test_phase3_review.py",
+      "-c",
+      "pyproject.toml",
+      "--junitxml=../evidence/phase5_independent/phase3-review.xml"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "review_database\\postgres-disposable.json",
+    "name": "pg-persistence-insert",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "review_database\\postgres-disposable.json",
+    "name": "pg-restart",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-nunyx6ns\\data",
+      "-m",
+      "fast",
+      "-w",
+      "restart"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "review_database\\postgres-disposable.json",
+    "name": "pg-persistence-verify",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "review_database\\postgres-disposable.json",
+    "name": "pg-stop",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-nunyx6ns\\data",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "sqlite-process.json",
+    "name": "phase5-sqlite-schema",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from sqlalchemy import create_engine; from app.config import get_settings; from app.database.base import Base; import app.database.models; Base.metadata.create_all(create_engine(get_settings().database_url))"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "sqlite-process.json",
+    "name": "phase5-sqlite-seed",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "import phase5_restart_probe as p;p.seed()"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "sqlite-process.json",
+    "name": "phase5-sqlite-fresh-process",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "import phase5_restart_probe as p;p.verify()"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "sqlite-process.json",
+    "name": "phase5-sqlite-http",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "import runpy;runpy.run_path('C:\\\\Users\\\\ABDULRAHMAN\\\\AiBot\\\\reports\\\\evidence\\\\phase5_independent\\\\phase5_http_probe.py')"
+    ],
+    "exit_code": 0
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-reuse-clean-image",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "image",
+      "inspect",
+      "atlas-qa-p2-7ea5dc2d:2b342d7",
+      "--format",
+      "{{.Id}}"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.27,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-pip-check",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "run",
+      "--rm",
+      "atlas-qa-p2-7ea5dc2d:2b342d7",
+      "pip",
+      "check"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.27,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-import",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "run",
+      "--rm",
+      "atlas-qa-p2-7ea5dc2d:2b342d7",
+      "python",
+      "-c",
+      "import app; print(app.__version__)"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.78,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-freeze",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "run",
+      "--rm",
+      "atlas-qa-p2-7ea5dc2d:2b342d7",
+      "pip",
+      "freeze"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.19,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-lock-match",
+    "status": "PASS",
+    "details": {
+      "locked_count": 59,
+      "drift": {},
+      "linux_markers_verified": true
+    }
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-user",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "run",
+      "--rm",
+      "atlas-qa-p2-7ea5dc2d:2b342d7",
+      "whoami"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.7,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-nonroot",
+    "status": "PASS",
+    "details": {
+      "user": "atlas"
+    }
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "compose-up",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "up",
+      "-d",
+      "--build",
+      "--wait",
+      "--wait-timeout",
+      "180"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 15.45,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "compose-ps",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "ps",
+      "--format",
+      "json"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.5,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "container-health",
+    "status": "PASS",
+    "details": [
+      {
+        "Service": "api",
+        "State": "running",
+        "Health": "healthy"
+      },
+      {
+        "Service": "postgres",
+        "State": "running",
+        "Health": "healthy"
+      }
+    ]
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-migrate-up",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 3.3,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-migrate-check",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "alembic",
+      "check"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 3.01,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-migrate-down",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "alembic",
+      "downgrade",
+      "base"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 3.03,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-migrate-up-again",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "alembic",
+      "upgrade",
+      "head"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 3.3,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-http-health",
+    "status": "PASS",
+    "details": {
+      "/health": {
+        "status": "ok",
+        "app": "Atlas AI",
+        "version": "0.1.0",
+        "environment": "test"
+      },
+      "/health/ready": {
+        "status": "ok",
+        "version": "0.1.0",
+        "components": {
+          "database": {
+            "status": "ok",
+            "detail": null
+          },
+          "telegram": {
+            "status": "disabled",
+            "detail": null
+          },
+          "llm": {
+            "status": "disabled",
+            "detail": null
+          }
+        }
+      },
+      "/info": {
+        "app": "Atlas AI",
+        "version": "0.1.0",
+        "environment": "test",
+        "dry_run_only": true,
+        "live_trading_supported": false,
+        "config": {
+          "app_name": "Atlas AI",
+          "app_version": "0.1.0",
+          "environment": "test",
+          "debug": false,
+          "log_level": "INFO",
+          "log_format": "json",
+          "api_host": "0.0.0.0",
+          "api_port": 8000,
+          "database_url": "postgresql+psycopg://atlas:***@postgres:5432/atlas_qa_phase2",
+          "database_echo": false,
+          "database_pool_size": 5,
+          "database_pool_timeout_seconds": 30,
+          "database_connect_timeout_seconds": 10,
+          "exchange_id": "binance",
+          "market_symbols": [
+            "BTC/USDT",
+            "ETH/USDT"
+          ],
+          "market_timeframes": [
+            "1h"
+          ],
+          "history_days": 30,
+          "ohlcv_page_limit": 1000,
+          "ohlcv_max_pages": 500,
+          "exchange_request_timeout_seconds": 30,
+          "exchange_max_retries": 4,
+          "exchange_retry_backoff_seconds": 1.0,
+          "freshness_tolerance_intervals": 2,
+          "collection_interval_seconds": 900,
+          "backtest_initial_capital": "10000",
+          "backtest_fee_bps": "10",
+          "backtest_slippage_bps": "5",
+          "backtest_min_order_quote": "10",
+          "backtest_position_fraction": "1",
+          "backtest_quantity_precision": 8,
+          "backtest_max_missing_fraction": "0",
+          "max_test_consultations_per_specification": 1,
+          "llm_provider": "disabled",
+          "llm_model": "",
+          "llm_api_key": "***",
+          "llm_request_timeout_seconds": 60,
+          "telegram_enabled": false,
+          "telegram_bot_token": "***",
+          "telegram_chat_id": null,
+          "dry_run_only": true
+        }
+      }
+    }
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "compose-logs",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "logs",
+      "--no-color"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.52,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-no-secret-and-simulation",
+    "status": "PASS",
+    "details": {
+      "synthetic_secret_absent": true,
+      "simulation_only": true
+    }
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-zero-collect",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.72,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-phase3",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.84,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-edge-database",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "postgres",
+      "createdb",
+      "-U",
+      "atlas",
+      "atlas_qa_edges"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.58,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-edge-directory",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "mkdir",
+      "-p",
+      "/tmp/qa"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.5,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-project-tests",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\tests",
+      "api:/app/tests"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.62,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_phase3_review.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_phase3_review.py",
+      "api:/tmp/qa/test_phase3_review.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.47,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_remediation_acceptance.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_remediation_acceptance.py",
+      "api:/tmp/qa/test_remediation_acceptance.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.47,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_migration_backfill.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_migration_backfill.py",
+      "api:/tmp/qa/test_migration_backfill.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.45,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_decimal_stored_path.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_decimal_stored_path.py",
+      "api:/tmp/qa/test_decimal_stored_path.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.47,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_final_determinism.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_final_determinism.py",
+      "api:/tmp/qa/test_final_determinism.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.47,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_lossless_canonical.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_lossless_canonical.py",
+      "api:/tmp/qa/test_lossless_canonical.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.45,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_final_acceptance_boundaries.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_final_acceptance_boundaries.py",
+      "api:/tmp/qa/test_final_acceptance_boundaries.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.45,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_phase4_independent.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_phase4_independent.py",
+      "api:/tmp/qa/test_phase4_independent.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.45,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_phase4_followup.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_phase4_followup.py",
+      "api:/tmp/qa/test_phase4_followup.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.45,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_corrected_acceptance.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_corrected_acceptance.py",
+      "api:/tmp/qa/test_corrected_acceptance.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.47,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_final_identity_eligibility.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_final_identity_eligibility.py",
+      "api:/tmp/qa/test_final_identity_eligibility.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.45,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_hypothesis_trust_acceptance.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_hypothesis_trust_acceptance.py",
+      "api:/tmp/qa/test_hypothesis_trust_acceptance.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.47,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-hypothesis_restart_probe.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\hypothesis_restart_probe.py",
+      "api:/tmp/qa/hypothesis_restart_probe.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.45,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-security_probe.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\security_probe.py",
+      "api:/tmp/qa/security_probe.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.47,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_phase5_independent.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_phase5_independent.py",
+      "api:/tmp/qa/test_phase5_independent.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.47,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-phase5_restart_probe.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\phase5_restart_probe.py",
+      "api:/tmp/qa/phase5_restart_probe.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.47,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-phase5_http_probe.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\phase5_http_probe.py",
+      "api:/tmp/qa/phase5_http_probe.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.47,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-copy-test_phase5_boundary_matrix.py",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_phase5_boundary_matrix.py",
+      "api:/tmp/qa/test_phase5_boundary_matrix.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.47,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-remediation-tests",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 1,
+    "duration_seconds": 186.08,
+    "status": "FAIL"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-remediation-evidence",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "api:/tmp/qa/container-remediation.xml",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\container-remediation.xml"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.48,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-phase5-independent",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 1,
+    "duration_seconds": 109.48,
+    "status": "FAIL"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-phase5-evidence",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "api:/tmp/qa/container-phase5.xml",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\container-phase5.xml"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.47,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-phase5-project",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 50.34,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-phase5-project-evidence",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "api:/tmp/qa/container-phase5-project.xml",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\container-phase5-project.xml"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.47,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-security",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "/tmp/qa/security_probe.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.48,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-deep-database",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "postgres",
+      "createdb",
+      "-U",
+      "atlas",
+      "atlas_qa_deep"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.64,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-deep-migration",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 5.31,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-deep-seed",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.83,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-research-database",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "postgres",
+      "createdb",
+      "-U",
+      "atlas",
+      "atlas_qa_research"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.59,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-research-migration",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 5.3,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-research-backtest-smoke",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.89,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-research-smoke",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.94,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-research-seed",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 3.34,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-hypothesis-database",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "postgres",
+      "createdb",
+      "-U",
+      "atlas",
+      "atlas_qa_hypothesis"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.59,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-hypothesis-migration",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 5.33,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-hypothesis-seed",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 3.38,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-phase5-database",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "postgres",
+      "createdb",
+      "-U",
+      "atlas",
+      "atlas_qa_phase5"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.64,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-phase5-migration",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 5.34,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-phase5-seed",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 3.05,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-phase5-http",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 5.73,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-phase5-fresh-process",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 3.06,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-evaluation-smoke",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.94,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-persistence-insert",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.72,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "compose-restart",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "restart",
+      "api",
+      "postgres"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 4.19,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-ready-after-restart",
+    "status": "PASS",
+    "details": {
+      "ready": true
+    }
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-persistence-verify",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.64,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-zero-persistence",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.73,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-phase3-persistence",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.64,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-deep-replay",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.86,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-deep-state",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "api:/tmp/qa-p3a-replay.json",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\docker-deep-replay-state.json"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.45,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-research-replay",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 3.25,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-research-state",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "api:/tmp/qa-p4-state.json",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\docker-research-state.json"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.45,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-hypothesis-replay",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 3.39,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-phase5-restart-reconstruction",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "exec",
+      "-T",
+      "api",
+      "python",
+      "-"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 3.03,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-phase5-state",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "cp",
+      "api:/tmp/qa-p5-state.json",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\docker-phase5-state.json"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.45,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-zero-final-logs",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "logs",
+      "--no-color"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.5,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-zero-no-secret",
+    "status": "PASS",
+    "details": {
+      "synthetic_secret_absent": true
+    }
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "compose-port",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "port",
+      "postgres",
+      "5432"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.45,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "docker-loopback",
+    "status": "PASS",
+    "details": {
+      "binding": "127.0.0.1:54558"
+    }
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "compose-final-logs",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "logs",
+      "--no-color"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 0.5,
+    "status": "PASS"
+  },
+  {
+    "source": "docker-acceptance.json",
+    "name": "compose-down",
+    "command": [
+      "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+      "compose",
+      "--project-name",
+      "atlas-qa-p2-bc51f6dd",
+      "--file",
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_qa_snapshot\\docker-compose.yml",
+      "down",
+      "-v",
+      "--remove-orphans"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 2.03,
+    "status": "PASS"
+  }
+]

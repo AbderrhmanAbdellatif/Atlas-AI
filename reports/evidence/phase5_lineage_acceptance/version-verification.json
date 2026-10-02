@@ -1,0 +1,15 @@
+{
+  "head": "2122b289f796c3480202a8eafc887de729d87d3a",
+  "implementation": "c7ece660daba45adb75931a9e1fc2048f90953e6",
+  "previous": "fb895565e75b49c282391ed05257b455f79eb7dd",
+  "previous_implementation": "c44b7a187afcb6eab7b9db8f5aa343b7d53fd632",
+  "branch": "fix/phase1-qa-remediation",
+  "initial_worktree_clean": true,
+  "later_changed_files": [
+    "docs/QA_HANDOFF.md"
+  ],
+  "later_docs_evidence_only": true,
+  "runtime_test_build_configuration_diff_empty": true,
+  "snapshot_files": 150,
+  "old_tests_copied_unchanged": 34
+}

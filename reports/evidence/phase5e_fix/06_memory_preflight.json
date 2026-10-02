@@ -1,0 +1,7 @@
+{
+  "total_gb": 15.71,
+  "available_gb": 1.96,
+  "load_percent": 87,
+  "decision": "proceed - the reduced scope has completed at this headroom on its last four runs; if the harness reaps it, the run is reported BLOCKED rather than FAIL",
+  "host_protection": "left enabled"
+}

@@ -1,0 +1,43 @@
+{"name": "alembic-upgrade-head", "status": "PASS", "detail": null}
+{"name": "alembic-check", "status": "PASS", "detail": null}
+{"name": "alembic-downgrade-base", "status": "PASS", "detail": null}
+{"name": "alembic-upgrade-head-again", "status": "PASS", "detail": null}
+{"name": "composite-foreign-keys", "status": "PASS", "detail": ["evaluation_hypothesis_version", "evaluation_specification_version", "specification_hypothesis_version"]}
+2026-09-21 11:22:20 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
+2026-09-21 11:22:20 [info     ] specification_recorded         component=research event_type=specification_recorded status=accepted timeframe=1h
+2026-09-21 11:22:20 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=validated status=validated
+2026-09-21 11:22:20 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=6c33ef9d-9b87-4b35-ac53-a8c5cc8dc578 strategy=close_above_threshold symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 11:22:20 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=6c33ef9d-9b87-4b35-ac53-a8c5cc8dc578 orders=0 status=completed strategy=close_above_threshold trades=0
+2026-09-21 11:22:20 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-21 11:22:20 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=6c33ef9d-9b87-4b35-ac53-a8c5cc8dc578 specification_hash=969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+{"name": "identity-persists", "status": "PASS", "detail": {"recorded": "969e5a3f00d1", "executed": "969e5a3f00d1"}}
+{"name": "identity-version", "status": "PASS", "detail": null}
+{"name": "evaluation-accepted", "status": "PASS", "detail": null}
+{"name": "bad-handle-refused", "status": "PASS", "detail": {"rows": 1}}
+{"name": "eligibility-returns-only-qualifying", "status": "PASS", "detail": {"count": 1}}
+2026-09-21 11:22:20 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=invalid_data trades=0
+{"name": "rejected-row-is-ignored", "status": "PASS", "detail": {"count": 1}}
+2026-09-21 11:22:20 [info     ] specification_recorded         component=research event_type=specification_recorded status=accepted timeframe=1h
+{"name": "test-denied-without-history", "status": "PASS", "detail": null}
+{"name": "draft-version-persisted", "status": "PASS", "detail": {"status": "draft"}}
+{"name": "draft-spoof-refused", "status": "PASS", "detail": {"experiments": 1, "test_evaluations": 0}}
+2026-09-21 11:22:20 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=archived status=archived
+{"name": "archived-appends-version", "status": "PASS", "detail": {"validated": 2, "archived": 3}}
+{"name": "mixed-version-handle-refused", "status": "PASS", "detail": null}
+{"name": "archived-version-cannot-test", "status": "PASS", "detail": null}
+{"name": "trusted-lookup-returns-persisted", "status": "PASS", "detail": null}
+2026-09-21 11:22:21 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=a58edaf5-18a9-46f0-9108-b6df3e324437 strategy=close_above_threshold symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 11:22:21 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=a58edaf5-18a9-46f0-9108-b6df3e324437 orders=1 status=completed strategy=close_above_threshold trades=1
+2026-09-21 11:22:21 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-21 11:22:21 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=a58edaf5-18a9-46f0-9108-b6df3e324437 specification_hash=969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+{"name": "validated-version-still-executes", "status": "PASS", "detail": {"recorded_version": 2}}
+{"name": "append-only-history-intact", "status": "PASS", "detail": [{"version": 1, "status": "draft"}, {"version": 2, "status": "validated"}, {"version": 3, "status": "archived"}]}
+{"name": "postgres-stop", "status": "PASS", "detail": null}
+{"name": "postgres-start", "status": "PASS", "detail": null}
+{"name": "identity-survives-restart", "status": "PASS", "detail": null}
+{"name": "eligibility-survives-restart", "status": "PASS", "detail": null}
+{"name": "trusted-hypothesis-survives-restart", "status": "PASS", "detail": {"version": 2, "status": "validated"}}
+{"name": "test-evaluation-survives-restart", "status": "PASS", "detail": {"hypothesis_version": 2}}
+{"name": "status-spoof-refused-after-restart", "status": "PASS", "detail": null}
+{"gates": 27, "all_pass": true}
+EXIT=0

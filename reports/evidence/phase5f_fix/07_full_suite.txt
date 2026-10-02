@@ -1,0 +1,3 @@
+== full project suite (SQLite default, marker policy: not integration, not network)
+................                                                         [100%]
+1240 passed, 114 deselected in 149.29s (0:02:29)

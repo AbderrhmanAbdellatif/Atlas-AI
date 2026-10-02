@@ -1,0 +1,23 @@
+commit 4773e035e7ccf570eb0b0f0c24cffc848afb30cd
+Author:     Abdurrahman DEMIREL <36771724+AbderrhmanAbdellatif@users.noreply.github.com>
+AuthorDate: Mon Sep 21 23:05:30 2026 +0300
+Commit:     Abdurrahman DEMIREL <36771724+AbderrhmanAbdellatif@users.noreply.github.com>
+CommitDate: Mon Sep 21 23:05:30 2026 +0300
+
+    Phase 5 remediation: freeze the tree that passed acceptance
+    
+    Freezes the Phase 5 remediation exactly as tested. No implementation
+    behaviour changes accompany this commit; it records the tree that the
+    clean Docker acceptance run (project atlas-p5fix-90056c05,
+    2026-09-21 22:29:38 +0300) built --no-cache and passed.
+    
+    Acceptance as recorded in reports/evidence/phase5_fix:
+      - Docker: 84/84 checks PASS, non-root, no lockfile drift
+      - Phase 5 independent QA in-container: 577 passed, 4 skipped, 0 failed
+      - Project suite: 1240 passed; Phase 1-4 regressions: 380 passed
+      - PostgreSQL 16.15 integration: 106 passed, 1 skipped
+      - ruff check clean; pip check clean in-container
+    
+    The evidence directories are kept byte-for-byte as produced by the run.
+    
+    Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>

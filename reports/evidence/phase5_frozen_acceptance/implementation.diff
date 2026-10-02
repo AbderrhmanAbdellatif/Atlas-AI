@@ -1,0 +1,501 @@
+diff --git a/app/evaluation/report.py b/app/evaluation/report.py
+index a1e8a87..b42d87a 100644
+--- a/app/evaluation/report.py
++++ b/app/evaluation/report.py
+@@ -27,9 +27,11 @@ from __future__ import annotations
+ import copy
+ import hashlib
+ import json
++import subprocess
+ import uuid
+ from dataclasses import dataclass
+ from datetime import datetime
++from functools import lru_cache
+ from typing import Any
+ 
+ from sqlalchemy.orm import Session
+@@ -90,6 +92,29 @@ class IncompleteProvenanceError(ReportError):
+         )
+ 
+ 
++@lru_cache(maxsize=1)
++def _checked_out_revision() -> str | None:
++    """The git revision of this working tree, or ``None`` - never a guess.
++
++    Cached because a checkout does not move under a running process, and
++    deliberately separate from the Phase 3 helper's memo so that an
++    environment stamp appearing or disappearing cannot poison it.
++    """
++    try:
++        completed = subprocess.run(  # noqa: S603 - fixed argv, no shell
++            ["git", "rev-parse", "HEAD"],
++            capture_output=True,
++            text=True,
++            timeout=5,
++            check=False,
++        )
++    except (OSError, subprocess.SubprocessError):  # pragma: no cover - environment dependent
++        return None
++    if completed.returncode != 0:
++        return None
++    return completed.stdout.strip()[:64] or None
++
++
+ def trusted_code_version() -> str | None:
+     """The build that is producing this report, as the system knows it.
+ 
+@@ -106,17 +131,17 @@ def trusted_code_version() -> str | None:
+     """
+     import os
+ 
+-    from app.backtest.repository import code_version
+-
+-    # Read the environment on every call rather than through the cached
+-    # helper. ``code_version()`` memoises, which is right for an experiment
+-    # recorded once per process and wrong here: a container that stamps
+-    # ATLAS_CODE_VERSION after import, or a test that sets it, must see its
+-    # own build recorded rather than whatever the first caller resolved.
++    # The environment is read on every call, and the fallback never goes
++    # through ``app.backtest.repository.code_version``. That helper memoises,
++    # which is right for an experiment recorded once per process and wrong
++    # here twice over: a build that stamps ATLAS_CODE_VERSION after import
++    # would be ignored, and - the subtler one - a stamp that is *removed*
++    # would leave the memo holding it, so the fallback would return a build
++    # that is no longer claimed rather than the revision actually checked out.
+     stamped = os.getenv("ATLAS_CODE_VERSION")
+     if stamped:
+         return stamped[:64]
+-    return code_version()
++    return _checked_out_revision()
+ 
+ 
+ def utc_text(value: datetime) -> str:
+@@ -462,9 +487,9 @@ def persist_report(
+     body = copy.deepcopy(payload.body)
+     canonical_json(body)  # raises on a float, anywhere in the structure
+ 
++    # The payload's own citation block, kept only to check membership against
++    # the trusted union below. It never becomes the persisted authority.
+     citations = body.get("citations", {})
+-    cited_experiments = tuple(citations.get("experiment_ids", []) or [])
+-    cited_evaluations = tuple(citations.get("evaluation_ids", []) or [])
+ 
+     # 2. Rebuild the whole report from persisted rows: every aggregate, the
+     #    ranking section, the suitability verdicts, the provenance, the
+@@ -536,11 +561,12 @@ def persist_report(
+ 
+     # 6. Provenance, resolved again from the database as it is now. A chain
+     #    that was complete when it was read may not be complete now (P5F-04).
++    scope_experiments, scope_evaluations = trusted.provenance_scope
+     gaps = provenance_gaps(
+         session,
+         body,
+-        experiment_ids=tuple(trusted.citations["experiment_ids"]),
+-        evaluation_ids=tuple(trusted.citations["evaluation_ids"]),
++        experiment_ids=scope_experiments,
++        evaluation_ids=scope_evaluations,
+     )
+     if gaps:
+         raise IncompleteProvenanceError(gaps)
+@@ -551,16 +577,25 @@ def persist_report(
+     #    reaches, so a correctly built payload is legitimately a subset of the
+     #    union (P5C-01). The union is what gets written, below, so citing less
+     #    is not a way to hide anything - the stored report names every row.
+-    for name, claimed, union in (
+-        ("experiment_ids", set(cited_experiments), set(trusted.citations["experiment_ids"])),
+-        ("evaluation_ids", set(cited_evaluations), set(trusted.citations["evaluation_ids"])),
++    #    All five lists are checked the same way, by membership rather than by
++    #    sequence: they are sets, and a caller's ordering of a set carries no
++    #    meaning (P5D-03).
++    for name in (
++        "experiment_ids",
++        "evaluation_ids",
++        "config_hashes",
++        "dataset_fingerprints",
++        "collection_run_ids",
+     ):
++        claimed = set(citations.get(name) or [])
++        union = set(trusted.citations.get(name) or [])
+         unsupported = claimed - union
+         if unsupported:
++            shown = ", ".join(sorted(str(value)[:12] for value in unsupported))
+             raise TrustedEvidenceError(
+                 TrustReason.CITATIONS_DISAGREE,
+                 f"the payload cites {name} its verified evidence does not rest "
+-                f"on: {', '.join(sorted(value[:12] for value in unsupported))}",
++                f"on: {shown}",
+             )
+ 
+     # 8. What gets written is the reconstruction, not the argument. The two are
+@@ -573,8 +608,8 @@ def persist_report(
+     digest = report_hash(body)
+ 
+     # 9. The indexed columns must say what the hashed payload says.
+-    union_experiments = tuple(trusted.citations["experiment_ids"])
+-    union_evaluations = tuple(trusted.citations["evaluation_ids"])
++    union_experiments = tuple(trusted.citations.get("experiment_ids") or ())
++    union_evaluations = tuple(trusted.citations.get("evaluation_ids") or ())
+     for name, override, actual in (
+         ("cited_experiment_ids", cited_experiment_ids, union_experiments),
+         ("cited_evaluation_ids", cited_evaluation_ids, union_evaluations),
+diff --git a/app/evaluation/trusted.py b/app/evaluation/trusted.py
+index 47207ec..f84ea25 100644
+--- a/app/evaluation/trusted.py
++++ b/app/evaluation/trusted.py
+@@ -738,6 +738,9 @@ class TrustedReport:
+     #: The whole canonical payload, reassembled from the trusted parts. A
+     #: report may be persisted only when its own body equals this (P5A-04).
+     body: dict[str, Any] | None = None
++    #: The experiment and evaluation ids a provenance chain must cover: what
++    #: the report's sections cite, not what reverse discovery later adds.
++    provenance_scope: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
+ 
+ 
+ def canonical_typed_json(value: Any) -> str:
+@@ -766,10 +769,11 @@ def _without_derived_stamp(body: Any) -> Any:
+     a value the record replaces would turn a substitution into a refusal:
+ 
+     * ``versions.code_version`` - the build that is actually running;
+-    * ``citations.experiment_ids`` / ``citations.evaluation_ids`` - the
+-      complete trusted union, which legitimately contains rows a correctly
+-      built payload does not list, because a builder cannot see the evidence
+-      that provenance chains reach (P5C-01).
++    * the whole ``citations`` block - all five lists are trusted *sets*,
++      not caller-defined sequences. They legitimately contain rows a correctly
++      built payload cannot list, because a builder cannot see what provenance
++      chains reach or what reverse discovery finds (P5C-01, P5D-01), and their
++      order carries no meaning (P5D-03). Membership is still checked, below.
+ 
+     What is *not* relaxed: the payload may not cite anything the union does
+     not contain. That check lives in ``persist_report`` and is what still
+@@ -781,10 +785,7 @@ def _without_derived_stamp(body: Any) -> Any:
+     versions = trimmed.get("versions")
+     if isinstance(versions, dict):
+         versions.pop("code_version", None)
+-    citations = trimmed.get("citations")
+-    if isinstance(citations, dict):
+-        citations.pop("experiment_ids", None)
+-        citations.pop("evaluation_ids", None)
++    trimmed.pop("citations", None)
+     return trimmed
+ 
+ 
+@@ -1043,61 +1044,53 @@ def reconstruct_report(session: Session, body: dict[str, Any]) -> TrustedReport:
+                 "cited rows produce",
+             )
+ 
++    # What a provenance chain must *explain* is what the report's own sections
++    # rest on: the aggregates and the ranking. A chain covers its own subject
++    # by construction, and a row the record attaches afterwards through
++    # reverse discovery was never claimed by the caller at all - demanding a
++    # chain for either would refuse an honest report. This is a coverage
++    # scope, not a citation snapshot; the citations are frozen once, below.
++    provenance_scope = (tuple(collected.experiments), tuple(collected.evaluations))
++
+     # P5B-02: the provenance chains rest on persisted rows, so those rows are
+     # evidence like any other - they count towards the budget, the
+     # specification identity, the latest evidence instant and the citations.
+-    sections_only = dict(collected.experiments), dict(collected.evaluations)
+     collected.absorb(provenance_sources(session, body))
+ 
+-    # Citations are rebuilt from the union of everything the report actually
+-    # rests on, before the reverse lookup widens it further: a relationship the
+-    # record adds is a fact about the budget, not a citation the caller made.
+-    citations = {
+-        "experiment_ids": sorted(collected.experiments),
+-        "evaluation_ids": sorted(collected.evaluations),
+-    }
+-    cited_experiments = tuple(collected.experiments)
+-    del sections_only
+-
+-    if not collected.experiments and not collected.evaluations:
+-        # A report citing no rows at all cites nothing to widen or bound.
+-        return TrustedReport(
+-            aggregates=tuple(aggregates),
+-            ranking_body=trusted_ranking_body,
+-            citations=citations,
+-            evidence=collected.as_evidence(),
+-            latest_evidence_at=collected.latest,
+-            body=rebuild_report_body(
+-                session,
+-                body,
+-                aggregates=tuple(aggregates),
+-                ranking=trusted_ranking,
+-                evidence=collected.as_evidence(),
+-                union=TrustedCitations(
+-                    experiment_ids=frozenset(collected.experiments),
+-                    evaluation_ids=frozenset(collected.evaluations),
+-                ),
+-            ),
+-        )
+-
+-    collected.absorb(discover_related_evidence(session, cited_experiments))
++    # P5D-01: **every discovery finishes before any citation is taken.**
++    # Reverse discovery can add an evaluation the caller never named - an
++    # aggregate may cite an experiment alone - so a snapshot taken before this
++    # line disagreed with the union the body was built from, and the row's
++    # indexed columns and its payload then named different evidence. There is
++    # one discovery sequence and one snapshot, in that order.
++    collected.absorb(discover_related_evidence(session, tuple(collected.experiments)))
++
++    # From here the union is frozen. The body, the indexed columns, the guards
++    # and the hash all read this snapshot and nothing else.
++    final = collected.as_evidence()
++    trusted_body = rebuild_report_body(
++        session,
++        body,
++        aggregates=tuple(aggregates),
++        ranking=trusted_ranking,
++        evidence=final,
++        union=TrustedCitations(
++            experiment_ids=frozenset(collected.experiments),
++            evaluation_ids=frozenset(collected.evaluations),
++        ),
++    )
++    stored = trusted_body.get("citations")
++    citations = (
++        {key: list(value) for key, value in stored.items()} if isinstance(stored, dict) else {}
++    )
+     return TrustedReport(
+         aggregates=tuple(aggregates),
+         ranking_body=trusted_ranking_body,
+         citations=citations,
+-        evidence=collected.as_evidence(),
++        evidence=final,
+         latest_evidence_at=collected.latest,
+-        body=rebuild_report_body(
+-            session,
+-            body,
+-            aggregates=tuple(aggregates),
+-            ranking=trusted_ranking,
+-            evidence=collected.as_evidence(),
+-            union=TrustedCitations(
+-                experiment_ids=frozenset(collected.experiments),
+-                evaluation_ids=frozenset(collected.evaluations),
+-            ),
+-        ),
++        body=trusted_body,
++        provenance_scope=provenance_scope,
+     )
+ 
+ 
+@@ -1683,4 +1676,28 @@ def rebuild_report_body(
+     if isinstance(citations, dict):
+         citations["experiment_ids"] = sorted(union.experiment_ids)
+         citations["evaluation_ids"] = sorted(union.evaluation_ids)
++
++        # P5D-02: a ranked candidate is evidence, and its experiment rows carry
++        # the configuration and the dataset that produced the numbers. A
++        # ranking-only report has no aggregates section for the builder to
++        # walk, so those identities would simply be missing - the report would
++        # rank a rule without naming the configuration it ran under. They come
++        # from the trusted rows instead, which is where they were all along.
++        citations["config_hashes"] = sorted(
++            set(citations.get("config_hashes") or [])
++            | {row.config_hash for row in evidence.experiments if row.config_hash}
++        )
++        citations["dataset_fingerprints"] = sorted(
++            set(citations.get("dataset_fingerprints") or [])
++            | {
++                row.dataset_fingerprint
++                for row in evidence.experiments
++                if row.dataset_fingerprint
++            }
++        )
++        # All five are sets: deduplicated, sorted, and typed as the record
++        # holds them (run ids stay integers).
++        citations["collection_run_ids"] = sorted(
++            {int(value) for value in citations.get("collection_run_ids") or []}
++        )
+     return trusted_body
+diff --git a/docs/QA_HANDOFF.md b/docs/QA_HANDOFF.md
+index d74c762..33f60e2 100644
+--- a/docs/QA_HANDOFF.md
++++ b/docs/QA_HANDOFF.md
+@@ -1106,3 +1106,96 @@ relabelled as passing.
+    persisted. A reviewer should confirm there is no path where the *stored*
+    citations are narrower than the evidence the guards used; the new tests
+    assert the stored row carries the full union on both engines.
++
++## 19. The union-finalisation round — P5D-01 … P5D-03
++
++Three defects, all in one seam: §18 built a single union and then *read* it at
++three different moments. Root causes and the lifecycle that replaces them:
++`docs/phase-5.md` §27.
++
++| Defect | One-line cause |
++|---|---|
++| P5D-01 | The citation snapshot was taken before reverse discovery and the body after it, so the payload's citations and the indexed columns named different evidence |
++| P5D-02 | Configuration and dataset identities were derived by walking the `aggregates` section, so a ranking-only report named neither — though its candidates carry exactly that evidence |
++| P5D-03 | Three of the five citation lists were still compared as sequences, so reversing a caller's transport order changed the canonical bytes |
++
++### 19.1 Reproduction, before any change
++
++`reports/evidence/phase5d_fix/00_reproduction.txt`, suite unmodified
++(`test_phase5_union_contract.py`, sha256 `8a73cfc8…`): **6 failed, 13 passed,
++16 skipped** — two P5D-01, two P5D-02, one P5D-03, and one further failure the
++review had flagged as non-blocking: `trusted_code_version` fell back to the
++Phase 3 helper's memo, so a stamp that was set and later *removed* left the
++fallback returning a build no longer claimed. That is fixed too, since the
++independent suite tests it.
++
++### 19.2 What changed
++
++| File | Change |
++|---|---|
++| `app/evaluation/trusted.py` | `reconstruct_report` runs every discovery *then* freezes one union; `TrustedReport.citations` is the body's own citation block; `provenance_scope` records what chains must cover; `rebuild_report_body` derives all five lists from the frozen union, adding config and dataset identities from the trusted experiment rows; the whole `citations` block is derived-and-substituted rather than compared |
++| `app/evaluation/report.py` | membership guards over all five lists; columns written from the frozen snapshot; `_checked_out_revision()` gives the build stamp its own cache that an environment variable cannot poison |
++
++No independent QA test was modified: all 32 suite files in
++`reports/evidence/phase5_union_acceptance/` verify byte-for-byte against the
++reviewer's `evidence-sha256.json`.
++
++### 19.3 Results — raw counts, SKIP never counted as PASS
++
++| Suite | PASS | FAIL | SKIP |
++|---|---|---|---|
++| Union-contract matrix, SQLite (unmodified) | 19 | 0 | 16 (PostgreSQL variants) |
++| Project suite + all eight Phase 5 matrices, host | 1482 | 0 | 229 |
++| Eight Phase 5 matrices on PostgreSQL 16.15 | 449 | 0 | 4 |
++| PostgreSQL integration, restart enabled | 108 | 0 | 0 |
++| Network, public read-only | 7 | 0 | 0 |
++| Ruff `check` / `pip check` | clean | 0 | 0 |
++| Migration up / check / down / up on PostgreSQL | clean, ends at `0afe4998f42d` | 0 | 0 |
++
++The 4 PostgreSQL skips are the SQLite-only trigger variants. The historical
++raw-Decimal diagnostic remains visible and unchanged.
++
++### 19.4 Docker — reduced acceptance PASS
++
++Image `atlas-p5e-frozen:p5e`, id
++`sha256:bf057e1378fec56bdcdbb0286bdc1a5ed260be7f8107514a80d8f81e469bcfb2`,
++verified to carry this tree before any gate ran. 61 steps, every wrapper exit
++code 0, containerised PostgreSQL, sequential, host memory protections intact.
++
++| Gate | pytest exit | tests | fail | error | skip |
++|---|---|---|---|---|---|
++| Original Phase 5 matrices | 0 | 212 | 0 | 0 | 4 |
++| Trusted-edge | 0 | 46 | 0 | 0 | 0 |
++| Reconstruction-boundary | 0 | 38 | 0 | 0 | 0 |
++| Soft-spots | 0 | 60 | 0 | 0 | 0 |
++| Typed-claims | 0 | 10 | 0 | 0 | 0 |
++| Final-contract | 0 | 52 | 0 | 0 | 0 |
++| **Union-contract** | 0 | 35 | 0 | 0 | 0 |
++| Contract-alignment + citation-union | 0 | 18 | 0 | 0 | 0 |
++
++**471 tests executed in the image, 0 failed, 4 skipped.** Smoke sequence
++`backtest_smoke` 0, `research_smoke` 0, `evaluation_smoke` 0.
++Restart/persistence: *"fresh process reconstructs identical Phase 5 bytes/hash
++and durable decision"*. Credential leakage: none. `/info`:
++`dry_run_only: true`, `live_trading_supported: false`. Containers and volumes
++removed, temporary `.env` deleted.
++
++**The full historical Docker corpus remains BLOCKED**, not FAIL: the Phase 1-4
++full independent suites are out of this scope, and no unexecuted suite is
++relabelled as passing.
++
++### 19.5 Remaining limitations
++
++1. **The full historical Docker corpus is still BLOCKED** (§16.4). The reduced
++   scope has now passed four times running.
++2. **One historical diagnostic stays FAIL**, unchanged and attributed (§15.3).
++3. **`filters` remains the one caller-owned free-text field**, provably inert
++   and still unvalidated.
++4. **A payload may cite less than the union.** Deliberate, and safe because
++   the union is what gets persisted — but it means a *transport* payload is
++   not a complete statement of the evidence. Only the stored row is.
++5. **Provenance coverage is scoped to the report's sections**, not to the
++   final union (§27.2). A reviewer should confirm that scope cannot be used to
++   smuggle an unexplained row: rows reverse discovery adds are still counted
++   for the budget, the `as_of` bound and the citations — they are simply not
++   required to carry a chain the caller never claimed.
+diff --git a/docs/phase-5.md b/docs/phase-5.md
+index 0418702..4886e6d 100644
+--- a/docs/phase-5.md
++++ b/docs/phase-5.md
+@@ -1536,3 +1536,85 @@ against the budget, still bounds `as_of`, and now also **appears in the stored
+ citations** — so a reader of the row can see the held-out window was involved.
+ Refusing the report, or quietly dropping the chain's rows from the union,
+ would both have hidden that.
++
++## 27. The union-finalisation round — P5D-01 … P5D-03
++
++Three defects, all in the same seam: §26 built one union, and then read it at
++three different moments. The evidence set is allowed to grow during
++reconstruction — reverse discovery is *supposed* to find rows a caller never
++named — but a citation taken while it is still growing is a citation of
++something that no longer exists by the time the row is written.
++
++| # | Defect | Root cause | Fixed in |
++|---|---|---|---|
++| P5D-01 | The payload's citations and the indexed columns named different evidence | The citation snapshot was taken **before** reverse discovery; the body was built **after** it | `trusted.py` |
++| P5D-02 | A ranking-only report cited no configuration and no dataset | Those identities were derived by walking the `aggregates` section, and a ranking-only report has none — though its candidates carry the very same evidence | `trusted.py` |
++| P5D-03 | Reversing a caller's citation arrays changed the canonical bytes | Three of the five lists were still compared as sequences, though all five are sets | `trusted.py`, `report.py` |
++
++### 27.1 The evidence lifecycle, and the one moment the union freezes
++
++The order is now explicit in `reconstruct_report`, and it is the whole fix:
++
++1. rebuild the aggregates and the ranking from persisted rows, collecting
++   their evidence;
++2. **capture the provenance coverage scope** — what the report's own sections
++   rest on (§27.2 says why this is not a citation snapshot);
++3. load the rows behind every provenance chain and fold them in;
++4. run reverse discovery over every cited experiment, folding in the
++   evaluations the record attaches;
++5. **freeze one union.** From here nothing grows;
++6. derive the body, the five citation lists, the indexed columns, the guards
++   and the hash from that single frozen snapshot.
++
++No earlier snapshot survives. `TrustedReport.citations` *is* the body's
++citation block — the same object the columns are written from and the
++membership guards are checked against — so the three cannot disagree by
++construction rather than by care.
++
++### 27.2 Coverage scope is not a citation snapshot
++
++One value is still captured early, and it is worth naming so a reviewer does
++not read it as the defect returning: the set of rows a provenance chain must
++*explain*.
++
++A chain covers its own subject by construction, and a row that reverse
++discovery attaches afterwards was never claimed by the caller at all.
++Requiring a chain for either would refuse an honest report — an aggregate
++citing an experiment whose evaluation the record supplies would need
++provenance for an evaluation the author never mentioned. So coverage is
++checked against what the report's sections cite, while the citations, the
++budget, the `as_of` bound and the hash all use the final frozen union.
++
++### 27.3 Ranking-only reports name their configuration
++
++A ranked candidate is evidence. Its experiment rows carry the `config_hash`
++and the `dataset_fingerprint` that produced the numbers being ranked, and a
++ranking-only report has no `aggregates` section for the builder to walk — so
++those two lists came out empty, and the report ranked a rule without naming
++the configuration it ran under.
++
++They are now taken from the trusted rows themselves, which is where they
++always were. No fake aggregate and no fake provenance is required to populate
++them.
++
++### 27.4 All five lists are sets
++
++`experiment_ids`, `evaluation_ids`, `config_hashes`, `dataset_fingerprints`
++and `collection_run_ids` are trusted sets, not caller-defined sequences. Every
++one is deduplicated, sorted and type-correct (run ids stay integers), and none
++is compared in the caller's order. What *is* checked, for all five, is
++membership: a payload may cite less than the union — a builder cannot see what
++a chain reaches or what discovery finds — and may never cite more.
++
++`ranking.ranked` remains untouched. That order is the ranking.
++
++### 27.5 The build stamp, and a cache that could go stale
++
++The review flagged a low-severity edge as non-blocking, and the independent
++suite tests it, so it is fixed rather than documented: `trusted_code_version`
++used to fall back to the Phase 3 helper, which memoises. If
++`ATLAS_CODE_VERSION` was set when that helper first ran and later removed, the
++memo still held the old stamp — so the fallback returned a build that was no
++longer claimed instead of the revision actually checked out. The environment
++is read on every call now, and the git fallback has its own cache that an
++environment variable cannot poison.

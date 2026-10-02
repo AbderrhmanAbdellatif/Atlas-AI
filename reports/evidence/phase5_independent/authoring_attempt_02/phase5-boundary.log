@@ -1,0 +1,121 @@
+..................FFFF....ssssssss..FF                                   [100%]
+================================== FAILURES ===================================
+_____ test_ranking_report_cannot_claim_as_of_before_its_evidence[sqlite] ______
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001EA568E1990>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='90f08602-ce6a-49e7-9339-7b95d04d41a5')], ...})
+
+    def test_ranking_report_cannot_claim_as_of_before_its_evidence(case):
+        s,h=case;c=candidate(s,h);before=c.validation.windows[0].period_start-timedelta(days=1)
+>       with pytest.raises((SelectionError,ReportError)):
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.selection.SelectionError'>, <class 'app.evaluation.report.ReportError'>)
+
+..\evidence\phase5_independent\test_phase5_boundary_matrix.py:60: Failed
+____ test_ranking_report_cannot_claim_as_of_before_its_evidence[postgres] _____
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001EA57036D50>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='5afd3d4e-5c01-4155-9e59-eaf61f443ef6')], ...})
+
+    def test_ranking_report_cannot_claim_as_of_before_its_evidence(case):
+        s,h=case;c=candidate(s,h);before=c.validation.windows[0].period_start-timedelta(days=1)
+>       with pytest.raises((SelectionError,ReportError)):
+E       Failed: DID NOT RAISE any of (<class 'app.evaluation.selection.SelectionError'>, <class 'app.evaluation.report.ReportError'>)
+
+..\evidence\phase5_independent\test_phase5_boundary_matrix.py:60: Failed
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+_ test_nonexistent_composite_reference_is_rejected_by_service_on_each_engine[sqlite-hypothesis_version] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001EA57050110>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='02abdfa6-ca31-4443-9554-8aab5669eafc')], ...})
+component = 'hypothesis_version'
+
+    @pytest.mark.parametrize('component',['hypothesis_version','specification_version'])
+    def test_nonexistent_composite_reference_is_rejected_by_service_on_each_engine(case,component):
+        s,h=case;c=candidate(s,h)
+>       with pytest.raises((ValueError,RuntimeError,DBAPIError)):
+E       Failed: DID NOT RAISE any of (<class 'ValueError'>, <class 'RuntimeError'>, <class 'sqlalchemy.exc.DBAPIError'>)
+
+..\evidence\phase5_independent\test_phase5_boundary_matrix.py:68: Failed
+_ test_nonexistent_composite_reference_is_rejected_by_service_on_each_engine[sqlite-specification_version] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001EA57108750>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='1cb5f2d8-1aba-4c82-aacc-e297d98348f6')], ...})
+component = 'specification_version'
+
+    @pytest.mark.parametrize('component',['hypothesis_version','specification_version'])
+    def test_nonexistent_composite_reference_is_rejected_by_service_on_each_engine(case,component):
+        s,h=case;c=candidate(s,h)
+>       with pytest.raises((ValueError,RuntimeError,DBAPIError)):
+E       Failed: DID NOT RAISE any of (<class 'ValueError'>, <class 'RuntimeError'>, <class 'sqlalchemy.exc.DBAPIError'>)
+
+..\evidence\phase5_independent\test_phase5_boundary_matrix.py:68: Failed
+_____ test_evaluation_of_one_experiment_cannot_vouch_for_another[sqlite] ______
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001EA58587DD0>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='4a7cf8f6-2fc3-483e-93aa-12674ffe473b')], ...})
+
+    def test_evaluation_of_one_experiment_cannot_vouch_for_another(case):
+        s,h=case;ex,ev=pairs(s,h)[0];dev=pairs(s,h,'development')[0][0]
+        try:
+            aggregate=aggregate_runs([(dev,ev)])
+            row=persist_report(s,payload(aggregate))
+        except (ValueError,RuntimeError):return
+        body=row.payload['aggregates'][0]
+>       assert body['accounting']['included_experiment_ids']==[ev.experiment_id],body
+E       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 0, 'excluded_evaluation_ids': [], 'excluded_experiment_ids': [...t_lineage': '9f219d2d5cdba656d38e5edebcc44dead7641a22aff5b925f9ee3465bbef21ab', 'engine': 'atlas-native-v1', ...}, ...}
+E       assert ['9f0b834e-68...27d08d3ef2c8'] == ['4a7cf8f6-2f...12674ffe473b']
+E         
+E         At index 0 diff: '9f0b834e-68fe-4857-9259-27d08d3ef2c8' != '4a7cf8f6-2fc3-483e-93aa-12674ffe473b'
+E         Use -v to get more diff
+
+..\evidence\phase5_independent\test_phase5_boundary_matrix.py:111: AssertionError
+____ test_evaluation_of_one_experiment_cannot_vouch_for_another[postgres] _____
+
+case = (<sqlalchemy.orm.session.Session object at 0x000001EA56BED410>, {'draft': HypothesisDraft(title='Fast mean crossing a ...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='78686259-d68a-4d9f-b1ef-7460484cb8a4')], ...})
+
+    def test_evaluation_of_one_experiment_cannot_vouch_for_another(case):
+        s,h=case;ex,ev=pairs(s,h)[0];dev=pairs(s,h,'development')[0][0]
+        try:
+            aggregate=aggregate_runs([(dev,ev)])
+            row=persist_report(s,payload(aggregate))
+        except (ValueError,RuntimeError):return
+        body=row.payload['aggregates'][0]
+>       assert body['accounting']['included_experiment_ids']==[ev.experiment_id],body
+E       AssertionError: {'accounting': {'candidate_count': 1, 'excluded_count': 0, 'excluded_evaluation_ids': [], 'excluded_experiment_ids': [...t_lineage': '9f219d2d5cdba656d38e5edebcc44dead7641a22aff5b925f9ee3465bbef21ab', 'engine': 'atlas-native-v1', ...}, ...}
+E       assert ['52e2ade6-16...843ce52e8fe7'] == ['78686259-d6...7460484cb8a4']
+E         
+E         At index 0 diff: '52e2ade6-1652-4f50-aa5f-843ce52e8fe7' != '78686259-d68a-4d9f-b1ef-7460484cb8a4'
+E         Use -v to get more diff
+
+..\evidence\phase5_independent\test_phase5_boundary_matrix.py:111: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+============================== warnings summary ===============================
+..\..\.venv\Lib\site-packages\starlette\testclient.py:37
+  C:\Users\ABDULRAHMAN\AiBot\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_independent\phase5-boundary.xml -
+=========================== short test summary info ===========================
+FAILED ::test_ranking_report_cannot_claim_as_of_before_its_evidence[sqlite]
+FAILED ::test_ranking_report_cannot_claim_as_of_before_its_evidence[postgres]
+FAILED ::test_nonexistent_composite_reference_is_rejected_by_service_on_each_engine[sqlite-hypothesis_version]
+FAILED ::test_nonexistent_composite_reference_is_rejected_by_service_on_each_engine[sqlite-specification_version]
+FAILED ::test_evaluation_of_one_experiment_cannot_vouch_for_another[sqlite]
+FAILED ::test_evaluation_of_one_experiment_cannot_vouch_for_another[postgres]
+6 failed, 24 passed, 8 skipped, 1 warning in 21.78s

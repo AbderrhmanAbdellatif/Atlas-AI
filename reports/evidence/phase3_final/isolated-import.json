@@ -1,0 +1,22 @@
+[
+  {
+    "label": "baseline",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.strategies.baselines import NoTrade"
+    ],
+    "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase3_snapshot",
+    "exit_code": 1
+  },
+  {
+    "label": "current",
+    "command": [
+      "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+      "-c",
+      "from app.strategies.baselines import NoTrade"
+    ],
+    "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase3_final_snapshot",
+    "exit_code": 1
+  }
+]

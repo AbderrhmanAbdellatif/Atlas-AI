@@ -1,0 +1,18 @@
+........................................................................ [ 62%]
+...........................................                              [100%]
+=============================== warnings summary ===============================
+../usr/local/lib/python3.12/site-packages/starlette/testclient.py:37
+  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+app/evaluation/selection.py:107
+  /app/app/evaluation/selection.py:107: PytestCollectionWarning: cannot collect test class 'TestBudgetExceeded' because it has a __init__ constructor (from: tests/unit/test_phase5_acceptance.py)
+    class TestBudgetExceeded(SelectionError):
+
+app/evaluation/selection.py:107
+  /app/app/evaluation/selection.py:107: PytestCollectionWarning: cannot collect test class 'TestBudgetExceeded' because it has a __init__ constructor (from: tests/unit/test_phase5_regressions.py)
+    class TestBudgetExceeded(SelectionError):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+----------- generated xml file: /tmp/qa/container-phase5-project.xml -----------
+115 passed, 3 warnings in 61.30s (0:01:01)

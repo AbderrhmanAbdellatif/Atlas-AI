@@ -1,0 +1,32 @@
+{
+  "repository": "AbderrhmanAbdellatif/Atlas-AI",
+  "commit": "9e3165d8fdb14944bc03f250a6ad183c5ff4e9e4",
+  "source": "git_credential_helper",
+  "credential_helper_exit": 0,
+  "credential_available": true,
+  "repository_access": {
+    "http_status": 200,
+    "full_name": "AbderrhmanAbdellatif/Atlas-AI",
+    "permissions": {
+      "admin": true,
+      "maintain": true,
+      "push": true,
+      "triage": true,
+      "pull": true
+    },
+    "default_branch": "main"
+  },
+  "commit_access": {
+    "http_status": 422,
+    "message": "No commit found for SHA: 9e3165d8fdb14944bc03f250a6ad183c5ff4e9e4"
+  },
+  "workflow_access": {
+    "http_status": 404,
+    "message": "Not Found"
+  },
+  "commit_runs": {
+    "http_status": 200,
+    "total_count": 0,
+    "runs": []
+  }
+}

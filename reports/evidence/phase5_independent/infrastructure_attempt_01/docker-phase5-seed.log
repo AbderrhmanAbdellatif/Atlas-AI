@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "<stdin>", line 7, in <module>
+  File "/tmp/qa/phase5_restart_probe.py", line 14, in <module>
+    from tests.phase5_helpers import research_history, pairs_for, add_collection_run, AS_OF, PERIODS
+ModuleNotFoundError: No module named 'tests'

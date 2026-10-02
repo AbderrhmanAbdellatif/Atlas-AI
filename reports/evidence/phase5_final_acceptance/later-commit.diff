@@ -1,0 +1,1925 @@
+diff --git a/docs/QA_HANDOFF.md b/docs/QA_HANDOFF.md
+index c6c291d..659f19e 100644
+--- a/docs/QA_HANDOFF.md
++++ b/docs/QA_HANDOFF.md
+@@ -231,6 +231,7 @@ Four things, all recorded rather than quietly fixed:
+ | Trusted-evidence round (P5F-01 … P5F-08) | `2914d66ffe19cacd27aaa834d7c4ae9c2229ade8` |
+ | Reconstruction round (P5A-01 … P5A-06) | `a552a55d05301cbe2d2318b1f88b0989655339c1` |
+ | Trust-boundary round (P5B-01 … P5B-03) | `e25433ce59bae6356d4e5e62a5ba978a5edb1362` |
++| Contract alignment (exact windows, derived code_version) | `05a53c1bf8b83874f9e29d0a3d9cca67db68b62d` |
+ 
+ ## 10. Falsification instructions for Astra Codex
+ 
+@@ -962,3 +963,47 @@ regression has paid for itself since it was added in §15.
+ 
+ Docker was **not** rerun: the correction said not to until these commits
+ landed. Both Docker statuses remain as recorded in §16.4.
++
++### 17.3 Reduced-scope Docker acceptance — PASS
++
++Run against the frozen implementation `05a53c1b…` at HEAD `e0be28ec…`, on
++containerised PostgreSQL, sequentially, with the host memory safety left on.
++
++| Field | Value |
++|---|---|
++| Image | `atlas-p5c-frozen:p5c`, id `sha256:df5a7fb05f95b7c2dd15034b5360a844ef1d28ccc893bfa5ec5eaf363d914995` |
++| Compose project | `atlas-p5c-red-2139348e` |
++| Steps | 53, every wrapper exit code 0 |
++
++| Gate | pytest exit | tests | fail | error | skip |
++|---|---|---|---|---|---|
++| Original Phase 5 matrices | 0 | 212 | 0 | 0 | 4 |
++| Trusted-edge | 0 | 46 | 0 | 0 | 0 |
++| Reconstruction-boundary | 0 | 38 | 0 | 0 | 0 |
++| Soft-spots | 0 | 60 | 0 | 0 | 0 |
++| Typed-claims | 0 | 10 | 0 | 0 | 0 |
++| Contract-alignment (the seven new checks) | 0 | 10 | 0 | 0 | 0 |
++
++Smoke sequence in-container: `backtest_smoke` 0, `research_smoke` 0,
++`evaluation_smoke` 0. Restart/persistence: seed → `compose restart api
++postgres` → verify, reporting *"fresh process reconstructs identical Phase 5
++bytes/hash and durable decision"*. Credential leakage: the synthetic
++disposable password appears in no log and no HTTP response. `/info`:
++`dry_run_only: true`, `live_trading_supported: false`.
++
++**376 tests executed in the image, 0 failed, 4 skipped** — the four
++SQLite-only trigger variants in the boundary matrix, by design and not
++counted as passes. Every in-container pytest exit code is recorded separately
++from its wrapper's. Containers and volumes were removed and the temporary
++`.env` deleted.
++
++The image was verified to carry the frozen implementation before any gate
++ran, by comparing the SHA-256 of every `app/**.py` and `scripts/**.py` inside
++it with this working tree.
++
++**The full historical Docker corpus remains BLOCKED**, not FAIL: the Phase 1-4
++full independent suites were deliberately excluded from this scope, and three
++earlier attempts at the complete acceptance were reaped for host memory. The
++Phase 2 collector and Phase 3 determinism probes from those attempts are cited
++in §15.5 as historical evidence from their own image and are not relabelled as
++full-suite passes.
+diff --git a/reports/evidence/phase5c_fix/container-reduced-contract-alignment.xml b/reports/evidence/phase5c_fix/container-reduced-contract-alignment.xml
+new file mode 100644
+index 0000000..877fee5
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/container-reduced-contract-alignment.xml
+@@ -0,0 +1 @@
++<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="10" time="5.419" timestamp="2026-09-22T13:56:56.093329+00:00" hostname="56b3663a3f4e"><testcase classname="tests.unit.test_phase5_contract_alignment" name="test_an_experiment_bound_suitability_window_must_be_the_experiments_own[narrower-shift_start0-shift_end0]" time="0.627" /><testcase classname="tests.unit.test_phase5_contract_alignment" name="test_an_experiment_bound_suitability_window_must_be_the_experiments_own[narrower_at_the_end-shift_start1-shift_end1]" time="0.506" /><testcase classname="tests.unit.test_phase5_contract_alignment" name="test_an_experiment_bound_suitability_window_must_be_the_experiments_own[wider-shift_start2-shift_end2]" time="0.503" /><testcase classname="tests.unit.test_phase5_contract_alignment" name="test_an_experiment_bound_suitability_window_must_be_the_experiments_own[wider_at_the_end-shift_start3-shift_end3]" time="0.509" /><testcase classname="tests.unit.test_phase5_contract_alignment" name="test_an_experiment_bound_suitability_window_must_be_the_experiments_own[shifted-shift_start4-shift_end4]" time="0.530" /><testcase classname="tests.unit.test_phase5_contract_alignment" name="test_the_exact_experiment_window_is_accepted" time="0.523" /><testcase classname="tests.unit.test_phase5_contract_alignment" name="test_a_free_standing_suitability_question_may_use_any_window" time="0.498" /><testcase classname="tests.unit.test_phase5_contract_alignment" name="test_a_suitability_question_about_another_series_is_left_alone" time="0.531" /><testcase classname="tests.unit.test_phase5_contract_alignment" name="test_a_caller_cannot_spoof_the_code_version" time="0.554" /><testcase classname="tests.unit.test_phase5_contract_alignment" name="test_the_persisted_code_version_is_the_trusted_system_value" time="0.539" /></testsuite></testsuites>
+\ No newline at end of file
+diff --git a/reports/evidence/phase5c_fix/container-reduced-phase5-original.xml b/reports/evidence/phase5c_fix/container-reduced-phase5-original.xml
+new file mode 100644
+index 0000000..6db2e19
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/container-reduced-phase5-original.xml
+@@ -0,0 +1 @@
++<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="4" tests="212" time="109.035" timestamp="2026-09-22T13:53:08.272413+00:00" hostname="56b3663a3f4e"><testcase classname="" name="test_budget_persisted_lower_level_calls_and_both_write_doors[sqlite-0]" time="0.201" /><testcase classname="" name="test_budget_persisted_lower_level_calls_and_both_write_doors[sqlite-1]" time="0.249" /><testcase classname="" name="test_budget_persisted_lower_level_calls_and_both_write_doors[sqlite-3]" time="0.195" /><testcase classname="" name="test_budget_persisted_lower_level_calls_and_both_write_doors[postgres-0]" time="0.912" /><testcase classname="" name="test_budget_persisted_lower_level_calls_and_both_write_doors[postgres-1]" time="0.913" /><testcase classname="" name="test_budget_persisted_lower_level_calls_and_both_write_doors[postgres-3]" time="1.007" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[sqlite-development]" time="0.096" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[sqlite-rejected]" time="0.099" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[sqlite-invalid_data]" time="0.093" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[sqlite-missing_id]" time="0.206" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[sqlite-missing_row]" time="0.090" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[sqlite-wrong_hash]" time="0.090" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[sqlite-incomplete]" time="0.095" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[postgres-development]" time="0.852" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[postgres-rejected]" time="0.904" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[postgres-invalid_data]" time="0.903" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[postgres-missing_id]" time="0.933" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[postgres-missing_row]" time="0.934" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[postgres-wrong_hash]" time="0.902" /><testcase classname="" name="test_consultation_ledger_excludes_nonqualifying_rows[postgres-incomplete]" time="1.010" /><testcase classname="" name="test_test_evidence_cannot_bypass_budget_at_persistence[sqlite-implicit_report]" time="0.132" /><testcase classname="" name="test_test_evidence_cannot_bypass_budget_at_persistence[sqlite-wrong_hash_report]" time="0.151" /><testcase classname="" name="test_test_evidence_cannot_bypass_budget_at_persistence[sqlite-implicit_decision]" time="0.124" /><testcase classname="" name="test_test_evidence_cannot_bypass_budget_at_persistence[postgres-implicit_report]" time="0.955" /><testcase classname="" name="test_test_evidence_cannot_bypass_budget_at_persistence[postgres-wrong_hash_report]" time="0.965" /><testcase classname="" name="test_test_evidence_cannot_bypass_budget_at_persistence[postgres-implicit_decision]" time="0.999" /><testcase classname="" name="test_forbidden_ranking_criteria[sqlite-test]" time="0.105" /><testcase classname="" name="test_forbidden_ranking_criteria[sqlite-test_excess_return]" time="0.099" /><testcase classname="" name="test_forbidden_ranking_criteria[sqlite-development_compounded_excess_return]" time="0.102" /><testcase classname="" name="test_forbidden_ranking_criteria[postgres-test]" time="0.903" /><testcase classname="" name="test_forbidden_ranking_criteria[postgres-test_excess_return]" time="1.004" /><testcase classname="" name="test_forbidden_ranking_criteria[postgres-development_compounded_excess_return]" time="0.835" /><testcase classname="" name="test_only_genuine_validation_can_rank[sqlite-test_only]" time="0.110" /><testcase classname="" name="test_only_genuine_validation_can_rank[sqlite-mixed]" time="0.114" /><testcase classname="" name="test_only_genuine_validation_can_rank[sqlite-development_slot]" time="0.107" /><testcase classname="" name="test_only_genuine_validation_can_rank[sqlite-missing_validation]" time="0.095" /><testcase classname="" name="test_only_genuine_validation_can_rank[postgres-test_only]" time="0.887" /><testcase classname="" name="test_only_genuine_validation_can_rank[postgres-mixed]" time="0.907" /><testcase classname="" name="test_only_genuine_validation_can_rank[postgres-development_slot]" time="0.821" /><testcase classname="" name="test_only_genuine_validation_can_rank[postgres-missing_validation]" time="0.917" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[sqlite-specification_hash]" time="0.089" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[sqlite-exchange]" time="0.093" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[sqlite-symbol]" time="0.094" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[sqlite-timeframe]" time="0.094" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[sqlite-config_hash]" time="0.281" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[sqlite-dataset_lineage]" time="0.119" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[sqlite-fee_bps]" time="0.097" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[sqlite-slippage_bps]" time="0.100" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[sqlite-engine]" time="0.096" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[postgres-specification_hash]" time="0.920" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[postgres-exchange]" time="0.826" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[postgres-symbol]" time="1.154" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[postgres-timeframe]" time="0.914" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[postgres-config_hash]" time="0.857" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[postgres-dataset_lineage]" time="0.947" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[postgres-fee_bps]" time="0.919" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[postgres-slippage_bps]" time="0.941" /><testcase classname="" name="test_each_comparability_mismatch_refuses_without_write[postgres-engine]" time="0.846" /><testcase classname="" name="test_missing_optional_version_does_not_mask_two_different_stated_versions[sqlite-validator_version]" time="0.272" /><testcase classname="" name="test_missing_optional_version_does_not_mask_two_different_stated_versions[sqlite-compiler_version]" time="0.085" /><testcase classname="" name="test_missing_optional_version_does_not_mask_two_different_stated_versions[postgres-validator_version]" time="0.788" /><testcase classname="" name="test_missing_optional_version_does_not_mask_two_different_stated_versions[postgres-compiler_version]" time="0.814" /><testcase classname="" name="test_window_order_and_duplicate_accounting[sqlite-adjacent]" time="0.094" /><testcase classname="" name="test_window_order_and_duplicate_accounting[sqlite-overlap]" time="0.088" /><testcase classname="" name="test_window_order_and_duplicate_accounting[sqlite-identical]" time="0.084" /><testcase classname="" name="test_window_order_and_duplicate_accounting[sqlite-reverse]" time="0.088" /><testcase classname="" name="test_window_order_and_duplicate_accounting[sqlite-gap]" time="0.084" /><testcase classname="" name="test_window_order_and_duplicate_accounting[sqlite-duplicate]" time="0.088" /><testcase classname="" name="test_window_order_and_duplicate_accounting[postgres-adjacent]" time="0.939" /><testcase classname="" name="test_window_order_and_duplicate_accounting[postgres-overlap]" time="0.840" /><testcase classname="" name="test_window_order_and_duplicate_accounting[postgres-identical]" time="0.858" /><testcase classname="" name="test_window_order_and_duplicate_accounting[postgres-reverse]" time="0.819" /><testcase classname="" name="test_window_order_and_duplicate_accounting[postgres-gap]" time="0.836" /><testcase classname="" name="test_window_order_and_duplicate_accounting[postgres-duplicate]" time="0.902" /><testcase classname="" name="test_one_shared_last_open_bar_is_an_overlap[sqlite]" time="0.095" /><testcase classname="" name="test_one_shared_last_open_bar_is_an_overlap[postgres]" time="1.028" /><testcase classname="" name="test_rank_order_and_payload_are_context_free[sqlite-6-ROUND_FLOOR]" time="0.093" /><testcase classname="" name="test_rank_order_and_payload_are_context_free[sqlite-9-ROUND_CEILING]" time="0.098" /><testcase classname="" name="test_rank_order_and_payload_are_context_free[sqlite-28-ROUND_FLOOR]" time="0.099" /><testcase classname="" name="test_rank_order_and_payload_are_context_free[sqlite-60-ROUND_CEILING]" time="0.101" /><testcase classname="" name="test_rank_order_and_payload_are_context_free[postgres-6-ROUND_FLOOR]" time="0.885" /><testcase classname="" name="test_rank_order_and_payload_are_context_free[postgres-9-ROUND_CEILING]" time="0.898" /><testcase classname="" name="test_rank_order_and_payload_are_context_free[postgres-28-ROUND_FLOOR]" time="0.830" /><testcase classname="" name="test_rank_order_and_payload_are_context_free[postgres-60-ROUND_CEILING]" time="0.805" /><testcase classname="" name="test_ranking_does_not_trigger_callers_inexact_trap[sqlite]" time="0.092" /><testcase classname="" name="test_ranking_does_not_trigger_callers_inexact_trap[postgres]" time="0.818" /><testcase classname="" name="test_metric_hand_calculation_and_none_propagation[sqlite]" time="0.086" /><testcase classname="" name="test_metric_hand_calculation_and_none_propagation[postgres]" time="0.817" /><testcase classname="" name="test_suitability_recorded_policy[sqlite-succeeded-None-usable]" time="0.092" /><testcase classname="" name="test_suitability_recorded_policy[sqlite-partial-None-imperfect]" time="0.091" /><testcase classname="" name="test_suitability_recorded_policy[sqlite-failed-None-unusable]" time="0.087" /><testcase classname="" name="test_suitability_recorded_policy[sqlite-succeeded-warning-imperfect]" time="0.098" /><testcase classname="" name="test_suitability_recorded_policy[sqlite-succeeded-rejected-unusable]" time="0.096" /><testcase classname="" name="test_suitability_recorded_policy[postgres-succeeded-None-usable]" time="0.836" /><testcase classname="" name="test_suitability_recorded_policy[postgres-partial-None-imperfect]" time="1.036" /><testcase classname="" name="test_suitability_recorded_policy[postgres-failed-None-unusable]" time="0.818" /><testcase classname="" name="test_suitability_recorded_policy[postgres-succeeded-warning-imperfect]" time="0.819" /><testcase classname="" name="test_suitability_recorded_policy[postgres-succeeded-rejected-unusable]" time="0.844" /><testcase classname="" name="test_suitability_issue_at_exclusive_end_belongs_to_next_window[sqlite]" time="0.088" /><testcase classname="" name="test_suitability_issue_at_exclusive_end_belongs_to_next_window[postgres]" time="0.831" /><testcase classname="" name="test_suitability_window_not_covered_is_unusable[sqlite]" time="0.097" /><testcase classname="" name="test_suitability_window_not_covered_is_unusable[postgres]" time="0.940" /><testcase classname="" name="test_provenance_completeness_matches_actual_links[sqlite-complete]" time="0.112" /><testcase classname="" name="test_provenance_completeness_matches_actual_links[sqlite-all_unlinked]" time="0.106" /><testcase classname="" name="test_provenance_completeness_matches_actual_links[sqlite-partial_unlinked]" time="0.114" /><testcase classname="" name="test_provenance_completeness_matches_actual_links[sqlite-missing_candle]" time="0.112" /><testcase classname="" name="test_provenance_completeness_matches_actual_links[sqlite-missing_evaluation]" time="0.116" /><testcase classname="" name="test_provenance_completeness_matches_actual_links[sqlite-missing_experiment]" time="0.104" /><testcase classname="" name="test_provenance_completeness_matches_actual_links[postgres-complete]" time="0.922" /><testcase classname="" name="test_provenance_completeness_matches_actual_links[postgres-all_unlinked]" time="0.847" /><testcase classname="" name="test_provenance_completeness_matches_actual_links[postgres-partial_unlinked]" time="0.858" /><testcase classname="" name="test_provenance_completeness_matches_actual_links[postgres-missing_candle]" time="1.128" /><testcase classname="" name="test_provenance_completeness_matches_actual_links[postgres-missing_evaluation]" time="0.825" /><testcase classname="" name="test_provenance_completeness_matches_actual_links[postgres-missing_experiment]" time="0.850" /><testcase classname="" name="test_complete_provenance_must_cover_the_cited_aggregate[sqlite]" time="0.107" /><testcase classname="" name="test_complete_provenance_must_cover_the_cited_aggregate[postgres]" time="0.883" /><testcase classname="" name="test_persisted_evidence_is_authoritative[sqlite-metrics]" time="0.103" /><testcase classname="" name="test_persisted_evidence_is_authoritative[sqlite-citations]" time="0.101" /><testcase classname="" name="test_persisted_evidence_is_authoritative[sqlite-specification_hash]" time="0.096" /><testcase classname="" name="test_persisted_evidence_is_authoritative[sqlite-stale_count]" time="0.135" /><testcase classname="" name="test_persisted_evidence_is_authoritative[postgres-metrics]" time="0.844" /><testcase classname="" name="test_persisted_evidence_is_authoritative[postgres-citations]" time="0.823" /><testcase classname="" name="test_persisted_evidence_is_authoritative[postgres-specification_hash]" time="0.826" /><testcase classname="" name="test_persisted_evidence_is_authoritative[postgres-stale_count]" time="0.875" /><testcase classname="" name="test_exclusions_cannot_omit_source_id_accounting[sqlite]" time="0.092" /><testcase classname="" name="test_exclusions_cannot_omit_source_id_accounting[postgres]" time="0.821" /><testcase classname="" name="test_canonical_report_timezone_and_null[sqlite]" time="0.097" /><testcase classname="" name="test_canonical_report_timezone_and_null[postgres]" time="0.825" /><testcase classname="" name="test_mutated_report_payload_cannot_persist_float[sqlite]" time="0.092" /><testcase classname="" name="test_mutated_report_payload_cannot_persist_float[postgres]" time="0.800" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[sqlite-system-None-promoted]" time="0.395" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[sqlite-system-None-held]" time="0.108" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[sqlite-system-None-retired]" time="0.103" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[sqlite-human-None-promoted]" time="0.104" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[sqlite-human-None-held]" time="0.105" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[sqlite-human-None-retired]" time="0.103" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[sqlite-human-qa-reviewer-promoted]" time="0.109" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[sqlite-human-qa-reviewer-held]" time="0.107" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[sqlite-human-qa-reviewer-retired]" time="0.102" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[postgres-system-None-promoted]" time="0.857" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[postgres-system-None-held]" time="0.836" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[postgres-system-None-retired]" time="0.840" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[postgres-human-None-promoted]" time="0.831" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[postgres-human-None-held]" time="0.840" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[postgres-human-None-retired]" time="0.846" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[postgres-human-qa-reviewer-promoted]" time="0.857" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[postgres-human-qa-reviewer-held]" time="0.845" /><testcase classname="" name="test_selection_decisions_and_optional_human_metadata[postgres-human-qa-reviewer-retired]" time="0.877" /><testcase classname="" name="test_append_only_orm_both_engines[sqlite-report-update]" time="0.464" /><testcase classname="" name="test_append_only_orm_both_engines[sqlite-report-delete]" time="0.097" /><testcase classname="" name="test_append_only_orm_both_engines[sqlite-decision-update]" time="0.111" /><testcase classname="" name="test_append_only_orm_both_engines[sqlite-decision-delete]" time="0.106" /><testcase classname="" name="test_append_only_orm_both_engines[postgres-report-update]" time="0.844" /><testcase classname="" name="test_append_only_orm_both_engines[postgres-report-delete]" time="0.837" /><testcase classname="" name="test_append_only_orm_both_engines[postgres-decision-update]" time="0.855" /><testcase classname="" name="test_append_only_orm_both_engines[postgres-decision-delete]" time="0.845" /><testcase classname="" name="test_read_api_input_contract[sqlite-/research/experiments?limit=0-422]" time="0.163" /><testcase classname="" name="test_read_api_input_contract[sqlite-/research/experiments?limit=501-422]" time="0.147" /><testcase classname="" name="test_read_api_input_contract[sqlite-/research/evaluations?hypothesis_id=not-a-uuid-200]" time="0.147" /><testcase classname="" name="test_read_api_input_contract[sqlite-/research/reports/not-a-uuid-404]" time="0.147" /><testcase classname="" name="test_read_api_input_contract[sqlite-/research/provenance?evaluation_id=not-a-uuid-200]" time="0.151" /><testcase classname="" name="test_read_api_input_contract[sqlite-/research/aggregates?specification_hash=none&amp;split_role=test-422]" time="0.148" /><testcase classname="" name="test_read_api_input_contract[sqlite-/research/aggregates?specification_hash=none-409]" time="0.149" /><testcase classname="" name="test_read_api_input_contract[postgres-/research/experiments?limit=0-422]" time="0.866" /><testcase classname="" name="test_read_api_input_contract[postgres-/research/experiments?limit=501-422]" time="0.855" /><testcase classname="" name="test_read_api_input_contract[postgres-/research/evaluations?hypothesis_id=not-a-uuid-200]" time="0.926" /><testcase classname="" name="test_read_api_input_contract[postgres-/research/reports/not-a-uuid-404]" time="0.877" /><testcase classname="" name="test_read_api_input_contract[postgres-/research/provenance?evaluation_id=not-a-uuid-200]" time="0.848" /><testcase classname="" name="test_read_api_input_contract[postgres-/research/aggregates?specification_hash=none&amp;split_role=test-422]" time="0.854" /><testcase classname="" name="test_read_api_input_contract[postgres-/research/aggregates?specification_hash=none-409]" time="1.241" /><testcase classname="" name="test_api_does_not_silently_drop_invalid_evaluation_without_experiment[sqlite]" time="0.124" /><testcase classname="" name="test_api_does_not_silently_drop_invalid_evaluation_without_experiment[postgres]" time="0.866" /><testcase classname="" name="test_api_unusable_data_is_an_accounted_exclusion[sqlite]" time="0.126" /><testcase classname="" name="test_api_unusable_data_is_an_accounted_exclusion[postgres]" time="0.849" /><testcase classname="" name="test_ranking_all_tie_break_levels_and_input_permutations[sqlite-criterion]" time="0.092" /><testcase classname="" name="test_ranking_all_tie_break_levels_and_input_permutations[sqlite-sign]" time="0.095" /><testcase classname="" name="test_ranking_all_tie_break_levels_and_input_permutations[sqlite-count]" time="0.095" /><testcase classname="" name="test_ranking_all_tie_break_levels_and_input_permutations[sqlite-hash]" time="0.097" /><testcase classname="" name="test_ranking_all_tie_break_levels_and_input_permutations[sqlite-experiment]" time="0.093" /><testcase classname="" name="test_ranking_all_tie_break_levels_and_input_permutations[postgres-criterion]" time="0.823" /><testcase classname="" name="test_ranking_all_tie_break_levels_and_input_permutations[postgres-sign]" time="0.811" /><testcase classname="" name="test_ranking_all_tie_break_levels_and_input_permutations[postgres-count]" time="0.788" /><testcase classname="" name="test_ranking_all_tie_break_levels_and_input_permutations[postgres-hash]" time="0.802" /><testcase classname="" name="test_ranking_all_tie_break_levels_and_input_permutations[postgres-experiment]" time="0.827" /><testcase classname="" name="test_aggregate_report_bytes_hostile_context_fresh_session[sqlite-6-ROUND_FLOOR]" time="0.094" /><testcase classname="" name="test_aggregate_report_bytes_hostile_context_fresh_session[sqlite-9-ROUND_CEILING]" time="0.094" /><testcase classname="" name="test_aggregate_report_bytes_hostile_context_fresh_session[sqlite-28-ROUND_FLOOR]" time="0.086" /><testcase classname="" name="test_aggregate_report_bytes_hostile_context_fresh_session[sqlite-60-ROUND_CEILING]" time="0.092" /><testcase classname="" name="test_aggregate_report_bytes_hostile_context_fresh_session[postgres-6-ROUND_FLOOR]" time="0.823" /><testcase classname="" name="test_aggregate_report_bytes_hostile_context_fresh_session[postgres-9-ROUND_CEILING]" time="0.810" /><testcase classname="" name="test_aggregate_report_bytes_hostile_context_fresh_session[postgres-28-ROUND_FLOOR]" time="1.195" /><testcase classname="" name="test_aggregate_report_bytes_hostile_context_fresh_session[postgres-60-ROUND_CEILING]" time="0.823" /><testcase classname="" name="test_ranking_report_cannot_claim_as_of_before_its_evidence[sqlite]" time="0.094" /><testcase classname="" name="test_ranking_report_cannot_claim_as_of_before_its_evidence[postgres]" time="0.837" /><testcase classname="" name="test_nonexistent_composite_reference_is_rejected_by_service_on_each_engine[sqlite-hypothesis_version]" time="0.103" /><testcase classname="" name="test_nonexistent_composite_reference_is_rejected_by_service_on_each_engine[sqlite-specification_version]" time="0.097" /><testcase classname="" name="test_nonexistent_composite_reference_is_rejected_by_service_on_each_engine[postgres-hypothesis_version]" time="0.837" /><testcase classname="" name="test_nonexistent_composite_reference_is_rejected_by_service_on_each_engine[postgres-specification_version]" time="0.823" /><testcase classname="" name="test_system_decision_with_human_approver_is_rejected[sqlite]" time="0.103" /><testcase classname="" name="test_system_decision_with_human_approver_is_rejected[postgres]" time="0.871" /><testcase classname="" name="test_postgres_direct_sql_append_only[sqlite-analysis_reports-UPDATE]" time="0.084"><skipped type="pytest.skip" message="DB-trigger guarantee applies only to PostgreSQL; ORM guard separately tested on SQLite">/tmp/qa/test_phase5_boundary_matrix.py:84: DB-trigger guarantee applies only to PostgreSQL; ORM guard separately tested on SQLite</skipped></testcase><testcase classname="" name="test_postgres_direct_sql_append_only[sqlite-analysis_reports-DELETE]" time="0.090"><skipped type="pytest.skip" message="DB-trigger guarantee applies only to PostgreSQL; ORM guard separately tested on SQLite">/tmp/qa/test_phase5_boundary_matrix.py:84: DB-trigger guarantee applies only to PostgreSQL; ORM guard separately tested on SQLite</skipped></testcase><testcase classname="" name="test_postgres_direct_sql_append_only[sqlite-selection_decisions-UPDATE]" time="0.089"><skipped type="pytest.skip" message="DB-trigger guarantee applies only to PostgreSQL; ORM guard separately tested on SQLite">/tmp/qa/test_phase5_boundary_matrix.py:84: DB-trigger guarantee applies only to PostgreSQL; ORM guard separately tested on SQLite</skipped></testcase><testcase classname="" name="test_postgres_direct_sql_append_only[sqlite-selection_decisions-DELETE]" time="0.079"><skipped type="pytest.skip" message="DB-trigger guarantee applies only to PostgreSQL; ORM guard separately tested on SQLite">/tmp/qa/test_phase5_boundary_matrix.py:84: DB-trigger guarantee applies only to PostgreSQL; ORM guard separately tested on SQLite</skipped></testcase><testcase classname="" name="test_postgres_direct_sql_append_only[postgres-analysis_reports-UPDATE]" time="0.943" /><testcase classname="" name="test_postgres_direct_sql_append_only[postgres-analysis_reports-DELETE]" time="0.853" /><testcase classname="" name="test_postgres_direct_sql_append_only[postgres-selection_decisions-UPDATE]" time="0.875" /><testcase classname="" name="test_postgres_direct_sql_append_only[postgres-selection_decisions-DELETE]" time="0.855" /><testcase classname="" name="test_changed_input_changes_hash_and_key_order_does_not[sqlite]" time="0.099" /><testcase classname="" name="test_changed_input_changes_hash_and_key_order_does_not[postgres]" time="0.831" /><testcase classname="" name="test_evaluation_of_one_experiment_cannot_vouch_for_another[sqlite]" time="0.092" /><testcase classname="" name="test_evaluation_of_one_experiment_cannot_vouch_for_another[postgres]" time="1.238" /></testsuite></testsuites>
+\ No newline at end of file
+diff --git a/reports/evidence/phase5c_fix/container-reduced-reconstruction.xml b/reports/evidence/phase5c_fix/container-reduced-reconstruction.xml
+new file mode 100644
+index 0000000..aa2e69a
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/container-reduced-reconstruction.xml
+@@ -0,0 +1 @@
++<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="38" time="21.882" timestamp="2026-09-22T13:55:35.892958+00:00" hostname="56b3663a3f4e"><testcase classname="" name="test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[sqlite-0]" time="0.204" /><testcase classname="" name="test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[sqlite-1]" time="0.213" /><testcase classname="" name="test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[sqlite-3]" time="0.172" /><testcase classname="" name="test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[postgres-0]" time="1.046" /><testcase classname="" name="test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[postgres-1]" time="0.919" /><testcase classname="" name="test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[postgres-3]" time="0.958" /><testcase classname="" name="test_selected_candidate_matches_ranked_evidence_not_just_specification_hash[sqlite]" time="0.099" /><testcase classname="" name="test_selected_candidate_matches_ranked_evidence_not_just_specification_hash[postgres]" time="0.933" /><testcase classname="" name="test_ranking_report_cannot_attribute_one_rules_metrics_to_another_real_rule[sqlite]" time="0.096" /><testcase classname="" name="test_ranking_report_cannot_attribute_one_rules_metrics_to_another_real_rule[postgres]" time="0.827" /><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[sqlite-comparability_key]" time="0.115" /><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[sqlite-config_citation]" time="0.111" /><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[sqlite-dataset_citation]" time="0.114" /><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[sqlite-collection_citation]" time="0.125" /><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[sqlite-provenance_detail]" time="0.120" /><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[sqlite-suitability]" time="0.114" /><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[postgres-comparability_key]" time="0.965" /><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[postgres-config_citation]" time="0.858" /><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[postgres-dataset_citation]" time="0.886" /><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[postgres-collection_citation]" time="0.873" /><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[postgres-provenance_detail]" time="0.873" /><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[postgres-suitability]" time="0.865" /><testcase classname="" name="test_persisted_exclusion_uses_same_half_open_window_as_api[sqlite]" time="0.113" /><testcase classname="" name="test_persisted_exclusion_uses_same_half_open_window_as_api[postgres]" time="0.964" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[sqlite-aggregate-candle]" time="0.109" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[sqlite-aggregate-collection_run]" time="0.111" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[sqlite-ranking_only-candle]" time="0.108" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[sqlite-ranking_only-collection_run]" time="0.109" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[postgres-aggregate-candle]" time="0.864" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[postgres-aggregate-collection_run]" time="0.818" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[postgres-ranking_only-candle]" time="0.839" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[postgres-ranking_only-collection_run]" time="0.916" /><testcase classname="" name="test_write_time_as_of_refusal_has_contract_reason_and_no_rows[sqlite-aggregate]" time="0.237" /><testcase classname="" name="test_write_time_as_of_refusal_has_contract_reason_and_no_rows[sqlite-ranking_only]" time="0.092" /><testcase classname="" name="test_write_time_as_of_refusal_has_contract_reason_and_no_rows[postgres-aggregate]" time="0.797" /><testcase classname="" name="test_write_time_as_of_refusal_has_contract_reason_and_no_rows[postgres-ranking_only]" time="0.842" /><testcase classname="" name="test_genuine_report_hash_and_citations_match_after_commit_and_fresh_session[sqlite]" time="0.137" /><testcase classname="" name="test_genuine_report_hash_and_citations_match_after_commit_and_fresh_session[postgres]" time="0.935" /></testsuite></testsuites>
+\ No newline at end of file
+diff --git a/reports/evidence/phase5c_fix/container-reduced-soft-spots.xml b/reports/evidence/phase5c_fix/container-reduced-soft-spots.xml
+new file mode 100644
+index 0000000..246f952
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/container-reduced-soft-spots.xml
+@@ -0,0 +1 @@
++<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="60" time="34.387" timestamp="2026-09-22T13:56:02.806268+00:00" hostname="56b3663a3f4e"><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-aggregate-narrow-warning]" time="0.258" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-aggregate-narrow-rejected]" time="0.123" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-aggregate-narrow-missing]" time="0.123" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-aggregate-shifted-warning]" time="0.127" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-aggregate-shifted-rejected]" time="0.127" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-aggregate-shifted-missing]" time="0.124" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-ranking_only-narrow-warning]" time="0.123" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-ranking_only-narrow-rejected]" time="0.129" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-ranking_only-narrow-missing]" time="0.130" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-ranking_only-shifted-warning]" time="0.141" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-ranking_only-shifted-rejected]" time="0.135" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[sqlite-ranking_only-shifted-missing]" time="0.256" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-aggregate-narrow-warning]" time="0.995" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-aggregate-narrow-rejected]" time="0.855" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-aggregate-narrow-missing]" time="0.843" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-aggregate-shifted-warning]" time="0.855" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-aggregate-shifted-rejected]" time="0.858" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-aggregate-shifted-missing]" time="0.958" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-ranking_only-narrow-warning]" time="0.872" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-ranking_only-narrow-rejected]" time="0.878" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-ranking_only-narrow-missing]" time="0.874" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-ranking_only-shifted-warning]" time="0.913" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-ranking_only-shifted-rejected]" time="0.888" /><testcase classname="" name="test_suitability_window_cannot_flatter_the_same_persisted_experiment[postgres-ranking_only-shifted-missing]" time="0.890" /><testcase classname="" name="test_genuine_full_window_judgement_survives_persistence[sqlite-warning]" time="0.299" /><testcase classname="" name="test_genuine_full_window_judgement_survives_persistence[sqlite-rejected]" time="0.127" /><testcase classname="" name="test_genuine_full_window_judgement_survives_persistence[sqlite-missing]" time="0.117" /><testcase classname="" name="test_genuine_full_window_judgement_survives_persistence[postgres-warning]" time="0.889" /><testcase classname="" name="test_genuine_full_window_judgement_survives_persistence[postgres-rejected]" time="0.889" /><testcase classname="" name="test_genuine_full_window_judgement_survives_persistence[postgres-missing]" time="0.906" /><testcase classname="" name="test_documented_report_metadata_is_inert[sqlite-filters]" time="0.138" /><testcase classname="" name="test_documented_report_metadata_is_inert[sqlite-code_version]" time="0.130" /><testcase classname="" name="test_documented_report_metadata_is_inert[sqlite-both]" time="0.130" /><testcase classname="" name="test_documented_report_metadata_is_inert[sqlite-column_overrides]" time="0.274" /><testcase classname="" name="test_documented_report_metadata_is_inert[postgres-filters]" time="0.947" /><testcase classname="" name="test_documented_report_metadata_is_inert[postgres-code_version]" time="0.934" /><testcase classname="" name="test_documented_report_metadata_is_inert[postgres-both]" time="0.946" /><testcase classname="" name="test_documented_report_metadata_is_inert[postgres-column_overrides]" time="0.946" /><testcase classname="" name="test_metadata_cannot_relax_a_discovered_test_budget[sqlite]" time="0.118" /><testcase classname="" name="test_metadata_cannot_relax_a_discovered_test_budget[postgres]" time="0.866" /><testcase classname="" name="test_decision_annotations_do_not_override_trusted_evidence[sqlite-system]" time="0.111" /><testcase classname="" name="test_decision_annotations_do_not_override_trusted_evidence[sqlite-human]" time="0.110" /><testcase classname="" name="test_decision_annotations_do_not_override_trusted_evidence[postgres-system]" time="0.855" /><testcase classname="" name="test_decision_annotations_do_not_override_trusted_evidence[postgres-human]" time="1.061" /><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[sqlite-validation_and_provenance-0]" time="0.153" /><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[sqlite-validation_and_provenance-1]" time="0.140" /><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[sqlite-validation_and_provenance-3]" time="0.166" /><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[sqlite-provenance_only-0]" time="0.138" /><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[sqlite-provenance_only-1]" time="0.138" /><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[sqlite-provenance_only-3]" time="0.167" /><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[postgres-validation_and_provenance-0]" time="0.920" /><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[postgres-validation_and_provenance-1]" time="0.908" /><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[postgres-validation_and_provenance-3]" time="0.975" /><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[postgres-provenance_only-0]" time="0.913" /><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[postgres-provenance_only-1]" time="1.103" /><testcase classname="" name="test_held_out_provenance_evidence_cannot_escape_report_budget[postgres-provenance_only-3]" time="0.979" /><testcase classname="" name="test_provenance_evidence_bounds_report_as_of[sqlite-validation_and_provenance]" time="0.144" /><testcase classname="" name="test_provenance_evidence_bounds_report_as_of[sqlite-provenance_only]" time="0.137" /><testcase classname="" name="test_provenance_evidence_bounds_report_as_of[postgres-validation_and_provenance]" time="0.943" /><testcase classname="" name="test_provenance_evidence_bounds_report_as_of[postgres-provenance_only]" time="0.931" /></testsuite></testsuites>
+\ No newline at end of file
+diff --git a/reports/evidence/phase5c_fix/container-reduced-trusted-edges.xml b/reports/evidence/phase5c_fix/container-reduced-trusted-edges.xml
+new file mode 100644
+index 0000000..453bfbb
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/container-reduced-trusted-edges.xml
+@@ -0,0 +1 @@
++<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="46" time="26.840" timestamp="2026-09-22T13:55:03.741858+00:00" hostname="56b3663a3f4e"><testcase classname="" name="test_ranking_metrics_are_recomputed_at_report_persistence[sqlite-ranking_only]" time="0.166" /><testcase classname="" name="test_ranking_metrics_are_recomputed_at_report_persistence[sqlite-ranking_plus_aggregate]" time="0.116" /><testcase classname="" name="test_ranking_metrics_are_recomputed_at_report_persistence[postgres-ranking_only]" time="1.040" /><testcase classname="" name="test_ranking_metrics_are_recomputed_at_report_persistence[postgres-ranking_plus_aggregate]" time="0.827" /><testcase classname="" name="test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[sqlite-experiment_ids]" time="0.101" /><testcase classname="" name="test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[sqlite-evaluation_ids]" time="0.102" /><testcase classname="" name="test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[postgres-experiment_ids]" time="0.856" /><testcase classname="" name="test_top_level_citations_cannot_disagree_with_verified_inner_aggregate[postgres-evaluation_ids]" time="0.878" /><testcase classname="" name="test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[sqlite-bare_experiment]" time="0.246" /><testcase classname="" name="test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[sqlite-ranking_with_clean_aggregate]" time="0.126" /><testcase classname="" name="test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[postgres-bare_experiment]" time="0.872" /><testcase classname="" name="test_test_evidence_cannot_hide_by_omitting_evaluation_or_using_another_section[postgres-ranking_with_clean_aggregate]" time="0.872" /><testcase classname="" name="test_decision_does_not_trust_unverified_ranking_metadata[sqlite-criterion]" time="0.096" /><testcase classname="" name="test_decision_does_not_trust_unverified_ranking_metadata[sqlite-count]" time="0.095" /><testcase classname="" name="test_decision_does_not_trust_unverified_ranking_metadata[sqlite-selection_hash]" time="0.096" /><testcase classname="" name="test_decision_does_not_trust_unverified_ranking_metadata[sqlite-as_of]" time="0.092" /><testcase classname="" name="test_decision_does_not_trust_unverified_ranking_metadata[postgres-criterion]" time="0.829" /><testcase classname="" name="test_decision_does_not_trust_unverified_ranking_metadata[postgres-count]" time="0.820" /><testcase classname="" name="test_decision_does_not_trust_unverified_ranking_metadata[postgres-selection_hash]" time="0.941" /><testcase classname="" name="test_decision_does_not_trust_unverified_ranking_metadata[postgres-as_of]" time="0.825" /><testcase classname="" name="test_decision_cannot_use_development_in_validation_slot_after_valid_ranking[sqlite]" time="0.100" /><testcase classname="" name="test_decision_cannot_use_development_in_validation_slot_after_valid_ranking[postgres]" time="0.817" /><testcase classname="" name="test_reference_checks_compare_hypothesis_version_relationship_not_only_id[sqlite]" time="0.100" /><testcase classname="" name="test_reference_checks_compare_hypothesis_version_relationship_not_only_id[postgres]" time="0.821" /><testcase classname="" name="test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[sqlite-ranking_only]" time="0.107" /><testcase classname="" name="test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[sqlite-aggregate]" time="0.101" /><testcase classname="" name="test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[postgres-ranking_only]" time="0.892" /><testcase classname="" name="test_as_of_is_revalidated_against_sources_when_payload_changes_before_save[postgres-aggregate]" time="1.002" /><testcase classname="" name="test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity[sqlite]" time="0.095" /><testcase classname="" name="test_nested_ranking_same_instant_utc_and_offset_has_one_report_identity[postgres]" time="0.817" /><testcase classname="" name="test_complete_provenance_rechecked_at_persistence_after_link_is_lost[sqlite]" time="0.122" /><testcase classname="" name="test_complete_provenance_rechecked_at_persistence_after_link_is_lost[postgres]" time="0.849" /><testcase classname="" name="test_ranking_only_required_provenance_must_cover_ranking_candidates[sqlite]" time="0.100" /><testcase classname="" name="test_ranking_only_required_provenance_must_cover_ranking_candidates[postgres]" time="0.845" /><testcase classname="" name="test_api_judges_actual_half_open_window_without_extra_bar[sqlite-absent_next_bar]" time="0.135" /><testcase classname="" name="test_api_judges_actual_half_open_window_without_extra_bar[sqlite-rejected_next_bar]" time="0.133" /><testcase classname="" name="test_api_judges_actual_half_open_window_without_extra_bar[postgres-absent_next_bar]" time="0.927" /><testcase classname="" name="test_api_judges_actual_half_open_window_without_extra_bar[postgres-rejected_next_bar]" time="2.032" /><testcase classname="" name="test_top_level_metric_tampering_is_still_refused[sqlite-compounded_total_return]" time="0.265" /><testcase classname="" name="test_top_level_metric_tampering_is_still_refused[sqlite-compounded_benchmark_return]" time="0.229" /><testcase classname="" name="test_top_level_metric_tampering_is_still_refused[sqlite-compounded_excess_return]" time="0.168" /><testcase classname="" name="test_top_level_metric_tampering_is_still_refused[postgres-compounded_total_return]" time="0.891" /><testcase classname="" name="test_top_level_metric_tampering_is_still_refused[postgres-compounded_benchmark_return]" time="0.868" /><testcase classname="" name="test_top_level_metric_tampering_is_still_refused[postgres-compounded_excess_return]" time="0.878" /><testcase classname="" name="test_normal_persistence_and_valid_ranked_report_still_work[sqlite]" time="0.136" /><testcase classname="" name="test_normal_persistence_and_valid_ranked_report_still_work[postgres]" time="0.973" /></testsuite></testsuites>
+\ No newline at end of file
+diff --git a/reports/evidence/phase5c_fix/container-reduced-typed-claims.xml b/reports/evidence/phase5c_fix/container-reduced-typed-claims.xml
+new file mode 100644
+index 0000000..6978aad
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/container-reduced-typed-claims.xml
+@@ -0,0 +1 @@
++<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="10" time="7.259" timestamp="2026-09-22T13:56:42.499065+00:00" hostname="56b3663a3f4e"><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-candidate_count]" time="0.150" /><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-included_count]" time="0.177" /><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-excluded_count]" time="0.109" /><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-ranking_count]" time="0.111" /><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-candidate_count]" time="0.959" /><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-included_count]" time="0.843" /><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-excluded_count]" time="0.830" /><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-ranking_count]" time="0.940" /><testcase classname="" name="test_decision_rebinding_preserves_reconstructed_integer_types[sqlite]" time="0.108" /><testcase classname="" name="test_decision_rebinding_preserves_reconstructed_integer_types[postgres]" time="0.904" /></testsuite></testsuites>
+\ No newline at end of file
+diff --git a/reports/evidence/phase5c_fix/rebuild.log b/reports/evidence/phase5c_fix/rebuild.log
+new file mode 100644
+index 0000000..4f00dca
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/rebuild.log
+@@ -0,0 +1,91 @@
++#0 building with "desktop-linux" instance using docker driver
++
++#1 [internal] load build definition from Dockerfile
++#1 transferring dockerfile: 1.87kB 0.0s done
++#1 DONE 0.0s
++
++#2 [internal] load metadata for docker.io/library/python:3.12-slim
++#2 ...
++
++#3 [auth] library/python:pull token for registry-1.docker.io
++#3 DONE 0.0s
++
++#2 [internal] load metadata for docker.io/library/python:3.12-slim
++#2 DONE 1.7s
++
++#4 [internal] load .dockerignore
++#4 transferring context: 148B done
++#4 DONE 0.0s
++
++#5 [ 1/12] FROM docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9
++#5 resolve docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9 0.0s done
++#5 DONE 0.0s
++
++#6 [internal] load build context
++#6 transferring context: 230.37kB 0.1s done
++#6 DONE 0.1s
++
++#7 [ 2/12] WORKDIR /app
++#7 CACHED
++
++#8 [ 3/12] RUN apt-get update     && apt-get install -y --no-install-recommends curl     && rm -rf /var/lib/apt/lists/*
++#8 CACHED
++
++#9 [ 4/12] COPY requirements.lock.txt ./
++#9 CACHED
++
++#10 [ 5/12] RUN pip install --no-cache-dir -r requirements.lock.txt
++#10 CACHED
++
++#11 [ 6/12] COPY pyproject.toml ./
++#11 CACHED
++
++#12 [ 7/12] COPY app ./app
++#12 DONE 0.1s
++
++#13 [ 8/12] RUN pip install --no-cache-dir --no-deps .     && pip check
++#13 2.820 Processing /app
++#13 2.825   Installing build dependencies: started
++#13 6.549   Installing build dependencies: finished with status 'done'
++#13 6.551   Getting requirements to build wheel: started
++#13 7.398   Getting requirements to build wheel: finished with status 'done'
++#13 7.400   Preparing metadata (pyproject.toml): started
++#13 8.237   Preparing metadata (pyproject.toml): finished with status 'done'
++#13 8.243 Building wheels for collected packages: atlas-ai
++#13 8.245   Building wheel for atlas-ai (pyproject.toml): started
++#13 9.191   Building wheel for atlas-ai (pyproject.toml): finished with status 'done'
++#13 9.192   Created wheel for atlas-ai: filename=atlas_ai-0.1.0-py3-none-any.whl size=238140 sha256=e16f301fa8f2306b025f48b627e9d9b7548c4e2564ff4241b0a87411d123d0e3
++#13 9.192   Stored in directory: /tmp/pip-ephem-wheel-cache-p0vxbf3h/wheels/54/1b/b7/aa63e25c8f14f4f2ae7b04e6097bdecb770e455c5c1ee0a600
++#13 9.199 Successfully built atlas-ai
++#13 9.199 Installing collected packages: atlas-ai
++#13 9.404 Successfully installed atlas-ai-0.1.0
++#13 9.405 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
++#13 11.06 No broken requirements found.
++#13 DONE 11.2s
++
++#14 [ 9/12] RUN useradd --create-home --uid 10001 atlas
++#14 DONE 0.5s
++
++#15 [10/12] COPY alembic.ini ./
++#15 DONE 0.1s
++
++#16 [11/12] COPY scripts ./scripts
++#16 DONE 0.1s
++
++#17 [12/12] RUN chown -R atlas:atlas /app
++#17 DONE 0.9s
++
++#18 exporting to image
++#18 exporting layers
++#18 exporting layers 0.4s done
++#18 exporting manifest sha256:34c8eb28dccfd9fbcdc5a15d11f8275875bf97104e19fd8334d58468162b1798 0.0s done
++#18 exporting config sha256:949f631308ea58278a71ce5ec116f11d45de6143917d4c0e84a9b86a27aab6f7 0.0s done
++#18 exporting attestation manifest sha256:1f7d6c1da3866cfc86e738c66ed752d2ea7691996540949dc67e5fb1d75ca946 0.0s done
++#18 exporting manifest list sha256:df5a7fb05f95b7c2dd15034b5360a844ef1d28ccc893bfa5ec5eaf363d914995 0.0s done
++#18 naming to docker.io/library/atlas-p5c-frozen:p5c
++#18 naming to docker.io/library/atlas-p5c-frozen:p5c done
++#18 unpacking to docker.io/library/atlas-p5c-frozen:p5c
++#18 unpacking to docker.io/library/atlas-p5c-frozen:p5c 0.3s done
++#18 DONE 0.9s
++
++View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/rx2ohavnx1om0vyrtk2nc3x2p
+diff --git a/reports/evidence/phase5c_fix/reduced-compose-down.log b/reports/evidence/phase5c_fix/reduced-compose-down.log
+new file mode 100644
+index 0000000..0d8874a
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-compose-down.log
+@@ -0,0 +1,14 @@
++ Container atlas-p5c-red-2139348e-api-1 Stopping 
++ Container atlas-p5c-red-2139348e-api-1 Stopped 
++ Container atlas-p5c-red-2139348e-api-1 Removing 
++ Container atlas-p5c-red-2139348e-api-1 Removed 
++ Container atlas-p5c-red-2139348e-postgres-1 Stopping 
++ Container atlas-p5c-red-2139348e-postgres-1 Stopped 
++ Container atlas-p5c-red-2139348e-postgres-1 Removing 
++ Container atlas-p5c-red-2139348e-postgres-1 Removed 
++ Volume atlas-p5c-red-2139348e_atlas_data Removing 
++ Volume atlas-p5c-red-2139348e_postgres_data Removing 
++ Network atlas-p5c-red-2139348e_default Removing 
++ Volume atlas-p5c-red-2139348e_postgres_data Removed 
++ Volume atlas-p5c-red-2139348e_atlas_data Removed 
++ Network atlas-p5c-red-2139348e_default Removed 
+diff --git a/reports/evidence/phase5c_fix/reduced-compose-final-logs.log b/reports/evidence/phase5c_fix/reduced-compose-final-logs.log
+new file mode 100644
+index 0000000..ce2ab70
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-compose-final-logs.log
+@@ -0,0 +1,154 @@
++postgres-1  | The files belonging to this database system will be owned by user "postgres".
++postgres-1  | This user must also own the server process.
++postgres-1  | 
++postgres-1  | The database cluster will be initialized with locale "en_US.utf8".
++postgres-1  | The default database encoding has accordingly been set to "UTF8".
++postgres-1  | The default text search configuration will be set to "english".
++api-1       | {"event": "Started server process [1]", "color_message": "Started server process [\u001b[36m%d\u001b[0m]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T13:52:57.186609Z"}
++api-1       | {"event": "Waiting for application startup.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T13:52:57.187273Z"}
++api-1       | {"app": "Atlas AI", "version": "0.1.0", "environment": "test", "dry_run_only": true, "event": "application_starting", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:52:57.187667Z"}
++postgres-1  | 
++postgres-1  | Data page checksums are disabled.
++postgres-1  | 
++api-1       | {"dialect": "postgresql+psycopg", "host": "postgres", "port": 5432, "database": "atlas_reduced", "event": "database_engine_created", "level": "info", "logger": "app.database.session", "timestamp": "2026-09-22T13:52:57.382409Z"}
++api-1       | {"event": "database_reachable", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:52:57.436077Z"}
++api-1       | {"event": "Application startup complete.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T13:52:57.436700Z"}
++api-1       | {"event": "Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)", "color_message": "Uvicorn running on \u001b[1m%s://%s:%d\u001b[0m (Press CTRL+C to quit)", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T13:52:57.438068Z"}
++postgres-1  | fixing permissions on existing directory /var/lib/postgresql/data ... ok
++postgres-1  | creating subdirectories ... ok
++api-1       | {"status_code": 200, "duration_ms": 3.46, "event": "request_completed", "method": "GET", "request_id": "e07dcbce8b4046379c20a0cb5ce77ce8", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:52:58.990080Z"}
++api-1       | {"event": "127.0.0.1:33388 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "e07dcbce8b4046379c20a0cb5ce77ce8", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:52:58.990739Z"}
++postgres-1  | selecting dynamic shared memory implementation ... posix
++postgres-1  | selecting default max_connections ... 100
++api-1       | {"status_code": 200, "duration_ms": 3.98, "event": "request_completed", "method": "GET", "request_id": "32672b956bf34a5782a2f56efde66c20", "path": "/health/ready", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:52:59.815995Z"}
++api-1       | {"event": "172.18.0.1:57246 - \"GET /health/ready HTTP/1.1\" 200", "method": "GET", "request_id": "32672b956bf34a5782a2f56efde66c20", "path": "/health/ready", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:52:59.816670Z"}
++api-1       | {"status_code": 200, "duration_ms": 1.0, "event": "request_completed", "method": "GET", "request_id": "3a358e123b7343238dacc1a6528ebd2e", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:52:59.822707Z"}
++api-1       | {"event": "172.18.0.1:57258 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "3a358e123b7343238dacc1a6528ebd2e", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:52:59.823317Z"}
++postgres-1  | selecting default shared_buffers ... 128MB
++api-1       | {"status_code": 200, "duration_ms": 3.74, "event": "request_completed", "method": "GET", "request_id": "d2813cb81a2b4ee1b326b7750af7c751", "path": "/health/ready", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:52:59.847140Z"}
++api-1       | {"event": "172.18.0.1:57262 - \"GET /health/ready HTTP/1.1\" 200", "method": "GET", "request_id": "d2813cb81a2b4ee1b326b7750af7c751", "path": "/health/ready", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:52:59.847770Z"}
++api-1       | {"status_code": 200, "duration_ms": 1.7, "event": "request_completed", "method": "GET", "request_id": "d327067e8803401caeb2433acf6fbafc", "path": "/info", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:52:59.874845Z"}
++api-1       | {"event": "172.18.0.1:57278 - \"GET /info HTTP/1.1\" 200", "method": "GET", "request_id": "d327067e8803401caeb2433acf6fbafc", "path": "/info", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:52:59.875487Z"}
++api-1       | {"status_code": 200, "duration_ms": 1.98, "event": "request_completed", "method": "GET", "request_id": "cdca24a68d8347d0885797e51761b598", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:53:29.068419Z"}
++api-1       | {"event": "127.0.0.1:33702 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "cdca24a68d8347d0885797e51761b598", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:53:29.069297Z"}
++api-1       | {"status_code": 200, "duration_ms": 2.0, "event": "request_completed", "method": "GET", "request_id": "31043038f20b4e0d87f9b4238c888381", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:53:59.137033Z"}
++postgres-1  | selecting default time zone ... UTC
++postgres-1  | creating configuration files ... ok
++postgres-1  | running bootstrap script ... ok
++postgres-1  | sh: locale: not found
++postgres-1  | 2026-09-22 13:52:48.882 UTC [35] WARNING:  no usable system locales were found
++api-1       | {"event": "127.0.0.1:36578 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "31043038f20b4e0d87f9b4238c888381", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:53:59.137909Z"}
++postgres-1  | performing post-bootstrap initialization ... ok
++postgres-1  | syncing data to disk ... ok
++api-1       | {"status_code": 200, "duration_ms": 1.92, "event": "request_completed", "method": "GET", "request_id": "ef2f54f781434729a53e0ef07fda2ad8", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:54:29.208884Z"}
++postgres-1  | initdb: warning: enabling "trust" authentication for local connections
++api-1       | {"event": "127.0.0.1:56878 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "ef2f54f781434729a53e0ef07fda2ad8", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:54:29.209799Z"}
++api-1       | {"status_code": 200, "duration_ms": 1.63, "event": "request_completed", "method": "GET", "request_id": "a2e3178865e74831a45d204e835aa9b9", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:54:59.274271Z"}
++api-1       | {"event": "127.0.0.1:52728 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "a2e3178865e74831a45d204e835aa9b9", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:54:59.274954Z"}
++postgres-1  | initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
++postgres-1  | 
++api-1       | {"status_code": 200, "duration_ms": 1.46, "event": "request_completed", "method": "GET", "request_id": "27fc20f2dc994d8e8a3a4855b8620ec7", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:55:29.348121Z"}
++api-1       | {"event": "127.0.0.1:33868 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "27fc20f2dc994d8e8a3a4855b8620ec7", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:55:29.348988Z"}
++api-1       | {"status_code": 200, "duration_ms": 1.64, "event": "request_completed", "method": "GET", "request_id": "ea952797b0d946bf803ce6ce2caedd39", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:55:59.414913Z"}
++api-1       | {"event": "127.0.0.1:47082 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "ea952797b0d946bf803ce6ce2caedd39", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:55:59.415587Z"}
++api-1       | {"status_code": 200, "duration_ms": 1.53, "event": "request_completed", "method": "GET", "request_id": "17ed3960edb249e6a8e2428d0725030e", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:56:29.485594Z"}
++postgres-1  | 
++postgres-1  | Success. You can now start the database server using:
++postgres-1  | 
++api-1       | {"event": "127.0.0.1:44310 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "17ed3960edb249e6a8e2428d0725030e", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:56:29.486259Z"}
++api-1       | {"status_code": 200, "duration_ms": 1.24, "event": "request_completed", "method": "GET", "request_id": "38a8f9788f0743d7b9ef8587c6769c0b", "path": "/health", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:56:59.554741Z"}
++api-1       | {"event": "127.0.0.1:52072 - \"GET /health HTTP/1.1\" 200", "method": "GET", "request_id": "38a8f9788f0743d7b9ef8587c6769c0b", "path": "/health", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:56:59.555384Z"}
++postgres-1  |     pg_ctl -D /var/lib/postgresql/data -l logfile start
++postgres-1  | 
++api-1       | {"event": "Shutting down", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T13:57:25.101360Z"}
++api-1       | {"event": "Waiting for application shutdown.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T13:57:25.202398Z"}
++api-1       | {"dialect": "postgresql+psycopg", "host": "postgres", "port": 5432, "database": "atlas_reduced", "event": "database_engine_disposed", "level": "info", "logger": "app.database.session", "timestamp": "2026-09-22T13:57:25.204170Z"}
++api-1       | {"event": "application_stopped", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:57:25.204667Z"}
++postgres-1  | waiting for server to start....2026-09-22 13:52:50.246 UTC [41] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
++postgres-1  | 2026-09-22 13:52:50.250 UTC [41] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
++postgres-1  | 2026-09-22 13:52:50.260 UTC [44] LOG:  database system was shut down at 2026-09-22 13:52:49 UTC
++postgres-1  | 2026-09-22 13:52:50.271 UTC [41] LOG:  database system is ready to accept connections
++postgres-1  |  done
++postgres-1  | server started
++postgres-1  | CREATE DATABASE
++postgres-1  | 
++postgres-1  | 
++api-1       | {"event": "Application shutdown complete.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T13:57:25.205430Z"}
++api-1       | {"event": "Finished server process [1]", "color_message": "Finished server process [\u001b[36m%d\u001b[0m]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T13:57:25.205669Z"}
++postgres-1  | /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
++postgres-1  | 
++api-1       | {"event": "Started server process [1]", "color_message": "Started server process [\u001b[36m%d\u001b[0m]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T13:57:28.521033Z"}
++api-1       | {"event": "Waiting for application startup.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T13:57:28.521616Z"}
++postgres-1  | waiting for server to shut down...2026-09-22 13:52:50.431 UTC [41] LOG:  received fast shutdown request
++postgres-1  | .2026-09-22 13:52:50.434 UTC [41] LOG:  aborting any active transactions
++postgres-1  | 2026-09-22 13:52:50.437 UTC [41] LOG:  background worker "logical replication launcher" (PID 47) exited with exit code 1
++postgres-1  | 2026-09-22 13:52:50.439 UTC [42] LOG:  shutting down
++postgres-1  | 2026-09-22 13:52:50.442 UTC [42] LOG:  checkpoint starting: shutdown immediate
++postgres-1  | 2026-09-22 13:52:50.573 UTC [42] LOG:  checkpoint complete: wrote 926 buffers (5.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.022 s, sync=0.099 s, total=0.135 s; sync files=301, longest=0.006 s, average=0.001 s; distance=4283 kB, estimate=4283 kB; lsn=0/1925D60, redo lsn=0/1925D60
++postgres-1  | 2026-09-22 13:52:50.582 UTC [41] LOG:  database system is shut down
++postgres-1  |  done
++api-1       | {"app": "Atlas AI", "version": "0.1.0", "environment": "test", "dry_run_only": true, "event": "application_starting", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:57:28.522061Z"}
++postgres-1  | server stopped
++postgres-1  | 
++postgres-1  | PostgreSQL init process complete; ready for start up.
++postgres-1  | 
++postgres-1  | 2026-09-22 13:52:50.668 UTC [1] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
++api-1       | {"dialect": "postgresql+psycopg", "host": "postgres", "port": 5432, "database": "atlas_reduced", "event": "database_engine_created", "level": "info", "logger": "app.database.session", "timestamp": "2026-09-22T13:57:28.620075Z"}
++api-1       | {"error_code": "database_unavailable", "error_type": "OperationalError", "error_module": "sqlalchemy.exc", "event": "database_health_check_failed", "level": "warning", "logger": "app.database.session", "timestamp": "2026-09-22T13:57:32.626503Z"}
++api-1       | {"error_code": "database_unavailable", "event": "database_unreachable_at_startup", "level": "warning", "logger": "app.api.app", "timestamp": "2026-09-22T13:57:32.627137Z"}
++api-1       | {"event": "Application startup complete.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T13:57:32.627646Z"}
++api-1       | {"event": "Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)", "color_message": "Uvicorn running on \u001b[1m%s://%s:%d\u001b[0m (Press CTRL+C to quit)", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-22T13:57:32.628791Z"}
++api-1       | {"error_code": "database_unavailable", "error_type": "OperationalError", "error_module": "sqlalchemy.exc", "event": "database_health_check_failed", "path": "/health/ready", "method": "GET", "request_id": "1d114057459c48718893af91e5797295", "level": "warning", "logger": "app.database.session", "timestamp": "2026-09-22T13:57:34.832634Z"}
++postgres-1  | 2026-09-22 13:52:50.668 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
++api-1       | {"error_code": "database_unavailable", "event": "readiness_database_unavailable", "path": "/health/ready", "method": "GET", "request_id": "1d114057459c48718893af91e5797295", "level": "warning", "logger": "app.api.routes.health", "timestamp": "2026-09-22T13:57:34.833879Z"}
++api-1       | {"status_code": 503, "duration_ms": 8.29, "event": "request_completed", "path": "/health/ready", "method": "GET", "request_id": "1d114057459c48718893af91e5797295", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:57:34.835317Z"}
++postgres-1  | 2026-09-22 13:52:50.668 UTC [1] LOG:  listening on IPv6 address "::", port 5432
++postgres-1  | 2026-09-22 13:52:50.675 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
++api-1       | {"event": "172.18.0.1:60626 - \"GET /health/ready HTTP/1.1\" 503", "path": "/health/ready", "method": "GET", "request_id": "1d114057459c48718893af91e5797295", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:57:34.835941Z"}
++api-1       | {"status_code": 200, "duration_ms": 1.32, "event": "request_completed", "path": "/health", "method": "GET", "request_id": "5dd68ec8d2f1471c9be0e179d472271f", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:57:36.235696Z"}
++api-1       | {"event": "127.0.0.1:43808 - \"GET /health HTTP/1.1\" 200", "path": "/health", "method": "GET", "request_id": "5dd68ec8d2f1471c9be0e179d472271f", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:57:36.236337Z"}
++postgres-1  | 2026-09-22 13:52:50.684 UTC [57] LOG:  database system was shut down at 2026-09-22 13:52:50 UTC
++api-1       | {"status_code": 200, "duration_ms": 39.22, "event": "request_completed", "path": "/health/ready", "method": "GET", "request_id": "01ea670ed9b94f76be6e07c4c8db658c", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-22T13:57:37.894963Z"}
++api-1       | {"event": "172.18.0.1:60640 - \"GET /health/ready HTTP/1.1\" 200", "path": "/health/ready", "method": "GET", "request_id": "01ea670ed9b94f76be6e07c4c8db658c", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-22T13:57:37.895624Z"}
++postgres-1  | 2026-09-22 13:52:50.694 UTC [1] LOG:  database system is ready to accept connections
++postgres-1  | 2026-09-22 13:54:51.148 UTC [372] ERROR:  new row for relation "selection_decisions" violates check constraint "ck_selection_decisions_approver_matches_decided_by"
++postgres-1  | 2026-09-22 13:54:51.148 UTC [372] DETAIL:  Failing row contains (1, 2dd0a917-cd3c-4eb4-bb5c-4485ab6bd561, affe6f60-c9f4-4a02-b215-6ccb1c09b502, 1, dfc20a57-1011-4068-9b80-f2cb23985d95, 1, 969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75, held, system, qa-person, null, qa_evidence, null, null, {"validation": {"excluded_evaluation_ids": [], "excluded_experim..., 1, 0, {"engine": "atlas-native-v1", "symbol": "BTC/USDT", "fee_bps": "..., validation_compounded_excess_return, 2027-01-01 00:00:00+00, 2026-09-22 13:54:51.146901+00, fad17bf36775e547bbfc3b5f1c4afb42f21a6acb90b667d2b2f127e2221b019c).
++postgres-1  | 2026-09-22 13:54:51.148 UTC [372] STATEMENT:  INSERT INTO selection_decisions (decision_id, hypothesis_id, hypothesis_version, specification_id, specification_version, specification_hash, decision, decided_by, approver_id, approved_at, reason_code, reason_note, report_id, evidence, candidates_compared, test_consultations, comparability_key, ranking_criterion, as_of, decided_at, selection_hash) VALUES ($1::VARCHAR, $2::VARCHAR, $3::INTEGER, $4::VARCHAR, $5::INTEGER, $6::VARCHAR, $7::VARCHAR, $8::VARCHAR, $9::VARCHAR, $10::TIMESTAMP WITH TIME ZONE, $11::VARCHAR, $12::VARCHAR, $13::VARCHAR, $14::JSONB, $15::INTEGER, $16::INTEGER, $17::JSONB, $18::VARCHAR, $19::TIMESTAMP WITH TIME ZONE, $20::TIMESTAMP WITH TIME ZONE, $21::VARCHAR) RETURNING selection_decisions.id
++postgres-1  | 2026-09-22 13:54:52.436 UTC [375] ERROR:  table analysis_reports is append-only: experiment records are immutable, record a new experiment instead
++postgres-1  | 2026-09-22 13:54:52.436 UTC [375] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
++postgres-1  | 2026-09-22 13:54:52.436 UTC [375] STATEMENT:  UPDATE analysis_reports SET report_hash='edited'
++postgres-1  | 2026-09-22 13:54:53.290 UTC [377] ERROR:  table analysis_reports is append-only: experiment records are immutable, record a new experiment instead
++postgres-1  | 2026-09-22 13:54:53.290 UTC [377] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
++postgres-1  | 2026-09-22 13:54:53.290 UTC [377] STATEMENT:  DELETE FROM analysis_reports
++postgres-1  | 2026-09-22 13:54:54.166 UTC [379] ERROR:  table selection_decisions is append-only: experiment records are immutable, record a new experiment instead
++postgres-1  | 2026-09-22 13:54:54.166 UTC [379] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
++postgres-1  | 2026-09-22 13:54:54.166 UTC [379] STATEMENT:  UPDATE selection_decisions SET reason_code='edited'
++postgres-1  | 2026-09-22 13:54:55.022 UTC [388] ERROR:  table selection_decisions is append-only: experiment records are immutable, record a new experiment instead
++postgres-1  | 2026-09-22 13:54:55.022 UTC [388] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
++postgres-1  | 2026-09-22 13:54:55.022 UTC [388] STATEMENT:  DELETE FROM selection_decisions
++postgres-1  | 2026-09-22 13:57:25.091 UTC [1] LOG:  received fast shutdown request
++postgres-1  | 2026-09-22 13:57:25.094 UTC [1] LOG:  aborting any active transactions
++postgres-1  | 2026-09-22 13:57:25.096 UTC [68] FATAL:  terminating connection due to administrator command
++postgres-1  | 2026-09-22 13:57:25.098 UTC [1] LOG:  background worker "logical replication launcher" (PID 60) exited with exit code 1
++postgres-1  | 2026-09-22 13:57:25.100 UTC [55] LOG:  shutting down
++postgres-1  | 2026-09-22 13:57:25.102 UTC [55] LOG:  checkpoint starting: shutdown immediate
++postgres-1  | 
++postgres-1  | PostgreSQL Database directory appears to contain a database; Skipping initialization
++postgres-1  | 
++postgres-1  | 2026-09-22 13:57:28.843 UTC [1] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
++postgres-1  | 2026-09-22 13:57:28.843 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
++postgres-1  | 2026-09-22 13:57:28.843 UTC [1] LOG:  listening on IPv6 address "::", port 5432
++postgres-1  | 2026-09-22 13:57:28.848 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
++postgres-1  | 2026-09-22 13:57:28.863 UTC [29] LOG:  database system shutdown was interrupted; last known up at 2026-09-22 13:57:25 UTC
++postgres-1  | 2026-09-22 13:57:32.625 UTC [30] FATAL:  the database system is starting up
++postgres-1  | 2026-09-22 13:57:33.252 UTC [29] LOG:  database system was not properly shut down; automatic recovery in progress
++postgres-1  | 2026-09-22 13:57:33.263 UTC [29] LOG:  redo starts at 0/1925DD8
++postgres-1  | 2026-09-22 13:57:33.767 UTC [37] FATAL:  the database system is not yet accepting connections
++postgres-1  | 2026-09-22 13:57:33.767 UTC [37] DETAIL:  Consistent recovery state has not been yet reached.
++postgres-1  | 2026-09-22 13:57:34.831 UTC [38] FATAL:  the database system is not yet accepting connections
++postgres-1  | 2026-09-22 13:57:34.831 UTC [38] DETAIL:  Consistent recovery state has not been yet reached.
++postgres-1  | 2026-09-22 13:57:35.478 UTC [29] LOG:  invalid record length at 0/AE48BC8: expected at least 24, got 0
++postgres-1  | 2026-09-22 13:57:35.478 UTC [29] LOG:  redo done at 0/AE48BA0 system usage: CPU: user: 1.20 s, system: 0.96 s, elapsed: 2.21 s
++postgres-1  | 2026-09-22 13:57:35.523 UTC [27] LOG:  checkpoint starting: end-of-recovery immediate wait
++postgres-1  | 2026-09-22 13:57:35.862 UTC [27] LOG:  checkpoint complete: wrote 5399 buffers (33.0%); 0 WAL file(s) added, 0 removed, 9 recycled; write=0.054 s, sync=0.255 s, total=0.342 s; sync files=1200, longest=0.006 s, average=0.001 s; distance=152715 kB, estimate=152715 kB; lsn=0/AE48BC8, redo lsn=0/AE48BC8
++postgres-1  | 2026-09-22 13:57:35.871 UTC [1] LOG:  database system is ready to accept connections
+diff --git a/reports/evidence/phase5c_fix/reduced-compose-ps.log b/reports/evidence/phase5c_fix/reduced-compose-ps.log
+new file mode 100644
+index 0000000..dfda5ce
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-compose-ps.log
+@@ -0,0 +1,3 @@
++NAME                                IMAGE                        COMMAND                  SERVICE    CREATED          STATUS                    PORTS
++atlas-p5c-red-2139348e-api-1        atlas-p5c-red-2139348e-api   "python -m app.main"     api        12 seconds ago   Up 6 seconds (healthy)    127.0.0.1:49264->8000/tcp
++atlas-p5c-red-2139348e-postgres-1   postgres:16-alpine           "docker-entrypoint.s…"   postgres   12 seconds ago   Up 11 seconds (healthy)   127.0.0.1:49263->5432/tcp
+diff --git a/reports/evidence/phase5c_fix/reduced-compose-restart.log b/reports/evidence/phase5c_fix/reduced-compose-restart.log
+new file mode 100644
+index 0000000..131a4a8
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-compose-restart.log
+@@ -0,0 +1,4 @@
++ Container atlas-p5c-red-2139348e-api-1 Restarting 
++ Container atlas-p5c-red-2139348e-postgres-1 Restarting 
++ Container atlas-p5c-red-2139348e-api-1 Started 
++ Container atlas-p5c-red-2139348e-postgres-1 Started 
+diff --git a/reports/evidence/phase5c_fix/reduced-compose-up.log b/reports/evidence/phase5c_fix/reduced-compose-up.log
+new file mode 100644
+index 0000000..f06a125
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-compose-up.log
+@@ -0,0 +1,97 @@
++ Image atlas-p5c-red-2139348e-api Building 
++#1 [internal] load local bake definitions
++#1 reading from stdin 529B done
++#1 DONE 0.0s
++
++#2 [internal] load build definition from Dockerfile
++#2 transferring dockerfile: 1.87kB 0.0s done
++#2 DONE 0.0s
++
++#3 [internal] load metadata for docker.io/library/python:3.12-slim
++#3 DONE 0.4s
++
++#4 [internal] load .dockerignore
++#4 transferring context: 148B done
++#4 DONE 0.0s
++
++#5 [ 1/12] FROM docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9
++#5 resolve docker.io/library/python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9 0.0s done
++#5 DONE 0.0s
++
++#6 [internal] load build context
++#6 transferring context: 10.31kB 0.0s done
++#6 DONE 0.0s
++
++#7 [11/12] COPY scripts ./scripts
++#7 CACHED
++
++#8 [ 2/12] WORKDIR /app
++#8 CACHED
++
++#9 [ 5/12] RUN pip install --no-cache-dir -r requirements.lock.txt
++#9 CACHED
++
++#10 [ 6/12] COPY pyproject.toml ./
++#10 CACHED
++
++#11 [ 7/12] COPY app ./app
++#11 CACHED
++
++#12 [ 8/12] RUN pip install --no-cache-dir --no-deps .     && pip check
++#12 CACHED
++
++#13 [ 9/12] RUN useradd --create-home --uid 10001 atlas
++#13 CACHED
++
++#14 [ 3/12] RUN apt-get update     && apt-get install -y --no-install-recommends curl     && rm -rf /var/lib/apt/lists/*
++#14 CACHED
++
++#15 [ 4/12] COPY requirements.lock.txt ./
++#15 CACHED
++
++#16 [10/12] COPY alembic.ini ./
++#16 CACHED
++
++#17 [12/12] RUN chown -R atlas:atlas /app
++#17 CACHED
++
++#18 exporting to image
++#18 exporting layers 0.0s done
++#18 exporting manifest sha256:d10c7d644b4ee1e0b9d257f719ca2201e4d1829f7a3ff83df240491e32c436d4 0.0s done
++#18 exporting config sha256:e0bacbc732c0a861a9921fbf140ff71e082ed48a43d162ab4ff9dfa998eca35d 0.0s done
++#18 exporting attestation manifest sha256:a62c17000e6a3fe66ce694bc26873e61159c0821124bc6af9428292af79e80ff 0.0s done
++#18 exporting manifest list sha256:a1f9f76ee71507cf816c31dd26557e741bfce8740eb76f2ffc4777fb938ba90e
++#18 exporting manifest list sha256:a1f9f76ee71507cf816c31dd26557e741bfce8740eb76f2ffc4777fb938ba90e 0.0s done
++#18 naming to docker.io/library/atlas-p5c-red-2139348e-api:latest done
++#18 unpacking to docker.io/library/atlas-p5c-red-2139348e-api:latest 0.0s done
++#18 DONE 0.2s
++
++#19 resolving provenance for metadata file
++#19 DONE 0.0s
++ Image atlas-p5c-red-2139348e-api Built 
++ Network atlas-p5c-red-2139348e_default Creating 
++ Volume atlas-p5c-red-2139348e_postgres_data Creating 
++ Volume atlas-p5c-red-2139348e_atlas_data Creating 
++ Volume atlas-p5c-red-2139348e_postgres_data Creating 
++ Volume atlas-p5c-red-2139348e_atlas_data Creating 
++ Network atlas-p5c-red-2139348e_default Creating 
++ Volume atlas-p5c-red-2139348e_postgres_data Created 
++ Volume atlas-p5c-red-2139348e_postgres_data Created 
++ Volume atlas-p5c-red-2139348e_atlas_data Created 
++ Volume atlas-p5c-red-2139348e_atlas_data Created 
++ Network atlas-p5c-red-2139348e_default Created 
++ Network atlas-p5c-red-2139348e_default Created 
++ Container atlas-p5c-red-2139348e-postgres-1 Creating 
++ Container atlas-p5c-red-2139348e-postgres-1 Created 
++ Container atlas-p5c-red-2139348e-api-1 Creating 
++ Container atlas-p5c-red-2139348e-api-1 Created 
++ Container atlas-p5c-red-2139348e-postgres-1 Starting 
++ Container atlas-p5c-red-2139348e-postgres-1 Started 
++ Container atlas-p5c-red-2139348e-postgres-1 Waiting 
++ Container atlas-p5c-red-2139348e-postgres-1 Healthy 
++ Container atlas-p5c-red-2139348e-api-1 Starting 
++ Container atlas-p5c-red-2139348e-api-1 Started 
++ Container atlas-p5c-red-2139348e-api-1 Waiting 
++ Container atlas-p5c-red-2139348e-postgres-1 Waiting 
++ Container atlas-p5c-red-2139348e-postgres-1 Healthy 
++ Container atlas-p5c-red-2139348e-api-1 Healthy 
+diff --git a/reports/evidence/phase5c_fix/reduced-copy-phase5_restart_probe.py.log b/reports/evidence/phase5c_fix/reduced-copy-phase5_restart_probe.py.log
+new file mode 100644
+index 0000000..5d85abc
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-copy-phase5_restart_probe.py.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\phase5_restart_probe.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/phase5_restart_probe.py
++ atlas-p5c-red-2139348e-api-1 Copied C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\phase5_restart_probe.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/phase5_restart_probe.py
+diff --git a/reports/evidence/phase5c_fix/reduced-copy-project-tests.log b/reports/evidence/phase5c_fix/reduced-copy-project-tests.log
+new file mode 100644
+index 0000000..14eef50
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-copy-project-tests.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying C:\Users\ABDULRAHMAN\AiBot\tests to atlas-p5c-red-2139348e-api-1:/app/tests
++ atlas-p5c-red-2139348e-api-1 Copied C:\Users\ABDULRAHMAN\AiBot\tests to atlas-p5c-red-2139348e-api-1:/app/tests
+diff --git a/reports/evidence/phase5c_fix/reduced-copy-test_phase3_review.py.log b/reports/evidence/phase5c_fix/reduced-copy-test_phase3_review.py.log
+new file mode 100644
+index 0000000..87971b2
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-copy-test_phase3_review.py.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase3_review.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase3_review.py
++ atlas-p5c-red-2139348e-api-1 Copied C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase3_review.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase3_review.py
+diff --git a/reports/evidence/phase5c_fix/reduced-copy-test_phase5_boundary_matrix.py.log b/reports/evidence/phase5c_fix/reduced-copy-test_phase5_boundary_matrix.py.log
+new file mode 100644
+index 0000000..b5c226b
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-copy-test_phase5_boundary_matrix.py.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase5_boundary_matrix.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase5_boundary_matrix.py
++ atlas-p5c-red-2139348e-api-1 Copied C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase5_boundary_matrix.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase5_boundary_matrix.py
+diff --git a/reports/evidence/phase5c_fix/reduced-copy-test_phase5_independent.py.log b/reports/evidence/phase5c_fix/reduced-copy-test_phase5_independent.py.log
+new file mode 100644
+index 0000000..9f37ba5
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-copy-test_phase5_independent.py.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase5_independent.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase5_independent.py
++ atlas-p5c-red-2139348e-api-1 Copied C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase5_independent.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase5_independent.py
+diff --git a/reports/evidence/phase5c_fix/reduced-copy-test_phase5_reconstruction_boundary.py.log b/reports/evidence/phase5c_fix/reduced-copy-test_phase5_reconstruction_boundary.py.log
+new file mode 100644
+index 0000000..b027b13
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-copy-test_phase5_reconstruction_boundary.py.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase5_reconstruction_boundary.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase5_reconstruction_boundary.py
++ atlas-p5c-red-2139348e-api-1 Copied C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase5_reconstruction_boundary.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase5_reconstruction_boundary.py
+diff --git a/reports/evidence/phase5c_fix/reduced-copy-test_phase5_soft_spots.py.log b/reports/evidence/phase5c_fix/reduced-copy-test_phase5_soft_spots.py.log
+new file mode 100644
+index 0000000..49f2204
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-copy-test_phase5_soft_spots.py.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase5_soft_spots.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase5_soft_spots.py
++ atlas-p5c-red-2139348e-api-1 Copied C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase5_soft_spots.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase5_soft_spots.py
+diff --git a/reports/evidence/phase5c_fix/reduced-copy-test_phase5_trusted_edges.py.log b/reports/evidence/phase5c_fix/reduced-copy-test_phase5_trusted_edges.py.log
+new file mode 100644
+index 0000000..55ab226
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-copy-test_phase5_trusted_edges.py.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase5_trusted_edges.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase5_trusted_edges.py
++ atlas-p5c-red-2139348e-api-1 Copied C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase5_trusted_edges.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase5_trusted_edges.py
+diff --git a/reports/evidence/phase5c_fix/reduced-copy-test_phase5_typed_claims.py.log b/reports/evidence/phase5c_fix/reduced-copy-test_phase5_typed_claims.py.log
+new file mode 100644
+index 0000000..10172ec
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-copy-test_phase5_typed_claims.py.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase5_typed_claims.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase5_typed_claims.py
++ atlas-p5c-red-2139348e-api-1 Copied C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\test_phase5_typed_claims.py to atlas-p5c-red-2139348e-api-1:/tmp/qa/test_phase5_typed_claims.py
+diff --git a/reports/evidence/phase5c_fix/reduced-createdb-atlas_reduced_gates.log b/reports/evidence/phase5c_fix/reduced-createdb-atlas_reduced_gates.log
+new file mode 100644
+index 0000000..e69de29
+diff --git a/reports/evidence/phase5c_fix/reduced-createdb-atlas_reduced_restart.log b/reports/evidence/phase5c_fix/reduced-createdb-atlas_reduced_restart.log
+new file mode 100644
+index 0000000..e69de29
+diff --git a/reports/evidence/phase5c_fix/reduced-createdb-atlas_reduced_smoke.log b/reports/evidence/phase5c_fix/reduced-createdb-atlas_reduced_smoke.log
+new file mode 100644
+index 0000000..e69de29
+diff --git a/reports/evidence/phase5c_fix/reduced-docker.json b/reports/evidence/phase5c_fix/reduced-docker.json
+new file mode 100644
+index 0000000..0b95dfc
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-docker.json
+@@ -0,0 +1,436 @@
++{
++  "purpose": "reduced-scope Phase 5 Docker gates; the full acceptance remains BLOCKED by host-memory pressure",
++  "image": "atlas-p5c-frozen:p5c",
++  "project": "atlas-p5c-red-2139348e",
++  "postgres_port": 49263,
++  "api_port": 49264,
++  "steps": [
++    {
++      "step": "image-id",
++      "wrapper_exit": 0,
++      "image_id": "sha256:df5a7fb05f95b7c2dd15034b5360a844ef1d28ccc893bfa5ec5eaf363d914995"
++    },
++    {
++      "step": "image-carries-frozen-implementation",
++      "wrapper_exit": 0,
++      "host_digest": "7135b0ee8bf1925a983b391c6af447129746735377bf6ed3bf636485b0c44fc8",
++      "image_digest": "7135b0ee8bf1925a983b391c6af447129746735377bf6ed3bf636485b0c44fc8",
++      "match": true
++    },
++    {
++      "step": "compose-up",
++      "wrapper_exit": 0,
++      "log": "reduced-compose-up.log"
++    },
++    {
++      "step": "compose-ps",
++      "wrapper_exit": 0,
++      "log": "reduced-compose-ps.log"
++    },
++    {
++      "step": "http-health",
++      "wrapper_exit": 0,
++      "responses": {
++        "/health": {
++          "status": "ok",
++          "app": "Atlas AI",
++          "version": "0.1.0",
++          "environment": "test"
++        },
++        "/health/ready": {
++          "status": "ok",
++          "version": "0.1.0",
++          "components": {
++            "database": {
++              "status": "ok",
++              "detail": null
++            },
++            "telegram": {
++              "status": "disabled",
++              "detail": null
++            },
++            "llm": {
++              "status": "disabled",
++              "detail": null
++            }
++          }
++        },
++        "/info": {
++          "app": "Atlas AI",
++          "version": "0.1.0",
++          "environment": "test",
++          "dry_run_only": true,
++          "live_trading_supported": false,
++          "config": {
++            "app_name": "Atlas AI",
++            "app_version": "0.1.0",
++            "environment": "test",
++            "debug": false,
++            "log_level": "INFO",
++            "log_format": "json",
++            "api_host": "0.0.0.0",
++            "api_port": 8000,
++            "database_url": "postgresql+psycopg://atlas:***@postgres:5432/atlas_reduced",
++            "database_echo": false,
++            "database_pool_size": 5,
++            "database_pool_timeout_seconds": 30,
++            "database_connect_timeout_seconds": 10,
++            "exchange_id": "binance",
++            "market_symbols": [
++              "BTC/USDT",
++              "ETH/USDT"
++            ],
++            "market_timeframes": [
++              "1h"
++            ],
++            "history_days": 30,
++            "ohlcv_page_limit": 1000,
++            "ohlcv_max_pages": 500,
++            "exchange_request_timeout_seconds": 30,
++            "exchange_max_retries": 4,
++            "exchange_retry_backoff_seconds": 1.0,
++            "freshness_tolerance_intervals": 2,
++            "collection_interval_seconds": 900,
++            "backtest_initial_capital": "10000",
++            "backtest_fee_bps": "10",
++            "backtest_slippage_bps": "5",
++            "backtest_min_order_quote": "10",
++            "backtest_position_fraction": "1",
++            "backtest_quantity_precision": 8,
++            "backtest_max_missing_fraction": "0",
++            "max_test_consultations_per_specification": 1,
++            "llm_provider": "disabled",
++            "llm_model": "",
++            "llm_api_key": "***",
++            "llm_request_timeout_seconds": 60,
++            "telegram_enabled": false,
++            "telegram_bot_token": "***",
++            "telegram_chat_id": null,
++            "dry_run_only": true
++          }
++        }
++      }
++    },
++    {
++      "step": "createdb-atlas_reduced_gates",
++      "wrapper_exit": 0,
++      "log": "reduced-createdb-atlas_reduced_gates.log"
++    },
++    {
++      "step": "createdb-atlas_reduced_smoke",
++      "wrapper_exit": 0,
++      "log": "reduced-createdb-atlas_reduced_smoke.log"
++    },
++    {
++      "step": "createdb-atlas_reduced_restart",
++      "wrapper_exit": 0,
++      "log": "reduced-createdb-atlas_reduced_restart.log"
++    },
++    {
++      "step": "qa-directory",
++      "wrapper_exit": 0,
++      "log": "reduced-qa-directory.log"
++    },
++    {
++      "step": "copy-project-tests",
++      "wrapper_exit": 0,
++      "log": "reduced-copy-project-tests.log"
++    },
++    {
++      "step": "copy-test_phase3_review.py",
++      "wrapper_exit": 0,
++      "log": "reduced-copy-test_phase3_review.py.log"
++    },
++    {
++      "step": "copy-test_phase5_independent.py",
++      "wrapper_exit": 0,
++      "log": "reduced-copy-test_phase5_independent.py.log"
++    },
++    {
++      "step": "copy-test_phase5_boundary_matrix.py",
++      "wrapper_exit": 0,
++      "log": "reduced-copy-test_phase5_boundary_matrix.py.log"
++    },
++    {
++      "step": "copy-test_phase5_trusted_edges.py",
++      "wrapper_exit": 0,
++      "log": "reduced-copy-test_phase5_trusted_edges.py.log"
++    },
++    {
++      "step": "copy-test_phase5_reconstruction_boundary.py",
++      "wrapper_exit": 0,
++      "log": "reduced-copy-test_phase5_reconstruction_boundary.py.log"
++    },
++    {
++      "step": "copy-test_phase5_soft_spots.py",
++      "wrapper_exit": 0,
++      "log": "reduced-copy-test_phase5_soft_spots.py.log"
++    },
++    {
++      "step": "copy-test_phase5_typed_claims.py",
++      "wrapper_exit": 0,
++      "log": "reduced-copy-test_phase5_typed_claims.py.log"
++    },
++    {
++      "step": "copy-phase5_restart_probe.py",
++      "wrapper_exit": 0,
++      "log": "reduced-copy-phase5_restart_probe.py.log"
++    },
++    {
++      "step": "gate-phase5-original",
++      "wrapper_exit": 0,
++      "log": "reduced-gate-phase5-original.log"
++    },
++    {
++      "step": "gate-phase5-original-evidence",
++      "wrapper_exit": 0,
++      "log": "reduced-gate-phase5-original-evidence.log"
++    },
++    {
++      "step": "gate-phase5-original-result",
++      "pytest_exit": 0,
++      "tests": 212,
++      "failures": 0,
++      "errors": 0,
++      "skipped": 4,
++      "failed_tests": []
++    },
++    {
++      "step": "gate-trusted-edge",
++      "wrapper_exit": 0,
++      "log": "reduced-gate-trusted-edge.log"
++    },
++    {
++      "step": "gate-trusted-edge-evidence",
++      "wrapper_exit": 0,
++      "log": "reduced-gate-trusted-edge-evidence.log"
++    },
++    {
++      "step": "gate-trusted-edge-result",
++      "pytest_exit": 0,
++      "tests": 46,
++      "failures": 0,
++      "errors": 0,
++      "skipped": 0,
++      "failed_tests": []
++    },
++    {
++      "step": "gate-reconstruction-boundary",
++      "wrapper_exit": 0,
++      "log": "reduced-gate-reconstruction-boundary.log"
++    },
++    {
++      "step": "gate-reconstruction-boundary-evidence",
++      "wrapper_exit": 0,
++      "log": "reduced-gate-reconstruction-boundary-evidence.log"
++    },
++    {
++      "step": "gate-reconstruction-boundary-result",
++      "pytest_exit": 0,
++      "tests": 38,
++      "failures": 0,
++      "errors": 0,
++      "skipped": 0,
++      "failed_tests": []
++    },
++    {
++      "step": "gate-soft-spots",
++      "wrapper_exit": 0,
++      "log": "reduced-gate-soft-spots.log"
++    },
++    {
++      "step": "gate-soft-spots-evidence",
++      "wrapper_exit": 0,
++      "log": "reduced-gate-soft-spots-evidence.log"
++    },
++    {
++      "step": "gate-soft-spots-result",
++      "pytest_exit": 0,
++      "tests": 60,
++      "failures": 0,
++      "errors": 0,
++      "skipped": 0,
++      "failed_tests": []
++    },
++    {
++      "step": "gate-typed-claims",
++      "wrapper_exit": 0,
++      "log": "reduced-gate-typed-claims.log"
++    },
++    {
++      "step": "gate-typed-claims-evidence",
++      "wrapper_exit": 0,
++      "log": "reduced-gate-typed-claims-evidence.log"
++    },
++    {
++      "step": "gate-typed-claims-result",
++      "pytest_exit": 0,
++      "tests": 10,
++      "failures": 0,
++      "errors": 0,
++      "skipped": 0,
++      "failed_tests": []
++    },
++    {
++      "step": "gate-contract-alignment",
++      "wrapper_exit": 0,
++      "log": "reduced-gate-contract-alignment.log"
++    },
++    {
++      "step": "gate-contract-alignment-evidence",
++      "wrapper_exit": 0,
++      "log": "reduced-gate-contract-alignment-evidence.log"
++    },
++    {
++      "step": "gate-contract-alignment-result",
++      "pytest_exit": 0,
++      "tests": 10,
++      "failures": 0,
++      "errors": 0,
++      "skipped": 0,
++      "failed_tests": []
++    },
++    {
++      "step": "smoke-migrate",
++      "wrapper_exit": 0,
++      "log": "reduced-smoke-migrate.log"
++    },
++    {
++      "step": "smoke-backtest_smoke.py",
++      "wrapper_exit": 0,
++      "log": "reduced-smoke-backtest_smoke.py.log"
++    },
++    {
++      "step": "smoke-backtest_smoke.py-result",
++      "script_exit": 0
++    },
++    {
++      "step": "smoke-research_smoke.py",
++      "wrapper_exit": 0,
++      "log": "reduced-smoke-research_smoke.py.log"
++    },
++    {
++      "step": "smoke-research_smoke.py-result",
++      "script_exit": 0
++    },
++    {
++      "step": "smoke-evaluation_smoke.py",
++      "wrapper_exit": 0,
++      "log": "reduced-smoke-evaluation_smoke.py.log"
++    },
++    {
++      "step": "smoke-evaluation_smoke.py-result",
++      "script_exit": 0
++    },
++    {
++      "step": "restart-migrate",
++      "wrapper_exit": 0,
++      "log": "reduced-restart-migrate.log"
++    },
++    {
++      "step": "restart-seed",
++      "wrapper_exit": 0,
++      "log": "reduced-restart-seed.log"
++    },
++    {
++      "step": "compose-restart",
++      "wrapper_exit": 0,
++      "log": "reduced-compose-restart.log"
++    },
++    {
++      "step": "restart-verify",
++      "wrapper_exit": 0,
++      "log": "reduced-restart-verify.log"
++    },
++    {
++      "step": "compose-final-logs",
++      "wrapper_exit": 0,
++      "log": "reduced-compose-final-logs.log"
++    },
++    {
++      "step": "info-endpoint-contract",
++      "wrapper_exit": 0,
++      "dry_run_only": true,
++      "live_trading_supported": false
++    },
++    {
++      "step": "credential-leakage",
++      "wrapper_exit": 0,
++      "synthetic_secret_absent_from_logs": true,
++      "synthetic_secret_absent_from_responses": true,
++      "dry_run_only": true,
++      "live_trading_supported": false,
++      "clean": true
++    },
++    {
++      "step": "reduced-verdict",
++      "wrapper_exit": 0,
++      "verdict": "PASS",
++      "gates": {
++        "phase5-original": {
++          "pytest_exit": 0,
++          "tests": 212,
++          "failures": 0,
++          "errors": 0,
++          "skipped": 4,
++          "failed_tests": []
++        },
++        "trusted-edge": {
++          "pytest_exit": 0,
++          "tests": 46,
++          "failures": 0,
++          "errors": 0,
++          "skipped": 0,
++          "failed_tests": []
++        },
++        "reconstruction-boundary": {
++          "pytest_exit": 0,
++          "tests": 38,
++          "failures": 0,
++          "errors": 0,
++          "skipped": 0,
++          "failed_tests": []
++        },
++        "soft-spots": {
++          "pytest_exit": 0,
++          "tests": 60,
++          "failures": 0,
++          "errors": 0,
++          "skipped": 0,
++          "failed_tests": []
++        },
++        "typed-claims": {
++          "pytest_exit": 0,
++          "tests": 10,
++          "failures": 0,
++          "errors": 0,
++          "skipped": 0,
++          "failed_tests": []
++        },
++        "contract-alignment": {
++          "pytest_exit": 0,
++          "tests": 10,
++          "failures": 0,
++          "errors": 0,
++          "skipped": 0,
++          "failed_tests": []
++        }
++      },
++      "smoke": {
++        "backtest_smoke.py": 0,
++        "research_smoke.py": 0,
++        "evaluation_smoke.py": 0
++      }
++    },
++    {
++      "step": "compose-down",
++      "wrapper_exit": 0,
++      "log": "reduced-compose-down.log"
++    },
++    {
++      "step": "cleanup",
++      "wrapper_exit": 0,
++      "env_file_removed": true
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/reports/evidence/phase5c_fix/reduced-gate-contract-alignment-evidence.log b/reports/evidence/phase5c_fix/reduced-gate-contract-alignment-evidence.log
+new file mode 100644
+index 0000000..fceaeb2
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-gate-contract-alignment-evidence.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying atlas-p5c-red-2139348e-api-1:/tmp/qa/container-reduced-contract-alignment.xml to C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5c_fix\container-reduced-contract-alignment.xml
++ atlas-p5c-red-2139348e-api-1 Copied atlas-p5c-red-2139348e-api-1:/tmp/qa/container-reduced-contract-alignment.xml to C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5c_fix\container-reduced-contract-alignment.xml
+diff --git a/reports/evidence/phase5c_fix/reduced-gate-contract-alignment.log b/reports/evidence/phase5c_fix/reduced-gate-contract-alignment.log
+new file mode 100644
+index 0000000..9d8bbad
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-gate-contract-alignment.log
+@@ -0,0 +1,10 @@
++..........                                                               [100%]
++=============================== warnings summary ===============================
++../usr/local/lib/python3.12/site-packages/starlette/testclient.py:37
++  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
++    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
++
++-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
++----- generated xml file: /tmp/qa/container-reduced-contract-alignment.xml -----
++10 passed, 1 warning in 5.42s
++PYTEST_EXIT=0
+diff --git a/reports/evidence/phase5c_fix/reduced-gate-phase5-original-evidence.log b/reports/evidence/phase5c_fix/reduced-gate-phase5-original-evidence.log
+new file mode 100644
+index 0000000..bf0dc0d
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-gate-phase5-original-evidence.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying atlas-p5c-red-2139348e-api-1:/tmp/qa/container-reduced-phase5-original.xml to C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5c_fix\container-reduced-phase5-original.xml
++ atlas-p5c-red-2139348e-api-1 Copied atlas-p5c-red-2139348e-api-1:/tmp/qa/container-reduced-phase5-original.xml to C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5c_fix\container-reduced-phase5-original.xml
+diff --git a/reports/evidence/phase5c_fix/reduced-gate-phase5-original.log b/reports/evidence/phase5c_fix/reduced-gate-phase5-original.log
+new file mode 100644
+index 0000000..60219b4
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-gate-phase5-original.log
+@@ -0,0 +1,12 @@
++........................................................................ [ 33%]
++........................................................................ [ 67%]
++........................................................ssss........     [100%]
++=============================== warnings summary ===============================
++../usr/local/lib/python3.12/site-packages/starlette/testclient.py:37
++  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
++    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
++
++-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
++------ generated xml file: /tmp/qa/container-reduced-phase5-original.xml -------
++208 passed, 4 skipped, 1 warning in 109.04s (0:01:49)
++PYTEST_EXIT=0
+diff --git a/reports/evidence/phase5c_fix/reduced-gate-reconstruction-boundary-evidence.log b/reports/evidence/phase5c_fix/reduced-gate-reconstruction-boundary-evidence.log
+new file mode 100644
+index 0000000..c26a386
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-gate-reconstruction-boundary-evidence.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying atlas-p5c-red-2139348e-api-1:/tmp/qa/container-reduced-reconstruction.xml to C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5c_fix\container-reduced-reconstruction.xml
++ atlas-p5c-red-2139348e-api-1 Copied atlas-p5c-red-2139348e-api-1:/tmp/qa/container-reduced-reconstruction.xml to C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5c_fix\container-reduced-reconstruction.xml
+diff --git a/reports/evidence/phase5c_fix/reduced-gate-reconstruction-boundary.log b/reports/evidence/phase5c_fix/reduced-gate-reconstruction-boundary.log
+new file mode 100644
+index 0000000..9874b83
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-gate-reconstruction-boundary.log
+@@ -0,0 +1,10 @@
++......................................                                   [100%]
++=============================== warnings summary ===============================
++../usr/local/lib/python3.12/site-packages/starlette/testclient.py:37
++  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
++    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
++
++-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
++------- generated xml file: /tmp/qa/container-reduced-reconstruction.xml -------
++38 passed, 1 warning in 21.88s
++PYTEST_EXIT=0
+diff --git a/reports/evidence/phase5c_fix/reduced-gate-soft-spots-evidence.log b/reports/evidence/phase5c_fix/reduced-gate-soft-spots-evidence.log
+new file mode 100644
+index 0000000..6b46510
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-gate-soft-spots-evidence.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying atlas-p5c-red-2139348e-api-1:/tmp/qa/container-reduced-soft-spots.xml to C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5c_fix\container-reduced-soft-spots.xml
++ atlas-p5c-red-2139348e-api-1 Copied atlas-p5c-red-2139348e-api-1:/tmp/qa/container-reduced-soft-spots.xml to C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5c_fix\container-reduced-soft-spots.xml
+diff --git a/reports/evidence/phase5c_fix/reduced-gate-soft-spots.log b/reports/evidence/phase5c_fix/reduced-gate-soft-spots.log
+new file mode 100644
+index 0000000..6c8cc01
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-gate-soft-spots.log
+@@ -0,0 +1,10 @@
++............................................................             [100%]
++=============================== warnings summary ===============================
++../usr/local/lib/python3.12/site-packages/starlette/testclient.py:37
++  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
++    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
++
++-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
++--------- generated xml file: /tmp/qa/container-reduced-soft-spots.xml ---------
++60 passed, 1 warning in 34.39s
++PYTEST_EXIT=0
+diff --git a/reports/evidence/phase5c_fix/reduced-gate-trusted-edge-evidence.log b/reports/evidence/phase5c_fix/reduced-gate-trusted-edge-evidence.log
+new file mode 100644
+index 0000000..9e23750
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-gate-trusted-edge-evidence.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying atlas-p5c-red-2139348e-api-1:/tmp/qa/container-reduced-trusted-edges.xml to C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5c_fix\container-reduced-trusted-edges.xml
++ atlas-p5c-red-2139348e-api-1 Copied atlas-p5c-red-2139348e-api-1:/tmp/qa/container-reduced-trusted-edges.xml to C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5c_fix\container-reduced-trusted-edges.xml
+diff --git a/reports/evidence/phase5c_fix/reduced-gate-trusted-edge.log b/reports/evidence/phase5c_fix/reduced-gate-trusted-edge.log
+new file mode 100644
+index 0000000..8f93c7c
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-gate-trusted-edge.log
+@@ -0,0 +1,10 @@
++..............................................                           [100%]
++=============================== warnings summary ===============================
++../usr/local/lib/python3.12/site-packages/starlette/testclient.py:37
++  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
++    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
++
++-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
++------- generated xml file: /tmp/qa/container-reduced-trusted-edges.xml --------
++46 passed, 1 warning in 26.84s
++PYTEST_EXIT=0
+diff --git a/reports/evidence/phase5c_fix/reduced-gate-typed-claims-evidence.log b/reports/evidence/phase5c_fix/reduced-gate-typed-claims-evidence.log
+new file mode 100644
+index 0000000..5f55f9c
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-gate-typed-claims-evidence.log
+@@ -0,0 +1,2 @@
++ atlas-p5c-red-2139348e-api-1 Copying atlas-p5c-red-2139348e-api-1:/tmp/qa/container-reduced-typed-claims.xml to C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5c_fix\container-reduced-typed-claims.xml
++ atlas-p5c-red-2139348e-api-1 Copied atlas-p5c-red-2139348e-api-1:/tmp/qa/container-reduced-typed-claims.xml to C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5c_fix\container-reduced-typed-claims.xml
+diff --git a/reports/evidence/phase5c_fix/reduced-gate-typed-claims.log b/reports/evidence/phase5c_fix/reduced-gate-typed-claims.log
+new file mode 100644
+index 0000000..b27060e
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-gate-typed-claims.log
+@@ -0,0 +1,10 @@
++..........                                                               [100%]
++=============================== warnings summary ===============================
++../usr/local/lib/python3.12/site-packages/starlette/testclient.py:37
++  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
++    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
++
++-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
++-------- generated xml file: /tmp/qa/container-reduced-typed-claims.xml --------
++10 passed, 1 warning in 7.26s
++PYTEST_EXIT=0
+diff --git a/reports/evidence/phase5c_fix/reduced-qa-directory.log b/reports/evidence/phase5c_fix/reduced-qa-directory.log
+new file mode 100644
+index 0000000..e69de29
+diff --git a/reports/evidence/phase5c_fix/reduced-restart-migrate.log b/reports/evidence/phase5c_fix/reduced-restart-migrate.log
+new file mode 100644
+index 0000000..f4e43de
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-restart-migrate.log
+@@ -0,0 +1,10 @@
++INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
++INFO  [alembic.runtime.migration] Will assume transactional DDL.
++INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
++INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
++INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
++INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
++INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
++INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
++INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
++INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+diff --git a/reports/evidence/phase5c_fix/reduced-restart-seed.log b/reports/evidence/phase5c_fix/reduced-restart-seed.log
+new file mode 100644
+index 0000000..0b015a1
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-restart-seed.log
+@@ -0,0 +1,15 @@
++2026-09-22 13:57:24 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
++2026-09-22 13:57:24 [info     ] specification_recorded         component=research event_type=specification_recorded status=accepted timeframe=1h
++2026-09-22 13:57:24 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=validated status=validated
++2026-09-22 13:57:24 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=0526519a-b978-4668-952d-9eceb6818280 strategy=close_above_threshold symbol=BTC/USDT timeframe=1h trades=0
++2026-09-22 13:57:24 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=0526519a-b978-4668-952d-9eceb6818280 orders=0 status=completed strategy=close_above_threshold trades=0
++2026-09-22 13:57:24 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
++2026-09-22 13:57:24 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=0526519a-b978-4668-952d-9eceb6818280 specification_hash=969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
++2026-09-22 13:57:24 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=06fba9b6-2ecd-4eef-b0ad-050ce2630cac strategy=close_above_threshold symbol=BTC/USDT timeframe=1h trades=0
++2026-09-22 13:57:24 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=06fba9b6-2ecd-4eef-b0ad-050ce2630cac orders=1 status=completed strategy=close_above_threshold trades=1
++2026-09-22 13:57:24 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
++2026-09-22 13:57:24 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=06fba9b6-2ecd-4eef-b0ad-050ce2630cac specification_hash=969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
++2026-09-22 13:57:24 [info     ] analysis_report_recorded       component=evaluation event_type=analysis_report_recorded report_hash=deae0dd8b743d86ac7a19b957bfec7bb7bae1291440765fbdc83f7148f4358df report_kind=selection_ranking
++2026-09-22 13:57:24 [info     ] analysis_report_recorded       component=evaluation event_type=analysis_report_recorded report_hash=deae0dd8b743d86ac7a19b957bfec7bb7bae1291440765fbdc83f7148f4358df report_kind=selection_ranking
++2026-09-22 13:57:24 [info     ] selection_decision_recorded    component=evaluation event_type=selection_decision_recorded reason=qa_restart specification_hash=969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75 status=held
++PASS Phase 5 persisted report/ranking/provenance/decision with explicit as_of
+diff --git a/reports/evidence/phase5c_fix/reduced-restart-verify.log b/reports/evidence/phase5c_fix/reduced-restart-verify.log
+new file mode 100644
+index 0000000..7d6cfe1
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-restart-verify.log
+@@ -0,0 +1 @@
++PASS fresh process reconstructs identical Phase 5 bytes/hash and durable decision
+diff --git a/reports/evidence/phase5c_fix/reduced-smoke-backtest_smoke.py.log b/reports/evidence/phase5c_fix/reduced-smoke-backtest_smoke.py.log
+new file mode 100644
+index 0000000..098e464
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-smoke-backtest_smoke.py.log
+@@ -0,0 +1,13 @@
++2026-09-22 13:57:10 [info     ] database_engine_created        database=atlas_reduced_smoke dialect=postgresql+psycopg host=postgres port=5432
++2026-09-22 13:57:10 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=b271c9dd-4d1a-446c-98d8-b1c667fcd84e strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=3
++2026-09-22 13:57:10 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=b271c9dd-4d1a-446c-98d8-b1c667fcd84e orders=7 status=completed strategy=sma_crossover trades=4
++2026-09-22 13:57:10 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=12bcd942-5035-49f2-ae90-6c43c5cf42d2 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=3
++2026-09-22 13:57:10 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=12bcd942-5035-49f2-ae90-6c43c5cf42d2 orders=7 status=completed strategy=sma_crossover trades=4
++PASS  experiment-completed
++PASS  deterministic-metrics
++PASS  separate-immutable-rows
++PASS  persisted-with-orders
++PASS  fills-after-signals
++PASS  simulation-only
++experiment b271c9dd-4d1a-446c-98d8-b1c667fcd84e fingerprint 0dc801b91ce47f9f17aacb3c7c281dff0409149a82b39b658289dfe15e97c978
++SCRIPT_EXIT=0
+diff --git a/reports/evidence/phase5c_fix/reduced-smoke-evaluation_smoke.py.log b/reports/evidence/phase5c_fix/reduced-smoke-evaluation_smoke.py.log
+new file mode 100644
+index 0000000..bc7545f
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-smoke-evaluation_smoke.py.log
+@@ -0,0 +1,26 @@
++2026-09-22 13:57:16 [info     ] database_engine_created        database=atlas_reduced_smoke dialect=postgresql+psycopg host=postgres port=5432
++2026-09-22 13:57:16 [info     ] test_consultation_authorised   component=evaluation event_type=test_consultation_authorised reason=smoke specification_hash=c3bd868025148ed890127edd1f11c717f5c734f1d1f374015bd9d79b011b867a
++2026-09-22 13:57:16 [info     ] analysis_report_recorded       component=evaluation event_type=analysis_report_recorded report_hash=e50560d6f0ada2e9114d59a4381e830f7a2fda99c9f789b3d5984e2d3863347c report_kind=walk_forward_summary
++2026-09-22 13:57:16 [info     ] selection_decision_recorded    component=evaluation event_type=selection_decision_recorded reason=held_pending_validation_evidence specification_hash=c3bd868025148ed890127edd1f11c717f5c734f1d1f374015bd9d79b011b867a status=held
++PASS  registry-reads-experiments
++PASS  registry-reads-evaluations
++PASS  suitability-classified
++PASS  unknown-cause-not-guessed
++PASS  one-rule-selected-for-aggregation
++PASS  aggregate-balances-its-books
++PASS  comparability-mismatch-refused
++PASS  ranking-uses-validation
++PASS  no-validation-means-unrankable
++PASS  test-criterion-refused
++PASS  budget-derived-from-ledger
++PASS  budget-enforced
++PASS  report-is-deterministic
++PASS  report-hash-verifies
++PASS  provenance-resolves-or-says-why
++PASS  provenance-never-guesses
++PASS  decision-cites-source-rows
++PASS  decision-recorded
++PASS  reports-are-append-only
++PASS  decisions-are-append-only
++PASS  accepted-tables-unmodified
++SCRIPT_EXIT=0
+diff --git a/reports/evidence/phase5c_fix/reduced-smoke-migrate.log b/reports/evidence/phase5c_fix/reduced-smoke-migrate.log
+new file mode 100644
+index 0000000..f4e43de
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-smoke-migrate.log
+@@ -0,0 +1,10 @@
++INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
++INFO  [alembic.runtime.migration] Will assume transactional DDL.
++INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
++INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
++INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
++INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
++INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
++INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
++INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
++INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+diff --git a/reports/evidence/phase5c_fix/reduced-smoke-research_smoke.py.log b/reports/evidence/phase5c_fix/reduced-smoke-research_smoke.py.log
+new file mode 100644
+index 0000000..7ad0e11
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced-smoke-research_smoke.py.log
+@@ -0,0 +1,21 @@
++2026-09-22 13:57:13 [info     ] database_engine_created        database=atlas_reduced_smoke dialect=postgresql+psycopg host=postgres port=5432
++2026-09-22 13:57:13 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
++2026-09-22 13:57:13 [info     ] specification_recorded         component=research event_type=specification_recorded status=accepted timeframe=1h
++2026-09-22 13:57:13 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=validated status=validated
++2026-09-22 13:57:13 [info     ] experiment_completed           bars=12 component=backtest event_type=experiment_completed experiment_id=32cb9c99-5e35-463c-ab8e-d3107996edc6 strategy=sma_2_4_cross symbol=BTC/USDT timeframe=1h trades=0
++2026-09-22 13:57:13 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=32cb9c99-5e35-463c-ab8e-d3107996edc6 orders=1 status=completed strategy=sma_2_4_cross trades=1
++2026-09-22 13:57:13 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
++2026-09-22 13:57:13 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=32cb9c99-5e35-463c-ab8e-d3107996edc6 specification_hash=c3bd868025148ed890127edd1f11c717f5c734f1d1f374015bd9d79b011b867a specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
++2026-09-22 13:57:13 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=tested status=tested
++2026-09-22 13:57:13 [info     ] specification_recorded         component=research event_type=specification_recorded status=rejected timeframe=unvalidated
++PASS  candles-available
++PASS  specification-accepted
++PASS  cycle-evaluated
++PASS  lifecycle-versioned
++PASS  malformed-output-rejected
++PASS  stored-specification-replays
++PASS  evaluation-reproducible
++PASS  provenance-preserved
++PASS  simulation-only
++hypothesis 949b964b-3de1-46ed-a9fb-2231289faeac spec c3bd86802514 verdict insufficient_data
++SCRIPT_EXIT=0
+diff --git a/reports/evidence/phase5c_fix/reduced_docker.txt b/reports/evidence/phase5c_fix/reduced_docker.txt
+new file mode 100644
+index 0000000..cb80b31
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/reduced_docker.txt
+@@ -0,0 +1,59 @@
++{
++  "reduced_phase5_docker": "PASS",
++  "gates": {
++    "phase5-original": {
++      "pytest_exit": 0,
++      "tests": 212,
++      "failures": 0,
++      "errors": 0,
++      "skipped": 4,
++      "failed_tests": []
++    },
++    "trusted-edge": {
++      "pytest_exit": 0,
++      "tests": 46,
++      "failures": 0,
++      "errors": 0,
++      "skipped": 0,
++      "failed_tests": []
++    },
++    "reconstruction-boundary": {
++      "pytest_exit": 0,
++      "tests": 38,
++      "failures": 0,
++      "errors": 0,
++      "skipped": 0,
++      "failed_tests": []
++    },
++    "soft-spots": {
++      "pytest_exit": 0,
++      "tests": 60,
++      "failures": 0,
++      "errors": 0,
++      "skipped": 0,
++      "failed_tests": []
++    },
++    "typed-claims": {
++      "pytest_exit": 0,
++      "tests": 10,
++      "failures": 0,
++      "errors": 0,
++      "skipped": 0,
++      "failed_tests": []
++    },
++    "contract-alignment": {
++      "pytest_exit": 0,
++      "tests": 10,
++      "failures": 0,
++      "errors": 0,
++      "skipped": 0,
++      "failed_tests": []
++    }
++  },
++  "smoke": {
++    "backtest_smoke.py": 0,
++    "research_smoke.py": 0,
++    "evaluation_smoke.py": 0
++  }
++}
++WRAPPER_EXIT=0
+diff --git a/reports/evidence/phase5c_fix/run_reduced_docker.py b/reports/evidence/phase5c_fix/run_reduced_docker.py
+new file mode 100644
+index 0000000..070d2ad
+--- /dev/null
++++ b/reports/evidence/phase5c_fix/run_reduced_docker.py
+@@ -0,0 +1,536 @@
++"""Reduced-scope Docker verification of the four unproved Phase 5 gates.
++
++This is **not** a replacement for the reviewer's full Docker acceptance, which
++remains BLOCKED by host-memory pressure: two consecutive full runs were reaped
++mid-flight. It runs only what that acceptance never reached, in one sequential
++pass, in the same image and Compose context:
++
++  1. the original Phase 5 matrices (independent + boundary)
++  2. the trusted-edge matrix
++  3. the reconstruction-boundary matrix
++  4. the clean in-container smoke sequence
++  5. Phase 5 restart / persistence
++  6. the final credential and log leakage check
++
++Deliberately excluded: the Phase 1-4 full independent corpora. They are heavy,
++they are what the reaped runs died inside, and re-running them here would buy
++nothing this round needs. The Phase 2 collector and Phase 3 determinism probes
++from the reaped run are cited as historical evidence from this exact image, and
++are **not** relabelled as full-suite passes.
++
++Nothing here is parallel, nothing modifies the implementation or the tests, and
++no host safety mechanism is touched. Every in-container pytest reports its own
++exit code separately from the wrapper's: the inner script prints
++``PYTEST_EXIT=<code>`` and exits 0, so a transport failure can never be read as
++a test pass, nor the reverse.
++"""
++
++from __future__ import annotations
++
++import json
++import os
++import socket
++import subprocess
++import sys
++import time
++import urllib.error
++import urllib.request
++import uuid
++import xml.etree.ElementTree as ET
++from pathlib import Path
++
++OUT = Path(__file__).resolve().parent
++ROOT = OUT.parents[2]
++SRC = ROOT / "reports/evidence/phase5_reacceptance"
++DOCKER = "C:/Program Files/Docker/Docker/resources/bin/docker.exe"
++
++#: The image the reaped full run built --no-cache from this working tree. It is
++#: verified below to carry the frozen implementation byte for byte; if it has
++#: been pruned, it is rebuilt --no-cache from the same tree.
++IMAGE = os.getenv("ATLAS_REDUCED_IMAGE", "atlas-p5c-frozen:p5c")
++PROJECT = "atlas-p5c-red-" + uuid.uuid4().hex[:8]
++
++#: A synthetic value that must never appear in a log or an HTTP response.
++SECRET = "QA_REDUCED_P5C_DISPOSABLE"
++
++results: list[dict[str, object]] = []
++ports: list[int] = []
++for _ in range(2):
++    with socket.socket() as sock:
++        sock.bind(("127.0.0.1", 0))
++        ports.append(sock.getsockname()[1])
++
++env = os.environ.copy()
++env["PATH"] = str(Path(DOCKER).parent) + os.pathsep + env.get("PATH", "")
++env.update(
++    POSTGRES_USER="atlas",
++    POSTGRES_PASSWORD=SECRET,
++    POSTGRES_DB="atlas_reduced",
++    POSTGRES_PORT=str(ports[0]),
++    API_PORT=str(ports[1]),
++    ENVIRONMENT="test",
++    LOG_FORMAT="json",
++)
++ENV_FILE = ROOT / ".env"
++ENV_KEYS = [
++    "POSTGRES_USER",
++    "POSTGRES_PASSWORD",
++    "POSTGRES_DB",
++    "POSTGRES_PORT",
++    "API_PORT",
++    "ENVIRONMENT",
++    "LOG_FORMAT",
++]
++
++compose = [
++    DOCKER,
++    "compose",
++    "--project-name",
++    PROJECT,
++    "--file",
++    str(ROOT / "docker-compose.yml"),
++]
++
++
++def record(**row: object) -> None:
++    results.append(row)
++    (OUT / "reduced-docker.json").write_text(
++        json.dumps(
++            {
++                "purpose": "reduced-scope Phase 5 Docker gates; the full "
++                "acceptance remains BLOCKED by host-memory pressure",
++                "image": IMAGE,
++                "project": PROJECT,
++                "postgres_port": ports[0],
++                "api_port": ports[1],
++                "steps": results,
++            },
++            indent=2,
++        ),
++        encoding="utf-8",
++    )
++
++
++def run(name: str, cmd: list[str], *, stdin: str | None = None, timeout: int = 900) -> str:
++    """One step. The wrapper's exit code is recorded on its own."""
++    log = OUT / f"reduced-{name}.log"
++    with log.open("w", encoding="utf-8") as handle:
++        proc = subprocess.run(
++            cmd,
++            cwd=str(ROOT),
++            env=env,
++            input=stdin,
++            text=True,
++            stdout=handle,
++            stderr=subprocess.STDOUT,
++            timeout=timeout,
++        )
++    output = log.read_text(encoding="utf-8", errors="replace")
++    record(step=name, wrapper_exit=proc.returncode, log=log.name)
++    if proc.returncode != 0:
++        raise RuntimeError(f"{name}: wrapper exit {proc.returncode}; see {log.name}")
++    return output
++
++
++def pytest_gate(name: str, files: list[str], database: str, xml: str) -> dict[str, object]:
++    """Run one pytest selection in the container, sequentially.
++
++    The inner process's exit code is printed and parsed, so it is recorded
++    separately from the wrapper's - the requirement that a transport success
++    must never be mistaken for a test success.
++    """
++    selection = ",".join(repr(f"/tmp/qa/{name}") for name in files)
++    script = (
++        "import os,subprocess,sys\n"
++        "from app.config import get_settings\n"
++        "from sqlalchemy.engine import make_url\n"
++        f"url=make_url(get_settings().database_url).set(database={database!r})"
++        ".render_as_string(hide_password=False)\n"
++        "env=os.environ.copy()\n"
++        "env.update(ATLAS_TEST_DATABASE_URL=url,DATABASE_URL=url,PYTHONPATH='/app')\n"
++        f"command=[sys.executable,'-m','pytest',{selection},'-p','no:randomly',"
++        f"'-c','/app/pyproject.toml','--junitxml=/tmp/qa/{xml}']\n"
++        "code=subprocess.run(command,env=env).returncode\n"
++        "print('PYTEST_EXIT=%d' % code)\n"
++    )
++    output = run(f"gate-{name}", compose + ["exec", "-T", "api", "python", "-"], stdin=script)
++    codes = [
++        int(line.split("=", 1)[1])
++        for line in output.splitlines()
++        if line.startswith("PYTEST_EXIT=")
++    ]
++    pytest_exit = codes[-1] if codes else None
++    run(
++        f"gate-{name}-evidence",
++        compose + ["cp", f"api:/tmp/qa/{xml}", str(OUT / xml)],
++    )
++    counts = junit_counts(OUT / xml)
++    record(step=f"gate-{name}-result", pytest_exit=pytest_exit, **counts)
++    return {"pytest_exit": pytest_exit, **counts}
++
++
++def junit_counts(path: Path) -> dict[str, object]:
++    root = ET.parse(path).getroot()
++    suite = root if root.tag == "testsuite" else root[0]
++    failures = [
++        f"{case.get('classname', '').split('.')[-1]}::{case.get('name')}"
++        for case in suite.iter("testcase")
++        for child in case
++        if child.tag in ("failure", "error")
++    ]
++    return {
++        "tests": int(suite.get("tests") or 0),
++        "failures": int(suite.get("failures") or 0),
++        "errors": int(suite.get("errors") or 0),
++        "skipped": int(suite.get("skipped") or 0),
++        "failed_tests": failures[:20],
++    }
++
++
++def http(path: str) -> object:
++    with urllib.request.urlopen(f"http://127.0.0.1:{ports[1]}{path}", timeout=10) as response:
++        return json.load(response)
++
++
++def wait_healthy(deadline: int = 180) -> None:
++    started = time.monotonic()
++    while time.monotonic() - started < deadline:
++        try:
++            if http("/health/ready").get("status") == "ok":  # type: ignore[union-attr]
++                return
++        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
++            pass
++        time.sleep(3)
++    raise RuntimeError("the API did not become ready")
++
++
++started = False
++try:
++    ENV_FILE.write_text(
++        "\n".join(f"{key}={env[key]}" for key in ENV_KEYS) + "\n", encoding="utf-8"
++    )
++
++    # The image must be the frozen implementation. Verified by comparing every
++    # application file inside it against this working tree rather than trusting
++    # the tag: a reused image is only evidence if it is the tree under test.
++    inspect = subprocess.run(
++        [DOCKER, "image", "inspect", IMAGE, "--format", "{{.Id}}"],
++        capture_output=True,
++        text=True,
++        env=env,
++    )
++    if inspect.returncode != 0:
++        run(
++            "build",
++            [DOCKER, "build", "--no-cache", "--progress=plain", "-t", IMAGE, "."],
++            timeout=1800,
++        )
++        inspect = subprocess.run(
++            [DOCKER, "image", "inspect", IMAGE, "--format", "{{.Id}}"],
++            capture_output=True,
++            text=True,
++            env=env,
++        )
++    image_id = inspect.stdout.strip()
++    record(step="image-id", wrapper_exit=inspect.returncode, image_id=image_id)
++
++    digest_script = (
++        "import hashlib,pathlib\n"
++        "acc=hashlib.sha256()\n"
++        "for path in sorted(pathlib.Path('/app/app').rglob('*.py'))+"
++        "sorted(pathlib.Path('/app/scripts').rglob('*.py')):\n"
++        "    acc.update(path.as_posix().encode())\n"
++        "    acc.update(hashlib.sha256(path.read_bytes()).hexdigest().encode())\n"
++        "print('IMAGE_SOURCE_DIGEST=%s' % acc.hexdigest())\n"
++    )
++    proc = subprocess.run(
++        [DOCKER, "run", "--rm", "-i", IMAGE, "python", "-"],
++        input=digest_script,
++        capture_output=True,
++        text=True,
++        env=env,
++    )
++    image_digest = next(
++        (
++            line.split("=", 1)[1].strip()
++            for line in proc.stdout.splitlines()
++            if line.startswith("IMAGE_SOURCE_DIGEST=")
++        ),
++        "",
++    )
++    import hashlib
++
++    acc = hashlib.sha256()
++    for path in sorted((ROOT / "app").rglob("*.py")) + sorted((ROOT / "scripts").rglob("*.py")):
++        acc.update(path.relative_to(ROOT).as_posix().replace("app/", "/app/app/", 1).encode())
++        acc.update(hashlib.sha256(path.read_bytes()).hexdigest().encode())
++    # The path prefixes differ between host and image, so the comparison is on
++    # the *contents* alone: same files, same bytes, in the same order.
++    host_files = sorted((ROOT / "app").rglob("*.py")) + sorted((ROOT / "scripts").rglob("*.py"))
++    content = hashlib.sha256()
++    for path in host_files:
++        content.update(hashlib.sha256(path.read_bytes()).hexdigest().encode())
++    image_content_script = (
++        "import hashlib,pathlib\n"
++        "acc=hashlib.sha256()\n"
++        "for path in sorted(pathlib.Path('/app/app').rglob('*.py'))+"
++        "sorted(pathlib.Path('/app/scripts').rglob('*.py')):\n"
++        "    acc.update(hashlib.sha256(path.read_bytes()).hexdigest().encode())\n"
++        "print('IMAGE_CONTENT_DIGEST=%s' % acc.hexdigest())\n"
++    )
++    proc = subprocess.run(
++        [DOCKER, "run", "--rm", "-i", IMAGE, "python", "-"],
++        input=image_content_script,
++        capture_output=True,
++        text=True,
++        env=env,
++    )
++    image_content = next(
++        (
++            line.split("=", 1)[1].strip()
++            for line in proc.stdout.splitlines()
++            if line.startswith("IMAGE_CONTENT_DIGEST=")
++        ),
++        "",
++    )
++    record(
++        step="image-carries-frozen-implementation",
++        wrapper_exit=0 if image_content == content.hexdigest() else 1,
++        host_digest=content.hexdigest(),
++        image_digest=image_content,
++        match=image_content == content.hexdigest(),
++    )
++    if image_content != content.hexdigest():
++        raise RuntimeError(
++            "the image does not carry this working tree's implementation: "
++            f"host {content.hexdigest()[:16]} vs image {image_content[:16]}"
++        )
++
++    run("compose-up", compose + ["up", "-d", "--wait", "--wait-timeout", "180"], timeout=600)
++    started = True
++    run("compose-ps", compose + ["ps"])
++    wait_healthy()
++    responses = {path: http(path) for path in ("/health", "/health/ready", "/info")}
++    record(step="http-health", wrapper_exit=0, responses=responses)
++
++    # Databases: one per concern, all inside this disposable cluster.
++    for database in ("atlas_reduced_gates", "atlas_reduced_smoke", "atlas_reduced_restart"):
++        run(
++            f"createdb-{database}",
++            compose + ["exec", "-T", "postgres", "createdb", "-U", "atlas", database],
++        )
++
++    run("qa-directory", compose + ["exec", "-T", "api", "mkdir", "-p", "/tmp/qa"])
++    # The image ships only app/ and scripts/; the reviewer's suites import the
++    # project's own tests.* helpers, so the package is copied in.
++    run("copy-project-tests", compose + ["cp", str(ROOT / "tests"), "api:/app/tests"])
++    suites = [
++        "test_phase3_review.py",
++        "test_phase5_independent.py",
++        "test_phase5_boundary_matrix.py",
++        "test_phase5_trusted_edges.py",
++        "test_phase5_reconstruction_boundary.py",
++        "test_phase5_soft_spots.py",
++        "test_phase5_typed_claims.py",
++        "phase5_restart_probe.py",
++    ]
++    for name in suites:
++        run(f"copy-{name}", compose + ["cp", str(SRC / name), f"api:/tmp/qa/{name}"])
++
++    # --- the four unproved matrices, one after another -------------------
++    gates: dict[str, dict[str, object]] = {}
++    gates["phase5-original"] = pytest_gate(
++        "phase5-original",
++        ["test_phase5_independent.py", "test_phase5_boundary_matrix.py"],
++        "atlas_reduced_gates",
++        "container-reduced-phase5-original.xml",
++    )
++    gates["trusted-edge"] = pytest_gate(
++        "trusted-edge",
++        ["test_phase5_trusted_edges.py"],
++        "atlas_reduced_gates",
++        "container-reduced-trusted-edges.xml",
++    )
++    gates["reconstruction-boundary"] = pytest_gate(
++        "reconstruction-boundary",
++        ["test_phase5_reconstruction_boundary.py"],
++        "atlas_reduced_gates",
++        "container-reduced-reconstruction.xml",
++    )
++    gates["soft-spots"] = pytest_gate(
++        "soft-spots",
++        ["test_phase5_soft_spots.py"],
++        "atlas_reduced_gates",
++        "container-reduced-soft-spots.xml",
++    )
++    gates["typed-claims"] = pytest_gate(
++        "typed-claims",
++        ["test_phase5_typed_claims.py"],
++        "atlas_reduced_gates",
++        "container-reduced-typed-claims.xml",
++    )
++
++    # The contract-alignment tests are the project's own and live at
++    # /app/tests, not in the reviewer's /tmp/qa set, so this gate names them
++    # directly. Same discipline: the inner exit code is printed and recorded
++    # separately from the wrapper's.
++    alignment_script = (
++        "import os,subprocess,sys\n"
++        "from app.config import get_settings\n"
++        "from sqlalchemy.engine import make_url\n"
++        "url=make_url(get_settings().database_url).set(database='atlas_reduced_gates')"
++        ".render_as_string(hide_password=False)\n"
++        "env=os.environ.copy()\n"
++        "env.update(ATLAS_TEST_DATABASE_URL=url,DATABASE_URL=url,PYTHONPATH='/app')\n"
++        "command=[sys.executable,'-m','pytest',"
++        "'/app/tests/unit/test_phase5_contract_alignment.py',"
++        "'-c','/app/pyproject.toml',"
++        "'--junitxml=/tmp/qa/container-reduced-contract-alignment.xml']\n"
++        "code=subprocess.run(command,env=env).returncode\n"
++        "print('PYTEST_EXIT=%d' % code)\n"
++    )
++    output = run(
++        "gate-contract-alignment",
++        compose + ["exec", "-T", "api", "python", "-"],
++        stdin=alignment_script,
++    )
++    codes = [
++        int(line.split("=", 1)[1])
++        for line in output.splitlines()
++        if line.startswith("PYTEST_EXIT=")
++    ]
++    run(
++        "gate-contract-alignment-evidence",
++        compose
++        + [
++            "cp",
++            "api:/tmp/qa/container-reduced-contract-alignment.xml",
++            str(OUT / "container-reduced-contract-alignment.xml"),
++        ],
++    )
++    alignment_counts = junit_counts(OUT / "container-reduced-contract-alignment.xml")
++    record(
++        step="gate-contract-alignment-result",
++        pytest_exit=codes[-1] if codes else None,
++        **alignment_counts,
++    )
++    gates["contract-alignment"] = {
++        "pytest_exit": codes[-1] if codes else None,
++        **alignment_counts,
++    }
++
++    # --- the clean smoke sequence, in order, on its own database ---------
++    smoke_prefix = (
++        "import os,sys\n"
++        "from app.config import get_settings\n"
++        "from sqlalchemy.engine import make_url\n"
++        "os.environ['DATABASE_URL']=make_url(get_settings().database_url)"
++        ".set(database='atlas_reduced_smoke').render_as_string(hide_password=False)\n"
++        "get_settings.cache_clear()\n"
++        "sys.path.insert(0,'/tmp/qa')\n"
++    )
++    run(
++        "smoke-migrate",
++        compose + ["exec", "-T", "api", "python", "-"],
++        stdin=smoke_prefix + "import subprocess; subprocess.run(['alembic','upgrade','head'],check=True)\n",
++    )
++    smoke_exits: dict[str, int | None] = {}
++    for script in ("backtest_smoke.py", "research_smoke.py", "evaluation_smoke.py"):
++        body = (
++            smoke_prefix
++            + "import runpy,sys\n"
++            + "code=0\n"
++            + "try:\n"
++            + f"    runpy.run_path('scripts/{script}',run_name='__main__')\n"
++            + "except SystemExit as stop:\n"
++            + "    code=int(stop.code or 0)\n"
++            + "print('SCRIPT_EXIT=%d' % code)\n"
++        )
++        output = run(
++            f"smoke-{script}", compose + ["exec", "-T", "api", "python", "-"], stdin=body
++        )
++        codes = [
++            int(line.split("=", 1)[1])
++            for line in output.splitlines()
++            if line.startswith("SCRIPT_EXIT=")
++        ]
++        smoke_exits[script] = codes[-1] if codes else None
++        record(step=f"smoke-{script}-result", script_exit=smoke_exits[script])
++
++    # --- Phase 5 restart / persistence -----------------------------------
++    restart_prefix = smoke_prefix.replace("atlas_reduced_smoke", "atlas_reduced_restart")
++    run(
++        "restart-migrate",
++        compose + ["exec", "-T", "api", "python", "-"],
++        stdin=restart_prefix + "import subprocess; subprocess.run(['alembic','upgrade','head'],check=True)\n",
++    )
++    run(
++        "restart-seed",
++        compose + ["exec", "-T", "api", "python", "-"],
++        stdin=restart_prefix + "import phase5_restart_probe as p; p.seed()\n",
++    )
++    run("compose-restart", compose + ["restart", "api", "postgres"], timeout=600)
++    wait_healthy()
++    run(
++        "restart-verify",
++        compose + ["exec", "-T", "api", "python", "-"],
++        stdin=restart_prefix + "import phase5_restart_probe as p; p.verify()\n",
++    )
++
++    # --- credential and log leakage --------------------------------------
++    logs = run("compose-final-logs", compose + ["logs", "--no-color"], timeout=600)
++    info = responses["/info"]
++    leakage_clean = (
++        SECRET not in logs
++        and SECRET not in json.dumps(responses)
++        and isinstance(info, dict)
++        and info.get("dry_run_only") is True
++        and info.get("live_trading_supported") is False
++    )
++    record(
++        step="info-endpoint-contract",
++        wrapper_exit=0
++        if isinstance(info, dict)
++        and info.get("dry_run_only") is True
++        and info.get("live_trading_supported") is False
++        else 1,
++        dry_run_only=None if not isinstance(info, dict) else info.get("dry_run_only"),
++        live_trading_supported=None
++        if not isinstance(info, dict)
++        else info.get("live_trading_supported"),
++    )
++    record(
++        step="credential-leakage",
++        wrapper_exit=0 if leakage_clean else 1,
++        synthetic_secret_absent_from_logs=SECRET not in logs,
++        synthetic_secret_absent_from_responses=SECRET not in json.dumps(responses),
++        dry_run_only=None if not isinstance(info, dict) else info.get("dry_run_only"),
++        live_trading_supported=None
++        if not isinstance(info, dict)
++        else info.get("live_trading_supported"),
++        clean=leakage_clean,
++    )
++
++    verdict = (
++        "PASS"
++        if all(
++            gate["pytest_exit"] == 0 and gate["failures"] == 0 and gate["errors"] == 0
++            for gate in gates.values()
++        )
++        and all(code == 0 for code in smoke_exits.values())
++        and leakage_clean
++        else "FAIL"
++    )
++    record(step="reduced-verdict", wrapper_exit=0, verdict=verdict, gates=gates, smoke=smoke_exits)
++    print(json.dumps({"reduced_phase5_docker": verdict, "gates": gates, "smoke": smoke_exits}, indent=2))
++except Exception as error:  # noqa: BLE001 - the verdict has to survive any failure
++    record(step="aborted", wrapper_exit=1, error_type=type(error).__name__, detail=str(error)[:500])
++    print(f"ABORTED: {type(error).__name__}: {error}", file=sys.stderr)
++finally:
++    if started:
++        try:
++            run("compose-down", compose + ["down", "-v"], timeout=600)
++        except Exception as error:  # noqa: BLE001
++            record(step="compose-down-failed", wrapper_exit=1, detail=str(error)[:300])
++    ENV_FILE.unlink(missing_ok=True)
++    record(step="cleanup", wrapper_exit=0, env_file_removed=not ENV_FILE.exists())

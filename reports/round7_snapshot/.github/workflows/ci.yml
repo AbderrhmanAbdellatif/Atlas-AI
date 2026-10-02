@@ -1,0 +1,279 @@
+# Atlas AI — Phase 1 verification.
+#
+# This workflow exists to run the gates that are BLOCKED on the development
+# machine (no container runtime, no PostgreSQL server). It has NOT been
+# executed: no CI run has ever been triggered for this repository, so this
+# file is an untested artefact until a run appears in the Actions tab.
+# Do not treat its existence as evidence of anything.
+#
+# Every credential here is either a workflow-scoped throwaway or a service
+# container that lives for the length of one job. No production database is
+# reachable from this workflow, by construction: it only ever points at
+# services it starts itself.
+
+name: CI
+
+on:
+  push:
+    branches: ["main", "fix/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Throwaway credential for the ephemeral service container only.
+  POSTGRES_USER: atlas
+  POSTGRES_PASSWORD: ci_only_not_a_real_secret
+  POSTGRES_DB: atlas_test
+
+jobs:
+  # ---------------------------------------------------------------------
+  # 1. The suites that already pass locally, re-run on Linux + Python 3.12.
+  # ---------------------------------------------------------------------
+  tests:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install from the lock file
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.lock.txt
+          pip install -e ".[dev]" --no-deps
+          pip check
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Project test suite
+        run: pytest --junitxml=reports/ci/project.xml --cov=app --cov-report=term-missing
+
+      - name: Independent QA tests (round 1, unmodified)
+        run: pytest reports/qa_tests/test_independent.py --junitxml=reports/ci/independent.xml
+
+      - name: Independent QA tests (round 2 edges, unmodified)
+        run: pytest reports/evidence/final/test_release_edges.py --junitxml=reports/ci/edges.xml
+
+      - name: Independent QA tests (round 3 release, unmodified)
+        run: pytest reports/evidence/release/test_additional_edges.py --junitxml=reports/ci/additional.xml
+
+      - name: Live HTTP/TCP tests (unmodified)
+        run: pytest reports/evidence/release/test_live_http.py --junitxml=reports/ci/live-http.xml
+
+      - name: Verify the Dockerfile's own pip invocation
+        run: pip install --no-cache-dir -r requirements.lock.txt --dry-run --no-index
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-py${{ matrix.python-version }}
+          path: reports/ci/
+
+  # ---------------------------------------------------------------------
+  # 2. PostgreSQL 16 integration — the 15 tests that skip locally.
+  # ---------------------------------------------------------------------
+  postgres:
+    name: PostgreSQL 16 integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: atlas
+          POSTGRES_PASSWORD: ci_only_not_a_real_secret
+          POSTGRES_DB: atlas_test
+          TZ: UTC
+          PGTZ: UTC
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U atlas -d atlas_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install from the lock file
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.lock.txt
+          pip install -e ".[dev]" --no-deps
+
+      - name: Run the integration suite against a disposable database
+        env:
+          # A service container created for this job and destroyed with it.
+          ATLAS_TEST_DATABASE_URL: postgresql+psycopg://atlas:ci_only_not_a_real_secret@127.0.0.1:5432/atlas_test
+        run: pytest -m integration -rs --junitxml=reports/ci/postgres.xml
+
+      - name: Fail if the integration tests only skipped
+        # A skip is not a pass. This job exists to prove they ran.
+        run: |
+          python - <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          suite = ET.parse("reports/ci/postgres.xml").getroot()
+          totals = suite.attrib if suite.tag == "testsuite" else suite[0].attrib
+          tests = int(totals.get("tests", 0))
+          skipped = int(totals.get("skipped", 0))
+          print(f"tests={tests} skipped={skipped}")
+          if tests == 0 or skipped == tests:
+              sys.exit("integration tests did not execute against PostgreSQL")
+          PY
+
+      - name: Migrations against PostgreSQL (upgrade / check / downgrade)
+        env:
+          DATABASE_URL: postgresql+psycopg://atlas:ci_only_not_a_real_secret@127.0.0.1:5432/atlas_test
+        run: |
+          alembic upgrade head
+          alembic check
+          alembic downgrade base
+          alembic upgrade head
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: postgres-results
+          path: reports/ci/
+
+  # ---------------------------------------------------------------------
+  # 3. Docker image build, startup, health, restart and persistence.
+  # ---------------------------------------------------------------------
+  docker:
+    name: Docker build and stack verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t atlas-ai:ci .
+
+      - name: Dependencies inside the image match the lock file
+        run: |
+          docker run --rm atlas-ai:ci pip check
+          docker run --rm atlas-ai:ci python -c "import app; print(app.__version__)"
+          docker run --rm atlas-ai:ci pip freeze > image-freeze.txt
+          python - <<'PY'
+          locked = {}
+          for line in open("requirements.lock.txt"):
+              line = line.strip()
+              if "==" in line:
+                  name, version = line.split("==", 1)
+                  locked[name.lower().replace("_", "-")] = version
+          installed = {}
+          for line in open("image-freeze.txt"):
+              line = line.strip()
+              if "==" in line:
+                  name, version = line.split("==", 1)
+                  installed[name.lower().replace("_", "-")] = version
+          drift = {
+              name: (version, installed.get(name))
+              for name, version in locked.items()
+              if installed.get(name) != version
+          }
+          print("locked:", len(locked), "installed:", len(installed), "drift:", drift)
+          assert not drift, f"image does not match the lock file: {drift}"
+          PY
+
+      - name: Run as a non-root user
+        run: |
+          user=$(docker run --rm atlas-ai:ci whoami)
+          echo "container user: $user"
+          test "$user" = "atlas"
+
+      - name: Start the stack
+        run: |
+          cat > .env <<'EOF'
+          ENVIRONMENT=test
+          LOG_FORMAT=json
+          POSTGRES_USER=atlas
+          POSTGRES_PASSWORD=ci_only_not_a_real_secret
+          POSTGRES_DB=atlas
+          API_PORT=8000
+          EOF
+          docker compose up -d --build
+          docker compose ps
+
+      - name: Wait for the API to become healthy
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health > /dev/null; then
+              echo "healthy after $attempt attempts"; exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+
+      - name: Apply migrations and check readiness
+        run: |
+          docker compose exec -T api alembic upgrade head
+          curl -fsS http://127.0.0.1:8000/health/ready | tee ready.json
+          python -c "import json;d=json.load(open('ready.json'));assert d['status']=='ok',d"
+
+      - name: No credential appears in container logs or /info
+        run: |
+          docker compose logs --no-color > stack.log
+          curl -fsS http://127.0.0.1:8000/info > info.json
+          ! grep -q "ci_only_not_a_real_secret" stack.log
+          ! grep -q "ci_only_not_a_real_secret" info.json
+          python -c "import json;d=json.load(open('info.json'));assert d['dry_run_only'] and not d['live_trading_supported'],d"
+
+      - name: Restart and confirm data persists
+        run: |
+          docker compose exec -T api python - <<'PY'
+          from app.config import get_settings
+          from app.database.session import session_scope
+          from app.database.models import SystemEvent
+          with session_scope(get_settings()) as session:
+              session.add(SystemEvent(component="ci", event_type="persistence", message="survives"))
+          PY
+          docker compose restart api postgres
+          for attempt in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/health > /dev/null && break
+            sleep 2
+          done
+          docker compose exec -T api python - <<'PY'
+          from sqlalchemy import select
+          from app.config import get_settings
+          from app.database.session import session_scope
+          from app.database.models import SystemEvent
+          with session_scope(get_settings()) as session:
+              row = session.execute(select(SystemEvent)).scalar_one()
+              assert row.message == "survives", row.message
+              print("persisted:", row.message)
+          PY
+
+      - name: Ports are published on loopback only
+        run: |
+          docker compose port postgres 5432 | tee ports.txt
+          grep -q "^127.0.0.1:" ports.txt
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docker-logs
+          path: |
+            stack.log
+            info.json

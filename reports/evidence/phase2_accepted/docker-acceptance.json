@@ -1,0 +1,510 @@
+{
+  "commit": "3941250cf2ec178d3a2c8798797ee4a48256ce87",
+  "project": "atlas-qa-p2-98599142",
+  "image": "atlas-qa-p2-98599142:3941250",
+  "postgres_port": 53691,
+  "api_port": 53692,
+  "checks": [
+    {
+      "name": "docker-build",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "build",
+        "--no-cache",
+        "--progress=plain",
+        "-t",
+        "atlas-qa-p2-98599142:3941250",
+        "."
+      ],
+      "exit_code": 0,
+      "duration_seconds": 100.86,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-pip-check",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "run",
+        "--rm",
+        "atlas-qa-p2-98599142:3941250",
+        "pip",
+        "check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.69,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-import",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "run",
+        "--rm",
+        "atlas-qa-p2-98599142:3941250",
+        "python",
+        "-c",
+        "import app; print(app.__version__)"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.83,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-freeze",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "run",
+        "--rm",
+        "atlas-qa-p2-98599142:3941250",
+        "pip",
+        "freeze"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.47,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-lock-match",
+      "status": "PASS",
+      "details": {
+        "locked_count": 59,
+        "drift": {},
+        "linux_markers_verified": true
+      }
+    },
+    {
+      "name": "docker-user",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "run",
+        "--rm",
+        "atlas-qa-p2-98599142:3941250",
+        "whoami"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.92,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-nonroot",
+      "status": "PASS",
+      "details": {
+        "user": "atlas"
+      }
+    },
+    {
+      "name": "compose-up",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "up",
+        "-d",
+        "--build",
+        "--wait",
+        "--wait-timeout",
+        "180"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 27.06,
+      "status": "PASS"
+    },
+    {
+      "name": "compose-ps",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "ps",
+        "--format",
+        "json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.55,
+      "status": "PASS"
+    },
+    {
+      "name": "container-health",
+      "status": "PASS",
+      "details": [
+        {
+          "Service": "api",
+          "State": "running",
+          "Health": "healthy"
+        },
+        {
+          "Service": "postgres",
+          "State": "running",
+          "Health": "healthy"
+        }
+      ]
+    },
+    {
+      "name": "docker-migrate-up",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "alembic",
+        "upgrade",
+        "head"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.22,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-migrate-check",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "alembic",
+        "check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.11,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-migrate-down",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "alembic",
+        "downgrade",
+        "base"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.16,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-migrate-up-again",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "alembic",
+        "upgrade",
+        "head"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.38,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-http-health",
+      "status": "PASS",
+      "details": {
+        "/health": {
+          "status": "ok",
+          "app": "Atlas AI",
+          "version": "0.1.0",
+          "environment": "test"
+        },
+        "/health/ready": {
+          "status": "ok",
+          "version": "0.1.0",
+          "components": {
+            "database": {
+              "status": "ok",
+              "detail": null
+            },
+            "telegram": {
+              "status": "disabled",
+              "detail": null
+            },
+            "llm": {
+              "status": "disabled",
+              "detail": null
+            }
+          }
+        },
+        "/info": {
+          "app": "Atlas AI",
+          "version": "0.1.0",
+          "environment": "test",
+          "dry_run_only": true,
+          "live_trading_supported": false,
+          "config": {
+            "app_name": "Atlas AI",
+            "app_version": "0.1.0",
+            "environment": "test",
+            "debug": false,
+            "log_level": "INFO",
+            "log_format": "json",
+            "api_host": "0.0.0.0",
+            "api_port": 8000,
+            "database_url": "postgresql+psycopg://atlas:***@postgres:5432/atlas_qa_phase2",
+            "database_echo": false,
+            "database_pool_size": 5,
+            "database_pool_timeout_seconds": 30,
+            "database_connect_timeout_seconds": 10,
+            "exchange_id": "binance",
+            "market_symbols": [
+              "BTC/USDT",
+              "ETH/USDT"
+            ],
+            "market_timeframes": [
+              "1h"
+            ],
+            "history_days": 30,
+            "ohlcv_page_limit": 1000,
+            "ohlcv_max_pages": 500,
+            "exchange_request_timeout_seconds": 30,
+            "exchange_max_retries": 4,
+            "exchange_retry_backoff_seconds": 1.0,
+            "freshness_tolerance_intervals": 2,
+            "collection_interval_seconds": 900,
+            "llm_provider": "disabled",
+            "llm_model": "",
+            "llm_api_key": "***",
+            "llm_request_timeout_seconds": 60,
+            "telegram_enabled": false,
+            "telegram_bot_token": "***",
+            "telegram_chat_id": null,
+            "dry_run_only": true
+          }
+        }
+      }
+    },
+    {
+      "name": "compose-logs",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "logs",
+        "--no-color"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.58,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-no-secret-and-simulation",
+      "status": "PASS",
+      "details": {
+        "synthetic_secret_absent": true,
+        "simulation_only": true
+      }
+    },
+    {
+      "name": "docker-zero-collect",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.78,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-persistence-insert",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.0,
+      "status": "PASS"
+    },
+    {
+      "name": "compose-restart",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "restart",
+        "api",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.83,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-ready-after-restart",
+      "status": "PASS",
+      "details": {
+        "ready": true
+      }
+    },
+    {
+      "name": "docker-persistence-verify",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.88,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-zero-persistence",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.81,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-zero-final-logs",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "logs",
+        "--no-color"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.58,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-zero-no-secret",
+      "status": "PASS",
+      "details": {
+        "synthetic_secret_absent": true
+      }
+    },
+    {
+      "name": "compose-port",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "port",
+        "postgres",
+        "5432"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.52,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-loopback",
+      "status": "PASS",
+      "details": {
+        "binding": "127.0.0.1:53691"
+      }
+    },
+    {
+      "name": "compose-final-logs",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "logs",
+        "--no-color"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.61,
+      "status": "PASS"
+    },
+    {
+      "name": "compose-down",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-qa-p2-98599142",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase2_accepted_snapshot\\docker-compose.yml",
+        "down",
+        "-v",
+        "--remove-orphans"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.22,
+      "status": "PASS"
+    }
+  ],
+  "acceptance": "PASS",
+  "own_stack_removed": true
+}

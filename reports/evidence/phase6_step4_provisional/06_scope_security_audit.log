@@ -1,0 +1,21 @@
+=== §10 SCOPE AUDIT: forbidden concepts in app/scheduler/claims.py (code, not prose) ===
+functions: ['_insert_ignoring_conflict', '_require_matching_identity', 'canonical_now', 'claim_scheduled_job', 'claimed', 'create_next_attempt']
+classes  : ['ClaimError', 'ClaimIdentityMismatch', 'ClaimOutcome', 'ClaimResult', 'LockNotHeldError']
+imports  : ['__future__', 'app.database.base', 'app.database.identity', 'app.database.models', 'app.observability', 'app.scheduler.locks', 'dataclasses', 'datetime', 'enum', 'sqlalchemy', 'sqlalchemy.dialects', 'sqlalchemy.orm', 'typing']
+JobAttemptStatus values used: ['RUNNING']
+forbidden imports: (none)
+OK: allocates RUNNING only; no scheduler/network imports
+
+=== §10: no runner / execution / closing / retry / reconciliation symbols ===
+suspicious symbols: (none)
+OK
+
+=== §11 SECURITY: what claims.py actually logs ===
+log events: ['claim.attempt_started', 'claim.lock_not_acquired', 'claim.scheduled_job']
+log fields: ['attempt', 'claim_outcome', 'correlation_id', 'job_type', 'logical_job_key', 'scheduled_job_id']
+fields outside the allow-list: (none)
+OK: no config payload, credential or recipient in any log call
+
+=== §9 PARENT IMMUTABILITY: columns available on scheduled_jobs ===
+columns: ['config_identity', 'created_at', 'id', 'job_type', 'logical_job_key', 'scheduled_for', 'scheduled_job_id']
+OK: no status/counter/result/retry column exists to update

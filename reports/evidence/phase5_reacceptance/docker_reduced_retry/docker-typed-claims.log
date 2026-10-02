@@ -1,0 +1,443 @@
+FFFFFFFF..                                                               [100%]
+=================================== FAILURES ===================================
+_ test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-candidate_count] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x79fa0b938770>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='41b4c971-b424-45da-b59e-60f7f9b020f9')], ...})
+field = 'candidate_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+>           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 38 identical leading characters in diff, use -v to show
+E             - te_count":1,"excluded_count":0,"excluded_evaluation_ids":[],"excluded_experiment_ids":[],"exclusions":[],"included_count":1,"included_evaluation_ids":["93cd38c8-e053-40a6-917b-fd3c1b23f979"],"included_experiment_ids":["41b4c971-b424-45da-b59e-60f7f9b020f9"]},"aggregator_version":"1.0.0","code_versions":[null],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be2...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.103417Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.113627Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.116701Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "0d5bdc15-f982-4519-9fba-17629589083f", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T08:08:45.134037Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "0d5bdc15-f982-4519-9fba-17629589083f", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T08:08:45.139573Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.147429Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "0d5bdc15-f982-4519-9fba-17629589083f", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T08:08:45.148035Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "41b4c971-b424-45da-b59e-60f7f9b020f9", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T08:08:45.158767Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "41b4c971-b424-45da-b59e-60f7f9b020f9", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T08:08:45.164218Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.167044Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "41b4c971-b424-45da-b59e-60f7f9b020f9", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T08:08:45.167634Z"}
+------------------------------ Captured log setup ------------------------------
+INFO     app.research.repository:repository.py:178 {'component': 'research', 'event_type': 'hypothesis_recorded', 'status': 'draft', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'event': 'hypothesis_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.103417Z'}
+INFO     app.research.repository:repository.py:368 {'component': 'research', 'event_type': 'specification_recorded', 'status': 'accepted', 'timeframe': '1h', 'event': 'specification_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.113627Z'}
+INFO     app.research.repository:repository.py:268 {'component': 'research', 'event_type': 'hypothesis_transitioned', 'status': 'validated', 'reason': 'validated', 'event': 'hypothesis_transitioned', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.116701Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '0d5bdc15-f982-4519-9fba-17629589083f', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T08:08:45.134037Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '0d5bdc15-f982-4519-9fba-17629589083f', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 0, 'trades': 0, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T08:08:45.139573Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.147429Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '0d5bdc15-f982-4519-9fba-17629589083f', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T08:08:45.148035Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '41b4c971-b424-45da-b59e-60f7f9b020f9', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T08:08:45.158767Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '41b4c971-b424-45da-b59e-60f7f9b020f9', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T08:08:45.164218Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.167044Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '41b4c971-b424-45da-b59e-60f7f9b020f9', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T08:08:45.167634Z'}
+----------------------------- Captured stdout call -----------------------------
+{"component": "evaluation", "event_type": "analysis_report_recorded", "report_kind": "walk_forward_summary", "report_hash": "2775a84404f7b1a79bd1413c99ebd9c177e00827aa54bb08b8270f3edc77a864", "event": "analysis_report_recorded", "level": "info", "logger": "app.evaluation.report", "timestamp": "2026-09-22T08:08:45.189614Z"}
+QA_JSON_TYPE sqlite candidate_count persisted_hash 2775a84404f7b1a79bd1413c99ebd9c177e00827aa54bb08b8270f3edc77a864
+------------------------------ Captured log call -------------------------------
+INFO     app.evaluation.report:report.py:522 {'component': 'evaluation', 'event_type': 'analysis_report_recorded', 'report_kind': 'walk_forward_summary', 'report_hash': '2775a84404f7b1a79bd1413c99ebd9c177e00827aa54bb08b8270f3edc77a864', 'event': 'analysis_report_recorded', 'level': 'info', 'logger': 'app.evaluation.report', 'timestamp': '2026-09-22T08:08:45.189614Z'}
+_ test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-included_count] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x79fa0df20530>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='f2a9cd44-c093-48e8-b0c7-264a84a439bf')], ...})
+field = 'included_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+>           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 150 identical leading characters in diff, use -v to show
+E             - ed_count":1,"included_evaluation_ids":["b2acefcf-b360-4373-9503-82b803a981ac"],"included_experiment_ids":["f2a9cd44-c093-48e8-b0c7-264a84a439bf"]},"aggregator_version":"1.0.0","code_versions":[null],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","engine":"atlas-native-v1","exchange":"testex","fee_bps":"10","slippage_bps":"5","specification_...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.388773Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.394510Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.396997Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "6e393de2-c9dd-4244-b320-27df3dd3ced4", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T08:08:45.411489Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "6e393de2-c9dd-4244-b320-27df3dd3ced4", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T08:08:45.415142Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.421048Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "6e393de2-c9dd-4244-b320-27df3dd3ced4", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T08:08:45.421952Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "f2a9cd44-c093-48e8-b0c7-264a84a439bf", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T08:08:45.430407Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "f2a9cd44-c093-48e8-b0c7-264a84a439bf", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T08:08:45.435126Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.438326Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "f2a9cd44-c093-48e8-b0c7-264a84a439bf", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T08:08:45.438903Z"}
+------------------------------ Captured log setup ------------------------------
+INFO     app.research.repository:repository.py:178 {'component': 'research', 'event_type': 'hypothesis_recorded', 'status': 'draft', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'event': 'hypothesis_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.388773Z'}
+INFO     app.research.repository:repository.py:368 {'component': 'research', 'event_type': 'specification_recorded', 'status': 'accepted', 'timeframe': '1h', 'event': 'specification_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.394510Z'}
+INFO     app.research.repository:repository.py:268 {'component': 'research', 'event_type': 'hypothesis_transitioned', 'status': 'validated', 'reason': 'validated', 'event': 'hypothesis_transitioned', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.396997Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '6e393de2-c9dd-4244-b320-27df3dd3ced4', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T08:08:45.411489Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '6e393de2-c9dd-4244-b320-27df3dd3ced4', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 0, 'trades': 0, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T08:08:45.415142Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.421048Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '6e393de2-c9dd-4244-b320-27df3dd3ced4', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T08:08:45.421952Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': 'f2a9cd44-c093-48e8-b0c7-264a84a439bf', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T08:08:45.430407Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': 'f2a9cd44-c093-48e8-b0c7-264a84a439bf', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T08:08:45.435126Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.438326Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': 'f2a9cd44-c093-48e8-b0c7-264a84a439bf', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T08:08:45.438903Z'}
+----------------------------- Captured stdout call -----------------------------
+{"component": "evaluation", "event_type": "analysis_report_recorded", "report_kind": "walk_forward_summary", "report_hash": "040167bb2835f561c28a17d008a2364ce6cb9a2ccf6fe69c64df53d86783f969", "event": "analysis_report_recorded", "level": "info", "logger": "app.evaluation.report", "timestamp": "2026-09-22T08:08:45.458344Z"}
+QA_JSON_TYPE sqlite included_count persisted_hash 040167bb2835f561c28a17d008a2364ce6cb9a2ccf6fe69c64df53d86783f969
+------------------------------ Captured log call -------------------------------
+INFO     app.evaluation.report:report.py:522 {'component': 'evaluation', 'event_type': 'analysis_report_recorded', 'report_kind': 'walk_forward_summary', 'report_hash': '040167bb2835f561c28a17d008a2364ce6cb9a2ccf6fe69c64df53d86783f969', 'event': 'analysis_report_recorded', 'level': 'info', 'logger': 'app.evaluation.report', 'timestamp': '2026-09-22T08:08:45.458344Z'}
+_ test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-excluded_count] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x79fa0afb98b0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='7a395b46-3855-4ad4-8379-14e0f2a57e9d')], ...})
+field = 'excluded_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+>           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 57 identical leading characters in diff, use -v to show
+E             - ed_count":0,"excluded_evaluation_ids":[],"excluded_experiment_ids":[],"exclusions":[],"included_count":1,"included_evaluation_ids":["28b8a30e-1ea6-4374-91b9-daacaa23ca72"],"included_experiment_ids":["7a395b46-3855-4ad4-8379-14e0f2a57e9d"]},"aggregator_version":"1.0.0","code_versions":[null],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","eng...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.515358Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.521249Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.524248Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "85ae4422-5b25-44da-ae27-8c3debec8e0d", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T08:08:45.537103Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "85ae4422-5b25-44da-ae27-8c3debec8e0d", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T08:08:45.540748Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.546118Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "85ae4422-5b25-44da-ae27-8c3debec8e0d", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T08:08:45.546720Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "7a395b46-3855-4ad4-8379-14e0f2a57e9d", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T08:08:45.554933Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "7a395b46-3855-4ad4-8379-14e0f2a57e9d", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T08:08:45.559625Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.563064Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "7a395b46-3855-4ad4-8379-14e0f2a57e9d", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T08:08:45.563691Z"}
+------------------------------ Captured log setup ------------------------------
+INFO     app.research.repository:repository.py:178 {'component': 'research', 'event_type': 'hypothesis_recorded', 'status': 'draft', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'event': 'hypothesis_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.515358Z'}
+INFO     app.research.repository:repository.py:368 {'component': 'research', 'event_type': 'specification_recorded', 'status': 'accepted', 'timeframe': '1h', 'event': 'specification_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.521249Z'}
+INFO     app.research.repository:repository.py:268 {'component': 'research', 'event_type': 'hypothesis_transitioned', 'status': 'validated', 'reason': 'validated', 'event': 'hypothesis_transitioned', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.524248Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '85ae4422-5b25-44da-ae27-8c3debec8e0d', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T08:08:45.537103Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '85ae4422-5b25-44da-ae27-8c3debec8e0d', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 0, 'trades': 0, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T08:08:45.540748Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.546118Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '85ae4422-5b25-44da-ae27-8c3debec8e0d', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T08:08:45.546720Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': '7a395b46-3855-4ad4-8379-14e0f2a57e9d', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T08:08:45.554933Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': '7a395b46-3855-4ad4-8379-14e0f2a57e9d', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T08:08:45.559625Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.563064Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': '7a395b46-3855-4ad4-8379-14e0f2a57e9d', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T08:08:45.563691Z'}
+----------------------------- Captured stdout call -----------------------------
+{"component": "evaluation", "event_type": "analysis_report_recorded", "report_kind": "walk_forward_summary", "report_hash": "d822ffe62e1e2718e0940f7e9c02c5b6e14b5869d442f9eac92ad07c49e9ce53", "event": "analysis_report_recorded", "level": "info", "logger": "app.evaluation.report", "timestamp": "2026-09-22T08:08:45.580417Z"}
+QA_JSON_TYPE sqlite excluded_count persisted_hash d822ffe62e1e2718e0940f7e9c02c5b6e14b5869d442f9eac92ad07c49e9ce53
+------------------------------ Captured log call -------------------------------
+INFO     app.evaluation.report:report.py:522 {'component': 'evaluation', 'event_type': 'analysis_report_recorded', 'report_kind': 'walk_forward_summary', 'report_hash': 'd822ffe62e1e2718e0940f7e9c02c5b6e14b5869d442f9eac92ad07c49e9ce53', 'event': 'analysis_report_recorded', 'level': 'info', 'logger': 'app.evaluation.report', 'timestamp': '2026-09-22T08:08:45.580417Z'}
+_ test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-ranking_count] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x79fa0df47f80>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='fbce6797-a70f-4184-aa25-d5f9c0159a90')], ...})
+field = 'ranking_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+>           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 519 identical leading characters in diff, use -v to show
+E             - compared":1,"cited_evaluation_ids":["6d35d88f-f933-47bb-b6df-4549d9cf2c2e"],"cited_experiment_ids":["fbce6797-a70f-4184-aa25-d5f9c0159a90"],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","engine":"atlas-native-v1","exchange":"testex","fee_bps":"10","slippage_bps":"5","specification_hash":"969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+{"component": "research", "event_type": "hypothesis_recorded", "status": "draft", "symbol": "BTC/USDT", "timeframe": "1h", "event": "hypothesis_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.637747Z"}
+{"component": "research", "event_type": "specification_recorded", "status": "accepted", "timeframe": "1h", "event": "specification_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.643486Z"}
+{"component": "research", "event_type": "hypothesis_transitioned", "status": "validated", "reason": "validated", "event": "hypothesis_transitioned", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.646279Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "e75670ce-ae0e-4a10-94af-3d13ec3792d1", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T08:08:45.658840Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "e75670ce-ae0e-4a10-94af-3d13ec3792d1", "status": "completed", "strategy": "close_above_threshold", "orders": 0, "trades": 0, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T08:08:45.662067Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.669691Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "e75670ce-ae0e-4a10-94af-3d13ec3792d1", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T08:08:45.670289Z"}
+{"component": "backtest", "event_type": "experiment_completed", "experiment_id": "fbce6797-a70f-4184-aa25-d5f9c0159a90", "symbol": "BTC/USDT", "timeframe": "1h", "strategy": "close_above_threshold", "bars": 6, "trades": 0, "event": "experiment_completed", "level": "info", "logger": "app.backtest.service", "timestamp": "2026-09-22T08:08:45.678767Z"}
+{"component": "backtest", "event_type": "experiment_recorded", "experiment_id": "fbce6797-a70f-4184-aa25-d5f9c0159a90", "status": "completed", "strategy": "close_above_threshold", "orders": 1, "trades": 1, "event": "experiment_recorded", "level": "info", "logger": "app.backtest.repository", "timestamp": "2026-09-22T08:08:45.684388Z"}
+{"component": "research", "event_type": "evaluation_recorded", "status": "insufficient_data", "trades": 0, "event": "evaluation_recorded", "level": "info", "logger": "app.research.repository", "timestamp": "2026-09-22T08:08:45.688418Z"}
+{"component": "research", "event_type": "hypothesis_evaluated", "experiment_id": "fbce6797-a70f-4184-aa25-d5f9c0159a90", "specification_hash": "969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "specification_version": 1, "symbol": "BTC/USDT", "timeframe": "1h", "status": "insufficient_data", "trades": 0, "event": "hypothesis_evaluated", "level": "info", "logger": "app.research.service", "timestamp": "2026-09-22T08:08:45.689017Z"}
+------------------------------ Captured log setup ------------------------------
+INFO     app.research.repository:repository.py:178 {'component': 'research', 'event_type': 'hypothesis_recorded', 'status': 'draft', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'event': 'hypothesis_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.637747Z'}
+INFO     app.research.repository:repository.py:368 {'component': 'research', 'event_type': 'specification_recorded', 'status': 'accepted', 'timeframe': '1h', 'event': 'specification_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.643486Z'}
+INFO     app.research.repository:repository.py:268 {'component': 'research', 'event_type': 'hypothesis_transitioned', 'status': 'validated', 'reason': 'validated', 'event': 'hypothesis_transitioned', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.646279Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': 'e75670ce-ae0e-4a10-94af-3d13ec3792d1', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T08:08:45.658840Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': 'e75670ce-ae0e-4a10-94af-3d13ec3792d1', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 0, 'trades': 0, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T08:08:45.662067Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.669691Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': 'e75670ce-ae0e-4a10-94af-3d13ec3792d1', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T08:08:45.670289Z'}
+INFO     app.backtest.service:service.py:274 {'component': 'backtest', 'event_type': 'experiment_completed', 'experiment_id': 'fbce6797-a70f-4184-aa25-d5f9c0159a90', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'strategy': 'close_above_threshold', 'bars': 6, 'trades': 0, 'event': 'experiment_completed', 'level': 'info', 'logger': 'app.backtest.service', 'timestamp': '2026-09-22T08:08:45.678767Z'}
+INFO     app.backtest.repository:repository.py:203 {'component': 'backtest', 'event_type': 'experiment_recorded', 'experiment_id': 'fbce6797-a70f-4184-aa25-d5f9c0159a90', 'status': 'completed', 'strategy': 'close_above_threshold', 'orders': 1, 'trades': 1, 'event': 'experiment_recorded', 'level': 'info', 'logger': 'app.backtest.repository', 'timestamp': '2026-09-22T08:08:45.684388Z'}
+INFO     app.research.repository:repository.py:473 {'component': 'research', 'event_type': 'evaluation_recorded', 'status': 'insufficient_data', 'trades': 0, 'event': 'evaluation_recorded', 'level': 'info', 'logger': 'app.research.repository', 'timestamp': '2026-09-22T08:08:45.688418Z'}
+INFO     app.research.service:service.py:753 {'component': 'research', 'event_type': 'hypothesis_evaluated', 'experiment_id': 'fbce6797-a70f-4184-aa25-d5f9c0159a90', 'specification_hash': '969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75', 'specification_version': 1, 'symbol': 'BTC/USDT', 'timeframe': '1h', 'status': 'insufficient_data', 'trades': 0, 'event': 'hypothesis_evaluated', 'level': 'info', 'logger': 'app.research.service', 'timestamp': '2026-09-22T08:08:45.689017Z'}
+----------------------------- Captured stdout call -----------------------------
+{"component": "evaluation", "event_type": "analysis_report_recorded", "report_kind": "selection_ranking", "report_hash": "ad6886f58c4e13ade9e11eb8dcab0aae821872d60a9da97b7bc8c6c1ee1682a5", "event": "analysis_report_recorded", "level": "info", "logger": "app.evaluation.report", "timestamp": "2026-09-22T08:08:45.708645Z"}
+QA_JSON_TYPE sqlite ranking_count persisted_hash ad6886f58c4e13ade9e11eb8dcab0aae821872d60a9da97b7bc8c6c1ee1682a5
+------------------------------ Captured log call -------------------------------
+INFO     app.evaluation.report:report.py:522 {'component': 'evaluation', 'event_type': 'analysis_report_recorded', 'report_kind': 'selection_ranking', 'report_hash': 'ad6886f58c4e13ade9e11eb8dcab0aae821872d60a9da97b7bc8c6c1ee1682a5', 'event': 'analysis_report_recorded', 'level': 'info', 'logger': 'app.evaluation.report', 'timestamp': '2026-09-22T08:08:45.708645Z'}
+_ test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-candidate_count] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x79fa0af2d6a0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='8ae40cdc-0673-4588-b8bd-ec59b3005f89')], ...})
+field = 'candidate_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+>           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 38 identical leading characters in diff, use -v to show
+E             - te_count":1,"excluded_count":0,"excluded_evaluation_ids":[],"excluded_experiment_ids":[],"exclusions":[],"included_count":1,"included_evaluation_ids":["83baf667-0112-4e6e-8a19-6412606f7e8b"],"included_experiment_ids":["8ae40cdc-0673-4588-b8bd-ec59b3005f89"]},"aggregator_version":"1.0.0","code_versions":[null],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be2...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+----------------------------- Captured stdout call -----------------------------
+QA_JSON_TYPE postgresql candidate_count persisted_hash 3baa66664a70c0a7dceaf02324b943dfb09ecf96ca26ef836ec7b0e73dde8ecf
+_ test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-included_count] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x79fa09713fb0>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='fc4326fe-5527-47e4-b42a-e4323ac2ac13')], ...})
+field = 'included_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+>           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 150 identical leading characters in diff, use -v to show
+E             - ed_count":1,"included_evaluation_ids":["37f0af24-b8f9-4d3c-b437-31a65cef5b51"],"included_experiment_ids":["fc4326fe-5527-47e4-b42a-e4323ac2ac13"]},"aggregator_version":"1.0.0","code_versions":[null],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","engine":"atlas-native-v1","exchange":"testex","fee_bps":"10","slippage_bps":"5","specification_...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+----------------------------- Captured stdout call -----------------------------
+QA_JSON_TYPE postgresql included_count persisted_hash ade73273b4a617defd41e56fa2a0a9469566effe217c48d3bf3eefa5a49c09d0
+_ test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-excluded_count] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x79fa09314710>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='ebf2ad0b-21c7-4710-8a09-dd237e06ec82')], ...})
+field = 'excluded_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+>           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 57 identical leading characters in diff, use -v to show
+E             - ed_count":0,"excluded_evaluation_ids":[],"excluded_experiment_ids":[],"exclusions":[],"included_count":1,"included_evaluation_ids":["e447c50e-d167-49c7-bc01-45f4a0dc9ef4"],"included_experiment_ids":["ebf2ad0b-21c7-4710-8a09-dd237e06ec82"]},"aggregator_version":"1.0.0","code_versions":[null],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","eng...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+----------------------------- Captured stdout call -----------------------------
+QA_JSON_TYPE postgresql excluded_count persisted_hash 96e3fca0cbe48d4987f169e070037dccdee1d009f955abe5609bd3716417e68b
+_ test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-ranking_count] _
+
+case = (<sqlalchemy.orm.session.Session object at 0x79fa08b45790>, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='15d6f5c8-ee3f-4042-bdcd-52f088c3fd26')], ...})
+field = 'ranking_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+>           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 519 identical leading characters in diff, use -v to show
+E             - compared":1,"cited_evaluation_ids":["f3b2448f-d622-41e8-bc6e-9ca0d31b90b8"],"cited_experiment_ids":["15d6f5c8-ee3f-4042-bdcd-52f088c3fd26"],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","engine":"atlas-native-v1","exchange":"testex","fee_bps":"10","slippage_bps":"5","specification_hash":"969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+INFO  [alembic.runtime.migration] Running upgrade 687b325adec0 -> 9f2c41d7ba85, phase3 record the signal candle's close time on every simulated order
+INFO  [alembic.runtime.migration] Running upgrade 9f2c41d7ba85 -> b17a83531441, phase4 research hypotheses, specifications, evidence and evaluations
+INFO  [alembic.runtime.migration] Running upgrade b17a83531441 -> d28f2cabc5e3, phase4 research referential integrity
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+----------------------------- Captured stdout call -----------------------------
+QA_JSON_TYPE postgresql ranking_count persisted_hash 8a9cb18042d7d374dd7e971e369aad7444645f4aced577c7828bbd2a1fee0b5f
+=============================== warnings summary ===============================
+../usr/local/lib/python3.12/site-packages/starlette/testclient.py:37
+  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+------------ generated xml file: /tmp/qa/container-typed-claims.xml ------------
+=========================== short test summary info ============================
+FAILED ::test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-candidate_count]
+FAILED ::test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-included_count]
+FAILED ::test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-excluded_count]
+FAILED ::test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-ranking_count]
+FAILED ::test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-candidate_count]
+FAILED ::test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-included_count]
+FAILED ::test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-excluded_count]
+FAILED ::test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-ranking_count]
+8 failed, 2 passed, 1 warning in 7.35s

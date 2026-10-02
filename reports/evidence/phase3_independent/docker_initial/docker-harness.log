@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase3_independent\run_docker_acceptance.py", line 58, in <module>
+    run('docker-build',[DOCKER,'build','--no-cache','--progress=plain','-t',IMAGE,'.'],timeout=900)
+  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase3_independent\run_docker_acceptance.py", line 42, in run
+    raise RuntimeError(name+' failed; inspect log')
+RuntimeError: docker-build failed; inspect log

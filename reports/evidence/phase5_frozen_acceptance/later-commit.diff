@@ -1,0 +1,12 @@
+diff --git a/docs/QA_HANDOFF.md b/docs/QA_HANDOFF.md
+index 33f60e2..4b419c4 100644
+--- a/docs/QA_HANDOFF.md
++++ b/docs/QA_HANDOFF.md
+@@ -233,6 +233,7 @@ Four things, all recorded rather than quietly fixed:
+ | Trust-boundary round (P5B-01 … P5B-03) | `e25433ce59bae6356d4e5e62a5ba978a5edb1362` |
+ | Contract alignment (exact windows, derived code_version) | `05a53c1bf8b83874f9e29d0a3d9cca67db68b62d` |
+ | Citation-union round (P5C-01) | `38637cf1cda289316901b1804afa3ee9f92d535d` |
++| Union-finalisation round (P5D-01 … P5D-03) | `c44b7a187afcb6eab7b9db8f5aa343b7d53fd632` |
+ 
+ ## 10. Falsification instructions for Astra Codex
+ 

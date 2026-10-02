@@ -1,0 +1,6 @@
+2026-09-21 20:41:10 [info     ] database_engine_created        database=atlas_phase2_test dialect=postgresql+psycopg host=127.0.0.1 port=60938
+2026-09-21 20:41:11 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=15401a82-7597-44f2-a7bc-ff7be44d18ce strategy=qa_p4 symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 20:41:11 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=15401a82-7597-44f2-a7bc-ff7be44d18ce orders=1 status=completed strategy=qa_p4 trades=1
+2026-09-21 20:41:11 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-21 20:41:11 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=15401a82-7597-44f2-a7bc-ff7be44d18ce specification_hash=09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+{"phase": "verify", "trusted_hypothesis_lookup": "PASS", "draft_and_mixed_spoofs": "REJECTED", "honest_archived": "LIFECYCLE_REJECTED", "rejections_inserted_no_experiment_or_evaluation": true, "honest_validated_version": 2, "status_history_intact": true, "replay_identical": true}

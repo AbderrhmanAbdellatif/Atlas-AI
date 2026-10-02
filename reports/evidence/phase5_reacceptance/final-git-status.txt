@@ -1,0 +1,4 @@
+ M reports/QA_REPORT_PHASE5_ACCEPTED.json
+ M reports/QA_REPORT_PHASE5_ACCEPTED.md
+?? reports/evidence/phase5_reacceptance/
+?? reports/phase5_reacceptance_snapshot/

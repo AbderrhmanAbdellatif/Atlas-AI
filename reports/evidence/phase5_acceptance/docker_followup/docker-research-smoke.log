@@ -1,0 +1,20 @@
+2026-09-22 05:25:23 [info     ] database_engine_created        database=atlas_qa_research dialect=postgresql+psycopg host=postgres port=5432
+2026-09-22 05:25:23 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
+2026-09-22 05:25:23 [info     ] specification_recorded         component=research event_type=specification_recorded status=accepted timeframe=1h
+2026-09-22 05:25:23 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=validated status=validated
+2026-09-22 05:25:23 [info     ] experiment_completed           bars=12 component=backtest event_type=experiment_completed experiment_id=e81391f8-e8ff-4a5b-b69e-52bd8c5f5ad2 strategy=sma_2_4_cross symbol=BTC/USDT timeframe=1h trades=0
+2026-09-22 05:25:23 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=e81391f8-e8ff-4a5b-b69e-52bd8c5f5ad2 orders=1 status=completed strategy=sma_2_4_cross trades=1
+2026-09-22 05:25:23 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-22 05:25:23 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=e81391f8-e8ff-4a5b-b69e-52bd8c5f5ad2 specification_hash=c3bd868025148ed890127edd1f11c717f5c734f1d1f374015bd9d79b011b867a specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+2026-09-22 05:25:23 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=tested status=tested
+2026-09-22 05:25:23 [info     ] specification_recorded         component=research event_type=specification_recorded status=rejected timeframe=unvalidated
+PASS  candles-available
+PASS  specification-accepted
+PASS  cycle-evaluated
+PASS  lifecycle-versioned
+PASS  malformed-output-rejected
+PASS  stored-specification-replays
+PASS  evaluation-reproducible
+PASS  provenance-preserved
+PASS  simulation-only
+hypothesis d0f300db-fdf5-4a04-9a0e-2074c5281e69 spec c3bd86802514 verdict insufficient_data

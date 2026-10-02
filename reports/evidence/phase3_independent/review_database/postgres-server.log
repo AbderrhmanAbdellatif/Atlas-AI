@@ -1,0 +1,38 @@
+2026-09-20 14:27:13.592 +03 [1272] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-20 14:27:13.593 +03 [1272] LOG:  listening on IPv4 address "127.0.0.1", port 56777
+2026-09-20 14:27:13.680 +03 [47256] LOG:  database system was shut down at 2026-09-20 14:27:07 +03
+2026-09-20 14:27:13.725 +03 [1272] LOG:  database system is ready to accept connections
+2026-09-20 14:27:35.622 +03 [39384] ERROR:  duplicate key value violates unique constraint "candle_identity"
+2026-09-20 14:27:35.622 +03 [39384] DETAIL:  Key (exchange, symbol, timeframe, open_time)=(qa-p3, BTC/USDT, 1h, 2026-01-01 03:00:00+03) already exists.
+2026-09-20 14:27:35.622 +03 [39384] STATEMENT:  INSERT INTO ohlcv_candles (exchange, symbol, timeframe, open_time, close_time, open, high, low, close, volume, source, exchange_time, retrieved_at, collection_run_id) VALUES ($1::VARCHAR, $2::VARCHAR, $3::VARCHAR, $4::TIMESTAMP WITH TIME ZONE, $5::TIMESTAMP WITH TIME ZONE, $6, $7, $8, $9, $10, $11::VARCHAR, $12::TIMESTAMP WITH TIME ZONE, $13::TIMESTAMP WITH TIME ZONE, $14::INTEGER) RETURNING ohlcv_candles.id
+2026-09-20 14:27:37.549 +03 [40172] ERROR:  duplicate key value violates unique constraint "experiment_identity"
+2026-09-20 14:27:37.549 +03 [40172] DETAIL:  Key (experiment_id)=(8ee8b9fd-f218-4c70-9064-dc4835c5781d) already exists.
+2026-09-20 14:27:37.549 +03 [40172] STATEMENT:  INSERT INTO experiments (experiment_id, strategy_name, strategy_version, strategy_parameters, engine, code_version, exchange, symbol, timeframe, requested_start, requested_end, period_start, period_end, dataset_fingerprint, dataset_rows, dataset_parent_fingerprint, split_role, split_index, initial_capital, fee_bps, slippage_bps, config, config_hash, status, invalid_reason, invalid_detail, data_quality_warnings, trades_count, orders_count, metrics, simulated, executed_at) VALUES ($1::VARCHAR, $2::VARCHAR, $3::VARCHAR, $4::JSONB, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::VARCHAR, $9::VARCHAR, $10::TIMESTAMP WITH TIME ZONE, $11::TIMESTAMP WITH TIME ZONE, $12::TIMESTAMP WITH TIME ZONE, $13::TIMESTAMP WITH TIME ZONE, $14::VARCHAR, $15::INTEGER, $16::VARCHAR, $17::VARCHAR, $18::INTEGER, $19, $20, $21, $22::JSONB, $23::VARCHAR, $24::VARCHAR, $25::VARCHAR, $26::VARCHAR, $27::JSONB, $28::INTEGER, $29::INTEGER, $30::JSONB, $31, $32::TIMESTAMP WITH TIME ZONE) RETURNING experiments.id
+2026-09-20 14:27:37.559 +03 [40172] ERROR:  new row for relation "simulated_orders" violates check constraint "ck_simulated_orders_fill_after_signal"
+2026-09-20 14:27:37.559 +03 [40172] DETAIL:  Failing row contains (7, 2, 999, buy, filled, 2026-01-01 03:00:00+03, 2026-01-01 03:00:00+03, 11.000000000000000000, 11.000000000000000000, 90.000000000000000000, 990.000000000000000000, 0.000000000000000000, null).
+2026-09-20 14:27:37.559 +03 [40172] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, execution_bar_open_time, reference_price, fill_price, quantity, notional, fee, detail) VALUES ($1::INTEGER, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::TIMESTAMP WITH TIME ZONE, $6::TIMESTAMP WITH TIME ZONE, $7, $8, $9, $10, $11, $12::VARCHAR) RETURNING simulated_orders.id
+2026-09-20 14:27:38.111 +03 [28196] ERROR:  table experiments is append-only: experiment records are immutable, record a new experiment instead
+2026-09-20 14:27:38.111 +03 [28196] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-20 14:27:38.111 +03 [28196] STATEMENT:  UPDATE experiments SET id=id
+2026-09-20 14:27:38.113 +03 [28196] ERROR:  table experiments is append-only: experiment records are immutable, record a new experiment instead
+2026-09-20 14:27:38.113 +03 [28196] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-20 14:27:38.113 +03 [28196] STATEMENT:  DELETE FROM experiments
+2026-09-20 14:27:38.116 +03 [28196] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+2026-09-20 14:27:38.116 +03 [28196] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-20 14:27:38.116 +03 [28196] STATEMENT:  UPDATE simulated_orders SET id=id
+2026-09-20 14:27:38.118 +03 [28196] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+2026-09-20 14:27:38.118 +03 [28196] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-20 14:27:38.118 +03 [28196] STATEMENT:  DELETE FROM simulated_orders
+2026-09-20 14:27:38.121 +03 [28196] ERROR:  table simulated_trades is append-only: experiment records are immutable, record a new experiment instead
+2026-09-20 14:27:38.121 +03 [28196] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-20 14:27:38.121 +03 [28196] STATEMENT:  UPDATE simulated_trades SET id=id
+2026-09-20 14:27:38.123 +03 [28196] ERROR:  table simulated_trades is append-only: experiment records are immutable, record a new experiment instead
+2026-09-20 14:27:38.123 +03 [28196] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-20 14:27:38.123 +03 [28196] STATEMENT:  DELETE FROM simulated_trades
+2026-09-20 14:27:42.967 +03 [1272] LOG:  received fast shutdown request
+2026-09-20 14:27:42.971 +03 [1272] LOG:  aborting any active transactions
+2026-09-20 14:27:42.997 +03 [1272] LOG:  background worker "logical replication launcher" (PID 8352) exited with exit code 1
+2026-09-20 14:27:43.017 +03 [36440] LOG:  shutting down
+2026-09-20 14:27:43.020 +03 [36440] LOG:  checkpoint starting: shutdown immediate
+2026-09-20 14:27:45.037 +03 [36440] LOG:  checkpoint complete: wrote 1376 buffers (8.4%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.513 s, sync=1.184 s, total=2.020 s; sync files=1371, longest=0.008 s, average=0.001 s; distance=12192 kB, estimate=12192 kB; lsn=0/2160238, redo lsn=0/2160238
+2026-09-20 14:27:46.221 +03 [1272] LOG:  database system is shut down

@@ -1,0 +1,20 @@
+{
+  "P5B-01": {
+    "mandatory_basis": "Current request sections 10/11 explicitly require experiment-bound suitability; phase-5 contract sections 8,16,23.1",
+    "location": "app/evaluation/trusted.py:1241-1288, rebuild_report_body:1406",
+    "impact": "A supported persisted report retains the same experiment/evaluation IDs while a narrower or shifted suitability window omits warning/rejected/missing coverage; no underlying candle is fabricated. Verdict is truthful for smaller window, not for the full cited run.",
+    "expected_tests_per_engine": 12
+  },
+  "P5B-02": {
+    "mandatory_basis": "docs/phase-5.md sections 10,11,16,22; all supported report sections must contribute to roles and latest evidence",
+    "location": "app/evaluation/trusted.py:981-1014 and 1290-1339",
+    "impact": "Provenance chains contain real held-out evaluation verdicts, split_role=test, IDs and period_end but never reach the accumulator. Budget 0/1/3 writes succeed and as_of=12:00 report includes evidence ending 18:00.",
+    "expected_tests_per_engine": 8
+  },
+  "P5B-03": {
+    "mandatory_basis": "docs/phase-5.md sections 11,23.1: exact canonical payload reconstructed from rows; P5A-04 every derived source claim",
+    "location": "app/evaluation/trusted.py:424,975; app/evaluation/report.py:417",
+    "impact": "bool/int equality in dict comparisons admits boolean count fields. Correct report_hash verifies altered JSON; exact bytes and field types differ from reconstruction. No numeric magnitude or order manipulation claimed.",
+    "expected_tests_per_engine": 4
+  }
+}

@@ -1,0 +1,13 @@
+$ pytest reports/evidence/phase2_final/test_decimal_zero.py -c pyproject.toml  (unmodified QA test, plus a report-header plugin that only prints which app copy is imported)
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.6.0
+app.database.base under test: C:\Users\ABDULRAHMAN\AiBot\app\database\base.py
+rootdir: C:\Users\ABDULRAHMAN\AiBot
+configfile: pyproject.toml
+plugins: anyio-4.15.1, cov-7.1.0
+collected 4 items
+
+reports\evidence\phase2_final\test_decimal_zero.py ....                  [100%]
+
+============================== 4 passed in 1.81s ==============================
+EXIT=0

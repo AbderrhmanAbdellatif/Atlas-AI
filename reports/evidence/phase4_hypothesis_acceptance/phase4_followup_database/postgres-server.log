@@ -1,0 +1,47 @@
+2026-09-21 11:43:31.808 +03 [49496] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-21 11:43:31.809 +03 [49496] LOG:  listening on IPv4 address "127.0.0.1", port 49680
+2026-09-21 11:43:31.885 +03 [23744] LOG:  database system was shut down at 2026-09-21 11:43:24 +03
+2026-09-21 11:43:31.929 +03 [49496] LOG:  database system is ready to accept connections
+2026-09-21 11:43:52.141 +03 [44624] ERROR:  duplicate key value violates unique constraint "hypothesis_version_identity"
+2026-09-21 11:43:52.141 +03 [44624] DETAIL:  Key (hypothesis_id, version)=(ef07cdc3-01c1-45c8-a9d1-637b32d014da, 1) already exists.
+2026-09-21 11:43:52.141 +03 [44624] STATEMENT:  INSERT INTO research_hypotheses (hypothesis_id, version, content_hash, title, statement, rationale, content, symbol_list, timeframe, status, author_type, provenance, transition_reason, created_at) VALUES ($1::VARCHAR, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::JSONB, $8::VARCHAR, $9::VARCHAR, $10::VARCHAR, $11::VARCHAR, $12::JSONB, $13::VARCHAR, $14::TIMESTAMP WITH TIME ZONE) RETURNING research_hypotheses.id
+2026-09-21 11:43:55.243 +03 [50268] ERROR:  relation "strategy_specifications" already exists
+2026-09-21 11:43:55.243 +03 [50268] STATEMENT:  
+	CREATE TABLE strategy_specifications (
+		id SERIAL NOT NULL, 
+		specification_id VARCHAR(36) NOT NULL, 
+		version INTEGER NOT NULL, 
+		specification_hash VARCHAR(64) NOT NULL, 
+		hypothesis_id VARCHAR(36) NOT NULL, 
+		hypothesis_version INTEGER NOT NULL, 
+		name VARCHAR(64) NOT NULL, 
+		declared_version VARCHAR(32) NOT NULL, 
+		schema_version VARCHAR(16) NOT NULL, 
+		timeframe VARCHAR(16) NOT NULL, 
+		symbol_list VARCHAR(256) NOT NULL, 
+		document JSONB NOT NULL, 
+		status VARCHAR(16) NOT NULL, 
+		validator_version VARCHAR(32) NOT NULL, 
+		compiler_version VARCHAR(32), 
+		validation_issues JSONB, 
+		required_lookback INTEGER NOT NULL, 
+		effective_warmup INTEGER NOT NULL, 
+		author_type VARCHAR(16) NOT NULL, 
+		provenance JSONB, 
+		created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+		CONSTRAINT pk_strategy_specifications PRIMARY KEY (id), 
+		CONSTRAINT ck_strategy_specifications_author_type_allowed_values CHECK (author_type IN ('human', 'model', 'system')), 
+		CONSTRAINT ck_strategy_specifications_status_allowed_values CHECK (status IN ('accepted', 'rejected')), 
+		CONSTRAINT ck_strategy_specifications_lookback_not_negative CHECK (required_lookback >= 0), 
+		CONSTRAINT ck_strategy_specifications_version_positive CHECK (version >= 1), 
+		CONSTRAINT specification_version_identity UNIQUE (specification_id, version)
+	)
+	
+	
+2026-09-21 11:43:58.981 +03 [49496] LOG:  received fast shutdown request
+2026-09-21 11:43:58.984 +03 [49496] LOG:  aborting any active transactions
+2026-09-21 11:43:58.991 +03 [49496] LOG:  background worker "logical replication launcher" (PID 32328) exited with exit code 1
+2026-09-21 11:43:58.993 +03 [37444] LOG:  shutting down
+2026-09-21 11:43:58.996 +03 [37444] LOG:  checkpoint starting: shutdown immediate
+2026-09-21 11:44:01.333 +03 [37444] LOG:  checkpoint complete: wrote 1319 buffers (8.1%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.239 s, sync=1.868 s, total=2.340 s; sync files=1179, longest=0.014 s, average=0.002 s; distance=10925 kB, estimate=10925 kB; lsn=0/20237A8, redo lsn=0/20237A8
+2026-09-21 11:44:02.638 +03 [49496] LOG:  database system is shut down

@@ -1,0 +1,5 @@
+### full PostgreSQL integration suite
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+177 passed, 1 skipped, 7 deselected, 1 warning in 127.77s (0:02:07)

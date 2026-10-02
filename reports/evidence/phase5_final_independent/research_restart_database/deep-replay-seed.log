@@ -1,0 +1,14 @@
+2026-09-21 23:17:17 [info     ] database_engine_created        database=atlas_phase2_test dialect=postgresql+psycopg host=127.0.0.1 port=58539
+2026-09-21 23:17:17 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
+2026-09-21 23:17:17 [info     ] specification_recorded         component=research event_type=specification_recorded status=accepted timeframe=1h
+2026-09-21 23:17:17 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=7aee0c29-f5fb-4044-bc69-83af61fd90e3 strategy=qa_p4 symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 23:17:17 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=7aee0c29-f5fb-4044-bc69-83af61fd90e3 orders=1 status=completed strategy=qa_p4 trades=1
+2026-09-21 23:17:17 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-21 23:17:17 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=7aee0c29-f5fb-4044-bc69-83af61fd90e3 specification_hash=09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 23:17:17 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=698bcf9e-3968-416c-b52a-cbe50377b072 strategy=qa_p4 symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 23:17:17 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=698bcf9e-3968-416c-b52a-cbe50377b072 orders=1 status=completed strategy=qa_p4 trades=1
+2026-09-21 23:17:17 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-21 23:17:17 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=698bcf9e-3968-416c-b52a-cbe50377b072 specification_hash=09e5aa674f085106eb9e0baff2052e1ad8cac8cf4722c3ecaa3a2df7bd4df842 specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 23:17:17 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=validated status=validated
+2026-09-21 23:17:17 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=tested status=tested
+{"research_cycle": "PASS", "repeated_results_equal": true, "append_only_sql_rejections": 8, "versions": [1, 2, 3], "provider_needed": false}

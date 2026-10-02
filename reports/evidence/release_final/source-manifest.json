@@ -1,0 +1,226 @@
+[
+  {
+    "path": ".dockerignore",
+    "sha256": "c2b0fbe460688908804206a0b04daad471b07305caa8cadfe05a2dc5cf696105"
+  },
+  {
+    "path": ".env.example",
+    "sha256": "1fb3fbe25592ab64aa4e887ac852c7a6da8cf347d516ccd016a88ef6b2dce62d"
+  },
+  {
+    "path": ".github/workflows/ci.yml",
+    "sha256": "648f24a16cd4e8a1ec3ed61d7c8abaacb1f88d6e29691232f81d737556e764be"
+  },
+  {
+    "path": "Dockerfile",
+    "sha256": "df6db35b9e4811475eff54f0a91b642ca7db2abd120c4e5e090fb1c354e5143d"
+  },
+  {
+    "path": "README.md",
+    "sha256": "029ec39b667e989321e4d6d4203c7a38a1bbef2ed0fef947bd0e6c4122983fe2"
+  },
+  {
+    "path": "alembic.ini",
+    "sha256": "7ee927c600c3c29a4127056b5de99e8c4abe54558466de93ad2d06ae8c716bd9"
+  },
+  {
+    "path": "app/__init__.py",
+    "sha256": "fe704d3e276c3536d2ddda26f0d4450e499ff6df165dd81c9d4145c9103e1b7d"
+  },
+  {
+    "path": "app/api/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "app/api/app.py",
+    "sha256": "b0af840f23e530308d5bb9e28d30fbaeef6c99c9fb2316feab118c17db1af5da"
+  },
+  {
+    "path": "app/api/dependencies.py",
+    "sha256": "5cb0897bd645ee01fb838d532ba708e9118bf2b55a647d4f7510fcf12ab886bb"
+  },
+  {
+    "path": "app/api/routes/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "app/api/routes/health.py",
+    "sha256": "5a121dd98c550bbb267a67fe79f745f168056abe9ea9f73c641cfaa5447ca974"
+  },
+  {
+    "path": "app/browser/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "app/collectors/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "app/config/__init__.py",
+    "sha256": "0fc1f1a93feb1e4d2119fc216ae9452fc650da32b66d67ccbf7da1a70c1b3d15"
+  },
+  {
+    "path": "app/config/settings.py",
+    "sha256": "4f56281505d77e1a4b397ae03e3b72c5afac12b95ce7985a9c9a5df41da38088"
+  },
+  {
+    "path": "app/database/__init__.py",
+    "sha256": "a4b8f974c9e7e8cad181970331305d9b811828488b84225de675f890d4d5ade9"
+  },
+  {
+    "path": "app/database/base.py",
+    "sha256": "9d65bbf466e945e22ed6936fe3a81b80996999bfb26c2bca960626cfdc65cd86"
+  },
+  {
+    "path": "app/database/migrations/README",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "app/database/migrations/env.py",
+    "sha256": "12bcedecaafd13c3f5c3fe7bf8a39477b7b5f2d30187628a4b98e6aef9949281"
+  },
+  {
+    "path": "app/database/migrations/script.py.mako",
+    "sha256": "c0e045e111b5c9ae73001e921fde8f2c67a540869177d044ccdaa08f14ee2c12"
+  },
+  {
+    "path": "app/database/migrations/versions/1087bf9d32ee_phase1_system_events_audit_table.py",
+    "sha256": "d0b94537c8880a102e474df54af71eefceba7006f23c32044c1eaf04d287f28d"
+  },
+  {
+    "path": "app/database/migrations/versions/2a4f1c9b7d10_constrain_system_event_severity.py",
+    "sha256": "fbffebe7731184dde334da4026d9d8922d75836f175e1daac8634b59e49a3e0a"
+  },
+  {
+    "path": "app/database/models.py",
+    "sha256": "40c0dbf31fb5a8fd777a38cc7c1b9d8c7c6b2f4790ed0213f0df061eda73b90a"
+  },
+  {
+    "path": "app/database/session.py",
+    "sha256": "281c53456dc9e5a0a347a5fc62949598a474d2aff160c3dbcda5ac7586493379"
+  },
+  {
+    "path": "app/errors.py",
+    "sha256": "7facfd6208b97770cf1bdfe321eef75fc729a625140421c5943c6ebc1759eab1"
+  },
+  {
+    "path": "app/evaluation/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "app/main.py",
+    "sha256": "0ee0a7523cf4b006f93be6124a4318c5410c584a5e0047b2ec0409f217db0431"
+  },
+  {
+    "path": "app/observability.py",
+    "sha256": "ec7fe9616e93fb7fd4b7c98d40c7fab41e0d100588282b055cd8031edd28755b"
+  },
+  {
+    "path": "app/redaction.py",
+    "sha256": "9a1952c9a1c9ccab74b70d896e097235012bd38ed2200e65df11184e38c461f9"
+  },
+  {
+    "path": "app/reporting/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "app/research/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "app/scheduler/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "app/strategies/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "docker-compose.yml",
+    "sha256": "0c24729c0aef3d3623dd48dbc636c752f40ffa92637e2adf84de86a77de3fa46"
+  },
+  {
+    "path": "docs/QA_HANDOFF.md",
+    "sha256": "3c0ff639ea42fe8aa15714496359f980b398db5155e71f5f2b87fa5b4f0cd333"
+  },
+  {
+    "path": "docs/architecture.md",
+    "sha256": "2a59094aff065dea1e4f2c7604d29a1f1686d254ce9d7ba473f866784ebb608e"
+  },
+  {
+    "path": "docs/phase-1.md",
+    "sha256": "ba8bde7a2a019d841a3345e5c7a3441f41ffd950bc6805db1b2b8a55fa4518af"
+  },
+  {
+    "path": "pyproject.toml",
+    "sha256": "4225f6a1e1e7426d9ee0d18d661adcfd0fa5f6bfc4f99206ef65142fb27c8561"
+  },
+  {
+    "path": "reports/qa_tests/test_independent.py",
+    "sha256": "cce84055e1c65a3fe25726e1a5fab1d093a67632cf4feed59647db7872cd1033"
+  },
+  {
+    "path": "requirements.lock.txt",
+    "sha256": "ef64c75a0a37a8f4e30b79c91a91db6885f2511e553fc0668f96e5a16493c795"
+  },
+  {
+    "path": "scripts/dev.sh",
+    "sha256": "26f460c7450be05cdd7d5f0b07fa5cc8a02625c5c4446a1c75b81659cdd4896c"
+  },
+  {
+    "path": "tests/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "tests/conftest.py",
+    "sha256": "56f967b10fd56196787ca72c527909083c17f9c745eb1c1507ef20fc2b40f2eb"
+  },
+  {
+    "path": "tests/integration/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "tests/integration/test_postgres.py",
+    "sha256": "71f7d158ba762b427b5d722de814965abcbf8b00e99d4150419b76ddc53a2375"
+  },
+  {
+    "path": "tests/unit/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "tests/unit/test_api_health.py",
+    "sha256": "726047bedcf7183f574f8d8c071532bdfcae430bc773c6e06c886b1ad651edbb"
+  },
+  {
+    "path": "tests/unit/test_config.py",
+    "sha256": "2762616c159046d177de9c7c1f85bb34307793fb767043a21cc6a1e4e665dc7f"
+  },
+  {
+    "path": "tests/unit/test_database.py",
+    "sha256": "d4bfae30e355e82f708763ebb82b5aa4ff0291bcfed377a3b79e32bb0e11da16"
+  },
+  {
+    "path": "tests/unit/test_deployment_config.py",
+    "sha256": "0e8e7c8fffe4af58a425216112197a912ab1f0a33f02aa4d3646555ba92e4367"
+  },
+  {
+    "path": "tests/unit/test_logging.py",
+    "sha256": "1865d5591ec2633656924a6f8f7d20d0876c14ee803283165d7b6cc160873b52"
+  },
+  {
+    "path": "tests/unit/test_migrations.py",
+    "sha256": "e7ae7d4b41e5298dd823a9e198c58f9aaaf9ea553cd106702b525c36049b14e6"
+  },
+  {
+    "path": "tests/unit/test_qa_regressions.py",
+    "sha256": "5e6cea34858cf1819683d7ec3075ed255d0611cd43360a4c91e4d048c9fe760e"
+  },
+  {
+    "path": "tests/unit/test_redaction.py",
+    "sha256": "70b44a682fe6f40f46a70272573840b4e9ecfed1539ba27d2ffd3d88c8fbdef8"
+  },
+  {
+    "path": "tests/unit/test_secret_containment.py",
+    "sha256": "5ac6b99cd89a88ba47ebb78ef1818e433241b6be7b107f4658eda5a99b33079e"
+  }
+]

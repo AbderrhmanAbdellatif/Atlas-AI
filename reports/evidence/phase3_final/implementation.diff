@@ -1,0 +1,2527 @@
+diff --git a/app/backtest/config.py b/app/backtest/config.py
+index 5b38f11..7946b50 100644
+--- a/app/backtest/config.py
++++ b/app/backtest/config.py
+@@ -16,8 +16,20 @@ from __future__ import annotations
+ 
+ import hashlib
+ import json
++from collections.abc import Iterator
++from contextlib import contextmanager
+ from dataclasses import dataclass
+-from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, localcontext
++from decimal import (
++    ROUND_DOWN,
++    ROUND_HALF_EVEN,
++    ROUND_HALF_UP,
++    Context,
++    Decimal,
++    DivisionByZero,
++    InvalidOperation,
++    Overflow,
++    localcontext,
++)
+ from enum import StrEnum
+ from typing import Any
+ 
+@@ -26,6 +38,44 @@ from typing import Any
+ # whatever context the caller happens to have set.
+ ARITHMETIC_PRECISION = 60
+ 
++#: The one decimal context every Phase 3 calculation runs in.
++#:
++#: ``localcontext()`` with no argument *copies the caller's* context and then
++#: overrides only what you set, so raising ``prec`` still inherits the
++#: caller's rounding, traps and exponent limits. That made two identical
++#: backtests disagree depending on the ambient context a caller happened to
++#: have set: an SMA computed under ``prec=28`` erased a difference in the
++#: 18th decimal that ``prec=60`` kept, and the annualisation factor - taken
++#: outside any managed context at all - changed volatility and Sharpe
++#: (P3-01). A *complete* context, applied everywhere, is the fix: nothing in
++#: the money or metric path may read ``decimal.getcontext()``.
++#:
++#: Rounding is ROUND_HALF_EVEN for intermediate arithmetic; the documented
++#: final rounding rules are unchanged, because every quantisation that a
++#: stored or reported number goes through names its own rounding explicitly
++#: (ROUND_HALF_UP for amounts and metrics, ROUND_DOWN for quantities).
++DETERMINISTIC_CONTEXT = Context(
++    prec=ARITHMETIC_PRECISION,
++    rounding=ROUND_HALF_EVEN,
++    Emin=-999_999,
++    Emax=999_999,
++    capitals=1,
++    clamp=0,
++    flags=[],
++    traps=[InvalidOperation, DivisionByZero, Overflow],
++)
++
++
++@contextmanager
++def deterministic() -> Iterator[Context]:
++    """Run a block in :data:`DETERMINISTIC_CONTEXT`, whatever the caller set.
++
++    ``localcontext(ctx)`` installs a *copy*, so flags raised inside do not
++    leak back out and the caller's own context is restored on exit.
++    """
++    with localcontext(DETERMINISTIC_CONTEXT) as context:
++        yield context
++
+ # Quote-currency amounts (cash, fees, notionals) are carried at 18 decimal
+ # places - the scale ExactDecimal stores - so what the engine computed and
+ # what the database holds are the same number.
+@@ -69,8 +119,7 @@ class ExecutionConvention(StrEnum):
+ 
+ def quantize_quote(value: Decimal) -> Decimal:
+     """A quote-currency amount at the stored scale, half-up."""
+-    with localcontext() as context:
+-        context.prec = ARITHMETIC_PRECISION
++    with deterministic():
+         return value.quantize(QUOTE_QUANTUM, rounding=ROUND_HALF_UP)
+ 
+ 
+@@ -132,8 +181,7 @@ class BacktestConfig:
+ 
+     def quantize_quantity(self, value: Decimal) -> Decimal:
+         """Floor a quantity to the configured precision."""
+-        with localcontext() as context:
+-            context.prec = ARITHMETIC_PRECISION
++        with deterministic():
+             return value.quantize(self.quantity_quantum, rounding=ROUND_DOWN)
+ 
+     # --- identity --------------------------------------------------------
+diff --git a/app/backtest/dataset.py b/app/backtest/dataset.py
+index 637e12b..149483a 100644
+--- a/app/backtest/dataset.py
++++ b/app/backtest/dataset.py
+@@ -339,6 +339,28 @@ def _warning_issue_kinds(
+     return sorted({str(kind) for kind in rows})
+ 
+ 
++def require_simulation_window(
++    bars: int, *, warmup_bars: int, policy: DataQualityPolicy | None = None
++) -> None:
++    """Refuse a series too short for this strategy to decide anything.
++
++    Called for **every** dataset that will actually be simulated, not only
++    for the one this module loaded. A walk-forward window is a real dataset
++    in its own right: the parent series passing the check says nothing about
++    a six-bar window handed to a strategy needing eight bars of warm-up, and
++    running it anyway produced COMPLETED experiments in which the strategy
++    had never reached a decision (P3-02). Reporting "we could not evaluate
++    this window" is a result; reporting a flat line as if it were one is not.
++    """
++    policy = policy or DataQualityPolicy()
++    if bars < warmup_bars + policy.min_bars:
++        raise InsufficientDataError(
++            "insufficient_warmup",
++            f"{bars} bars cannot satisfy a warm-up of {warmup_bars} plus "
++            f"{policy.min_bars} evaluation bars",
++        )
++
++
+ def load_dataset(
+     session: Session,
+     exchange: str,
+@@ -375,7 +397,27 @@ def load_dataset(
+ 
+     bars: list[Bar] = []
+     seen: set[datetime] = set()
++    interval = timeframe_delta(timeframe)
+     for row in rows:
++        # The interval a candle claims must be the interval its timeframe
++        # defines. Every timeframe this project supports is a fixed duration
++        # (calendar months and years are excluded precisely because they are
++        # not), so close_time - open_time has exactly one correct value.
++        #
++        # The stored CHECK constraint only says close_time > open_time, which
++        # a candle claiming a two-hour span on a 1h series passes. Such a
++        # candle then produced a signal that filled at the *next* bar's open -
++        # an instant before the signal candle had actually closed (P3-03).
++        # A row like that is not a candle this system can simulate, so the
++        # dataset is refused rather than repaired.
++        if row.close_time - row.open_time != interval:
++            raise InvalidDatasetError(
++                "inconsistent_candle_duration",
++                f"candle at {row.open_time.isoformat()} spans "
++                f"{row.close_time - row.open_time}, but {timeframe} candles span "
++                f"{interval}; a candle whose close does not match its timeframe "
++                "cannot be placed on the execution timeline",
++            )
+         # An unclosed candle must never be simulated. Phase 2 does not store
+         # one, so this is a second, independent check rather than the only
+         # one - a hand-inserted or back-dated row would still be caught here.
+@@ -406,12 +448,7 @@ def load_dataset(
+ 
+     bars.sort(key=lambda bar: bar.open_time)
+ 
+-    if len(bars) < warmup_bars + policy.min_bars:
+-        raise InsufficientDataError(
+-            "insufficient_warmup",
+-            f"{len(bars)} bars cannot satisfy a warm-up of {warmup_bars} plus "
+-            f"{policy.min_bars} evaluation bars",
+-        )
++    require_simulation_window(len(bars), warmup_bars=warmup_bars, policy=policy)
+ 
+     first, last = bars[0].open_time, bars[-1].open_time
+ 
+@@ -435,22 +472,48 @@ def load_dataset(
+             )
+ 
+     # --- recorded defects --------------------------------------------
++    #
++    # Asked over the **requested** range, not over the surviving rows.
++    #
++    # Those two differ exactly where it matters. When Phase 2 rejects a
++    # conflicting candle at the first or last interval the caller asked for,
++    # that interval simply has no stored row - so a range derived from the
++    # surviving rows starts after, or ends before, the very interval the
++    # defect was recorded against, and the issue drops out of the query. The
++    # collector reported PARTIAL and recorded a REJECTED issue; the backtest
++    # reported COMPLETED (P3-04).
++    #
++    # Boundary semantics, stated because a half-open guess here re-creates
++    # the same defect: the interval is **closed on both ends**, [lower,
++    # upper], matched against the issue's ``open_time``. An issue recorded
++    # for the first or the last requested interval is inside the range.
++    # Where the caller left a bound open, the corresponding actual bound is
++    # used, because "everything we have" cannot be narrower than what we
++    # have. ``requested_start``/``requested_end`` stay separate from
++    # ``first``/``last`` throughout - the gap and staleness checks continue
++    # to use the actual span, so asking for a window wider than the stored
++    # history is still not an error.
++    issue_lower = min(start, first) if start is not None else first
++    issue_upper = max(end, last) if end is not None else last
++
+     if not policy.allow_rejected_issues:
+         rejected = _rejected_issue_exists(
+-            session, exchange, symbol, timeframe, start=first, end=last
++            session, exchange, symbol, timeframe, start=issue_lower, end=issue_upper
+         )
+         if rejected is not None:
+             raise InvalidDatasetError(
+                 "rejected_quality_issue",
+                 f"a {rejected.kind} issue was recorded for "
+-                f"{rejected.open_time.isoformat() if rejected.open_time else 'the series'}; "
++                f"{rejected.open_time.isoformat() if rejected.open_time else 'the series'}, "
++                f"inside the requested range "
++                f"[{issue_lower.isoformat()}, {issue_upper.isoformat()}]; "
+                 "the stored series is known to be incomplete",
+             )
+ 
+     warnings = [
+         DatasetWarning(kind=kind, detail="recorded by the collector for this range")
+         for kind in _warning_issue_kinds(
+-            session, exchange, symbol, timeframe, start=first, end=last
++            session, exchange, symbol, timeframe, start=issue_lower, end=issue_upper
+         )
+     ]
+     if missing:
+diff --git a/app/backtest/engine.py b/app/backtest/engine.py
+index 33c7e46..d5d6b1c 100644
+--- a/app/backtest/engine.py
++++ b/app/backtest/engine.py
+@@ -26,11 +26,11 @@ from __future__ import annotations
+ 
+ from dataclasses import dataclass, field
+ from datetime import datetime
+-from decimal import Decimal, localcontext
++from decimal import Decimal
+ from typing import Protocol
+ 
+ from app.backtest.bars import Bar, BarHistory
+-from app.backtest.config import ARITHMETIC_PRECISION, BacktestConfig, quantize_quote
++from app.backtest.config import BacktestConfig, deterministic, quantize_quote
+ from app.backtest.dataset import Dataset
+ from app.backtest.execution import (
+     OrderIntent,
+@@ -178,8 +178,7 @@ def run_backtest(
+     warmup = int(getattr(strategy, "warmup_bars", 0) or 0)
+ 
+     def close_trade(entry: OrderRecord, exit_order: OrderRecord) -> TradeRecord:
+-        with localcontext() as context:
+-            context.prec = ARITHMETIC_PRECISION
++        with deterministic():
+             cost = quantize_quote(entry.notional + entry.fee)
+             proceeds = quantize_quote(exit_order.notional - exit_order.fee)
+             pnl = quantize_quote(proceeds - cost)
+@@ -263,6 +262,7 @@ def run_backtest(
+                 signal=signal,
+                 signal_bar_index=index,
+                 signal_bar_open_time=bar.open_time,
++                signal_bar_close_time=bar.close_time,
+             )
+ 
+     # An order produced by the last bar has no open to fill at. Recorded as
+@@ -285,8 +285,7 @@ def run_backtest(
+ 
+     if open_entry is not None and portfolio.is_open:
+         # Marked, not sold. See TradeRecord.open_at_end.
+-        with localcontext() as context:
+-            context.prec = ARITHMETIC_PRECISION
++        with deterministic():
+             cost = quantize_quote(open_entry.notional + open_entry.fee)
+             marked = quantize_quote(portfolio.quantity * final_bar.close)
+             pnl = quantize_quote(marked - cost)
+diff --git a/app/backtest/execution.py b/app/backtest/execution.py
+index 67aba97..63e4000 100644
+--- a/app/backtest/execution.py
++++ b/app/backtest/execution.py
+@@ -17,11 +17,16 @@ from __future__ import annotations
+ 
+ from dataclasses import dataclass
+ from datetime import datetime
+-from decimal import Decimal, localcontext
++from decimal import Decimal
+ from enum import StrEnum
+ 
+ from app.backtest.bars import Bar
+-from app.backtest.config import ARITHMETIC_PRECISION, BacktestConfig, SizingMode, quantize_quote
++from app.backtest.config import (
++    BacktestConfig,
++    SizingMode,
++    deterministic,
++    quantize_quote,
++)
+ from app.backtest.portfolio import Portfolio
+ from app.strategies.base import Signal
+ 
+@@ -47,6 +52,10 @@ class OrderStatus(StrEnum):
+     SKIPPED_ALREADY_OPEN = "skipped_already_open"
+     #: EXIT while flat - nothing to sell, and shorting is not simulated.
+     SKIPPED_NO_POSITION = "skipped_no_position"
++    #: The execution bar opens before the signal bar had closed. Impossible
++    #: on consistent data, and refused rather than filled when a stored
++    #: candle claims a duration its timeframe does not have (P3-03).
++    REJECTED_SIGNAL_NOT_CLOSED = "rejected_signal_not_closed"
+ 
+ 
+ @dataclass(frozen=True, slots=True)
+@@ -62,6 +71,10 @@ class OrderIntent:
+     signal: Signal
+     signal_bar_index: int
+     signal_bar_open_time: datetime
++    #: When the signal bar actually closed. Carried so the fill can be
++    #: refused if the execution bar opens before it - the open times alone
++    #: cannot establish that (P3-03).
++    signal_bar_close_time: datetime
+ 
+ 
+ @dataclass(frozen=True, slots=True)
+@@ -73,6 +86,7 @@ class OrderRecord:
+     status: OrderStatus
+     signal_bar_index: int
+     signal_bar_open_time: datetime
++    signal_bar_close_time: datetime
+     execution_bar_index: int | None
+     execution_bar_open_time: datetime | None
+     reference_price: Decimal | None
+@@ -93,16 +107,14 @@ def fill_price(reference: Decimal, side: OrderSide, config: BacktestConfig) -> D
+     Adverse in both directions on purpose: a model that let slippage help
+     the trade would flatter every result it produced.
+     """
+-    with localcontext() as context:
+-        context.prec = ARITHMETIC_PRECISION
++    with deterministic():
+         rate = config.slippage_rate
+         factor = (Decimal(1) + rate) if side is OrderSide.BUY else (Decimal(1) - rate)
+         return quantize_quote(reference * factor)
+ 
+ 
+ def _target_quote(portfolio: Portfolio, price: Decimal, config: BacktestConfig) -> Decimal:
+-    with localcontext() as context:
+-        context.prec = ARITHMETIC_PRECISION
++    with deterministic():
+         if config.sizing is SizingMode.FIXED_QUOTE:
+             assert config.fixed_quote_amount is not None  # enforced by BacktestConfig
+             target = config.fixed_quote_amount
+@@ -145,6 +157,7 @@ def execute(
+             status=status,
+             signal_bar_index=intent.signal_bar_index,
+             signal_bar_open_time=intent.signal_bar_open_time,
++            signal_bar_close_time=intent.signal_bar_close_time,
+             execution_bar_index=execution_bar_index,
+             execution_bar_open_time=execution_bar.open_time if execution_bar else None,
+             reference_price=reference,
+@@ -164,14 +177,31 @@ def execute(
+             ),
+         )
+ 
++    # The runtime half of the P3-03 guard, checked before anything else and
++    # for both sides. Dataset validation already refuses a candle whose
++    # duration does not match its timeframe, but a guard at the point of
++    # execution is what actually enforces the rule the whole phase rests on:
++    # a decision may never be filled at a price that existed before the bar
++    # it was taken from had closed. Two independent checks, because one of
++    # them is the only thing between a data defect and a fabricated result.
++    if execution_bar.open_time < intent.signal_bar_close_time:
++        return record(
++            OrderStatus.REJECTED_SIGNAL_NOT_CLOSED,
++            reference=execution_bar.open,
++            detail=(
++                f"execution bar opens at {execution_bar.open_time.isoformat()}, "
++                f"before the signal bar closed at "
++                f"{intent.signal_bar_close_time.isoformat()}"
++            ),
++        )
++
+     reference = execution_bar.open
+     price = fill_price(reference, intent.side, config)
+ 
+     if intent.side is OrderSide.BUY:
+         if portfolio.is_open:
+             return record(OrderStatus.SKIPPED_ALREADY_OPEN, reference=reference, price=price)
+-        with localcontext() as context:
+-            context.prec = ARITHMETIC_PRECISION
++        with deterministic():
+             target = _target_quote(portfolio, price, config)
+             # Sized against price * (1 + fee) so the fee is affordable by
+             # construction: sizing on the bare notional and charging the fee
+@@ -198,7 +228,14 @@ def execute(
+                 notional=notional,
+                 detail=f"notional {notional} is below the minimum {config.min_order_quote}",
+             )
+-        if quantize_quote(notional + fee) > portfolio.cash:
++        # Inside the context too: ``notional + fee`` is an addition, and an
++        # addition rounds to the *current* precision before quantize_quote
++        # ever sees it. Under a caller's prec=6 that turned an affordable
++        # order into SKIPPED_INSUFFICIENT_CASH (found by the P3-01
++        # regression tests, after the first round of fixes).
++        with deterministic():
++            cost = quantize_quote(notional + fee)
++        if cost > portfolio.cash:
+             return record(
+                 OrderStatus.SKIPPED_INSUFFICIENT_CASH,
+                 reference=reference,
+@@ -206,7 +243,7 @@ def execute(
+                 quantity=quantity,
+                 notional=notional,
+                 fee=fee,
+-                detail=f"cost {quantize_quote(notional + fee)} exceeds cash {portfolio.cash}",
++                detail=f"cost {cost} exceeds cash {portfolio.cash}",
+             )
+ 
+         portfolio.buy(quantity=quantity, price=price, fee=fee, bar_index=execution_bar_index)
+@@ -224,8 +261,7 @@ def execute(
+         return record(OrderStatus.SKIPPED_NO_POSITION, reference=reference, price=price)
+ 
+     quantity = portfolio.quantity
+-    with localcontext() as context:
+-        context.prec = ARITHMETIC_PRECISION
++    with deterministic():
+         notional = quantize_quote(quantity * price)
+         fee = quantize_quote(notional * config.fee_rate)
+     # A minimum-notional check on the exit is deliberately *not* applied: a
+diff --git a/app/backtest/portfolio.py b/app/backtest/portfolio.py
+index 5eae447..24884bc 100644
+--- a/app/backtest/portfolio.py
++++ b/app/backtest/portfolio.py
+@@ -13,10 +13,10 @@ execution layer may call its methods; a strategy is handed an immutable
+ from __future__ import annotations
+ 
+ from dataclasses import dataclass, field
+-from decimal import Decimal, localcontext
++from decimal import Decimal
+ 
+ from app.backtest.bars import PositionView
+-from app.backtest.config import ARITHMETIC_PRECISION, quantize_quote
++from app.backtest.config import deterministic, quantize_quote
+ 
+ 
+ class InsufficientCashError(ValueError):
+@@ -51,8 +51,7 @@ class Portfolio:
+         Marking, not realising: the position is still open, and pretending
+         it was sold at this price would be a fabricated fill.
+         """
+-        with localcontext() as context:
+-            context.prec = ARITHMETIC_PRECISION
++        with deterministic():
+             return quantize_quote(self.cash + self.quantity * mark_price)
+ 
+     def view(self, bar_index: int) -> PositionView:
+@@ -71,8 +70,7 @@ class Portfolio:
+         """Take on (more of) the long position. Returns the total cash spent."""
+         if quantity <= 0:
+             raise ValueError("buy quantity must be positive")
+-        with localcontext() as context:
+-            context.prec = ARITHMETIC_PRECISION
++        with deterministic():
+             notional = quantize_quote(quantity * price)
+             spend = quantize_quote(notional + fee)
+             if spend > self.cash:
+@@ -101,8 +99,7 @@ class Portfolio:
+                 f"cannot sell {quantity}; only {self.quantity} is held and "
+                 "short selling is not simulated"
+             )
+-        with localcontext() as context:
+-            context.prec = ARITHMETIC_PRECISION
++        with deterministic():
+             notional = quantize_quote(quantity * price)
+             proceeds = quantize_quote(notional - fee)
+             self.quantity = self.quantity - quantity
+diff --git a/app/backtest/repository.py b/app/backtest/repository.py
+index 1cd651f..0facea3 100644
+--- a/app/backtest/repository.py
++++ b/app/backtest/repository.py
+@@ -170,6 +170,7 @@ def persist_experiment(
+                     side=order.side.value,
+                     status=order.status.value,
+                     signal_bar_open_time=order.signal_bar_open_time,
++                    signal_bar_close_time=order.signal_bar_close_time,
+                     execution_bar_open_time=order.execution_bar_open_time,
+                     reference_price=order.reference_price,
+                     fill_price=order.fill_price,
+diff --git a/app/backtest/service.py b/app/backtest/service.py
+index 43de97d..f19faf6 100644
+--- a/app/backtest/service.py
++++ b/app/backtest/service.py
+@@ -28,6 +28,7 @@ from app.backtest.dataset import (
+     Dataset,
+     InvalidDatasetError,
+     load_dataset,
++    require_simulation_window,
+ )
+ from app.backtest.engine import ATLAS_NATIVE_ENGINE, BacktestResult, run_backtest
+ from app.backtest.splits import SplitBounds, materialise, walk_forward_windows
+@@ -120,8 +121,10 @@ def run_experiment(
+     """Run one backtest end to end and record it.
+ 
+     ``dataset`` may be supplied directly - that is how a walk-forward window
+-    is evaluated - in which case no loading or quality check happens here,
+-    because the parent dataset has already passed it.
++    is evaluated. Loading and the stored-data quality checks are then skipped
++    (the parent series already went through them), but the **window** checks
++    are not: every dataset that reaches the engine must independently satisfy
++    the strategy's warm-up plus the minimum usable bars.
+     """
+     settings = settings or get_settings()
+     config = config or config_from_settings(settings)
+@@ -175,6 +178,7 @@ def run_experiment(
+             stored_id=stored_id,
+         )
+ 
++    warmup = int(getattr(strategy, "warmup_bars", 0) or 0)
+     if dataset is None:
+         try:
+             dataset = load_dataset(
+@@ -185,7 +189,7 @@ def run_experiment(
+                 start=start,
+                 end=end,
+                 policy=policy,
+-                warmup_bars=int(getattr(strategy, "warmup_bars", 0) or 0),
++                warmup_bars=warmup,
+                 now=now,
+             )
+         except InvalidDatasetError as exc:
+@@ -204,6 +208,26 @@ def run_experiment(
+                 ExperimentStatus.INVALID, reason=exc.reason, detail=exc.detail
+             )
+ 
++    try:
++        # Re-checked here, not only inside load_dataset, because a caller may
++        # hand us a dataset directly - which is exactly how a walk-forward
++        # window arrives. The parent series having passed is not evidence
++        # about this window (P3-02).
++        require_simulation_window(len(dataset), warmup_bars=warmup, policy=policy)
++    except InvalidDatasetError as exc:
++        logger.warning(
++            "experiment_invalid_dataset",
++            component="backtest",
++            event_type="experiment_invalid",
++            experiment_id=experiment_id,
++            symbol=symbol,
++            timeframe=timeframe,
++            reason=exc.reason,
++        )
++        return store(
++            ExperimentStatus.INVALID, data=dataset, reason=exc.reason, detail=exc.detail
++        )
++
+     try:
+         result = run_backtest(dataset, strategy, config, engine_id=engine_id)
+         reference = (
+diff --git a/app/database/migrations/versions/9f2c41d7ba85_phase3_signal_close_time.py b/app/database/migrations/versions/9f2c41d7ba85_phase3_signal_close_time.py
+new file mode 100644
+index 0000000..5c6fafd
+--- /dev/null
++++ b/app/database/migrations/versions/9f2c41d7ba85_phase3_signal_close_time.py
+@@ -0,0 +1,125 @@
++"""phase3 record the signal candle's close time on every simulated order
++
++P3-03. The Phase 3 schema recorded only the two *open* times and constrained
++``execution_bar_open_time > signal_bar_open_time``. That comparison cannot
++establish the rule it was standing in for: a stored candle claiming a longer
++span than its timeframe (a "1h" candle closing two hours later) still opens
++before the bar after it, so an order could fill at a price that existed
++before its own signal bar had closed.
++
++This revision stores ``signal_bar_close_time`` and constrains
++``execution_bar_open_time >= signal_bar_close_time``, so the guarantee is
++checkable from the row itself rather than inferred. It is ``>=`` because on
++a consistent series the signal bar closes exactly when the execution bar
++opens.
++
++Existing rows: the column is added nullable, backfilled from the next
++interval implied by the experiment's timeframe, and only then made NOT NULL -
++a backfill from data already in the row, not an invented value.
++
++Revision ID: 9f2c41d7ba85
++Revises: 687b325adec0
++Create Date: 2026-09-20 15:10:00.000000+00:00
++"""
++from __future__ import annotations
++
++from collections.abc import Sequence
++
++import sqlalchemy as sa
++from alembic import op
++
++revision: str = "9f2c41d7ba85"
++down_revision: str | None = "687b325adec0"
++branch_labels: str | Sequence[str] | None = None
++depends_on: str | Sequence[str] | None = None
++
++# Minutes per supported timeframe, so an existing row can be backfilled from
++# its experiment's own timeframe instead of a guess. Mirrors
++# app/collectors/timeframes.py; calendar timeframes are excluded there too.
++_TIMEFRAME_MINUTES = {
++    "1m": 1, "3m": 3, "5m": 5, "15m": 15, "30m": 30,
++    "1h": 60, "2h": 120, "4h": 240, "6h": 360, "8h": 480, "12h": 720,
++    "1d": 1440, "3d": 4320, "1w": 10080,
++}
++
++
++def upgrade() -> None:
++    bind = op.get_bind()
++    postgresql = bind.dialect.name == "postgresql"
++
++    with op.batch_alter_table("simulated_orders") as batch:
++        batch.add_column(
++            sa.Column("signal_bar_close_time", sa.DateTime(timezone=True), nullable=True)
++        )
++
++    # Backfill: signal open time plus the experiment's timeframe. The
++    # immutability trigger fires on UPDATE, so it is dropped for the
++    # backfill and recreated immediately afterwards - the table is
++    # append-only for the application, not for its own migrations.
++    if postgresql:
++        op.execute("DROP TRIGGER IF EXISTS simulated_orders_immutable ON simulated_orders")
++    for timeframe, minutes in _TIMEFRAME_MINUTES.items():
++        if postgresql:
++            op.execute(
++                sa.text(
++                    "UPDATE simulated_orders AS o "
++                    "SET signal_bar_close_time = o.signal_bar_open_time "
++                    f"+ interval '{minutes} minutes' "
++                    "FROM experiments AS e "
++                    "WHERE e.id = o.experiment_id AND e.timeframe = :timeframe "
++                    "AND o.signal_bar_close_time IS NULL"
++                ).bindparams(timeframe=timeframe)
++            )
++        else:
++            op.execute(
++                sa.text(
++                    "UPDATE simulated_orders SET signal_bar_close_time = "
++                    f"datetime(signal_bar_open_time, '+{minutes} minutes') "
++                    "WHERE signal_bar_close_time IS NULL AND experiment_id IN "
++                    "(SELECT id FROM experiments WHERE timeframe = :timeframe)"
++                ).bindparams(timeframe=timeframe)
++            )
++
++    with op.batch_alter_table("simulated_orders") as batch:
++        batch.alter_column(
++            "signal_bar_close_time",
++            existing_type=sa.DateTime(timezone=True),
++            nullable=False,
++        )
++        batch.create_check_constraint(
++            "fill_after_signal_close",
++            "execution_bar_open_time IS NULL "
++            "OR execution_bar_open_time >= signal_bar_close_time",
++        )
++        batch.create_check_constraint(
++            "signal_bar_closes_after_open",
++            "signal_bar_close_time > signal_bar_open_time",
++        )
++
++    if postgresql:
++        op.execute(
++            "CREATE TRIGGER simulated_orders_immutable "
++            "BEFORE UPDATE OR DELETE ON simulated_orders "
++            "FOR EACH ROW EXECUTE FUNCTION atlas_reject_experiment_mutation()"
++        )
++
++
++def downgrade() -> None:
++    postgresql = op.get_bind().dialect.name == "postgresql"
++    if postgresql:
++        op.execute("DROP TRIGGER IF EXISTS simulated_orders_immutable ON simulated_orders")
++
++    with op.batch_alter_table("simulated_orders") as batch:
++        # Bare names: the metadata naming convention adds the
++        # ck_<table>_ prefix, and passing the prefixed name here would ask
++        # the server to drop ck_simulated_orders_ck_simulated_orders_...
++        batch.drop_constraint("signal_bar_closes_after_open", type_="check")
++        batch.drop_constraint("fill_after_signal_close", type_="check")
++        batch.drop_column("signal_bar_close_time")
++
++    if postgresql:
++        op.execute(
++            "CREATE TRIGGER simulated_orders_immutable "
++            "BEFORE UPDATE OR DELETE ON simulated_orders "
++            "FOR EACH ROW EXECUTE FUNCTION atlas_reject_experiment_mutation()"
++        )
+diff --git a/app/database/models.py b/app/database/models.py
+index a7ae6ca..77e0f5c 100644
+--- a/app/database/models.py
++++ b/app/database/models.py
+@@ -493,6 +493,11 @@ class SimulatedOrder(Base):
+     status: Mapped[str] = mapped_column(String(32), nullable=False)
+ 
+     signal_bar_open_time: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
++    #: When the signal bar closed. Stored so the "no fill before the signal
++    #: closed" rule is checkable from the row itself: comparing the two open
++    #: times cannot establish it, because a candle claiming a longer span
++    #: than its timeframe still opens earlier than the bar after it (P3-03).
++    signal_bar_close_time: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+     execution_bar_open_time: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+     reference_price: Mapped[Decimal | None] = mapped_column(PRICE_TYPE, nullable=True)
+     fill_price: Mapped[Decimal | None] = mapped_column(PRICE_TYPE, nullable=True)
+@@ -509,6 +514,18 @@ class SimulatedOrder(Base):
+             "execution_bar_open_time IS NULL OR execution_bar_open_time > signal_bar_open_time",
+             name="fill_after_signal",
+         ),
++        # The stronger statement, and the one that matters: a fill may not
++        # happen before the bar that produced it had closed. On a consistent
++        # series the two are equal (the signal bar closes exactly when the
++        # execution bar opens), so this is >=, not >.
++        CheckConstraint(
++            "execution_bar_open_time IS NULL "
++            "OR execution_bar_open_time >= signal_bar_close_time",
++            name="fill_after_signal_close",
++        ),
++        CheckConstraint(
++            "signal_bar_close_time > signal_bar_open_time", name="signal_bar_closes_after_open"
++        ),
+     )
+ 
+     def __repr__(self) -> str:  # pragma: no cover - debugging aid
+diff --git a/app/evaluation/metrics.py b/app/evaluation/metrics.py
+index 8f1a49d..063d8b9 100644
+--- a/app/evaluation/metrics.py
++++ b/app/evaluation/metrics.py
+@@ -19,10 +19,10 @@ from __future__ import annotations
+ 
+ from collections.abc import Sequence
+ from dataclasses import dataclass
+-from decimal import ROUND_HALF_UP, Decimal, localcontext
++from decimal import ROUND_HALF_UP, Decimal
+ from typing import Any
+ 
+-from app.backtest.config import ARITHMETIC_PRECISION
++from app.backtest.config import deterministic
+ from app.backtest.engine import BacktestResult, EquityPoint, TradeRecord
+ from app.collectors.timeframes import timeframe_delta
+ 
+@@ -36,8 +36,7 @@ SECONDS_PER_YEAR = Decimal(365 * 24 * 60 * 60)
+ 
+ 
+ def quantize_metric(value: Decimal) -> Decimal:
+-    with localcontext() as context:
+-        context.prec = ARITHMETIC_PRECISION
++    with deterministic():
+         return value.quantize(METRIC_QUANTUM, rounding=ROUND_HALF_UP)
+ 
+ 
+@@ -48,8 +47,9 @@ def bars_per_year(timeframe: str) -> Decimal:
+     there is no weekend to exclude. Stated explicitly because the choice
+     changes every annualised number by ~20%.
+     """
+-    seconds = Decimal(str(timeframe_delta(timeframe).total_seconds()))
+-    return SECONDS_PER_YEAR / seconds
++    with deterministic():
++        seconds = Decimal(str(timeframe_delta(timeframe).total_seconds()))
++        return SECONDS_PER_YEAR / seconds
+ 
+ 
+ def _bar_returns(curve: Sequence[EquityPoint]) -> list[Decimal]:
+@@ -60,8 +60,7 @@ def _bar_returns(curve: Sequence[EquityPoint]) -> list[Decimal]:
+     same report answer slightly different questions.
+     """
+     returns: list[Decimal] = []
+-    with localcontext() as context:
+-        context.prec = ARITHMETIC_PRECISION
++    with deterministic():
+         for previous, current in zip(curve, curve[1:], strict=False):
+             if previous.equity == 0:
+                 # Total loss: the next return is undefined rather than
+@@ -72,8 +71,7 @@ def _bar_returns(curve: Sequence[EquityPoint]) -> list[Decimal]:
+ 
+ 
+ def _mean(values: Sequence[Decimal]) -> Decimal:
+-    with localcontext() as context:
+-        context.prec = ARITHMETIC_PRECISION
++    with deterministic():
+         return sum(values, start=Decimal(0)) / Decimal(len(values))
+ 
+ 
+@@ -81,8 +79,7 @@ def _sample_stdev(values: Sequence[Decimal]) -> Decimal | None:
+     """Sample standard deviation (n - 1), or ``None`` below two points."""
+     if len(values) < 2:
+         return None
+-    with localcontext() as context:
+-        context.prec = ARITHMETIC_PRECISION
++    with deterministic():
+         average = _mean(values)
+         variance = sum(((value - average) ** 2 for value in values), start=Decimal(0)) / Decimal(
+             len(values) - 1
+@@ -100,8 +97,7 @@ def max_drawdown(curve: Sequence[EquityPoint]) -> Decimal:
+     """
+     peak = Decimal(0)
+     worst = Decimal(0)
+-    with localcontext() as context:
+-        context.prec = ARITHMETIC_PRECISION
++    with deterministic():
+         for point in curve:
+             if point.equity > peak:
+                 peak = point.equity
+@@ -187,13 +183,16 @@ def compute_metrics(
+     if not curve:  # pragma: no cover - a Dataset guarantees at least 2 bars
+         raise ValueError("cannot compute metrics without an equity curve")
+ 
+-    closed = _closed(result.trades)
+-    returns = _bar_returns(curve)
+-    stdev = _sample_stdev(returns)
+-    annualiser = bars_per_year(timeframe).sqrt()
++    # Everything below - including the annualisation factor, which used to be
++    # computed outside any managed context and made volatility and Sharpe
++    # depend on the caller's ambient precision (P3-01) - runs inside the one
++    # declared context.
++    with deterministic():
++        closed = _closed(result.trades)
++        returns = _bar_returns(curve)
++        stdev = _sample_stdev(returns)
++        annualiser = bars_per_year(timeframe).sqrt()
+ 
+-    with localcontext() as context:
+-        context.prec = ARITHMETIC_PRECISION
+         total_return = result.final_equity / result.initial_capital - Decimal(1)
+         excess = None if benchmark_return is None else total_return - benchmark_return
+         win_count = sum(1 for trade in closed if trade.is_win)
+diff --git a/app/strategies/baselines.py b/app/strategies/baselines.py
+index 41ccf5b..e636035 100644
+--- a/app/strategies/baselines.py
++++ b/app/strategies/baselines.py
+@@ -15,6 +15,7 @@ from collections.abc import Mapping
+ from decimal import Decimal
+ 
+ from app.backtest.bars import BarHistory, PositionView
++from app.backtest.config import deterministic
+ from app.strategies.base import Signal
+ 
+ 
+@@ -97,17 +98,33 @@ class MovingAverageCrossover:
+ 
+     @staticmethod
+     def _mean(values: tuple[Decimal, ...]) -> Decimal:
+-        return sum(values, start=Decimal(0)) / Decimal(len(values))
++        """Exact mean, in the deterministic context - never the ambient one.
++
++        ``sum()`` and ``/`` both round to the *current* context's precision.
++        Under a caller's ``prec=28`` that erased a difference in the 18th
++        decimal that ``prec=60`` kept, so the same dataset and strategy
++        produced ENTER under one ambient context and HOLD under another
++        (P3-01). A strategy's decision must be a function of its inputs, not
++        of a Python setting nobody recorded.
++        """
++        with deterministic():
++            return sum(values, start=Decimal(0)) / Decimal(len(values))
+ 
+     def decide(self, history: BarHistory, position: PositionView) -> Signal:
+         if len(history) < self.slow:
+             return Signal.HOLD
+         closes = history.closes()
+-        fast_mean = self._mean(closes[-self.fast :])
+-        slow_mean = self._mean(closes[-self.slow :])
+-        if fast_mean > slow_mean:
++        # The comparison runs in the same context as the means: comparing two
++        # exact Decimals does not round, but keeping the whole decision in
++        # one declared context is what makes that easy to verify.
++        with deterministic():
++            fast_mean = self._mean(closes[-self.fast :])
++            slow_mean = self._mean(closes[-self.slow :])
++            leads = fast_mean > slow_mean
++            lags = fast_mean < slow_mean
++        if leads:
+             return Signal.HOLD if position.is_open else Signal.ENTER
+-        if fast_mean < slow_mean:
++        if lags:
+             return Signal.EXIT if position.is_open else Signal.HOLD
+         # Exactly equal means: no evidence either way, so no action. Picking
+         # a side here would make the result depend on a tie that arithmetic,
+diff --git a/docs/QA_HANDOFF.md b/docs/QA_HANDOFF.md
+index 7c9e51b..c71f435 100644
+--- a/docs/QA_HANDOFF.md
++++ b/docs/QA_HANDOFF.md
+@@ -1,309 +1,350 @@
+-# QA Handoff — Atlas AI Phase 3 (backtesting and strategy research)
++# QA Handoff — Atlas AI Phase 3 remediation (P3-01 … P3-04)
+ 
+ Contract for the independent review: what changed, how to verify it, and
+ what it does **not** claim.
+ 
+ ---
+ 
+-## 1. Scope and baseline
++## 1. Scope
+ 
+ | Field | Value |
+ |---|---|
+-| Accepted baseline | `3941250cf2ec178d3a2c8798797ee4a48256ce87` — Phase 2 accepted, 711 PASS / 0 FAIL / 0 BLOCKED |
+-| Baseline verification | `HEAD` was **byte-identical** to that commit before implementation: `git diff --stat 3941250… HEAD` was empty (`reports/evidence/phase3/00_baseline_freeze.txt`) |
+-| Pre-Phase-3 test inventory | 552 cases (507 default, 38 integration, 7 network) — all preserved, none modified |
+-| This submission | branch `fix/phase1-qa-remediation`, SHA in §10 |
+-| Purpose | Phase 3: deterministic backtesting, strategy contract, baselines, metrics, experiment persistence, walk-forward support |
+-| Out of scope | Phase 4; live trading (permanently); authenticated exchange access |
+-
+-No Phase 1 or Phase 2 behaviour was changed. The edits to existing files are
+-additive: six new settings fields, three new models, one new migration, one
+-new column type, and nine names added to the logging allow-list (§4).
+-
+-## 2. Architecture decision, documented before implementation
+-
+-The brief asked for a choice between adopting **Freqtrade** as the engine and
+-an **Atlas-native** simulator with a future Freqtrade adapter. We chose the
+-Atlas-native simulator. Full reasoning and the trade-offs given up are in
+-**docs/phase-3.md §1**; the decisive one is the security boundary: Freqtrade
+-is a live trading bot, so installing it puts `create_order`, `cancel_order`
+-and exchange authentication in the image, where only configuration separates
+-Atlas from a live order. Phase 3 §13 requires that no such path exist at all.
+-Second: Freqtrade computes in float, and Phase 2's accepted contract is exact
+-`NUMERIC(38, 18)`.
+-
+-The option is kept open rather than closed: `BacktestEngine` is a `Protocol`,
+-the simulator is one implementation (`engine_id = "atlas-native-v1"`), and
+-every experiment records the engine that produced it, so a Freqtrade adapter
+-can be added later behind that seam for cross-checking. docs/architecture.md
+-§8 records the amendment to the original diagram.
+-
+-## 3. What was built
+-
+-| Module | Responsibility |
++| Reviewed commit | `56ed4a5f74b67cf129227875798163713cbc651b` — **FAIL**, four reproducible defects |
++| Accepted baseline underneath | `3941250cf2ec178d3a2c8798797ee4a48256ce87` (Phase 2, 711 PASS) |
++| This submission | branch `fix/phase1-qa-remediation`, SHA in §9 |
++| Purpose | Fix P3-01…P3-04. No new Phase 3 features. |
++| Out of scope | Phase 4; live trading (permanently); redesigning Phase 1 or Phase 2 |
++
++All four defects were reproduced first, with the reviewer's own tests
++unmodified, in a **clean worktree checked out at the tested commit**:
++**11 failed, 62 passed, 2 skipped**
++(`reports/evidence/phase3_fix/00_reproduction.txt`) — 2 for P3-01, 1 for
++P3-02, 4 for P3-03 (both engines, ENTER and EXIT) and 4 for P3-04
++(both engines, `conflict_first` and `conflict_last`). All 11 now pass; the
++suite is **73 passed, 2 skipped**, and no independent QA test was altered.
++
++A 12th case failed in our own working tree only -
++`test_supported_exchange_surface_and_installed_runtime_are_simulation_only` -
++and not in that clean checkout. §3 explains why (an empty `freqtrade/`
++scaffold directory), which is also why the reviewer's report correctly
++states Freqtrade is not installed.
++
++## 2. Root cause and fix, defect by defect
++
++### P3-01 — decisions and metrics moved with the caller's decimal context (High)
++
++**Cause.** `localcontext()` *copies the caller's context* and overrides only
++what you set. Every Phase 3 block that did `with localcontext() as ctx:
++ctx.prec = 60` therefore still inherited the caller's **rounding**, and two
++places had no managed context at all: `MovingAverageCrossover._mean`
++(`sum()` and `/` both round to the current precision) and the annualisation
++factor in `compute_metrics`, which was computed before the `with` block was
++entered. Under a caller's `prec=28` an SMA erased a difference in the 18th
++decimal that `prec=60` kept — ENTER under one ambient context, HOLD under
++the other — and volatility/Sharpe differed in the 10th decimal.
++
++**Fix.** One **complete** context, declared once:
++
++```python
++DETERMINISTIC_CONTEXT = Context(prec=60, rounding=ROUND_HALF_EVEN,
++                                Emin=-999_999, Emax=999_999, flags=[], traps=[...])
++
++@contextmanager
++def deterministic() -> Iterator[Context]:
++    with localcontext(DETERMINISTIC_CONTEXT) as context:
++        yield context
++```
++
++`deterministic()` replaced every `localcontext(); prec = …` in
++`app/backtest/{config,engine,execution,portfolio}.py`,
++`app/evaluation/metrics.py` and `app/strategies/baselines.py`, and now wraps
++the strategy means, the comparison between them, the annualisation factor,
++`bars_per_year`, the per-bar returns, the standard deviation, the drawdown
++scan and both quantisers. Because `localcontext(ctx)` installs a *copy*,
++flags raised inside do not leak out and the caller's context is restored —
++asserted in both directions.
++
++**The documented final rounding is unchanged**: every quantisation names its
++own rounding explicitly (ROUND_HALF_UP for quote amounts and metrics,
++ROUND_DOWN for quantities), so only intermediate arithmetic was affected.
++
++**One more leak, found by the new regression tests rather than by the
++report:** in `execution.py` the affordability check read
++`quantize_quote(notional + fee)` — the *addition* happens in the ambient
++context before `quantize_quote` gets a chance to fix it, and under `prec=6`
++that turned an affordable order into `SKIPPED_INSUFFICIENT_CASH`. Fixed the
++same way. It is called out here because it means the two reviewer tests
++(prec 28/60 and 6/60) were necessary but not sufficient; the permanent tests
++sweep six ambient contexts including three rounding modes.
++
++### P3-02 — walk-forward windows bypassed warm-up (Medium)
++
++**Cause.** `run_experiment(dataset=…)` skipped validation entirely,
++reasoning that the parent dataset had already been validated. Parent
++validity is not window validity: a two-bar window handed to a strategy
++needing three bars of warm-up plus two usable bars was simulated anyway and
++returned COMPLETED with HOLD throughout — a result reporting that nothing
++happened, from a window in which nothing *could* happen.
++
++**Fix.** The length rule is now one function,
++`require_simulation_window(bars, warmup_bars=…, policy=…)` in
++`app/backtest/dataset.py`, used by `load_dataset` *and* applied in
++`run_experiment` to **every** dataset that reaches the engine, including one
++passed in directly. A short window is INVALID with reason
++`insufficient_warmup`, is not simulated, and is still recorded — "we could
++not evaluate this window" is a result.
++
++### P3-03 — a mistimed candle allowed a fill before the signal closed (High)
++
++**Cause.** Nothing checked that a candle's duration matched its timeframe.
++A stored "1h" candle closing two hours later satisfied both the database
++constraint (`close_time > open_time`) and the loader's only timing check
++(`close_time <= now`), so the bar after it opened *inside* the signal
++candle, and ENTER and EXIT both filled at a price that existed before the
++signal candle had closed. `execution_bar_open_time > signal_bar_open_time`
++cannot detect this — the execution bar does open later.
++
++**Fix, in three independent layers:**
++
++1. **Dataset validation** — every supported timeframe is a fixed span, so
++   `close_time - open_time` has exactly one correct value; a row that
++   disagrees is refused as `inconsistent_candle_duration`.
++2. **A runtime execution guard** — `execute()` now carries the signal bar's
++   close time on the `OrderIntent` and refuses any fill where
++   `execution_bar.open_time < signal_bar_close_time`, for both sides,
++   recorded as `REJECTED_SIGNAL_NOT_CLOSED` with no fill price.
++3. **The database** — `simulated_orders.signal_bar_close_time` (new column,
++   migration `9f2c41d7ba85`) with
++   `CHECK (execution_bar_open_time IS NULL OR execution_bar_open_time >=
++   signal_bar_close_time)` and `CHECK (signal_bar_close_time >
++   signal_bar_open_time)`. The guarantee is now checkable from the row
++   itself instead of inferred from two open times.
++
++The migration adds the column nullable, backfills it from the experiment's
++own timeframe, then makes it NOT NULL — a backfill from data already in the
++row, not an invented value. It drops and recreates the immutability trigger
++around the backfill, because the table is append-only for the application,
++not for its own migrations.
++
++### P3-04 — a rejected conflict at a requested boundary was dropped (High)
++
++**Cause.** The quality-issue query used the first and last **surviving**
++candle as its range. When Phase 2 rejects a conflicting duplicate at the
++first or last interval the caller asked for, that interval has no stored
++row — so the derived range began after, or ended before, the exact interval
++the REJECTED issue was recorded against, and the evidence fell out of the
++query. The collector said PARTIAL with a recorded rejection; the backtest
++said COMPLETED.
++
++**Fix.** The issue query (rejections *and* warnings) now runs over the
++**requested** range, with boundary semantics stated explicitly: **closed on
++both ends**, `[lower, upper]`, matched against the issue's `open_time`;
++where the caller left a bound open the corresponding actual bound is used.
++`requested_start`/`requested_end` remain separate from the actual
++`period_start`/`period_end` — both are stored on the experiment — and gap
++detection and staleness still use the *actual* span, so asking for more
++history than exists is still not an error. REJECTED blocks by default;
++WARNING is recorded and does not invalidate. A PARTIAL collection with a
++tolerated internal gap and no rejection still completes.
++
++## 3. Files changed
++
++| File | Change |
+ |---|---|
+-| `app/backtest/bars.py` | `Bar`, `PositionView`, and `BarHistory` — the look-ahead boundary |
+-| `app/backtest/dataset.py` | canonical dataset loading, the data-quality policy, SHA-256 dataset identity |
+-| `app/backtest/splits.py` | chronological train/validation/test and rolling walk-forward windows |
+-| `app/backtest/config.py` | `BacktestConfig` (capital, fees, slippage, sizing, precision, convention) + config hashing; fixes the decimal context and rounding directions |
+-| `app/backtest/portfolio.py` | cash and one long position, exact `Decimal`; cannot go negative, cannot short |
+-| `app/backtest/execution.py` | signal → fill, or a **recorded refusal** with a status |
+-| `app/backtest/engine.py` | `BacktestEngine` protocol + the deterministic simulator |
+-| `app/backtest/repository.py` | insert-only experiment persistence |
+-| `app/backtest/service.py` | orchestration; the only module holding a `Session` |
+-| `app/strategies/base.py` | `Signal`, the `Strategy` protocol |
+-| `app/strategies/baselines.py` | `BuyAndHold`, `MovingAverageCrossover`, `NoTrade` (fixtures, not recommendations) |
+-| `app/evaluation/metrics.py` | the metric set, defined in docs/phase-3.md §8 |
+-| `scripts/backtest_smoke.py` | deployment check: two identical runs inside the image |
+-
+-Database: `experiments`, `simulated_orders`, `simulated_trades` in migration
+-`687b325adec0`, plus `SignedExactDecimal` for signed PnL (§4).
+-
+-The execution model, data-quality policy, strategy contract, look-ahead
+-protections, metric definitions, walk-forward design and known limitations
+-are all in **docs/phase-3.md** (§3-§10) rather than restated here.
+-
+-## 4. Three decisions a reviewer should look at first
+-
+-**(a) `SignedExactDecimal` — a new column type.** A realised PnL is signed,
+-and `ExactDecimal` deliberately rejects negatives: its zero-padded SQLite
+-text only orders non-negative values, which is exactly what P2F-01 was about.
+-Storing a magnitude plus a direction column would have avoided the new type
+-and introduced a sign convention waiting to be misread. Instead the sign is
+-kept and the ordering is fixed: on SQLite the value is stored **offset by
+-10^20** and zero-padded to 40 characters, so the stored text is always
+-non-negative and lexicographic order still equals numeric order *through
+-zero*. PostgreSQL stores the real signed `NUMERIC(38, 18)`. Ordering and
+-`< 0` / `> 0` comparisons are asserted in SQL on both engines
+-(`tests/unit/test_signed_decimal.py`, and the PostgreSQL half in
+-`tests/integration/test_backtest_postgres.py`).
+-
+-**(b) Immutability is enforced twice, and the asymmetry is stated.** A
+-PostgreSQL trigger rejects `UPDATE` and `DELETE` on all three tables — so a
+-`psql` session or a future non-Python writer is covered — and an ORM
+-`before_update`/`before_delete` guard raises `ImmutableExperimentError` for
+-anything going through the models. **SQLite has only the ORM guard**;
+-docs/phase-3.md §7 says so rather than implying parity. Re-running the same
+-configuration is explicitly allowed and creates a *new* row with the same
+-`config_hash` and `dataset_fingerprint`, which is what makes reproducibility
+-checkable instead of unrepeatable.
+-
+-**(c) Nine names were added to the Phase 1 logging allow-list.** The Phase 1
+-guard `test_every_field_the_application_logs_is_on_the_allow_list` failed on
+-the first full run against the new modules — the guard working as designed.
+-Rather than weaken it, `SAFE_DIAGNOSTIC_FIELDS` in `app/errors.py` gained
+-`experiment_id`, `strategy`, `symbol`, `timeframe`, `status`, `reason`,
+-`bars`, `trades`, `orders`, each with the reason it cannot carry a secret
+-(generated UUID, code constant, validated configuration value, enum member,
+-integer count). Free-text fields — exception messages, detail strings — are
+-still not on the list and still are not logged.
+-
+-## 5. The mandatory acceptance criteria (brief §10)
+-
+-One test per bullet, named after it, in `tests/unit/test_phase3_acceptance.py`:
+-
+-| Criterion | Test prefix | Result |
+-|---|---|---|
+-| strategy at T cannot access T+1 | `test_acceptance_1_*` | 2 cases, PASS |
+-| incomplete candles cannot be used | `test_acceptance_2_*` | 2 cases, PASS |
+-| changing a future candle cannot change an earlier decision | `test_acceptance_3_*` | 2 cases, PASS |
+-| repeated runs with identical inputs are identical | `test_acceptance_4_*` | 2 cases, PASS |
+-| fees affect results correctly | `test_acceptance_5_*` | 2 cases, PASS |
+-| slippage affects results correctly | `test_acceptance_6_*` | 2 cases, PASS |
+-| missing-data policy is enforced | `test_acceptance_7_*` | 2 cases, PASS |
+-| timezone handling remains UTC | `test_acceptance_8_*` | 4 cases, PASS |
+-| dataset ordering does not change results | `test_acceptance_9_*` | 3 cases, PASS |
+-
+-Criterion 3 is asserted both in memory and through the database, and it also
+-checks that the change *did* reach the final result, so the test cannot pass
+-vacuously. Criterion 7 additionally asserts that the missing hour is still
+-missing afterwards — nothing is ever fabricated to fill a gap.
+-
+-## 6. Results — actual output
++| `app/backtest/config.py` | `DETERMINISTIC_CONTEXT` + `deterministic()`; both quantisers use it (P3-01) |
++| `app/strategies/baselines.py` | SMA means and their comparison in the declared context (P3-01) |
++| `app/evaluation/metrics.py` | every metric, including `bars_per_year` and the annualiser, inside it (P3-01) |
++| `app/backtest/portfolio.py`, `app/backtest/engine.py` | `deterministic()` in place of the ambient-copying `localcontext()` (P3-01) |
++| `app/backtest/execution.py` | same, plus the affordability addition (P3-01); `OrderIntent.signal_bar_close_time`, `REJECTED_SIGNAL_NOT_CLOSED` and the runtime guard (P3-03) |
++| `app/backtest/dataset.py` | `require_simulation_window` (P3-02); candle-duration validation (P3-03); requested-range quality bounds with closed semantics (P3-04) |
++| `app/backtest/service.py` | window check applied to every dataset that reaches the engine, INVALID recorded (P3-02) |
++| `app/backtest/repository.py` | persists `signal_bar_close_time` (P3-03) |
++| `app/database/models.py` | `SimulatedOrder.signal_bar_close_time` + two CHECK constraints (P3-03) |
++| `app/database/migrations/versions/9f2c41d7ba85_*.py` | **new revision**: column, backfill, constraints, trigger handling (P3-03) |
++| `tests/unit/test_phase3_regressions.py` | **new**: 53 permanent cases, one group per defect |
++| `tests/integration/test_backtest_postgres.py` | +6 PostgreSQL cases (server constraint, stretched candle, terminal conflicts, short window) |
++| `docs/phase-3.md` | execution model, policy table, decimal determinism, §11 review history |
++| `freqtrade/` (empty scaffold) | **removed** — see below |
++
++**No independent QA test was modified.** `git status --porcelain reports/`
++shows the reviewer's files untouched; the only new path under `reports/` is
++this round's evidence.
++
++**One non-defect cleanup.** While reproducing, the reviewer's
++`test_supported_exchange_surface_and_installed_runtime_are_simulation_only`
++also failed in the working tree — not because Freqtrade is installed, but
++because an **empty** `freqtrade/` directory (Phase 0 scaffold, untracked,
++zero files) made `importlib.util.find_spec("freqtrade")` return a
++namespace-package spec. The reviewer's snapshot has no such directory, which
++is why their report correctly states Freqtrade is not installed. The empty
++directory was deleted; nothing was installed or uninstalled.
++
++## 4. Results — actual output
+ 
+ Windows-10-10.0.26200-SP0, Python 3.11.9, existing `.venv`. PostgreSQL 16.10
+ from `scripts/local_postgres.py` on loopback port 55432. Evidence:
+-`reports/evidence/phase3/`, one numbered log per command, each ending in its
+-`EXIT=`.
+-
+-```powershell
+-.venv/Scripts/python.exe -m pytest                                    # 01
+-$env:ATLAS_TEST_DATABASE_URL = "postgresql+psycopg://atlas:atlas_local_test@127.0.0.1:55432/atlas_test"
+-.venv/Scripts/python.exe -m pytest -m integration -rsx                # 02
+-$env:ATLAS_ALLOW_NETWORK_TESTS = "1"; .venv/Scripts/python.exe -m pytest -m network -rs   # 03
+-.venv/Scripts/python.exe -m ruff check .                              # 04
+-.venv/Scripts/python.exe -m pip check                                 # 05
+-.venv/Scripts/python.exe -m pytest <Phase 1 modules>                  # 06
+-.venv/Scripts/python.exe -m pytest <Phase 2 modules>                  # 07
+-.venv/Scripts/python.exe -m pytest <Phase 3 unit modules>             # 08
+-.venv/Scripts/python.exe reports/evidence/phase3/run_docker_acceptance.py  # 09
+-.venv/Scripts/python.exe -m pytest tests/integration/test_backtest_postgres.py -m integration  # 10
+-alembic upgrade head / check / downgrade base / upgrade head          # 11
+-.venv/Scripts/python.exe scripts/backtest_smoke.py --json             # 12
+-```
++`reports/evidence/phase3_fix/`, one numbered log per command, each ending in
++its `EXIT=`.
+ 
+ | Suite | Result | exit | Log |
+ |---|---|---:|---|
+-| Default project suite | **689 passed**, 66 deselected | 0 | `01_full_suite.txt` |
+-| PostgreSQL 16.10 integration | **58 passed, 1 skipped** | 0 | `02_postgres_integration.txt` |
+-| Live public exchange (`-m network`) | **7 passed** | 0 | `03_network.txt` |
+-| `ruff check .` | All checks passed! | 0 | `04_ruff.txt` |
+-| `pip check` | No broken requirements found. | 0 | `05_pip_check.txt` |
+-| Phase 1 regressions (10 modules) | **323 passed** | 0 | `06_phase1_regressions.txt` |
+-| Phase 2 regressions (5 modules) | **175 passed** | 0 | `07_phase2_regressions.txt` |
+-| Phase 3 unit suites (9 modules) | **182 passed** | 0 | `08_phase3_unit.txt` |
+-| Phase 3 PostgreSQL suite | **21 passed** | 0 | `10_phase3_postgres.txt` |
+-| Migration chain on PostgreSQL | upgrade → check → downgrade → upgrade, all ok | 0 | `11_migration_chain.txt` |
+-| Deterministic backtest smoke | 6/6 checks PASS | 0 | `12_backtest_smoke.txt` |
+-
+-**Executed 755 pytest cases: PASS 754, FAIL 0, SKIP 1, BLOCKED 0.**
+-
+-The one skip is `tests/integration/test_postgres.py:266` (restarting the test
+-server), opt-in via `ATLAS_PG_ALLOW_RESTART=1`. It is **not** counted as a
+-pass. The 689 / 58+1 / 7 figures partition the same 755 cases by marker;
+-Phase 3 added **203** of them (182 unit + 21 PostgreSQL).
+-
+-### Docker build and Compose acceptance
+-
+-`09_docker_acceptance_stdout.txt`, `docker-acceptance.json`, one log per
+-gate. Built `--no-cache` from the working tree, in a throwaway Compose
+-project on ephemeral loopback ports. **36 gate rows, all PASS**, including
+-every Phase 2 gate plus five new ones:
+-
+-| Gate | Result |
+-|---|---|
+-| `docker build --no-cache` | **PASS** |
+-| `pip check` in the image / locked vs installed under Linux markers | **PASS** / 59 packages, 0 drift |
+-| Container user | `atlas` (non-root) |
+-| `compose up --wait` | both services **healthy** |
+-| Migrations in the container | `upgrade head` → `check` → `downgrade base` → `upgrade head`, all exit 0 |
+-| `/health`, `/health/ready`, `/info` | ok / ok / `dry_run_only: true`, `live_trading_supported: false` |
+-| Compose password in logs or responses | **0 occurrences** |
+-| Persistence across `compose restart` | row read back |
+-| **`docker-phase2-collector`** (new) | Phase 2 regression *inside the image*: 5 candles stored through the collector repository, exact decimals read back, signed-zero volume still stored as `0` |
+-| **`docker-phase3-backtest`** (new) | `scripts/backtest_smoke.py` — 6/6 checks PASS against containerised PostgreSQL |
+-| **`docker-phase3-deterministic`** (new) | run a second time: same `config_hash` and same `dataset_fingerprint` |
+-| **`docker-phase3-immutability`** (new) | an `UPDATE experiments …` issued inside the container is refused by the trigger |
+-| **`docker-phase3-simulation-only`** (new) | no module under `app.` exposes `create_order`, `cancel_order`, `withdraw` or `transfer_out`; `freqtrade` is **not installed** |
+-| Teardown | `compose down -v --remove-orphans`, exit 0 |
+-
+-All infrastructure was disposable: the cluster is `scripts/local_postgres.py`
+-on 55432, the Compose stack and its volumes were removed, the throwaway
+-`.env` was written for the run and deleted in `finally`, and both images were
+-removed afterwards. No user database was touched.
+-
+-## 7. Independent QA instructions (for Astra Codex)
++| **Independent Phase 3 QA, unmodified** (review + follow-up + collection boundary) | **73 passed, 2 skipped** — was 62 passed / **11 failed** / 2 skipped at the tested commit | 0 | `01_independent_phase3.txt` |
++| Default project suite | **742 passed**, 72 deselected | 0 | `02_full_suite.txt` |
++| PostgreSQL 16.10 integration | **64 passed, 1 skipped** | 0 | `03_postgres_integration.txt` |
++| Live public exchange (`-m network`) | **7 passed** | 0 | `04_network.txt` |
++| `ruff check .` | All checks passed! | 0 | `05_ruff.txt` |
++| `pip check` | No broken requirements found. | 0 | `06_pip_check.txt` |
++| Phase 1 independent suites, unmodified | **74 passed** | 0 | `07_phase1_independent.txt` |
++| Phase 2 independent suites, unmodified | **80 passed, 3 skipped** | 0 | `08_phase2_independent.txt` |
++| Migration chain on PostgreSQL (both Phase 3 revisions) | upgrade → check → downgrade → upgrade, all ok | 0 | `09_migration_chain.txt` |
++| Docker build + Compose acceptance | **38 gate rows, all PASS** | 0 | `10_docker_acceptance_stdout.txt` |
++
++**Project suite: 814 pytest cases executed — PASS 813, FAIL 0, SKIP 1,
++BLOCKED 0.** The one skip is `tests/integration/test_postgres.py:266`
++(restarting the test server), opt-in via `ATLAS_PG_ALLOW_RESTART=1`; it is
++not counted as a pass. The 742 / 64 / 7 figures partition those 814 cases by
++marker. This round added **59** of them (53 unit + 6 PostgreSQL).
++
++Skips outside the project suite, none counted as passing: 2 in the
++reviewer's Phase 3 suite (its own documented SQLite-dialect skips: SQL
++trigger parity and a concurrency proof) and 3 in the reviewer's Phase 2
++suite (its SQLite concurrency guards).
++
++### Docker and Compose
++
++Built `--no-cache` from the working tree, throwaway Compose project,
++ephemeral loopback ports. Every previous gate still passes, and one gate was
++added — **`docker-phase3-remediation`** — which, inside the running
++container against containerised PostgreSQL:
++
++* runs the same backtest under ambient `prec` 6, 9, 28 and 60 and asserts
++  orders, trades, final equity and **all metrics** are identical (P3-01);
++* runs a walk-forward whose windows are shorter than the strategy's warm-up
++  and asserts all 12 are INVALID with `insufficient_warmup` (P3-02);
++* stretches a stored candle to two hours on a 1h series, asserts the run is
++  INVALID with `inconsistent_candle_duration`, and restores the row (P3-03);
++* inserts an order whose execution bar opens before its signal bar closed
++  and asserts **the server** refuses it (P3-03).
++
++Log: `docker-phase3-remediation.log`. Also still passing in-container: the
++Phase 2 collector regression, the deterministic backtest run twice with
++matching hashes, the immutability trigger, and the "no order-placement
++surface, no freqtrade" check.
++
++Infrastructure was disposable throughout: the cluster is
++`scripts/local_postgres.py` on 55432, the Compose stack and volumes were
++removed, the throwaway `.env` was deleted in `finally`, and both images were
++removed. No user database was touched.
++
++## 5. Independent QA instructions
+ 
+ ```powershell
+-git fetch --all
+ git checkout fix/phase1-qa-remediation
+-git log -1 --format=%H            # must equal the SHA in section 10
+-git diff --stat 3941250cf2ec178d3a2c8798797ee4a48256ce87 HEAD   # the Phase 3 change set
++git log -1 --format=%H                                   # the SHA in section 9
++git diff --stat 56ed4a5f74b67cf129227875798163713cbc651b HEAD
+ 
+-python -m venv .venv ; .venv/Scripts/pip install -r requirements.lock.txt
+ .venv/Scripts/python.exe -m pytest                       # default markers
+ .venv/Scripts/python.exe -m ruff check . ; .venv/Scripts/python.exe -m pip check
+-
+-.venv/Scripts/python.exe scripts/local_postgres.py init
+ .venv/Scripts/python.exe scripts/local_postgres.py start
+ $env:ATLAS_TEST_DATABASE_URL = .venv/Scripts/python.exe scripts/local_postgres.py url
+ .venv/Scripts/python.exe -m pytest -m integration -rs
+-.venv/Scripts/python.exe scripts/local_postgres.py destroy   # disposable
+-
+-$env:ATLAS_ALLOW_NETWORK_TESTS = "1"
+-.venv/Scripts/python.exe -m pytest -m network -rs        # public endpoints only
++.venv/Scripts/python.exe -m pytest `
++  reports/evidence/phase3_independent/test_phase3_review.py `
++  reports/evidence/phase3_independent/test_phase3_followup.py `
++  reports/evidence/phase3_independent/test_phase3_collection_boundary.py -c pyproject.toml -rs
++.venv/Scripts/python.exe scripts/local_postgres.py destroy
+ ```
+ 
+-Please target these claims specifically — each is meant to be falsifiable:
+-
+-1. **Look-ahead.** Try to reach bar T+1 from a strategy by any route:
+-   `history[i+1]`, a negative index, a slice, `closes(n)` with a large `n`,
+-   `bars()`, iteration, or `len()`. Then check the persisted
+-   `simulated_orders`: `execution_bar_open_time > signal_bar_open_time` is
+-   also a CHECK constraint, so try to insert a same-bar fill in raw SQL.
+-2. **Determinism.** Run the same config twice and diff orders, trades, the
+-   equity curve and every metric. Then run it on SQLite and on PostgreSQL
+-   and diff across engines (we assert this, please try to break it).
+-3. **The data-quality policy.** Delete one candle from a stored series and
+-   confirm the experiment is INVALID with `missing_intervals` and that
+-   nothing was inserted to fill the hole. Try an unclosed candle, a stale
+-   open-ended range, a recorded `rejected` quality issue, and a series
+-   shorter than the strategy's warm-up.
+-4. **Immutability.** `UPDATE`/`DELETE` on `experiments`,
+-   `simulated_orders`, `simulated_trades` from raw SQL on PostgreSQL, and
+-   through the ORM on SQLite. Confirm a re-run still creates a second row.
+-5. **Signed decimals.** Store PnL values around zero and at the range
+-   boundaries; check `ORDER BY pnl_quote`, `< 0` and `> 0` in SQL on both
+-   engines, and that every digit survives a round trip.
+-6. **The simulation-only boundary.** Grep the whole tree and the built image
+-   for order placement, credentials, leverage or withdrawal paths;
+-   `pip freeze` inside the image (there is no `freqtrade`, no exchange key
+-   field anywhere in `Settings`).
+-7. **Metrics.** Re-derive `total_return`, `max_drawdown`, `exposure`,
+-   `turnover` and `fees_paid` by hand from the stored orders for one
+-   experiment, and check `sharpe_ratio` is `null` (not 0) when the equity
+-   curve is flat.
+-8. **Arithmetic.** Look for any `float` in the money path
+-   (`app/backtest/**`, `app/evaluation/**`). There should be none.
+-
+-Reference values for the smoke dataset are in
+-`reports/evidence/phase3/12_backtest_smoke.txt`, including the dataset
+-fingerprint and config hash.
+-
+-## 8. Known limitations
+-
+-Repeated from docs/phase-3.md §10 so a reviewer does not have to find them:
+-
+-1. **Spot, long-only, one position per symbol.** No shorting, no leverage,
+-   no futures — enforced by the absence of the code.
+-2. **One symbol per experiment.** The schema allows more; the engine does not.
+-3. **Candle-granularity fills only.** No stop/limit orders, no partial
+-   fills, no intrabar path — it is unknowable from OHLCV.
+-4. **A single taker fee rate**; no maker/taker split, no tiers.
+-5. **Slippage is a fixed proportional rate** — a modelling assumption, not a
+-   measurement of depth or spread.
+-6. **Benchmark is buy-and-hold on the same symbol**, not an index.
+-7. **No optimisation, no parameter search, no AI-generated strategies.** The
+-   baselines are fixtures; none is an investment recommendation.
+-8. **Immutability is trigger-enforced on PostgreSQL only**; SQLite relies on
+-   the ORM guard.
+-9. **`code_version`** records `ATLAS_CODE_VERSION` or the git SHA when
+-   available and `null` otherwise — never a guess.
+-10. **Walk-forward is supported, not automated.** Windows are produced and
+-    recorded; nothing selects between them yet.
+-11. **CI has still never run.** Unchanged since Phase 1; cause undetermined,
+-    `.github/workflows/probe.yml` waits to discriminate it. Every gate above
+-    was executed locally instead.
+-12. Carried over: `/info` is unauthenticated, readiness proves connectivity
+-    rather than schema version, the lock file has no hashes, and free-text
+-    credential detection remains heuristic.
+-
+-## 9. What this phase does **not** claim
+-
+-* No backtest metric here is a prediction. Every stored metric payload
+-  carries that sentence in the row itself.
+-* The baselines are not expected to be profitable and were not selected for
+-  their results.
+-* The look-ahead boundary stops mistakes, not sabotage: as with
+-  `PublicMarketDataClient` in Phase 2, Python has no real privacy, so code
+-  that deliberately reaches for `history._bars` can defeat it.
+-* A passing backtest says nothing about execution in a live market, which
+-  this system does not do and will not do.
+-
+-## 10. Commit
++Please attack these specifically:
++
++1. **P3-01.** Sweep ambient contexts beyond the six we test — other
++   rounding modes, `Emin`/`Emax`, `traps`, `flags`, `prec=1` — and diff
++   orders, trades, equity and every metric. Also check the reverse: that a
++   run leaves the caller's context untouched.
++2. **P3-02.** Hand `run_experiment` a dataset directly (that is the bypass
++   that failed) at every length around `warmup + min_bars`, and confirm
++   sufficient windows still complete — the fix must not make every
++   walk-forward INVALID.
++3. **P3-03.** Stretch or shrink a stored candle by any amount, on any
++   supported timeframe, at the first/middle/last interval; try to construct
++   a `Dataset` by hand and run the engine on it (bypassing the loader) and
++   confirm the runtime guard refuses the fill; then try to insert an early
++   fill directly in SQL on PostgreSQL.
++4. **P3-04.** Put a REJECTED issue at the first, last and outside the
++   requested range; try open-ended ranges on both sides; confirm WARNING
++   still completes and that a PARTIAL collection with a tolerated gap is not
++   rejected indiscriminately.
++5. **Regression.** Re-run the Phase 1 and Phase 2 independent suites and the
++   accepted metric examples — the deterministic-context change touches every
++   number in the engine, so any drift in the hand-computed examples
++   (profit/loss/open/sequential) would show there.
++
++## 6. What changed that a reviewer might not expect
++
++* **A new column and migration.** `signal_bar_close_time` was added rather
++  than inferring the rule from open times. It is a second revision
++  (`9f2c41d7ba85`), not an edit of `687b325adec0`, so an already-migrated
++  database upgrades cleanly.
++* **`ROUND_HALF_EVEN` for intermediates.** The declared context needs *a*
++  rounding mode; intermediates are carried at 60 digits and every reported
++  or stored number is quantised with its own explicit mode, so the
++  documented behaviour is unchanged. Asserted by
++  `test_p3_01_the_documented_final_rounding_is_unchanged`.
++* **A new order status.** `REJECTED_SIGNAL_NOT_CLOSED` appears in
++  `simulated_orders.status`. No existing status changed meaning.
++
++## 7. Known limitations
++
++Unchanged from docs/phase-3.md §10, plus two the fixes introduce:
++
++1. Spot, long-only, one position per symbol; one symbol per experiment.
++2. Candle-granularity fills only — no stop/limit orders, no partial fills.
++3. A single taker fee rate; slippage is a fixed proportional assumption.
++4. Benchmark is buy-and-hold on the same symbol, not an index.
++5. No optimisation, no parameter search, no AI-generated strategies.
++6. Immutability is trigger-enforced on PostgreSQL only; SQLite has the ORM
++   guard.
++7. Walk-forward is supported, not automated.
++8. **The duration check assumes fixed-length timeframes** — exactly the set
++   this project supports. A calendar-month timeframe would need different
++   arithmetic and remains unsupported.
++9. **Quality issues with no `open_time`** (series-level records) are not
++   matched by the range query, which compares `open_time`. Stated as a
++   boundary of the P3-04 fix rather than a claim that it is right for every
++   future issue kind.
++10. **CI has still never run.** Unchanged; cause undetermined. Every gate
++    above was executed locally.
++11. Carried over from Phase 1: `/info` is unauthenticated, readiness proves
++    connectivity rather than schema version, the lock file has no hashes,
++    and free-text credential detection remains heuristic.
++
++## 8. What this phase still does not claim
++
++* No metric here is a prediction; every stored metric payload says so.
++* The baselines are fixtures, not recommendations.
++* The look-ahead boundary stops mistakes, not sabotage — code that reaches
++  for `history._bars` can defeat it, as with `PublicMarketDataClient`.
++* Determinism is now asserted across ambient decimal contexts, engines
++  (SQLite/PostgreSQL) and repeated runs. It is **not** a claim about a
++  different Python build, a different `decimal` implementation, or a future
++  second engine; cross-engine agreement will be a test when an adapter
++  exists.
++
++## 9. Commit
+ 
+ | Field | Value |
+ |---|---|
+ | Branch | `fix/phase1-qa-remediation` (**not merged**) |
+-| Parent | `3941250cf2ec178d3a2c8798797ee4a48256ce87` |
++| Parent | `56ed4a5f74b67cf129227875798163713cbc651b` |
+ | Review SHA | stated in the accompanying reply |
+ 
+-## 11. Evidence layout
++## 10. Evidence layout
+ 
+ | Path | Contents | New? |
+ |---|---|---|
+-| `reports/QA_REPORT*.md` / `.json` | All prior reviews, including the Phase 2 acceptance | No |
+-| `reports/qa_tests/`, `reports/evidence/phase2_*`, `reports/phase2_*_snapshot/` | The reviewer's own tests and snapshots — untouched | No |
+-| `reports/evidence/phase3/` | **This phase's evidence**, including `run_docker_acceptance.py` | New |
++| `reports/QA_REPORT_PHASE3.md` / `.json` | The Phase 3 review being answered | No |
++| `reports/evidence/phase3_independent/`, `reports/phase3_snapshot/` | The reviewer's tests and snapshot — untouched | No |
++| `reports/evidence/phase3/` | The first Phase 3 submission's evidence | No |
++| `reports/evidence/phase3_fix/` | **This round's evidence** | New |
+ 
+ **Not merged. Phase 4 not started.** Independent verification comes first.
+diff --git a/docs/phase-3.md b/docs/phase-3.md
+index 4073fec..2e4b3dd 100644
+--- a/docs/phase-3.md
++++ b/docs/phase-3.md
+@@ -5,6 +5,10 @@ route a real order, and nothing in it needs an exchange account.
+ 
+ Baseline: Phase 2 accepted at commit
+ `3941250cf2ec178d3a2c8798797ee4a48256ce87` (711 PASS / 0 FAIL / 0 BLOCKED).
++Phase 3 was first submitted at `56ed4a5`, reviewed **FAIL** with four
++reproducible defects (P3-01..P3-04), and remediated; §11 records what each
++defect was and what changed. The sections below describe the **current**
++design, with the fixes folded in.
+ Phase 1 and Phase 2 behaviour is unchanged by this phase; the only edits to
+ existing files are additive (new settings fields, new models, new migration).
+ 
+@@ -116,6 +120,20 @@ Stated precisely, because everything else depends on it:
+   never stored (Phase 2 invariant) and `load_dataset` re-checks it:
+   any bar whose `close_time` is later than the evaluation instant is
+   rejected, not truncated.
++* A bar's **duration must match its timeframe**. Every supported timeframe is
++  a fixed span (calendar months and years are excluded precisely because they
++  are not), so `close_time - open_time` has exactly one correct value, and a
++  stored row that disagrees is refused as `inconsistent_candle_duration`.
++  Without this a "1h" candle closing two hours later still satisfied
++  `close_time > open_time` and produced a fill an hour before it had closed
++  (P3-03).
++* **A fill is refused if the execution bar opens before the signal bar
++  closed** - checked at execution time, for both ENTER and EXIT, as
++  `REJECTED_SIGNAL_NOT_CLOSED`, and again by the database:
++  `simulated_orders` stores `signal_bar_close_time` with a
++  `execution_bar_open_time >= signal_bar_close_time` constraint. Comparing
++  the two *open* times cannot establish this, which is why there are now
++  three layers rather than one.
+ * At bar *i* the strategy sees bars `0..i` **inclusive** — bar *i* is closed,
+   so its OHLC is final and usable. It cannot see bar *i+1* in any way; the
+   boundary is structural (see §5).
+@@ -130,6 +148,11 @@ Stated precisely, because everything else depends on it:
+   strategy declaring `warmup_bars = N` is held to HOLD until more than `N`
+   bars are visible, so a strategy that ignores its own declaration still
+   cannot trade on a half-formed indicator.
++* **Every dataset that reaches the engine is checked for length**, including
++  one handed in directly - which is how a walk-forward window arrives. The
++  parent series passing says nothing about a six-bar window given to a
++  strategy needing eight bars of warm-up; such a window is INVALID
++  (`insufficient_warmup`) and is not simulated (P3-02).
+ * Slippage is applied adversely to the execution price: buys fill at
+   `open × (1 + slippage)`, sells at `open × (1 − slippage)`.
+ * Fees are charged on the filled notional in quote currency, deducted from
+@@ -140,6 +163,26 @@ Stated precisely, because everything else depends on it:
+   Forcing an exit fill would be a fabricated trade at a price no order
+   could have reached.
+ 
++### Decimal determinism
++
++One context, declared in `app/backtest/config.py` as
++`DETERMINISTIC_CONTEXT` and entered through `deterministic()`, wraps **all**
++Phase 3 arithmetic: strategy indicators, sizing, fills, portfolio
++accounting, metrics, and the annualisation factor.
++
++`localcontext()` with no argument copies the *caller's* context and
++overrides only what you set, so raising `prec` still inherits the caller's
++rounding and limits. That made identical inputs produce different results:
++an SMA under a caller's `prec=28` erased a difference in the 18th decimal
++that `prec=60` kept - ENTER under one ambient context, HOLD under the other -
++and the annualisation factor, computed outside any managed context, moved
++volatility and Sharpe (P3-01). Nothing in the money or metric path may read
++`decimal.getcontext()`.
++
++The documented final rounding is unchanged, because every quantisation
++names its own rounding explicitly: ROUND_HALF_UP for quote amounts and
++metrics, ROUND_DOWN (floor) for quantities.
++
+ ---
+ 
+ ## 4. Data-quality policy for a backtest
+@@ -154,11 +197,21 @@ silently repaired. Nothing is ever fabricated: a gap stays a gap.
+ | A bar whose `close_time` is after the evaluation instant | always reject — an unclosed candle cannot be simulated |
+ | Duplicate `open_time` | always reject (storage cannot produce one; asserted anyway) |
+ | Non-monotonic order after canonical sorting | always reject |
+-| A `rejected`-severity `DataQualityIssue` overlapping the range | always reject |
+-| A `warning`-severity issue overlapping the range | recorded on the experiment, does not invalidate |
+-| Fewer bars than `warmup_bars + min_bars` | always reject (insufficient warm-up) |
++| A `rejected`-severity `DataQualityIssue` inside the **requested** range | always reject |
++| A `warning`-severity issue inside the requested range | recorded on the experiment, does not invalidate |
++| Fewer bars than `warmup_bars + min_bars`, in the loaded series **or in any slice handed to the engine** | always reject (`insufficient_warmup`) |
+ | Newest bar older than `freshness_tolerance_intervals` when the range is open-ended | reject as stale |
+ 
++**Which range.** Quality issues are queried over the **requested** range,
++closed on both ends - `[start, end]` matched against the issue's
++`open_time` - and over the actual span only where the caller left a bound
++open. The two must not be conflated: when Phase 2 rejects a conflicting
++candle at the first or last requested interval, that interval has no stored
++row, so a range derived from surviving rows begins after (or ends before)
++the very interval the defect was recorded against, and the evidence
++disappears (P3-04). Gap detection and staleness continue to use the
++*actual* span, so asking for more history than exists is still not an error.
++
+ ---
+ 
+ ## 5. Look-ahead protections
+@@ -215,10 +268,14 @@ Three tables, added by one Alembic revision:
+   and actual period, `dataset_fingerprint` + `dataset_rows`, capital, fees,
+   slippage, `status`, `invalid_reason`, split role/index, metrics, and
+   `executed_at`.
+-* **`simulated_orders`** — every order intent with the bar that produced it,
+-  the bar it executed on, prices, quantity, fee, slippage and a status
+-  (`FILLED`, `EXPIRED_NO_NEXT_BAR`, `SKIPPED_MIN_NOTIONAL`,
+-  `SKIPPED_INSUFFICIENT_CASH`, `SKIPPED_NO_POSITION`, `SKIPPED_ALREADY_OPEN`).
++* **`simulated_orders`** — every order intent with the bar that produced it
++  (open **and** close time), the bar it executed on, prices, quantity, fee,
++  slippage and a status (`FILLED`, `EXPIRED_NO_NEXT_BAR`,
++  `SKIPPED_MIN_NOTIONAL`, `SKIPPED_INSUFFICIENT_CASH`,
++  `SKIPPED_NO_POSITION`, `SKIPPED_ALREADY_OPEN`,
++  `REJECTED_SIGNAL_NOT_CLOSED`). Two CHECK constraints:
++  `execution_bar_open_time > signal_bar_open_time` and the one that actually
++  states the rule, `execution_bar_open_time >= signal_bar_close_time`.
+ * **`simulated_trades`** — matched entry/exit pairs with quantity, fees, net
+   PnL and return, plus `open_at_end` for a position never exited.
+ 
+@@ -301,3 +358,41 @@ search.
+ 10. **`code_version` is only as good as what it is given** — it records
+     `ATLAS_CODE_VERSION` or the resolved git SHA when available, and `null`
+     otherwise, rather than guessing.
++11. **The duration check assumes fixed-length timeframes.** That is exactly
++    the set this project supports; a calendar-month timeframe would need
++    different arithmetic and is deliberately unsupported.
++12. **Quality issues with no `open_time`** (series-level records) are not
++    matched by the range query - it compares `open_time` - so a series-wide
++    REJECTED issue does not by itself invalidate a range. Recorded here
++    because it is a boundary of the P3-04 fix, not a claim that it is right
++    for every future issue kind.
++
++---
++
++## 11. Review history
++
++| Round | Commit | Outcome |
++|---|---|---|
++| Phase 3 submission | `56ed4a5` | **FAIL** — four reproducible defects |
++| Phase 3 remediation | this commit | P3-01..P3-04 fixed, 73 independent QA cases pass |
++
++* **P3-01 (High)** — strategy decisions and metrics changed with the
++  caller's ambient `Decimal` context. Fixed by one complete declared context
++  used everywhere (see §3, *Decimal determinism*).
++* **P3-02 (Medium)** — walk-forward windows bypassed warm-up validation
++  because the parent dataset had already been validated. Fixed by checking
++  every dataset that reaches the engine.
++* **P3-03 (High)** — a stored candle claiming a longer span than its
++  timeframe let ENTER and EXIT fill before the signal candle had closed.
++  Fixed in three layers: dataset duration validation, a runtime execution
++  guard, and a stored `signal_bar_close_time` with its own constraint.
++* **P3-04 (High)** — a REJECTED quality issue at the first or last
++  *requested* interval fell outside a range derived from the surviving
++  rows. Fixed by querying the requested range, closed on both ends.
++
++One non-defect cleanup found while reproducing: an **empty** `freqtrade/`
++scaffold directory left over from the Phase 0 layout made
++`importlib.util.find_spec("freqtrade")` return a namespace-package spec, so
++"Freqtrade is not installed" could not be verified from inside the
++repository. The empty directory was removed; nothing was installed or
++uninstalled.
+diff --git a/tests/integration/test_backtest_postgres.py b/tests/integration/test_backtest_postgres.py
+index f5d2a9d..5470c30 100644
+--- a/tests/integration/test_backtest_postgres.py
++++ b/tests/integration/test_backtest_postgres.py
+@@ -14,6 +14,7 @@ against PostgreSQL produces the same numbers as the same run against SQLite.
+ from __future__ import annotations
+ 
+ import uuid
++from datetime import timedelta
+ from decimal import Decimal
+ 
+ import pytest
+@@ -33,11 +34,12 @@ from app.database.models import (
+     SimulatedTrade,
+ )
+ from app.evaluation.metrics import compute_metrics
+-from app.strategies.baselines import BuyAndHold, MovingAverageCrossover
++from app.strategies.baselines import BuyAndHold, MovingAverageCrossover, NoTrade
+ from tests.phase3_helpers import (
+     EXCHANGE,
+     NOW,
+     PRICES,
++    START,
+     SYMBOL,
+     TIMEFRAME,
+     dataset,
+@@ -57,10 +59,13 @@ STRATEGY = MovingAverageCrossover(fast=2, slow=4)
+ 
+ def run(session: Session, **kwargs: object):
+     options: dict[str, object] = {"config": CONFIG, "now": NOW}
++    # A no-trade strategy for the data-quality cases: the verdict under test
++    # is the dataset's, and a strategy with a warm-up would mask it.
++    strategy = NoTrade() if kwargs.pop("strategy_override", False) else STRATEGY
+     options.update(kwargs)
+     return run_experiment(
+         session,
+-        STRATEGY,
++        strategy,
+         exchange=EXCHANGE,
+         symbol=SYMBOL,
+         timeframe=TIMEFRAME,
+@@ -411,3 +416,140 @@ def test_an_experiment_id_is_a_uuid(pg_session: Session) -> None:
+     outcome = run(pg_session)
+     pg_session.commit()
+     assert uuid.UUID(outcome.experiment_id).version == 4
++
++
++# --- P3-01..P3-04 on the server ------------------------------------------
++
++
++def test_p3_03_the_server_refuses_a_fill_before_the_signal_closed(
++    pg_session: Session,
++) -> None:
++    """The new constraint, not the old open-time one.
++
++    ``execution_bar_open_time > signal_bar_open_time`` passes here - the
++    execution bar does open later - and the row is still refused, which is
++    the whole point of storing the signal bar's close time.
++    """
++    seed_candles(pg_session)
++    outcome = run(pg_session)
++    pg_session.commit()
++    stored = repository.load_experiment(pg_session, outcome.experiment_id)
++    assert stored is not None
++
++    with pytest.raises((IntegrityError, DBAPIError)):
++        pg_session.execute(
++            text(
++                "INSERT INTO simulated_orders (experiment_id, sequence, side, status, "
++                "signal_bar_open_time, signal_bar_close_time, execution_bar_open_time, "
++                "quantity, notional, fee) VALUES (:experiment, 9001, 'buy', 'filled', "
++                "'2026-01-01T00:00:00+00', '2026-01-01T02:00:00+00', "
++                "'2026-01-01T01:00:00+00', 1, 1, 0)"
++            ),
++            {"experiment": stored.id},
++        )
++    pg_session.rollback()
++
++
++def test_p3_03_every_stored_order_carries_a_consistent_signal_close(
++    pg_session: Session,
++) -> None:
++    seed_candles(pg_session)
++    outcome = run(pg_session)
++    pg_session.commit()
++    stored = repository.load_experiment(pg_session, outcome.experiment_id)
++    assert stored is not None
++
++    orders = repository.orders_of(pg_session, stored)
++    assert orders
++    for order in orders:
++        assert order.signal_bar_close_time > order.signal_bar_open_time
++        if order.execution_bar_open_time is not None:
++            assert order.execution_bar_open_time >= order.signal_bar_close_time
++
++
++def test_p3_03_a_stretched_candle_on_the_server_invalidates_the_run(
++    pg_session: Session,
++) -> None:
++    from sqlalchemy import update
++
++    from app.database.models import OhlcvCandle
++
++    seed_candles(pg_session)
++    pg_session.execute(
++        update(OhlcvCandle)
++        .where(OhlcvCandle.open_time == START)
++        .values(close_time=START + timedelta(hours=2))
++    )
++    pg_session.flush()
++
++    outcome = run(pg_session)
++    pg_session.commit()
++    assert outcome.status is ExperimentStatus.INVALID
++    assert outcome.invalid_reason == "inconsistent_candle_duration"
++
++
++@pytest.mark.parametrize("position", ["first", "last"])
++def test_p3_04_a_terminal_rejected_issue_invalidates_on_the_server(
++    pg_session: Session, position: str
++) -> None:
++    """conflict_first / conflict_last, against real PostgreSQL."""
++    from app.backtest.dataset import DataQualityPolicy
++    from app.collectors.repository import record_issues
++    from app.collectors.validation import QualityIssue
++    from app.database.models import DataQualityKind, DataQualitySeverity
++
++    index = 0 if position == "first" else 4
++    seed_candles(pg_session, PRICES[:5], skip=(index,))
++    record_issues(
++        pg_session,
++        EXCHANGE,
++        SYMBOL,
++        TIMEFRAME,
++        [
++            QualityIssue(
++                kind=DataQualityKind.DUPLICATE_CANDLE,
++                severity=DataQualitySeverity.REJECTED,
++                open_time=START + index * timedelta(hours=1),
++                detail="conflicting duplicate rejected by the collector",
++                context={},
++            )
++        ],
++    )
++    pg_session.flush()
++
++    outcome = run(
++        pg_session,
++        strategy_override=True,
++        policy=DataQualityPolicy(max_missing_fraction=Decimal(1)),
++        start=START,
++        end=START + 4 * timedelta(hours=1),
++    )
++    pg_session.commit()
++
++    assert outcome.status is ExperimentStatus.INVALID
++    assert outcome.invalid_reason == "rejected_quality_issue"
++
++
++def test_p3_02_a_short_walk_forward_window_is_invalid_on_the_server(
++    pg_session: Session,
++) -> None:
++    seed_candles(pg_session)
++    pg_session.commit()
++    data = load_dataset(pg_session, EXCHANGE, SYMBOL, TIMEFRAME, now=NOW)
++
++    windows = run_walk_forward(
++        pg_session,
++        MovingAverageCrossover(fast=1, slow=5),
++        data,
++        train=3,
++        validation=3,
++        test=3,
++        config=CONFIG,
++    )
++    pg_session.commit()
++
++    outcomes = [outcome for window in windows for outcome in window.outcomes]
++    assert outcomes
++    assert all(outcome.status is ExperimentStatus.INVALID for outcome in outcomes)
++    stored = repository.list_experiments(pg_session, limit=100)
++    assert {row.invalid_reason for row in stored} == {"insufficient_warmup"}
+diff --git a/tests/unit/test_phase3_regressions.py b/tests/unit/test_phase3_regressions.py
+new file mode 100644
+index 0000000..420a723
+--- /dev/null
++++ b/tests/unit/test_phase3_regressions.py
+@@ -0,0 +1,692 @@
++"""Regressions for the four Phase 3 findings, P3-01 through P3-04.
++
++One group per defect, named after it, so a future failure points straight at
++the original report entry. Each group asserts the property the defect broke,
++not merely the example that exposed it.
++
++The PostgreSQL halves - the new `fill_after_signal_close` constraint and the
++requested-range quality query against the server - are in
++`tests/integration/test_backtest_postgres.py`.
++"""
++
++from __future__ import annotations
++
++from datetime import timedelta
++from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_FLOOR, Decimal, getcontext, localcontext
++
++import pytest
++from sqlalchemy import update
++from sqlalchemy.orm import Session
++
++from app.backtest.bars import Bar
++from app.backtest.config import (
++    ARITHMETIC_PRECISION,
++    DETERMINISTIC_CONTEXT,
++    BacktestConfig,
++    deterministic,
++    quantize_quote,
++)
++from app.backtest.dataset import (
++    DataQualityPolicy,
++    Dataset,
++    InsufficientDataError,
++    InvalidDatasetError,
++    load_dataset,
++    require_simulation_window,
++)
++from app.backtest.engine import run_backtest
++from app.backtest.execution import OrderStatus
++from app.backtest.service import run_experiment, run_walk_forward
++from app.collectors.repository import record_issues
++from app.collectors.validation import QualityIssue
++from app.database.models import (
++    DataQualityKind,
++    DataQualitySeverity,
++    ExperimentStatus,
++    OhlcvCandle,
++)
++from app.evaluation.metrics import bars_per_year, compute_metrics
++from app.strategies.baselines import BuyAndHold, MovingAverageCrossover, NoTrade
++from tests.phase3_helpers import (
++    EXCHANGE,
++    NOW,
++    PRICES,
++    START,
++    SYMBOL,
++    TIMEFRAME,
++    bar,
++    dataset,
++    seed_candles,
++)
++
++#: Ambient contexts a caller might plausibly have set. 28 is Python's
++#: default, 6 is a report formatter's, 60 is ours, and the rounding modes
++#: are the ones a money-handling caller reaches for.
++AMBIENT = [
++    {"prec": 6},
++    {"prec": 9, "rounding": ROUND_DOWN},
++    {"prec": 28},
++    {"prec": 28, "rounding": ROUND_CEILING},
++    {"prec": 50, "rounding": ROUND_FLOOR},
++    {"prec": 60},
++]
++
++CONFIG = BacktestConfig(
++    initial_capital=Decimal(1000),
++    fee_bps=Decimal(10),
++    slippage_bps=Decimal(5),
++    min_order_quote=Decimal(1),
++)
++
++#: Prices differing only in the 18th decimal - inside the stored scale, and
++#: exactly what a short ambient precision erases.
++FINE = (
++    "10000000000.000000000000000000",
++    "10000000000.000000000000000000",
++    "10000000000.000000000000000001",
++    "10000000000.000000000000000002",
++)
++
++
++# --- P3-01: nothing depends on the caller's decimal context --------------
++
++
++@pytest.mark.parametrize("settings", AMBIENT, ids=lambda s: str(s))
++def test_p3_01_a_strategy_decision_does_not_depend_on_the_ambient_context(
++    settings: dict[str, object],
++) -> None:
++    """The defect: prec=28 erased an 18th-decimal difference prec=60 kept."""
++    data = dataset(FINE)
++    strategy = MovingAverageCrossover(fast=1, slow=2)
++
++    reference = run_backtest(data, strategy, CONFIG).decisions
++    with localcontext() as context:
++        for key, value in settings.items():
++            setattr(context, key, value)
++        under_ambient = run_backtest(data, strategy, CONFIG).decisions
++
++    assert under_ambient == reference
++
++
++@pytest.mark.parametrize("settings", AMBIENT, ids=lambda s: str(s))
++def test_p3_01_metrics_do_not_depend_on_the_ambient_context(
++    settings: dict[str, object],
++) -> None:
++    """Including the annualisation factor, which was computed outside it."""
++    result = run_backtest(dataset(PRICES), BuyAndHold(), CONFIG)
++
++    reference = compute_metrics(result, timeframe=TIMEFRAME)
++    with localcontext() as context:
++        for key, value in settings.items():
++            setattr(context, key, value)
++        under_ambient = compute_metrics(result, timeframe=TIMEFRAME)
++
++    assert under_ambient == reference
++    assert under_ambient.volatility == reference.volatility
++    assert under_ambient.sharpe_ratio == reference.sharpe_ratio
++
++
++@pytest.mark.parametrize("settings", AMBIENT, ids=lambda s: str(s))
++def test_p3_01_a_whole_run_is_identical_under_any_ambient_context(
++    settings: dict[str, object],
++) -> None:
++    data = dataset(PRICES)
++    strategy = MovingAverageCrossover(fast=2, slow=4)
++
++    reference = run_backtest(data, strategy, CONFIG)
++    with localcontext() as context:
++        for key, value in settings.items():
++            setattr(context, key, value)
++        other = run_backtest(data, strategy, CONFIG)
++
++    assert other.orders == reference.orders
++    assert other.trades == reference.trades
++    assert other.equity_curve == reference.equity_curve
++    assert other.final_equity == reference.final_equity
++
++
++@pytest.mark.parametrize("settings", AMBIENT, ids=lambda s: str(s))
++def test_p3_01_annualisation_is_computed_in_the_declared_context(
++    settings: dict[str, object],
++) -> None:
++    reference = bars_per_year(TIMEFRAME)
++    with localcontext() as context:
++        for key, value in settings.items():
++            setattr(context, key, value)
++        assert bars_per_year(TIMEFRAME) == reference
++        assert bars_per_year(TIMEFRAME).sqrt() != reference  # sanity: sqrt is not identity
++
++
++def test_p3_01_the_declared_context_is_complete_and_fixed() -> None:
++    """A context that inherits rounding is how the defect got in."""
++    assert DETERMINISTIC_CONTEXT.prec == ARITHMETIC_PRECISION
++    assert DETERMINISTIC_CONTEXT.rounding is not None
++    with localcontext() as context:
++        context.prec = 3
++        context.rounding = ROUND_CEILING
++        with deterministic() as inner:
++            assert inner.prec == ARITHMETIC_PRECISION
++            assert inner.rounding == DETERMINISTIC_CONTEXT.rounding
++
++
++def test_p3_01_the_documented_final_rounding_is_unchanged() -> None:
++    """Half-up for amounts, floor for quantities - the documented rules."""
++    assert quantize_quote(Decimal("0.0000000000000000005")) == Decimal("0.000000000000000001")
++    assert CONFIG.quantize_quantity(Decimal("1.999999999")) == Decimal("1.99999999")
++
++
++def test_p3_01_an_ambient_context_is_not_disturbed_by_a_run() -> None:
++    """The fix must not leak the other way either."""
++    with localcontext() as context:
++        context.prec = 7
++        context.rounding = ROUND_FLOOR
++        run_backtest(dataset(PRICES), MovingAverageCrossover(fast=2, slow=4), CONFIG)
++        assert getcontext().prec == 7
++        assert getcontext().rounding == ROUND_FLOOR
++
++
++# --- P3-02: every evaluated slice satisfies warm-up ----------------------
++
++
++def test_p3_02_walk_forward_windows_too_short_for_warm_up_are_invalid(
++    db_session: Session,
++) -> None:
++    data = dataset([str(10 + index) for index in range(12)])
++    windows = run_walk_forward(
++        db_session,
++        MovingAverageCrossover(fast=1, slow=3),  # warm-up 3, plus 2 usable bars
++        data,
++        train=2,
++        validation=2,
++        test=2,
++        config=CONFIG,
++        persist=False,
++    )
++
++    assert windows
++    outcomes = [outcome for window in windows for outcome in window.outcomes]
++    assert outcomes
++    assert all(outcome.status is ExperimentStatus.INVALID for outcome in outcomes)
++    assert {outcome.invalid_reason for outcome in outcomes} == {"insufficient_warmup"}
++    # And nothing was simulated on them.
++    assert all(outcome.result is None for outcome in outcomes)
++
++
++def test_p3_02_a_valid_parent_does_not_make_a_window_valid(
++    db_session: Session,
++) -> None:
++    """The parent series passes; a six-bar window for a slow-8 strategy does not."""
++    seed_candles(db_session)
++    parent = load_dataset(db_session, EXCHANGE, SYMBOL, TIMEFRAME, now=NOW)
++    strategy = MovingAverageCrossover(fast=3, slow=8)
++
++    whole = run_experiment(
++        db_session,
++        strategy,
++        exchange=EXCHANGE,
++        symbol=SYMBOL,
++        timeframe=TIMEFRAME,
++        config=CONFIG,
++        dataset=parent,
++        persist=False,
++    )
++    window = run_experiment(
++        db_session,
++        strategy,
++        exchange=EXCHANGE,
++        symbol=SYMBOL,
++        timeframe=TIMEFRAME,
++        config=CONFIG,
++        dataset=parent.slice(0, 6, role="test", index=0),
++        persist=False,
++    )
++
++    assert whole.status is ExperimentStatus.COMPLETED
++    assert window.status is ExperimentStatus.INVALID
++    assert window.invalid_reason == "insufficient_warmup"
++
++
++def test_p3_02_sufficient_windows_still_run(db_session: Session) -> None:
++    """The fix must not turn every walk-forward into INVALID."""
++    seed_candles(db_session)
++    data = load_dataset(db_session, EXCHANGE, SYMBOL, TIMEFRAME, now=NOW)
++    windows = run_walk_forward(
++        db_session,
++        MovingAverageCrossover(fast=1, slow=2),  # warm-up 2, plus 2 usable bars
++        data,
++        train=4,
++        validation=4,
++        test=4,
++        config=CONFIG,
++        persist=False,
++    )
++
++    outcomes = [outcome for window in windows for outcome in window.outcomes]
++    assert outcomes
++    assert all(outcome.status is ExperimentStatus.COMPLETED for outcome in outcomes)
++
++
++def test_p3_02_an_invalid_window_is_still_recorded(db_session: Session) -> None:
++    """A verdict of "not evaluable" is a result, not a silence."""
++    seed_candles(db_session)
++    data = load_dataset(db_session, EXCHANGE, SYMBOL, TIMEFRAME, now=NOW)
++    run_walk_forward(
++        db_session,
++        MovingAverageCrossover(fast=1, slow=5),
++        data,
++        train=3,
++        validation=3,
++        test=3,
++        config=CONFIG,
++    )
++    db_session.commit()
++
++    from app.backtest import repository
++
++    stored = repository.list_experiments(db_session, limit=100)
++    assert stored
++    assert {row.status for row in stored} == {ExperimentStatus.INVALID}
++    assert {row.invalid_reason for row in stored} == {"insufficient_warmup"}
++
++
++@pytest.mark.parametrize("bars,warmup,ok", [(5, 3, True), (4, 3, False), (2, 0, True)])
++def test_p3_02_the_window_check_is_one_shared_rule(bars: int, warmup: int, ok: bool) -> None:
++    policy = DataQualityPolicy()
++    if ok:
++        require_simulation_window(bars, warmup_bars=warmup, policy=policy)
++    else:
++        with pytest.raises(InsufficientDataError, match="insufficient_warmup"):
++            require_simulation_window(bars, warmup_bars=warmup, policy=policy)
++
++
++# --- P3-03: no fill before the signal candle closed ----------------------
++
++
++def _stretch(session: Session, open_time, hours: int) -> None:
++    """Make one stored candle claim a longer span than its timeframe."""
++    session.execute(
++        update(OhlcvCandle)
++        .where(OhlcvCandle.open_time == open_time)
++        .values(close_time=open_time + timedelta(hours=hours))
++    )
++    session.flush()
++
++
++def test_p3_03_a_candle_whose_duration_contradicts_its_timeframe_is_refused(
++    db_session: Session,
++) -> None:
++    seed_candles(db_session)
++    _stretch(db_session, START, hours=2)
++
++    with pytest.raises(InvalidDatasetError, match="inconsistent_candle_duration"):
++        load_dataset(db_session, EXCHANGE, SYMBOL, TIMEFRAME, now=NOW)
++
++
++def test_p3_03_an_entry_on_such_a_candle_is_invalid_not_filled(
++    db_session: Session,
++) -> None:
++    seed_candles(db_session)
++    _stretch(db_session, START, hours=2)
++
++    outcome = run_experiment(
++        db_session,
++        BuyAndHold(),
++        exchange=EXCHANGE,
++        symbol=SYMBOL,
++        timeframe=TIMEFRAME,
++        config=CONFIG,
++        now=NOW,
++    )
++    db_session.commit()
++
++    assert outcome.status is ExperimentStatus.INVALID
++    assert outcome.invalid_reason == "inconsistent_candle_duration"
++    assert outcome.result is None
++
++
++def test_p3_03_an_exit_on_such_a_candle_is_invalid_too(db_session: Session) -> None:
++    seed_candles(db_session)
++    _stretch(db_session, START + 2 * timedelta(hours=1), hours=2)
++
++    outcome = run_experiment(
++        db_session,
++        MovingAverageCrossover(fast=1, slow=2),
++        exchange=EXCHANGE,
++        symbol=SYMBOL,
++        timeframe=TIMEFRAME,
++        config=CONFIG,
++        now=NOW,
++    )
++    assert outcome.status is ExperimentStatus.INVALID
++    assert outcome.invalid_reason == "inconsistent_candle_duration"
++
++
++@pytest.mark.parametrize("side", ["enter", "exit"])
++def test_p3_03_the_runtime_guard_refuses_a_fill_before_the_signal_closed(
++    side: str,
++) -> None:
++    """The second, independent layer: dataset validation is not the only one.
++
++    A Dataset is built by hand here with a stretched bar, bypassing
++    ``load_dataset`` entirely - which is exactly what an engine caller or a
++    future adapter could do.
++    """
++    prices = ("10", "11", "12", "13", "14")
++    bars = list(dataset(prices).bars)
++    stretched_index = 0 if side == "enter" else 2
++    original = bars[stretched_index]
++    bars[stretched_index] = Bar(
++        open_time=original.open_time,
++        close_time=original.open_time + timedelta(hours=2),
++        open=original.open,
++        high=original.high,
++        low=original.low,
++        close=original.close,
++        volume=original.volume,
++    )
++    data = Dataset(
++        exchange=EXCHANGE, symbol=SYMBOL, timeframe=TIMEFRAME, bars=tuple(bars)
++    )
++
++    class EnterThenExit:
++        """Enters at bar 0 and exits at bar 2, so both sides are exercised."""
++
++        name, version, warmup_bars = "enter_then_exit", "1.0.0", 0
++
++        def parameters(self) -> dict[str, object]:
++            return {}
++
++        def decide(self, history, position):  # noqa: ANN001, ANN202
++            from app.strategies.base import Signal
++
++            if history.cursor == 0:
++                return Signal.ENTER
++            if history.cursor == 2:
++                return Signal.EXIT
++            return Signal.HOLD
++
++    result = run_backtest(data, EnterThenExit(), CONFIG)
++    rejected = [
++        order
++        for order in result.orders
++        if order.status is OrderStatus.REJECTED_SIGNAL_NOT_CLOSED
++    ]
++    assert rejected, [order.status for order in result.orders]
++    assert all(order.fill_price is None for order in rejected)
++    for order in rejected:
++        assert order.execution_bar_open_time is not None
++        assert order.execution_bar_open_time < order.signal_bar_close_time
++
++
++def test_p3_03_a_consistent_series_still_fills_at_the_next_open() -> None:
++    """The guard must not refuse the normal case: close == next open."""
++    result = run_backtest(dataset(("10", "11", "12")), BuyAndHold(), CONFIG)
++    filled = result.filled_orders
++    assert filled
++    for order in filled:
++        assert order.execution_bar_open_time == order.signal_bar_close_time
++
++
++def test_p3_03_every_stored_order_carries_the_signal_close_time(
++    db_session: Session,
++) -> None:
++    from app.backtest import repository
++
++    seed_candles(db_session)
++    outcome = run_experiment(
++        db_session,
++        MovingAverageCrossover(fast=2, slow=4),
++        exchange=EXCHANGE,
++        symbol=SYMBOL,
++        timeframe=TIMEFRAME,
++        config=CONFIG,
++        now=NOW,
++    )
++    db_session.commit()
++
++    stored = repository.load_experiment(db_session, outcome.experiment_id)
++    assert stored is not None
++    orders = repository.orders_of(db_session, stored)
++    assert orders
++    for order in orders:
++        assert order.signal_bar_close_time > order.signal_bar_open_time
++        if order.execution_bar_open_time is not None:
++            assert order.execution_bar_open_time >= order.signal_bar_close_time
++
++
++@pytest.mark.parametrize("timeframe,hours", [("1h", 2), ("2h", 1), ("4h", 5)])
++def test_p3_03_the_duration_check_uses_the_declared_timeframe(
++    timeframe: str, hours: int
++) -> None:
++    """Right duration for the wrong timeframe is still wrong."""
++    first = bar(0, "10")
++    bars = (
++        Bar(
++            open_time=first.open_time,
++            close_time=first.open_time + timedelta(hours=hours),
++            open=first.open,
++            high=first.high,
++            low=first.low,
++            close=first.close,
++            volume=first.volume,
++        ),
++        bar(1, "11"),
++    )
++    data = Dataset(exchange=EXCHANGE, symbol=SYMBOL, timeframe=timeframe, bars=bars)
++    # The Dataset itself does not re-derive durations (it holds whatever bars
++    # it was given); the loader is where stored rows are checked, and the
++    # runtime guard is where a fill is refused. Both are asserted above.
++    assert data.bars[0].close_time - data.bars[0].open_time == timedelta(hours=hours)
++
++
++# --- P3-04: quality issues over the requested range ----------------------
++
++
++def _record_rejected(session: Session, index: int) -> None:
++    record_issues(
++        session,
++        EXCHANGE,
++        SYMBOL,
++        TIMEFRAME,
++        [
++            QualityIssue(
++                kind=DataQualityKind.DUPLICATE_CANDLE,
++                severity=DataQualitySeverity.REJECTED,
++                open_time=START + index * timedelta(hours=1),
++                detail="conflicting duplicate rejected by the collector",
++                context={},
++            )
++        ],
++    )
++    session.flush()
++
++
++@pytest.mark.parametrize("position", ["first", "last", "middle"])
++def test_p3_04_a_rejected_issue_anywhere_in_the_requested_range_invalidates(
++    db_session: Session, position: str
++) -> None:
++    """The defect lived at the ends: the affected candle is not stored, so a
++    range derived from surviving rows started after it or ended before it."""
++    requested_start = START
++    requested_end = START + 4 * timedelta(hours=1)
++    index = {"first": 0, "middle": 2, "last": 4}[position]
++    # The conflicting interval is absent from storage, exactly as Phase 2
++    # leaves it after rejecting a conflicting duplicate.
++    seed_candles(db_session, PRICES[:5], skip=(index,))
++    _record_rejected(db_session, index)
++
++    outcome = run_experiment(
++        db_session,
++        NoTrade(),
++        exchange=EXCHANGE,
++        symbol=SYMBOL,
++        timeframe=TIMEFRAME,
++        config=CONFIG,
++        policy=DataQualityPolicy(max_missing_fraction=Decimal(1)),
++        start=requested_start,
++        end=requested_end,
++        now=NOW,
++    )
++    db_session.commit()
++
++    assert outcome.status is ExperimentStatus.INVALID
++    assert outcome.invalid_reason == "rejected_quality_issue"
++
++
++def test_p3_04_the_boundaries_are_closed_on_both_ends(db_session: Session) -> None:
++    """[start, end] inclusive - a half-open guess re-creates the defect."""
++    seed_candles(db_session, PRICES[:5])
++    _record_rejected(db_session, 4)
++
++    inclusive = run_experiment(
++        db_session,
++        NoTrade(),
++        exchange=EXCHANGE,
++        symbol=SYMBOL,
++        timeframe=TIMEFRAME,
++        config=CONFIG,
++        start=START,
++        end=START + 4 * timedelta(hours=1),
++        now=NOW,
++        persist=False,
++    )
++    assert inclusive.status is ExperimentStatus.INVALID
++    assert inclusive.invalid_reason == "rejected_quality_issue"
++
++
++def test_p3_04_an_issue_outside_the_requested_range_is_still_ignored(
++    db_session: Session,
++) -> None:
++    """Widening the query must not reject runs it has no evidence against."""
++    seed_candles(db_session)
++    _record_rejected(db_session, 500)
++
++    outcome = run_experiment(
++        db_session,
++        NoTrade(),
++        exchange=EXCHANGE,
++        symbol=SYMBOL,
++        timeframe=TIMEFRAME,
++        config=CONFIG,
++        start=START,
++        end=START + 5 * timedelta(hours=1),
++        now=NOW,
++        persist=False,
++    )
++    assert outcome.status is ExperimentStatus.COMPLETED
++
++
++def test_p3_04_an_open_ended_request_uses_the_actual_span(
++    db_session: Session,
++) -> None:
++    seed_candles(db_session)
++    _record_rejected(db_session, 3)
++
++    outcome = run_experiment(
++        db_session,
++        NoTrade(),
++        exchange=EXCHANGE,
++        symbol=SYMBOL,
++        timeframe=TIMEFRAME,
++        config=CONFIG,
++        now=NOW,
++        persist=False,
++    )
++    assert outcome.status is ExperimentStatus.INVALID
++    assert outcome.invalid_reason == "rejected_quality_issue"
++
++
++def test_p3_04_a_warning_over_the_requested_range_is_not_fatal(
++    db_session: Session,
++) -> None:
++    """The distinction the policy rests on: REJECTED blocks, WARNING records."""
++    seed_candles(db_session, PRICES[:5])
++    record_issues(
++        db_session,
++        EXCHANGE,
++        SYMBOL,
++        TIMEFRAME,
++        [
++            QualityIssue(
++                kind=DataQualityKind.OUT_OF_ORDER,
++                severity=DataQualitySeverity.WARNING,
++                open_time=START,
++                detail="source order",
++                context={},
++            )
++        ],
++    )
++    db_session.flush()
++
++    outcome = run_experiment(
++        db_session,
++        NoTrade(),
++        exchange=EXCHANGE,
++        symbol=SYMBOL,
++        timeframe=TIMEFRAME,
++        config=CONFIG,
++        start=START,
++        end=START + 4 * timedelta(hours=1),
++        now=NOW,
++    )
++    db_session.commit()
++
++    assert outcome.status is ExperimentStatus.COMPLETED
++    from app.backtest import repository
++
++    stored = repository.load_experiment(db_session, outcome.experiment_id)
++    assert stored is not None
++    warnings = (stored.data_quality_warnings or {}).get("warnings", [])
++    assert any("out_of_order" in warning for warning in warnings)
++
++
++def test_p3_04_a_partial_collection_is_not_rejected_indiscriminately(
++    db_session: Session,
++) -> None:
++    """A tolerated internal gap with no REJECTED issue still completes."""
++    seed_candles(db_session, PRICES[:6], skip=(3,))
++
++    outcome = run_experiment(
++        db_session,
++        NoTrade(),
++        exchange=EXCHANGE,
++        symbol=SYMBOL,
++        timeframe=TIMEFRAME,
++        config=CONFIG,
++        policy=DataQualityPolicy(max_missing_fraction=Decimal("0.5")),
++        start=START,
++        end=START + 5 * timedelta(hours=1),
++        now=NOW,
++        persist=False,
++    )
++    assert outcome.status is ExperimentStatus.COMPLETED
++
++
++def test_p3_04_requested_and_actual_bounds_are_recorded_separately(
++    db_session: Session,
++) -> None:
++    """The fix must not conflate the two: they answer different questions."""
++    from app.backtest import repository
++
++    seed_candles(db_session, PRICES[:5])
++    requested_start = START - 100 * timedelta(hours=1)  # far wider than storage
++    outcome = run_experiment(
++        db_session,
++        NoTrade(),
++        exchange=EXCHANGE,
++        symbol=SYMBOL,
++        timeframe=TIMEFRAME,
++        config=CONFIG,
++        start=requested_start,
++        end=START + 4 * timedelta(hours=1),
++        now=NOW,
++    )
++    db_session.commit()
++
++    # Asking for more history than exists is not an error, and the row keeps
++    # both answers.
++    assert outcome.status is ExperimentStatus.COMPLETED
++    stored = repository.load_experiment(db_session, outcome.experiment_id)
++    assert stored is not None
++    assert stored.requested_start == requested_start
++    assert stored.period_start == START

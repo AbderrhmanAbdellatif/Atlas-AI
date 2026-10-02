@@ -1,0 +1,5 @@
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade 446507b390b4 -> 2a4f1c9b7d10, phase2 market data schema
+INFO  [alembic.runtime.migration] Running downgrade 2a4f1c9b7d10 -> 1087bf9d32ee, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running downgrade 1087bf9d32ee -> , phase1 system events audit table

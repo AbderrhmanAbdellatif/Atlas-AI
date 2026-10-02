@@ -1,0 +1,14 @@
+### pool safety (P6S3-01/02)
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+17 passed, 1 warning in 2.68s
+### lock unit
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+24 passed, 1 warning in 1.66s
+### lock PostgreSQL
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+16 passed, 1 warning in 3.95s
+### project suite
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1374 passed, 218 deselected, 4 warnings in 192.02s (0:03:12)
+### ruff
+All checks passed!

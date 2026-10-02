@@ -1,0 +1,12 @@
+{"path": "/health/ready", "method": "GET", "status": 200, "result": "PASS"}
+{"path": "/info", "method": "GET", "status": 200, "result": "PASS"}
+{"path": "/research/experiments", "method": "GET", "status": 200, "result": "PASS"}
+{"path": "/research/evaluations", "method": "GET", "status": 200, "result": "PASS"}
+{"path": "/research/aggregates?specification_hash=969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "method": "GET", "status": 200, "result": "PASS"}
+{"path": "/research/budget/969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75", "method": "GET", "status": 200, "result": "PASS"}
+{"path": "/research/provenance?evaluation_id=4dc4edbe-40e6-41c2-b9ab-01a91fde8231", "method": "GET", "status": 200, "result": "PASS"}
+{"path": "/research/suitability?exchange=testex&symbol=BTC%2FUSDT&timeframe=1h&window_start=2026-01-01T06%3A00%3A00%2B00%3A00&window_end=2026-01-01T12%3A00%3A00%2B00%3A00", "method": "GET", "status": 200, "result": "PASS"}
+{"path": "/research/reports", "method": "GET", "status": 200, "result": "PASS"}
+{"path": "/research/reports/7997ea0c-7b96-4ab3-9d06-1dc0a488ef6d", "method": "GET", "status": 200, "result": "PASS"}
+{"path": "/research/selections", "method": "GET", "status": 200, "result": "PASS"}
+PASS 14 actual HTTP/TCP checks, read-only, linked evidence, no synthetic DB credential exposure

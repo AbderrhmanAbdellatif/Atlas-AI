@@ -1,0 +1,21 @@
+$ pytest <all prior independent QA suites: Phase 1, 2, 3> -c pyproject.toml -rs
+........................................................................ [ 17%]
+......................................s..s..s........................... [ 35%]
+...................................................................s.s.. [ 53%]
+........................................................................ [ 70%]
+........................................................................ [ 88%]
+..............................................                           [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\starlette\testclient.py:37
+  C:\Users\ABDULRAHMAN\AiBot\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+SKIPPED [1] reports\evidence\phase4_independent\test_phase2_review.py:160: Concurrency proof requires PostgreSQL
+SKIPPED [1] reports\evidence\phase4_independent\test_phase2_review.py:183: Concurrency proof requires PostgreSQL
+SKIPPED [1] reports\evidence\phase4_independent\test_phase2_review.py:206: Concurrency proof requires PostgreSQL
+SKIPPED [1] reports\evidence\phase4_independent\test_phase3_review.py:305: SQLite SQL trigger parity explicitly not promised
+SKIPPED [1] reports\evidence\phase4_independent\test_phase3_review.py:317: Concurrent writer proof requires PostgreSQL
+401 passed, 5 skipped, 1 warning in 77.51s (0:01:17)
+EXIT=0

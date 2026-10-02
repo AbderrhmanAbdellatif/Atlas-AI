@@ -1,0 +1,199 @@
+FFFFFFF                                                                  [100%]
+================================== FAILURES ===================================
+_ test_log_redaction_common_credential_formats[password='QA_FINAL_SYNTHETIC_SECRET'] _
+
+message = "password='QA_FINAL_SYNTHETIC_SECRET'"
+
+    @pytest.mark.parametrize("message", [
+        f"password='{SECRET}'",
+        f"Authorization: Bearer {SECRET}",
+        f'password="two words {SECRET}"',
+    ])
+    def test_log_redaction_common_credential_formats(message):
+        stream = io.StringIO()
+        configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=stream)
+        get_logger("qa.final").warning(message)
+>       assert SECRET not in stream.getvalue(), stream.getvalue()
+E       AssertionError: {"event": "password='QA_FINAL_SYNTHETIC_SECRET'", "level": "warning", "logger": "qa.final", "timestamp": "2026-09-19T20:28:27.696679Z"}
+E         
+E       assert 'QA_FINAL_SYNTHETIC_SECRET' not in '{"event": "....696679Z"}\n'
+E         
+E         'QA_FINAL_SYNTHETIC_SECRET' is contained here:
+E           {"event": "password='QA_FINAL_SYNTHETIC_SECRET'", "level": "warning", "logger": "qa.final", "timestamp": "2026-09-19T20:28:27.696679Z"}
+E         ?                      +++++++++++++++++++++++++
+
+..\evidence\final\test_release_edges.py:43: AssertionError
+_ test_log_redaction_common_credential_formats[Authorization: Bearer QA_FINAL_SYNTHETIC_SECRET] _
+
+message = 'Authorization: Bearer QA_FINAL_SYNTHETIC_SECRET'
+
+    @pytest.mark.parametrize("message", [
+        f"password='{SECRET}'",
+        f"Authorization: Bearer {SECRET}",
+        f'password="two words {SECRET}"',
+    ])
+    def test_log_redaction_common_credential_formats(message):
+        stream = io.StringIO()
+        configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=stream)
+        get_logger("qa.final").warning(message)
+>       assert SECRET not in stream.getvalue(), stream.getvalue()
+E       AssertionError: {"event": "Authorization: *** QA_FINAL_SYNTHETIC_SECRET", "level": "warning", "logger": "qa.final", "timestamp": "2026-09-19T20:28:27.904656Z"}
+E         
+E       assert 'QA_FINAL_SYNTHETIC_SECRET' not in '{"event": "....904656Z"}\n'
+E         
+E         'QA_FINAL_SYNTHETIC_SECRET' is contained here:
+E           {"event": "Authorization: *** QA_FINAL_SYNTHETIC_SECRET", "level": "warning", "logger": "qa.final", "timestamp": "2026-09-19T20:28:27.904656Z"}
+E         ?                               +++++++++++++++++++++++++
+
+..\evidence\final\test_release_edges.py:43: AssertionError
+_ test_log_redaction_common_credential_formats[password="two words QA_FINAL_SYNTHETIC_SECRET"] _
+
+message = 'password="two words QA_FINAL_SYNTHETIC_SECRET"'
+
+    @pytest.mark.parametrize("message", [
+        f"password='{SECRET}'",
+        f"Authorization: Bearer {SECRET}",
+        f'password="two words {SECRET}"',
+    ])
+    def test_log_redaction_common_credential_formats(message):
+        stream = io.StringIO()
+        configure_logging(Settings(_env_file=None, log_format="json"), force=True, stream=stream)
+        get_logger("qa.final").warning(message)
+>       assert SECRET not in stream.getvalue(), stream.getvalue()
+E       AssertionError: {"event": "password=\"*** words QA_FINAL_SYNTHETIC_SECRET\"", "level": "warning", "logger": "qa.final", "timestamp": "2026-09-19T20:28:27.912939Z"}
+E         
+E       assert 'QA_FINAL_SYNTHETIC_SECRET' not in '{"event": "....912939Z"}\n'
+E         
+E         'QA_FINAL_SYNTHETIC_SECRET' is contained here:
+E           {"event": "password=\"*** words QA_FINAL_SYNTHETIC_SECRET\"", "level": "warning", "logger": "qa.final", "timestamp": "2026-09-19T20:28:27.912939Z"}
+E         ?                                 +++++++++++++++++++++++++
+
+..\evidence\final\test_release_edges.py:43: AssertionError
+_____________ test_sqlalchemy_accepted_passwords_are_redacted[#] ______________
+
+separator = '#'
+
+    @pytest.mark.parametrize("separator", ["#", "/"])
+    def test_sqlalchemy_accepted_passwords_are_redacted(separator):
+        password = f"prefix{separator}{SECRET}"
+        url = f"postgresql+psycopg://atlas:{password}@localhost/atlas"
+        assert make_url(url).password == password, "Ensure this is a valid SQLAlchemy credential"
+        settings = Settings(_env_file=None, database_url=url)
+        client = TestClient(create_app(settings))
+        response = client.get("/info")
+        assert response.status_code == 200
+>       assert SECRET not in response.text + repr(settings) + str(settings.safe_dump())
+E       assert 'QA_FINAL_SYNTHETIC_SECRET' not in '{"app":"Atl...nly\': True}'
+E         
+E         'QA_FINAL_SYNTHETIC_SECRET' is contained here:
+E           as:prefix#QA_FINAL_SYNTHETIC_SECRET@localhost/atlas","database_echo":false,"database_pool_size":5,"database_pool_timeout_seconds":30,"database_connect_timeout_seconds":10,"llm_provider":"disabled","llm_model":"","llm_api_key":"***","llm_request_timeout_seconds":60,"telegram_enabled":false,"telegram_bot_token":"***","telegram_chat_id":null,"dry_run_only":true}}Settings(app_name='Atlas AI', app_version='0.1.0', environment='development', debug=False, log_level='INFO', log_format='json', api_host='127.0.0.1', api_port=8000, da...
+E         
+E         ...Full output truncated (1 line hidden), use '-vv' to show
+
+..\evidence\final\test_release_edges.py:55: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     app.api.app:app.py:90 {'status_code': 200, 'duration_ms': 2.53, 'event': 'request_completed', 'path': '/info', 'method': 'GET', 'request_id': 'be4734e32a5f4ebc81150c980c921955', 'level': 'info', 'logger': 'app.api.app', 'timestamp': '2026-09-19T20:28:27.931501Z'}
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/info "HTTP/1.1 200 OK"
+_____________ test_sqlalchemy_accepted_passwords_are_redacted[/] ______________
+
+separator = '/'
+
+    @pytest.mark.parametrize("separator", ["#", "/"])
+    def test_sqlalchemy_accepted_passwords_are_redacted(separator):
+        password = f"prefix{separator}{SECRET}"
+        url = f"postgresql+psycopg://atlas:{password}@localhost/atlas"
+        assert make_url(url).password == password, "Ensure this is a valid SQLAlchemy credential"
+        settings = Settings(_env_file=None, database_url=url)
+        client = TestClient(create_app(settings))
+        response = client.get("/info")
+        assert response.status_code == 200
+>       assert SECRET not in response.text + repr(settings) + str(settings.safe_dump())
+E       assert 'QA_FINAL_SYNTHETIC_SECRET' not in '{"app":"Atl...nly\': True}'
+E         
+E         'QA_FINAL_SYNTHETIC_SECRET' is contained here:
+E           as:prefix/QA_FINAL_SYNTHETIC_SECRET@localhost/atlas","database_echo":false,"database_pool_size":5,"database_pool_timeout_seconds":30,"database_connect_timeout_seconds":10,"llm_provider":"disabled","llm_model":"","llm_api_key":"***","llm_request_timeout_seconds":60,"telegram_enabled":false,"telegram_bot_token":"***","telegram_chat_id":null,"dry_run_only":true}}Settings(app_name='Atlas AI', app_version='0.1.0', environment='development', debug=False, log_level='INFO', log_format='json', api_host='127.0.0.1', api_port=8000, da...
+E         
+E         ...Full output truncated (1 line hidden), use '-vv' to show
+
+..\evidence\final\test_release_edges.py:55: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     app.api.app:app.py:90 {'status_code': 200, 'duration_ms': 1.86, 'event': 'request_completed', 'path': '/info', 'method': 'GET', 'request_id': '793c15fa3e694178b917563b2fd5583f', 'level': 'info', 'logger': 'app.api.app', 'timestamp': '2026-09-19T20:28:27.954222Z'}
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/info "HTTP/1.1 200 OK"
+_____________ test_docker_pip_arguments_parse_without_installing ______________
+
+    def test_docker_pip_arguments_parse_without_installing():
+        install_line = next(line for line in Path("Dockerfile").read_text().splitlines()
+                            if line.startswith("RUN pip install") and "-r requirements.lock.txt" in line)
+        arguments = shlex.split(install_line.removeprefix("RUN pip "))
+        result = subprocess.run(
+            [sys.executable, "-m", "pip", *arguments, "--dry-run", "--no-index"],
+            text=True, capture_output=True, timeout=30,
+        )
+>       assert "does not take a value" not in result.stderr, result.stderr
+E       AssertionError: 
+E         Usage:   
+E           C:\Users\ABDULRAHMAN\AiBot\.venv\Scripts\python.exe -m pip install [options] 
+E         <requirement specifier> [package-index-options] ...
+E           C:\Users\ABDULRAHMAN\AiBot\.venv\Scripts\python.exe -m pip install [options] 
+E         -r <requirements file> [package-index-options] ...
+E           C:\Users\ABDULRAHMAN\AiBot\.venv\Scripts\python.exe -m pip install [options] 
+E         [-e] <vcs project url> ...
+E           C:\Users\ABDULRAHMAN\AiBot\.venv\Scripts\python.exe -m pip install [options] 
+E         [-e] <local project path> ...
+E           C:\Users\ABDULRAHMAN\AiBot\.venv\Scripts\python.exe -m pip install [options] 
+E         <archive url/path> ...
+E         
+E         --require-hashes option does not take a value
+E         
+E       assert 'does not take a value' not in '\nUsage:   ...ke a value\n'
+E         
+E         'does not take a value' is contained here:
+E           es option does not take a value
+
+..\evidence\final\test_release_edges.py:66: AssertionError
+_______________ test_each_app_readiness_checks_its_own_database _______________
+
+tmp_path = WindowsPath('C:/Users/ABDULRAHMAN/AppData/Local/Temp/pytest-of-ABDULRAHMAN/pytest-40/test_each_app_readiness_checks0')
+
+    def test_each_app_readiness_checks_its_own_database(tmp_path):
+        good = create_app(Settings(_env_file=None, app_name="Good", database_url=f"sqlite:///{tmp_path / 'good.sqlite3'}"))
+        bad = create_app(Settings(_env_file=None, app_name="Bad", database_url=f"sqlite:///{tmp_path / 'missing' / 'absent.sqlite3'}"))
+        with TestClient(good) as healthy:
+            assert healthy.get("/health/ready").status_code == 200
+            with TestClient(bad) as unhealthy:
+                response = unhealthy.get("/health/ready")
+>               assert response.status_code == 503, response.text
+E               AssertionError: {"status":"ok","version":"0.1.0","components":{"database":{"status":"ok","detail":null},"telegram":{"status":"disabled","detail":null},"llm":{"status":"disabled","detail":null}}}
+E               assert 200 == 503
+E                +  where 200 = <Response [200 OK]>.status_code
+
+..\evidence\final\test_release_edges.py:77: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     app.api.app:app.py:27 {'app': 'Good', 'version': '0.1.0', 'environment': 'development', 'dry_run_only': True, 'event': 'application_starting', 'level': 'info', 'logger': 'app.api.app', 'timestamp': '2026-09-19T20:28:28.808659Z'}
+INFO     app.database.session:session.py:49 {'dialect': 'sqlite', 'event': 'database_engine_created', 'level': 'info', 'logger': 'app.database.session', 'timestamp': '2026-09-19T20:28:28.834848Z'}
+INFO     app.api.app:app.py:37 {'event': 'database_reachable', 'level': 'info', 'logger': 'app.api.app', 'timestamp': '2026-09-19T20:28:28.837215Z'}
+INFO     app.api.app:app.py:90 {'status_code': 200, 'duration_ms': 2.4, 'event': 'request_completed', 'path': '/health/ready', 'method': 'GET', 'request_id': '6e9721a8888d4e87a5b627a3abdb02d1', 'level': 'info', 'logger': 'app.api.app', 'timestamp': '2026-09-19T20:28:28.841735Z'}
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/health/ready "HTTP/1.1 200 OK"
+INFO     app.api.app:app.py:27 {'app': 'Bad', 'version': '0.1.0', 'environment': 'development', 'dry_run_only': True, 'event': 'application_starting', 'level': 'info', 'logger': 'app.api.app', 'timestamp': '2026-09-19T20:28:28.845985Z'}
+INFO     app.api.app:app.py:37 {'event': 'database_reachable', 'level': 'info', 'logger': 'app.api.app', 'timestamp': '2026-09-19T20:28:28.846992Z'}
+INFO     app.api.app:app.py:90 {'status_code': 200, 'duration_ms': 2.13, 'event': 'request_completed', 'path': '/health/ready', 'method': 'GET', 'request_id': '6b43f0975b904f2088d6644738624dd3', 'level': 'info', 'logger': 'app.api.app', 'timestamp': '2026-09-19T20:28:28.849889Z'}
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/health/ready "HTTP/1.1 200 OK"
+INFO     app.database.session:session.py:98 {'event': 'database_engine_disposed', 'level': 'info', 'logger': 'app.database.session', 'timestamp': '2026-09-19T20:28:28.852033Z'}
+INFO     app.api.app:app.py:45 {'event': 'application_stopped', 'level': 'info', 'logger': 'app.api.app', 'timestamp': '2026-09-19T20:28:28.852033Z'}
+INFO     app.api.app:app.py:45 {'event': 'application_stopped', 'level': 'info', 'logger': 'app.api.app', 'timestamp': '2026-09-19T20:28:28.854042Z'}
+============================== warnings summary ===============================
+..\..\.venv\Lib\site-packages\starlette\testclient.py:37
+  C:\Users\ABDULRAHMAN\AiBot\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\final\edges.xml -
+=========================== short test summary info ===========================
+FAILED ::test_log_redaction_common_credential_formats[password='QA_FINAL_SYNTHETIC_SECRET']
+FAILED ::test_log_redaction_common_credential_formats[Authorization: Bearer QA_FINAL_SYNTHETIC_SECRET]
+FAILED ::test_log_redaction_common_credential_formats[password="two words QA_FINAL_SYNTHETIC_SECRET"]
+FAILED ::test_sqlalchemy_accepted_passwords_are_redacted[#] - assert 'QA_FINA...
+FAILED ::test_sqlalchemy_accepted_passwords_are_redacted[/] - assert 'QA_FINA...
+FAILED ::test_docker_pip_arguments_parse_without_installing - AssertionError: 
+FAILED ::test_each_app_readiness_checks_its_own_database - AssertionError: {"...
+7 failed, 1 warning in 2.18s

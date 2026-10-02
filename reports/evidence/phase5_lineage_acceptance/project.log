@@ -1,0 +1,114 @@
+........................................................................ [  5%]
+........................................................................ [ 11%]
+........................................................................ [ 17%]
+........................................................................ [ 22%]
+........................................................................ [ 28%]
+........................................................................ [ 34%]
+........................................................................ [ 39%]
+........................................................................ [ 45%]
+........................................................................ [ 51%]
+........................................................................ [ 56%]
+........................................................................ [ 62%]
+........................................................................ [ 68%]
+........................................................................ [ 73%]
+........................................................................ [ 79%]
+........................................................................ [ 85%]
+........................................................................ [ 91%]
+........................................................................ [ 96%]
+.........................................                                [100%]
+============================== warnings summary ===============================
+..\..\.venv\Lib\site-packages\starlette\testclient.py:37
+  C:\Users\ABDULRAHMAN\AiBot\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+app\evaluation\selection.py:107
+  C:\Users\ABDULRAHMAN\AiBot\reports\phase5_lineage_acceptance_snapshot\app\evaluation\selection.py:107: PytestCollectionWarning: cannot collect test class 'TestBudgetExceeded' because it has a __init__ constructor (from: tests/unit/test_phase5_acceptance.py)
+    class TestBudgetExceeded(SelectionError):
+
+app\evaluation\selection.py:107
+  C:\Users\ABDULRAHMAN\AiBot\reports\phase5_lineage_acceptance_snapshot\app\evaluation\selection.py:107: PytestCollectionWarning: cannot collect test class 'TestBudgetExceeded' because it has a __init__ constructor (from: tests/unit/test_phase5_citation_union.py)
+    class TestBudgetExceeded(SelectionError):
+
+app\evaluation\selection.py:107
+  C:\Users\ABDULRAHMAN\AiBot\reports\phase5_lineage_acceptance_snapshot\app\evaluation\selection.py:107: PytestCollectionWarning: cannot collect test class 'TestBudgetExceeded' because it has a __init__ constructor (from: tests/unit/test_phase5_regressions.py)
+    class TestBudgetExceeded(SelectionError):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_lineage_acceptance\project.xml -
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.11.9-final-0 _______________
+
+Name                                                                                      Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------------------------------------------------------------
+app\__init__.py                                                                               1      0   100%
+app\api\__init__.py                                                                           0      0   100%
+app\api\app.py                                                                               61      8    87%   103-110
+app\api\dependencies.py                                                                      12      2    83%   36-37
+app\api\routes\__init__.py                                                                    0      0   100%
+app\api\routes\health.py                                                                     50      0   100%
+app\api\routes\research.py                                                                  173     37    79%   154-155, 182, 215-228, 241-252, 304, 306, 308, 333-334, 350-358, 369-380, 387-388, 397-405, 409, 428-436, 446-458
+app\backtest\__init__.py                                                                     12      3    75%   103-105, 109
+app\backtest\bars.py                                                                         70      1    99%   146
+app\backtest\config.py                                                                      109     10    91%   145, 258, 260, 262, 264, 266, 268, 270, 274, 359
+app\backtest\dataset.py                                                                     160      3    98%   90, 471, 496
+app\backtest\engine.py                                                                      146      0   100%
+app\backtest\execution.py                                                                    94      1    99%   247
+app\backtest\portfolio.py                                                                    60      2    97%   72, 96
+app\backtest\repository.py                                                                   72      7    90%   53, 65, 93, 237, 284-286
+app\backtest\service.py                                                                      97      1    99%   70
+app\backtest\splits.py                                                                       48      1    98%   49
+app\browser\__init__.py                                                                       0      0   100%
+app\collectors\__init__.py                                                                    5      0   100%
+app\collectors\exchange.py                                                                  111     39    65%   113, 150-151, 175, 183, 189-207, 215-216, 221-222, 225, 238-244, 250-257, 268-269, 273-276, 289-290
+app\collectors\ohlcv.py                                                                     128      3    98%   116, 121, 219
+app\collectors\repository.py                                                                 89      6    93%   66, 172, 332-335
+app\collectors\service.py                                                                   128      5    96%   72, 80, 207-208, 228
+app\collectors\timeframes.py                                                                 48      1    98%   112
+app\collectors\validation.py                                                                131      0   100%
+app\config\__init__.py                                                                        2      0   100%
+app\config\settings.py                                                                      107      5    95%   102, 109, 112, 123, 126
+app\database\__init__.py                                                                      3      0   100%
+app\database\base.py                                                                        117      8    93%   47, 57, 94, 130, 195, 228, 238, 273
+app\database\migrations\env.py                                                               42      8    81%   63-83, 108
+app\database\migrations\versions\0afe4998f42d_phase5_analysis_reports_and_selection_.py      32      2    94%   122-123
+app\database\migrations\versions\2a4f1c9b7d10_constrain_system_event_severity.py             16      0   100%
+app\database\migrations\versions\9f2c41d7ba85_phase3_signal_close_time.py                    36      2    94%   110, 121
+app\database\migrations\versions\687b325adec0_phase3_backtesting_experiments.py              38      3    92%   202-204
+app\database\migrations\versions\1087bf9d32ee_phase1_system_events_audit_table.py            18      0   100%
+app\database\migrations\versions\446507b390b4_phase2_market_data_schema.py                   31      0   100%
+app\database\migrations\versions\b17a83531441_phase4_research_hypotheses_and_.py             42      2    95%   178-179
+app\database\migrations\versions\d28f2cabc5e3_phase4_research_referential_integrity.py       16      0   100%
+app\database\models.py                                                                      386      6    98%   364, 462-463, 959, 971, 982
+app\database\session.py                                                                      76      0   100%
+app\errors.py                                                                                21      0   100%
+app\evaluation\__init__.py                                                                    3      0   100%
+app\evaluation\aggregate.py                                                                 271     19    93%   354, 358, 382, 389, 395, 438, 440, 445, 605, 620-622, 658-659, 661-662, 669-670, 674-675
+app\evaluation\metrics.py                                                                    95      2    98%   68, 81
+app\evaluation\report.py                                                                    210     14    93%   114, 143, 169, 269, 324, 356-357, 545, 556, 572, 667-671
+app\evaluation\research.py                                                                   45      2    96%   63, 116
+app\evaluation\selection.py                                                                 247     11    96%   138, 145, 228, 265, 272, 378, 516, 518, 520, 554, 583
+app\evaluation\suitability.py                                                                86      3    97%   50, 107, 169
+app\evaluation\trusted.py                                                                   551     94    83%   171, 174-176, 217, 274, 303, 328, 337, 353-354, 381, 399-404, 407, 411-413, 436-449, 462-490, 510, 515, 541, 553, 561, 578, 601, 604, 610, 642, 786, 805, 810-811, 863, 935, 965, 973, 986, 999, 1020, 1051, 1057, 1069, 1077, 1170, 1173, 1180, 1183, 1252-1253, 1256-1257, 1261-1262, 1269-1270, 1277, 1382, 1415, 1420, 1429, 1459, 1514, 1520, 1525, 1591, 1597, 1602, 1608, 1687
+app\main.py                                                                                  10      3    70%   18-19, 30
+app\observability.py                                                                         73      2    97%   155-156
+app\redaction.py                                                                            241     23    90%   105, 120, 203-206, 230-232, 243-244, 249, 255, 308, 321, 355-356, 360-361, 388, 393, 407, 498
+app\reporting\__init__.py                                                                     0      0   100%
+app\research\__init__.py                                                                      4      0   100%
+app\research\hypothesis.py                                                                  154      4    97%   43, 206, 241, 249
+app\research\model.py                                                                        83      3    96%   256, 288-289
+app\research\repository.py                                                                  119      7    94%   241, 408, 492, 505-507, 582
+app\research\service.py                                                                     189     10    95%   228, 475, 526, 530, 538, 543, 600, 897, 901, 905
+app\scheduler\__init__.py                                                                     0      0   100%
+app\strategies\__init__.py                                                                    6      0   100%
+app\strategies\base.py                                                                       17      0   100%
+app\strategies\baselines.py                                                                  55      0   100%
+app\strategies\compiler.py                                                                  135      6    96%   122, 228, 232, 235, 252, 271
+app\strategies\spec.py                                                                      137      1    99%   91
+app\strategies\validator.py                                                                 147      2    99%   217, 452
+app\tracking\__init__.py                                                                     11      3    73%   38-40, 44
+app\tracking\provenance.py                                                                  110     18    84%   162, 181-184, 201-204, 338-339, 360-366
+app\tracking\repository.py                                                                  117     43    63%   54, 56, 116, 135-168, 185-194, 200, 212, 214, 218, 228, 232, 234, 238, 242, 246, 289
+-----------------------------------------------------------------------------------------------------------------------
+TOTAL                                                                                      5904    436    93%
+Coverage JSON written to file ../evidence/phase5_lineage_acceptance/coverage.json
+1265 passed, 115 deselected, 4 warnings in 270.70s (0:04:30)

@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="8" skipped="0" tests="10" time="7.346" timestamp="2026-09-22T08:08:42.866390+00:00" hostname="a0191ba29ba3"><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-candidate_count]" time="0.175"><failure message="AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON&#10;assert '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}' == '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}'&#10;  &#10;  Skipping 38 identical leading characters in diff, use -v to show&#10;  - te_count&quot;:1,&quot;excluded_count&quot;:0,&quot;excluded_evaluation_ids&quot;:[],&quot;excluded_experiment_ids&quot;:[],&quot;exclusions&quot;:[],&quot;included_count&quot;:1,&quot;included_evaluation_ids&quot;:[&quot;93cd38c8-e053-40a6-917b-fd3c1b23f979&quot;],&quot;included_experiment_ids&quot;:[&quot;41b4c971-b424-45da-b59e-60f7f9b020f9&quot;]},&quot;aggregator_version&quot;:&quot;1.0.0&quot;,&quot;code_versions&quot;:[null],&quot;comparability_key&quot;:{&quot;compiler_version&quot;:&quot;1.0.0&quot;,&quot;config_hash&quot;:&quot;9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b&quot;,&quot;dataset_lineage&quot;:&quot;9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be2...&#10;  &#10;  ...Full output truncated (4 lines hidden), use '-vv' to show">case = (&lt;sqlalchemy.orm.session.Session object at 0x79fa0b938770&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='41b4c971-b424-45da-b59e-60f7f9b020f9')], ...})
+field = 'candidate_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+&gt;           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 38 identical leading characters in diff, use -v to show
+E             - te_count":1,"excluded_count":0,"excluded_evaluation_ids":[],"excluded_experiment_ids":[],"exclusions":[],"included_count":1,"included_evaluation_ids":["93cd38c8-e053-40a6-917b-fd3c1b23f979"],"included_experiment_ids":["41b4c971-b424-45da-b59e-60f7f9b020f9"]},"aggregator_version":"1.0.0","code_versions":[null],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be2...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError</failure></testcase><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-included_count]" time="0.191"><failure message="AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON&#10;assert '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}' == '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}'&#10;  &#10;  Skipping 150 identical leading characters in diff, use -v to show&#10;  - ed_count&quot;:1,&quot;included_evaluation_ids&quot;:[&quot;b2acefcf-b360-4373-9503-82b803a981ac&quot;],&quot;included_experiment_ids&quot;:[&quot;f2a9cd44-c093-48e8-b0c7-264a84a439bf&quot;]},&quot;aggregator_version&quot;:&quot;1.0.0&quot;,&quot;code_versions&quot;:[null],&quot;comparability_key&quot;:{&quot;compiler_version&quot;:&quot;1.0.0&quot;,&quot;config_hash&quot;:&quot;9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b&quot;,&quot;dataset_lineage&quot;:&quot;9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c&quot;,&quot;engine&quot;:&quot;atlas-native-v1&quot;,&quot;exchange&quot;:&quot;testex&quot;,&quot;fee_bps&quot;:&quot;10&quot;,&quot;slippage_bps&quot;:&quot;5&quot;,&quot;specification_...&#10;  &#10;  ...Full output truncated (4 lines hidden), use '-vv' to show">case = (&lt;sqlalchemy.orm.session.Session object at 0x79fa0df20530&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='f2a9cd44-c093-48e8-b0c7-264a84a439bf')], ...})
+field = 'included_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+&gt;           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 150 identical leading characters in diff, use -v to show
+E             - ed_count":1,"included_evaluation_ids":["b2acefcf-b360-4373-9503-82b803a981ac"],"included_experiment_ids":["f2a9cd44-c093-48e8-b0c7-264a84a439bf"]},"aggregator_version":"1.0.0","code_versions":[null],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","engine":"atlas-native-v1","exchange":"testex","fee_bps":"10","slippage_bps":"5","specification_...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError</failure></testcase><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-excluded_count]" time="0.116"><failure message="AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON&#10;assert '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}' == '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}'&#10;  &#10;  Skipping 57 identical leading characters in diff, use -v to show&#10;  - ed_count&quot;:0,&quot;excluded_evaluation_ids&quot;:[],&quot;excluded_experiment_ids&quot;:[],&quot;exclusions&quot;:[],&quot;included_count&quot;:1,&quot;included_evaluation_ids&quot;:[&quot;28b8a30e-1ea6-4374-91b9-daacaa23ca72&quot;],&quot;included_experiment_ids&quot;:[&quot;7a395b46-3855-4ad4-8379-14e0f2a57e9d&quot;]},&quot;aggregator_version&quot;:&quot;1.0.0&quot;,&quot;code_versions&quot;:[null],&quot;comparability_key&quot;:{&quot;compiler_version&quot;:&quot;1.0.0&quot;,&quot;config_hash&quot;:&quot;9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b&quot;,&quot;dataset_lineage&quot;:&quot;9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c&quot;,&quot;eng...&#10;  &#10;  ...Full output truncated (4 lines hidden), use '-vv' to show">case = (&lt;sqlalchemy.orm.session.Session object at 0x79fa0afb98b0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='7a395b46-3855-4ad4-8379-14e0f2a57e9d')], ...})
+field = 'excluded_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+&gt;           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 57 identical leading characters in diff, use -v to show
+E             - ed_count":0,"excluded_evaluation_ids":[],"excluded_experiment_ids":[],"exclusions":[],"included_count":1,"included_evaluation_ids":["28b8a30e-1ea6-4374-91b9-daacaa23ca72"],"included_experiment_ids":["7a395b46-3855-4ad4-8379-14e0f2a57e9d"]},"aggregator_version":"1.0.0","code_versions":[null],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","eng...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError</failure></testcase><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[sqlite-ranking_count]" time="0.124"><failure message="AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON&#10;assert '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}' == '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}'&#10;  &#10;  Skipping 519 identical leading characters in diff, use -v to show&#10;  - compared&quot;:1,&quot;cited_evaluation_ids&quot;:[&quot;6d35d88f-f933-47bb-b6df-4549d9cf2c2e&quot;],&quot;cited_experiment_ids&quot;:[&quot;fbce6797-a70f-4184-aa25-d5f9c0159a90&quot;],&quot;comparability_key&quot;:{&quot;compiler_version&quot;:&quot;1.0.0&quot;,&quot;config_hash&quot;:&quot;9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b&quot;,&quot;dataset_lineage&quot;:&quot;9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c&quot;,&quot;engine&quot;:&quot;atlas-native-v1&quot;,&quot;exchange&quot;:&quot;testex&quot;,&quot;fee_bps&quot;:&quot;10&quot;,&quot;slippage_bps&quot;:&quot;5&quot;,&quot;specification_hash&quot;:&quot;969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946...&#10;  &#10;  ...Full output truncated (4 lines hidden), use '-vv' to show">case = (&lt;sqlalchemy.orm.session.Session object at 0x79fa0df47f80&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='fbce6797-a70f-4184-aa25-d5f9c0159a90')], ...})
+field = 'ranking_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+&gt;           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 519 identical leading characters in diff, use -v to show
+E             - compared":1,"cited_evaluation_ids":["6d35d88f-f933-47bb-b6df-4549d9cf2c2e"],"cited_experiment_ids":["fbce6797-a70f-4184-aa25-d5f9c0159a90"],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","engine":"atlas-native-v1","exchange":"testex","fee_bps":"10","slippage_bps":"5","specification_hash":"969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError</failure></testcase><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-candidate_count]" time="0.941"><failure message="AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON&#10;assert '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}' == '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}'&#10;  &#10;  Skipping 38 identical leading characters in diff, use -v to show&#10;  - te_count&quot;:1,&quot;excluded_count&quot;:0,&quot;excluded_evaluation_ids&quot;:[],&quot;excluded_experiment_ids&quot;:[],&quot;exclusions&quot;:[],&quot;included_count&quot;:1,&quot;included_evaluation_ids&quot;:[&quot;83baf667-0112-4e6e-8a19-6412606f7e8b&quot;],&quot;included_experiment_ids&quot;:[&quot;8ae40cdc-0673-4588-b8bd-ec59b3005f89&quot;]},&quot;aggregator_version&quot;:&quot;1.0.0&quot;,&quot;code_versions&quot;:[null],&quot;comparability_key&quot;:{&quot;compiler_version&quot;:&quot;1.0.0&quot;,&quot;config_hash&quot;:&quot;9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b&quot;,&quot;dataset_lineage&quot;:&quot;9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be2...&#10;  &#10;  ...Full output truncated (4 lines hidden), use '-vv' to show">case = (&lt;sqlalchemy.orm.session.Session object at 0x79fa0af2d6a0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='8ae40cdc-0673-4588-b8bd-ec59b3005f89')], ...})
+field = 'candidate_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+&gt;           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 38 identical leading characters in diff, use -v to show
+E             - te_count":1,"excluded_count":0,"excluded_evaluation_ids":[],"excluded_experiment_ids":[],"exclusions":[],"included_count":1,"included_evaluation_ids":["83baf667-0112-4e6e-8a19-6412606f7e8b"],"included_experiment_ids":["8ae40cdc-0673-4588-b8bd-ec59b3005f89"]},"aggregator_version":"1.0.0","code_versions":[null],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be2...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError</failure></testcase><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-included_count]" time="0.794"><failure message="AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON&#10;assert '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}' == '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}'&#10;  &#10;  Skipping 150 identical leading characters in diff, use -v to show&#10;  - ed_count&quot;:1,&quot;included_evaluation_ids&quot;:[&quot;37f0af24-b8f9-4d3c-b437-31a65cef5b51&quot;],&quot;included_experiment_ids&quot;:[&quot;fc4326fe-5527-47e4-b42a-e4323ac2ac13&quot;]},&quot;aggregator_version&quot;:&quot;1.0.0&quot;,&quot;code_versions&quot;:[null],&quot;comparability_key&quot;:{&quot;compiler_version&quot;:&quot;1.0.0&quot;,&quot;config_hash&quot;:&quot;9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b&quot;,&quot;dataset_lineage&quot;:&quot;9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c&quot;,&quot;engine&quot;:&quot;atlas-native-v1&quot;,&quot;exchange&quot;:&quot;testex&quot;,&quot;fee_bps&quot;:&quot;10&quot;,&quot;slippage_bps&quot;:&quot;5&quot;,&quot;specification_...&#10;  &#10;  ...Full output truncated (4 lines hidden), use '-vv' to show">case = (&lt;sqlalchemy.orm.session.Session object at 0x79fa09713fb0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='fc4326fe-5527-47e4-b42a-e4323ac2ac13')], ...})
+field = 'included_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+&gt;           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 150 identical leading characters in diff, use -v to show
+E             - ed_count":1,"included_evaluation_ids":["37f0af24-b8f9-4d3c-b437-31a65cef5b51"],"included_experiment_ids":["fc4326fe-5527-47e4-b42a-e4323ac2ac13"]},"aggregator_version":"1.0.0","code_versions":[null],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","engine":"atlas-native-v1","exchange":"testex","fee_bps":"10","slippage_bps":"5","specification_...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError</failure></testcase><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-excluded_count]" time="0.811"><failure message="AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON&#10;assert '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}' == '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}'&#10;  &#10;  Skipping 57 identical leading characters in diff, use -v to show&#10;  - ed_count&quot;:0,&quot;excluded_evaluation_ids&quot;:[],&quot;excluded_experiment_ids&quot;:[],&quot;exclusions&quot;:[],&quot;included_count&quot;:1,&quot;included_evaluation_ids&quot;:[&quot;e447c50e-d167-49c7-bc01-45f4a0dc9ef4&quot;],&quot;included_experiment_ids&quot;:[&quot;ebf2ad0b-21c7-4710-8a09-dd237e06ec82&quot;]},&quot;aggregator_version&quot;:&quot;1.0.0&quot;,&quot;code_versions&quot;:[null],&quot;comparability_key&quot;:{&quot;compiler_version&quot;:&quot;1.0.0&quot;,&quot;config_hash&quot;:&quot;9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b&quot;,&quot;dataset_lineage&quot;:&quot;9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c&quot;,&quot;eng...&#10;  &#10;  ...Full output truncated (4 lines hidden), use '-vv' to show">case = (&lt;sqlalchemy.orm.session.Session object at 0x79fa09314710&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='ebf2ad0b-21c7-4710-8a09-dd237e06ec82')], ...})
+field = 'excluded_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+&gt;           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 57 identical leading characters in diff, use -v to show
+E             - ed_count":0,"excluded_evaluation_ids":[],"excluded_experiment_ids":[],"exclusions":[],"included_count":1,"included_evaluation_ids":["e447c50e-d167-49c7-bc01-45f4a0dc9ef4"],"included_experiment_ids":["ebf2ad0b-21c7-4710-8a09-dd237e06ec82"]},"aggregator_version":"1.0.0","code_versions":[null],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","eng...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError</failure></testcase><testcase classname="" name="test_reconstruction_preserves_exact_json_types_not_python_loose_equality[postgres-ranking_count]" time="0.983"><failure message="AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON&#10;assert '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}' == '{&quot;aggregates...sion&quot;:&quot;1.0&quot;}}'&#10;  &#10;  Skipping 519 identical leading characters in diff, use -v to show&#10;  - compared&quot;:1,&quot;cited_evaluation_ids&quot;:[&quot;f3b2448f-d622-41e8-bc6e-9ca0d31b90b8&quot;],&quot;cited_experiment_ids&quot;:[&quot;15d6f5c8-ee3f-4042-bdcd-52f088c3fd26&quot;],&quot;comparability_key&quot;:{&quot;compiler_version&quot;:&quot;1.0.0&quot;,&quot;config_hash&quot;:&quot;9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b&quot;,&quot;dataset_lineage&quot;:&quot;9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c&quot;,&quot;engine&quot;:&quot;atlas-native-v1&quot;,&quot;exchange&quot;:&quot;testex&quot;,&quot;fee_bps&quot;:&quot;10&quot;,&quot;slippage_bps&quot;:&quot;5&quot;,&quot;specification_hash&quot;:&quot;969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946...&#10;  &#10;  ...Full output truncated (4 lines hidden), use '-vv' to show">case = (&lt;sqlalchemy.orm.session.Session object at 0x79fa08b45790&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='15d6f5c8-ee3f-4042-bdcd-52f088c3fd26')], ...})
+field = 'ranking_count'
+
+    @pytest.mark.parametrize('field',['candidate_count','included_count','excluded_count','ranking_count'])
+    def test_reconstruction_preserves_exact_json_types_not_python_loose_equality(case,field):
+        s,h=case;c=candidate(s,h)
+        p=payload(c.validation) if field!='ranking_count' else build_payload(kind=ReportKind.SELECTION_RANKING,as_of=AS_OF,filters={},ranking=ranking(c))
+        trusted=copy.deepcopy(p.body)
+        container=p.body['aggregates'][0]['accounting'] if field!='ranking_count' else p.body['ranking']
+        key=field if field!='ranking_count' else 'candidates_compared'
+        assert type(container[key]) is int and container[key] in (0,1)
+        container[key]=bool(container[key])
+        assert p.body==trusted and canonical_json(p.body)!=canonical_json(trusted)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+            print('QA_JSON_TYPE',s.get_bind().dialect.name,field,'persisted_hash',saved.report_hash)
+&gt;           assert canonical_json(saved.payload)==canonical_json(trusted),'Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON'
+E           AssertionError: Report saved boolean instead of reconstructed integer; equal Python dicts are not equal canonical JSON
+E           assert '{"aggregates...sion":"1.0"}}' == '{"aggregates...sion":"1.0"}}'
+E             
+E             Skipping 519 identical leading characters in diff, use -v to show
+E             - compared":1,"cited_evaluation_ids":["f3b2448f-d622-41e8-bc6e-9ca0d31b90b8"],"cited_experiment_ids":["15d6f5c8-ee3f-4042-bdcd-52f088c3fd26"],"comparability_key":{"compiler_version":"1.0.0","config_hash":"9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b","dataset_lineage":"9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c","engine":"atlas-native-v1","exchange":"testex","fee_bps":"10","slippage_bps":"5","specification_hash":"969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946...
+E             
+E             ...Full output truncated (4 lines hidden), use '-vv' to show
+
+/tmp/qa/test_phase5_typed_claims.py:33: AssertionError</failure></testcase><testcase classname="" name="test_decision_rebinding_preserves_reconstructed_integer_types[sqlite]" time="0.109" /><testcase classname="" name="test_decision_rebinding_preserves_reconstructed_integer_types[postgres]" time="0.818" /></testsuite></testsuites>

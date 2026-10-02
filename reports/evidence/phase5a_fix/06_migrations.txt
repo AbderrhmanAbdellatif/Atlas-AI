@@ -1,0 +1,10 @@
+=== upgrade head
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+=== check
+No new upgrade operations detected.
+=== downgrade base
+INFO  [alembic.runtime.migration] Running downgrade 1087bf9d32ee -> , phase1 system events audit table
+=== upgrade head again
+INFO  [alembic.runtime.migration] Running upgrade d28f2cabc5e3 -> 0afe4998f42d, phase5 analysis reports and selection decisions
+=== current
+0afe4998f42d (head)

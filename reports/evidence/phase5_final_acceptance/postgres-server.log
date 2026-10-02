@@ -1,0 +1,125 @@
+2026-09-22 19:24:57.037 +03 [36648] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-22 19:24:57.039 +03 [36648] LOG:  listening on IPv4 address "127.0.0.1", port 65230
+2026-09-22 19:24:57.106 +03 [40748] LOG:  database system was shut down at 2026-09-22 19:24:50 +03
+2026-09-22 19:24:57.141 +03 [36648] LOG:  database system is ready to accept connections
+2026-09-22 19:25:05.809 +03 [42528] ERROR:  null value in column "signal_bar_close_time" of relation "simulated_orders" violates not-null constraint
+2026-09-22 19:25:05.809 +03 [42528] DETAIL:  Failing row contains (8, 1, 9999, buy, filled, 2026-01-01 08:00:00+03, 2026-01-01 08:00:00+03, null, null, 1.000000000000000000, 1.000000000000000000, 0.000000000000000000, null, null).
+2026-09-22 19:25:05.809 +03 [42528] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, execution_bar_open_time, quantity, notional, fee) VALUES ($1, 9999, 'buy', 'filled', '2026-01-01T05:00:00+00', '2026-01-01T05:00:00+00', 1, 1, 0)
+2026-09-22 19:25:10.144 +03 [42528] ERROR:  table experiments is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:25:10.144 +03 [42528] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:25:10.144 +03 [42528] STATEMENT:  UPDATE experiments SET status = 'failed' WHERE experiment_id = $1
+2026-09-22 19:25:11.008 +03 [42528] ERROR:  table experiments is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:25:11.008 +03 [42528] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:25:11.008 +03 [42528] STATEMENT:  DELETE FROM experiments WHERE experiment_id = $1
+2026-09-22 19:25:11.909 +03 [42528] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:25:11.909 +03 [42528] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:25:11.909 +03 [42528] STATEMENT:  DELETE FROM simulated_orders WHERE experiment_id = $1
+2026-09-22 19:25:12.726 +03 [42528] ERROR:  table simulated_trades is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:25:12.726 +03 [42528] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:25:12.726 +03 [42528] STATEMENT:  DELETE FROM simulated_trades WHERE experiment_id = $1
+2026-09-22 19:25:13.559 +03 [42528] ERROR:  table experiments is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:25:13.559 +03 [42528] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:25:13.559 +03 [42528] STATEMENT:  UPDATE experiments SET trades_count = 0 WHERE experiment_id = $1
+2026-09-22 19:25:14.371 +03 [42528] ERROR:  duplicate key value violates unique constraint "experiment_identity"
+2026-09-22 19:25:14.371 +03 [42528] DETAIL:  Key (experiment_id)=(142f15f4-023e-450f-9bca-ce086ced559f) already exists.
+2026-09-22 19:25:14.371 +03 [42528] STATEMENT:  INSERT INTO experiments (experiment_id, strategy_name, strategy_version, engine, code_version, exchange, symbol, timeframe, requested_start, requested_end, period_start, period_end, dataset_fingerprint, dataset_rows, dataset_parent_fingerprint, split_role, split_index, initial_capital, fee_bps, slippage_bps, config, config_hash, status, invalid_reason, invalid_detail, trades_count, orders_count, simulated, executed_at) VALUES ($1::VARCHAR, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::VARCHAR, $9::TIMESTAMP WITH TIME ZONE, $10::TIMESTAMP WITH TIME ZONE, $11::TIMESTAMP WITH TIME ZONE, $12::TIMESTAMP WITH TIME ZONE, $13::VARCHAR, $14::INTEGER, $15::VARCHAR, $16::VARCHAR, $17::INTEGER, $18, $19, $20, $21::JSONB, $22::VARCHAR, $23::VARCHAR, $24::VARCHAR, $25::VARCHAR, $26::INTEGER, $27::INTEGER, $28, $29::TIMESTAMP WITH TIME ZONE) RETURNING experiments.id
+2026-09-22 19:25:15.212 +03 [42528] ERROR:  null value in column "signal_bar_close_time" of relation "simulated_orders" violates not-null constraint
+2026-09-22 19:25:15.212 +03 [42528] DETAIL:  Failing row contains (8, 1, 1, buy, filled, 2026-01-01 07:00:00+03, 2026-01-01 08:00:00+03, null, null, 1.000000000000000000, 1.000000000000000000, 0.000000000000000000, null, null).
+2026-09-22 19:25:15.212 +03 [42528] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, signal_bar_close_time, execution_bar_open_time, reference_price, fill_price, quantity, notional, fee, detail) VALUES ($1::INTEGER, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::TIMESTAMP WITH TIME ZONE, $6::TIMESTAMP WITH TIME ZONE, $7::TIMESTAMP WITH TIME ZONE, $8, $9, $10, $11, $12, $13::VARCHAR) RETURNING simulated_orders.id
+2026-09-22 19:25:20.449 +03 [42528] ERROR:  new row for relation "simulated_orders" violates check constraint "ck_simulated_orders_fill_after_signal_close"
+2026-09-22 19:25:20.449 +03 [42528] DETAIL:  Failing row contains (8, 1, 9001, buy, filled, 2026-01-01 03:00:00+03, 2026-01-01 04:00:00+03, null, null, 1.000000000000000000, 1.000000000000000000, 0.000000000000000000, null, 2026-01-01 05:00:00+03).
+2026-09-22 19:25:20.449 +03 [42528] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, signal_bar_close_time, execution_bar_open_time, quantity, notional, fee) VALUES ($1, 9001, 'buy', 'filled', '2026-01-01T00:00:00+00', '2026-01-01T02:00:00+00', '2026-01-01T01:00:00+00', 1, 1, 0)
+2026-09-22 19:25:29.251 +03 [39768] ERROR:  duplicate key value violates unique constraint "candle_identity"
+2026-09-22 19:25:29.251 +03 [39768] DETAIL:  Key (exchange, symbol, timeframe, open_time)=(pgtest, BTC/USDT, 1h, 2026-01-02 02:00:00+03) already exists.
+2026-09-22 19:25:29.251 +03 [39768] STATEMENT:  INSERT INTO ohlcv_candles (exchange, symbol, timeframe, open_time, close_time, open, high, low, close, volume, source, exchange_time, retrieved_at) VALUES ($1, $2, $3, $4, $5, 1, 1, 1, 1, 1, 'ccxt', $4, now())
+2026-09-22 19:25:29.967 +03 [39768] ERROR:  new row for relation "ohlcv_candles" violates check constraint "ck_ohlcv_candles_high_at_least_low"
+2026-09-22 19:25:29.967 +03 [39768] DETAIL:  Failing row contains (1, pgtest, BTC/USDT, 1h, 2026-01-02 02:00:00+03, 2026-01-02 03:00:00+03, 100.000000000000000000, 90.000000000000000000, 95.000000000000000000, 100.000000000000000000, 1.000000000000000000, ccxt, 2026-01-02 02:00:00+03, 2026-09-22 19:25:29.966225+03, null).
+2026-09-22 19:25:29.967 +03 [39768] STATEMENT:  INSERT INTO ohlcv_candles (exchange, symbol, timeframe, open_time, close_time, open, high, low, close, volume, source, exchange_time, retrieved_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'ccxt', $4, now())
+2026-09-22 19:25:30.672 +03 [39768] ERROR:  new row for relation "ohlcv_candles" violates check constraint "ck_ohlcv_candles_high_is_highest"
+2026-09-22 19:25:30.672 +03 [39768] DETAIL:  Failing row contains (1, pgtest, BTC/USDT, 1h, 2026-01-02 02:00:00+03, 2026-01-02 03:00:00+03, 100.000000000000000000, 99.000000000000000000, 90.000000000000000000, 95.000000000000000000, 1.000000000000000000, ccxt, 2026-01-02 02:00:00+03, 2026-09-22 19:25:30.670966+03, null).
+2026-09-22 19:25:30.672 +03 [39768] STATEMENT:  INSERT INTO ohlcv_candles (exchange, symbol, timeframe, open_time, close_time, open, high, low, close, volume, source, exchange_time, retrieved_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'ccxt', $4, now())
+2026-09-22 19:25:31.371 +03 [39768] ERROR:  new row for relation "ohlcv_candles" violates check constraint "ck_ohlcv_candles_low_is_lowest"
+2026-09-22 19:25:31.371 +03 [39768] DETAIL:  Failing row contains (1, pgtest, BTC/USDT, 1h, 2026-01-02 02:00:00+03, 2026-01-02 03:00:00+03, 100.000000000000000000, 110.000000000000000000, 101.000000000000000000, 105.000000000000000000, 1.000000000000000000, ccxt, 2026-01-02 02:00:00+03, 2026-09-22 19:25:31.370604+03, null).
+2026-09-22 19:25:31.371 +03 [39768] STATEMENT:  INSERT INTO ohlcv_candles (exchange, symbol, timeframe, open_time, close_time, open, high, low, close, volume, source, exchange_time, retrieved_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'ccxt', $4, now())
+2026-09-22 19:25:32.211 +03 [39768] ERROR:  new row for relation "ohlcv_candles" violates check constraint "ck_ohlcv_candles_volume_not_negative"
+2026-09-22 19:25:32.211 +03 [39768] DETAIL:  Failing row contains (1, pgtest, BTC/USDT, 1h, 2026-01-02 02:00:00+03, 2026-01-02 03:00:00+03, 100.000000000000000000, 110.000000000000000000, 90.000000000000000000, 105.000000000000000000, -1.000000000000000000, ccxt, 2026-01-02 02:00:00+03, 2026-09-22 19:25:32.210361+03, null).
+2026-09-22 19:25:32.211 +03 [39768] STATEMENT:  INSERT INTO ohlcv_candles (exchange, symbol, timeframe, open_time, close_time, open, high, low, close, volume, source, exchange_time, retrieved_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'ccxt', $4, now())
+2026-09-22 19:25:32.920 +03 [39768] ERROR:  new row for relation "ohlcv_candles" violates check constraint "ck_ohlcv_candles_close_after_open"
+2026-09-22 19:25:32.920 +03 [39768] DETAIL:  Failing row contains (1, pgtest, BTC/USDT, 1h, 2026-01-02 02:00:00+03, 2026-01-02 01:00:00+03, 1.000000000000000000, 1.000000000000000000, 1.000000000000000000, 1.000000000000000000, 1.000000000000000000, ccxt, 2026-01-02 02:00:00+03, 2026-09-22 19:25:32.919852+03, null).
+2026-09-22 19:25:32.920 +03 [39768] STATEMENT:  INSERT INTO ohlcv_candles (exchange, symbol, timeframe, open_time, close_time, open, high, low, close, volume, source, exchange_time, retrieved_at) VALUES ($1, $2, $3, $4, $5, 1, 1, 1, 1, 1, 'ccxt', $4, now())
+2026-09-22 19:25:43.105 +03 [38960] ERROR:  table analysis_reports is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:25:43.105 +03 [38960] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:25:43.105 +03 [38960] STATEMENT:  UPDATE analysis_reports SET report_hash = $1 WHERE report_id = $2
+2026-09-22 19:25:43.111 +03 [38960] ERROR:  table analysis_reports is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:25:43.111 +03 [38960] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:25:43.111 +03 [38960] STATEMENT:  DELETE FROM analysis_reports WHERE report_id = $1
+2026-09-22 19:25:44.160 +03 [38960] ERROR:  table selection_decisions is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:25:44.160 +03 [38960] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:25:44.160 +03 [38960] STATEMENT:  UPDATE selection_decisions SET decision = 'promoted' WHERE decision_id = $1
+2026-09-22 19:25:45.080 +03 [38960] ERROR:  insert or update on table "selection_decisions" violates foreign key constraint "decision_hypothesis_version"
+2026-09-22 19:25:45.080 +03 [38960] DETAIL:  Key (hypothesis_id, hypothesis_version)=(64dbaa58-315f-441f-9bbd-e350f5f1bf13, 999) is not present in table "research_hypotheses".
+2026-09-22 19:25:45.080 +03 [38960] STATEMENT:  INSERT INTO selection_decisions (decision_id, hypothesis_id, hypothesis_version, specification_id, specification_version, specification_hash, decision, decided_by, reason_code, evidence, candidates_compared, test_consultations, comparability_key, ranking_criterion, as_of, decided_at, selection_hash) VALUES ($1, $2, 999, $3, $4, $5, 'held', 'system', 'x', '{}', 1, 0, '{}', 'validation_compounded_excess_return', now(), now(), $6)
+2026-09-22 19:25:45.974 +03 [38960] ERROR:  insert or update on table "selection_decisions" violates foreign key constraint "decision_hypothesis_version"
+2026-09-22 19:25:45.974 +03 [38960] DETAIL:  Key (hypothesis_id, hypothesis_version)=(00000000-0000-0000-0000-000000000000, 1) is not present in table "research_hypotheses".
+2026-09-22 19:25:45.974 +03 [38960] STATEMENT:  INSERT INTO selection_decisions (decision_id, hypothesis_id, hypothesis_version, specification_id, specification_version, specification_hash, decision, decided_by, reason_code, evidence, candidates_compared, test_consultations, comparability_key, ranking_criterion, as_of, decided_at, selection_hash) VALUES ($1, '00000000-0000-0000-0000-000000000000', 1, '00000000-0000-0000-0000-000000000000', 1, $2, 'held', 'system', 'x', '{}', 1, 0, '{}', 'validation_compounded_excess_return', now(), now(), $3)
+2026-09-22 19:25:55.122 +03 [39008] ERROR:  new row for relation "system_events" violates check constraint "ck_system_events_severity_allowed_values"
+2026-09-22 19:25:55.122 +03 [39008] DETAIL:  Failing row contains (1, 2026-09-22 19:25:55.122084+03, qa, test, INVALID, synthetic, null, 2026-09-22 19:25:55.122084+03, 2026-09-22 19:25:55.122084+03).
+2026-09-22 19:25:55.122 +03 [39008] STATEMENT:  INSERT INTO system_events (occurred_at, component, event_type, severity, message, created_at, updated_at) VALUES (now(), 'qa', 'test', 'INVALID', 'synthetic', now(), now())
+2026-09-22 19:25:58.390 +03 [39008] ERROR:  null value in column "message" of relation "system_events" violates not-null constraint
+2026-09-22 19:25:58.390 +03 [39008] DETAIL:  Failing row contains (1, 2026-09-22 19:25:58.38875+03, qa, t, info, null, null, 2026-09-22 19:25:58.38875+03, 2026-09-22 19:25:58.38875+03).
+2026-09-22 19:25:58.390 +03 [39008] STATEMENT:  INSERT INTO system_events (occurred_at, component, event_type, severity, message, created_at, updated_at) VALUES ($1::TIMESTAMP WITH TIME ZONE, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::TIMESTAMP WITH TIME ZONE, $7::TIMESTAMP WITH TIME ZONE) RETURNING system_events.id
+2026-09-22 19:26:00.267 +03 [10308] FATAL:  terminating connection due to administrator command
+2026-09-22 19:26:02.915 +03 [36648] LOG:  received fast shutdown request
+2026-09-22 19:26:02.918 +03 [36648] LOG:  aborting any active transactions
+2026-09-22 19:26:02.925 +03 [36648] LOG:  background worker "logical replication launcher" (PID 45828) exited with exit code 1
+2026-09-22 19:26:02.928 +03 [45140] LOG:  shutting down
+2026-09-22 19:26:02.930 +03 [45140] LOG:  checkpoint starting: shutdown immediate
+2026-09-22 19:26:11.623 +03 [45140] LOG:  checkpoint complete: wrote 3766 buffers (23.0%); 0 WAL file(s) added, 0 removed, 3 recycled; write=0.326 s, sync=5.576 s, total=8.695 s; sync files=7482, longest=0.019 s, average=0.001 s; distance=57775 kB, estimate=57775 kB; lsn=0/4DE3D00, redo lsn=0/4DE3D00
+2026-09-22 19:26:12.658 +03 [36648] LOG:  database system is shut down
+2026-09-22 19:26:12.899 +03 [45072] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-22 19:26:12.900 +03 [45072] LOG:  listening on IPv4 address "127.0.0.1", port 65230
+2026-09-22 19:26:12.972 +03 [44632] LOG:  database system was shut down at 2026-09-22 19:26:08 +03
+2026-09-22 19:26:13.015 +03 [45072] LOG:  database system is ready to accept connections
+2026-09-22 19:26:20.229 +03 [38064] ERROR:  table research_hypotheses is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:26:20.229 +03 [38064] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:26:20.229 +03 [38064] STATEMENT:  UPDATE research_hypotheses SET status = 'archived' WHERE hypothesis_id = $1
+2026-09-22 19:26:21.138 +03 [38064] ERROR:  table research_hypotheses is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:26:21.138 +03 [38064] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:26:21.138 +03 [38064] STATEMENT:  DELETE FROM research_hypotheses
+2026-09-22 19:26:22.173 +03 [38064] ERROR:  table research_evidence is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:26:22.173 +03 [38064] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:26:22.173 +03 [38064] STATEMENT:  DELETE FROM research_evidence
+2026-09-22 19:26:23.089 +03 [38064] ERROR:  table strategy_specifications is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:26:23.089 +03 [38064] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:26:23.089 +03 [38064] STATEMENT:  DELETE FROM strategy_specifications
+2026-09-22 19:26:24.065 +03 [38064] ERROR:  table hypothesis_evaluations is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:26:24.065 +03 [38064] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:26:24.065 +03 [38064] STATEMENT:  DELETE FROM hypothesis_evaluations
+2026-09-22 19:26:24.997 +03 [38064] ERROR:  table strategy_specifications is append-only: experiment records are immutable, record a new experiment instead
+2026-09-22 19:26:24.997 +03 [38064] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-22 19:26:24.997 +03 [38064] STATEMENT:  UPDATE strategy_specifications SET status = 'rejected'
+2026-09-22 19:26:25.945 +03 [38064] ERROR:  duplicate key value violates unique constraint "hypothesis_version_identity"
+2026-09-22 19:26:25.945 +03 [38064] DETAIL:  Key (hypothesis_id, version)=(f34f4be8-f40c-4716-a670-81d2338d0385, 1) already exists.
+2026-09-22 19:26:25.945 +03 [38064] STATEMENT:  INSERT INTO research_hypotheses (hypothesis_id, version, content_hash, title, statement, rationale, content, symbol_list, timeframe, status, author_type, transition_reason, created_at) VALUES ($1::VARCHAR, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::JSONB, $8::VARCHAR, $9::VARCHAR, $10::VARCHAR, $11::VARCHAR, $12::VARCHAR, $13::TIMESTAMP WITH TIME ZONE) RETURNING research_hypotheses.id
+2026-09-22 19:26:26.761 +03 [38064] ERROR:  duplicate key value violates unique constraint "specification_version_identity"
+2026-09-22 19:26:26.761 +03 [38064] DETAIL:  Key (specification_id, version)=(8138997e-a181-4bab-91fe-df7a64ac1c13, 1) already exists.
+2026-09-22 19:26:26.761 +03 [38064] STATEMENT:  INSERT INTO strategy_specifications (specification_id, version, specification_hash, hypothesis_id, hypothesis_version, name, declared_version, schema_version, timeframe, symbol_list, document, status, validator_version, compiler_version, required_lookback, effective_warmup, author_type, created_at) VALUES ($1::VARCHAR, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::INTEGER, $6::VARCHAR, $7::VARCHAR, $8::VARCHAR, $9::VARCHAR, $10::VARCHAR, $11::JSONB, $12::VARCHAR, $13::VARCHAR, $14::VARCHAR, $15::INTEGER, $16::INTEGER, $17::VARCHAR, $18::TIMESTAMP WITH TIME ZONE) RETURNING strategy_specifications.id
+2026-09-22 19:26:27.613 +03 [38064] ERROR:  duplicate key value violates unique constraint "evaluation_identity"
+2026-09-22 19:26:27.613 +03 [38064] DETAIL:  Key (evaluation_id)=(19fe79a1-e4e5-4b41-a325-68bc9f57c800) already exists.
+2026-09-22 19:26:27.613 +03 [38064] STATEMENT:  INSERT INTO hypothesis_evaluations (evaluation_id, hypothesis_id, hypothesis_version, specification_id, specification_version, specification_hash, validator_version, compiler_version, experiment_id, experiment_row_id, config_hash, dataset_fingerprint, split_role, period_start, period_end, verdict, data_quality_verdict, validation_status, total_return, benchmark_return, excess_return, max_drawdown, sharpe_ratio, exposure, turnover, fees_paid, trades, metrics, simulated, evaluated_at) VALUES ($1::VARCHAR, $2::VARCHAR, $3::INTEGER, $4::VARCHAR, $5::INTEGER, $6::VARCHAR, $7::VARCHAR, $8::VARCHAR, $9::VARCHAR, $10::INTEGER, $11::VARCHAR, $12::VARCHAR, $13::VARCHAR, $14::TIMESTAMP WITH TIME ZONE, $15::TIMESTAMP WITH TIME ZONE, $16::VARCHAR, $17::VARCHAR, $18::VARCHAR, $19, $20, $21, $22, $23, $24, $25, $26, $27::INTEGER, $28::JSONB, $29, $30::TIMESTAMP WITH TIME ZONE) RETURNING hypothesis_evaluations.id
+2026-09-22 19:26:28.588 +03 [38064] ERROR:  new row for relation "hypothesis_evaluations" violates check constraint "ck_hypothesis_evaluations_verdict_allowed_values"
+2026-09-22 19:26:28.588 +03 [38064] DETAIL:  Failing row contains (2, adec3a47-31de-4e93-8a94-54bc0df8d196, e8a2fdb6-0734-482f-ba99-78655794df65, 1, b76ea15b-2389-42af-aad5-565f563a0ff5, 1, c3bd868025148ed890127edd1f11c717f5c734f1d1f374015bd9d79b011b867a, 1, 1, null, null, null, null, development, null, null, definitely_profitable, ok, accepted, null, null, null, null, null, null, null, null, 0, null, t, 2026-09-22 19:26:28.586346+03).
+2026-09-22 19:26:28.588 +03 [38064] STATEMENT:  INSERT INTO hypothesis_evaluations (evaluation_id, hypothesis_id, hypothesis_version, specification_id, specification_version, specification_hash, validator_version, compiler_version, split_role, verdict, data_quality_verdict, validation_status, trades, simulated, evaluated_at) VALUES ($1, $2, 1, $3, 1, $4, '1', '1', 'development', 'definitely_profitable', 'ok', 'accepted', 0, true, now())
+2026-09-22 19:26:32.075 +03 [38064] ERROR:  insert or update on table "strategy_specifications" violates foreign key constraint "specification_hypothesis_version"
+2026-09-22 19:26:32.075 +03 [38064] DETAIL:  Key (hypothesis_id, hypothesis_version)=(00000000-0000-0000-0000-000000000000, 1) is not present in table "research_hypotheses".
+2026-09-22 19:26:32.075 +03 [38064] STATEMENT:  INSERT INTO strategy_specifications (specification_id, version, specification_hash, hypothesis_id, hypothesis_version, name, declared_version, schema_version, timeframe, symbol_list, document, status, validator_version, required_lookback, effective_warmup, author_type, created_at) VALUES ($1, 1, $2, '00000000-0000-0000-0000-000000000000', 1, 'orphan', '1.0.0', '1.0', '1h', 'BTC/USDT', '{}', 'accepted', '1.0.0', 1, 1, 'human', now())
+2026-09-22 19:26:32.934 +03 [38064] ERROR:  insert or update on table "hypothesis_evaluations" violates foreign key constraint "evaluation_hypothesis_version"
+2026-09-22 19:26:32.934 +03 [38064] DETAIL:  Key (hypothesis_id, hypothesis_version)=(a019d5e0-a888-4ab7-813d-e965f67eccfc, 999) is not present in table "research_hypotheses".
+2026-09-22 19:26:32.934 +03 [38064] STATEMENT:  INSERT INTO hypothesis_evaluations (evaluation_id, hypothesis_id, hypothesis_version, specification_id, specification_version, specification_hash, validator_version, compiler_version, split_role, verdict, data_quality_verdict, validation_status, trades, simulated, evaluated_at) VALUES ($1, $2, 999, $3, 1, $4, '1', '1', 'development', 'not_supported', 'ok', 'accepted', 0, true, now())
+2026-09-22 19:27:24.911 +03 [45072] LOG:  received fast shutdown request
+2026-09-22 19:27:24.915 +03 [45072] LOG:  aborting any active transactions
+2026-09-22 19:27:24.923 +03 [45072] LOG:  background worker "logical replication launcher" (PID 13448) exited with exit code 1
+2026-09-22 19:27:24.926 +03 [40456] LOG:  shutting down
+2026-09-22 19:27:24.929 +03 [40456] LOG:  checkpoint starting: shutdown immediate
+2026-09-22 19:27:29.695 +03 [40456] LOG:  checkpoint complete: wrote 3200 buffers (19.5%); 0 WAL file(s) added, 0 removed, 2 recycled; write=0.135 s, sync=3.163 s, total=4.770 s; sync files=3628, longest=0.011 s, average=0.001 s; distance=34189 kB, estimate=34189 kB; lsn=0/6F473D0, redo lsn=0/6F473D0
+2026-09-22 19:27:30.139 +03 [45072] LOG:  database system is shut down

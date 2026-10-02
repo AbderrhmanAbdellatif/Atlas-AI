@@ -16,9 +16,23 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
+# Dependencies are installed from the lock file, not resolved from the
+# version ranges in pyproject.toml, so a rebuild months from now produces the
+# same image as today (QA-010). Copied first: this layer is cached until the
+# lock file itself changes.
+COPY requirements.lock.txt ./
+# --require-hashes is a flag, not a key=value option: the previous form made
+# pip exit 2 before installing anything, so the image never built (F-04).
+# The lock file carries no hashes today, so hash checking stays off and that
+# limitation is recorded in docs/QA_HANDOFF.md rather than papered over.
+RUN pip install --no-cache-dir -r requirements.lock.txt
+
 COPY pyproject.toml ./
 COPY app ./app
-RUN pip install --no-cache-dir .
+# --no-deps: every dependency is already pinned above; pip must not silently
+# re-resolve one of them to a different version here.
+RUN pip install --no-cache-dir --no-deps . \
+    && pip check
 
 # Non-root runtime user.
 RUN useradd --create-home --uid 10001 atlas

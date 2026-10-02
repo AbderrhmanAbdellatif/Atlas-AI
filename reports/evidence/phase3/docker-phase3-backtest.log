@@ -1,0 +1,41 @@
+2026-09-20 11:09:31 [info     ] database_engine_created        database=atlas_phase3 dialect=postgresql+psycopg host=postgres port=5432
+2026-09-20 11:09:31 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=382c058a-1d2a-4fd2-821a-2207588bf680 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=3
+2026-09-20 11:09:31 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=382c058a-1d2a-4fd2-821a-2207588bf680 orders=7 status=completed strategy=sma_crossover trades=4
+2026-09-20 11:09:31 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=9fb940eb-6bda-4ed1-aa3f-56f3146e96c0 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=3
+2026-09-20 11:09:31 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=9fb940eb-6bda-4ed1-aa3f-56f3146e96c0 orders=7 status=completed strategy=sma_crossover trades=4
+{
+  "database": "postgresql+psycopg://atlas:***@postgres:5432/atlas_phase3",
+  "experiment_id": "382c058a-1d2a-4fd2-821a-2207588bf680",
+  "dataset_fingerprint": "0dc801b91ce47f9f17aacb3c7c281dff0409149a82b39b658289dfe15e97c978",
+  "config_hash": "670d3e89058abbc8d95df7e8689cb3dff7bbf90e1c03f912d4e6c1acee18e406",
+  "checks": [
+    {
+      "name": "experiment-completed",
+      "passed": true,
+      "status": "completed"
+    },
+    {
+      "name": "deterministic-metrics",
+      "passed": true,
+      "total_return": "0.023102024380"
+    },
+    {
+      "name": "separate-immutable-rows",
+      "passed": true
+    },
+    {
+      "name": "persisted-with-orders",
+      "passed": true,
+      "orders": 7
+    },
+    {
+      "name": "fills-after-signals",
+      "passed": true
+    },
+    {
+      "name": "simulation-only",
+      "passed": true
+    }
+  ],
+  "passed": true
+}

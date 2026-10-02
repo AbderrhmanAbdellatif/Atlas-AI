@@ -1,0 +1,39 @@
+...................................                                      [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\starlette\testclient.py:37
+  C:\Users\ABDULRAHMAN\AiBot\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\pytest.xml --
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.11.9-final-0 _______________
+
+Name                                                                                Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------------------------------------------------------
+app\__init__.py                                                                         1      0   100%
+app\api\__init__.py                                                                     0      0   100%
+app\api\app.py                                                                         52      1    98%   39
+app\api\routes\__init__.py                                                              0      0   100%
+app\api\routes\health.py                                                               46      0   100%
+app\browser\__init__.py                                                                 0      0   100%
+app\collectors\__init__.py                                                              0      0   100%
+app\config\__init__.py                                                                  2      0   100%
+app\config\settings.py                                                                 71      1    99%   131
+app\database\__init__.py                                                                3      0   100%
+app\database\base.py                                                                   31      4    87%   44, 46, 53, 56
+app\database\migrations\env.py                                                         30      8    73%   27, 38-40, 44-53, 75
+app\database\migrations\versions\1087bf9d32ee_phase1_system_events_audit_table.py      18      0   100%
+app\database\models.py                                                                 24      0   100%
+app\database\session.py                                                                54      2    96%   74-75
+app\evaluation\__init__.py                                                              0      0   100%
+app\main.py                                                                            10     10     0%   7-30
+app\observability.py                                                                   27      0   100%
+app\reporting\__init__.py                                                               0      0   100%
+app\research\__init__.py                                                                0      0   100%
+app\scheduler\__init__.py                                                               0      0   100%
+app\strategies\__init__.py                                                              0      0   100%
+-----------------------------------------------------------------------------------------------------------------
+TOTAL                                                                                 369     26    93%
+Coverage JSON written to file reports/evidence/coverage.json
+35 passed, 1 warning in 13.39s

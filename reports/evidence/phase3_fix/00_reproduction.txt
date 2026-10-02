@@ -1,0 +1,345 @@
+$ git worktree add --detach <tmp> 56ed4a5f74b67cf129227875798163713cbc651b
+$ cd <tmp>  # the TESTED commit, clean checkout, reviewer's tests copied in unmodified
+$ pytest reports/evidence/phase3_independent/test_phase3_{review,followup,collection_boundary}.py -c pyproject.toml -rs
+# Reproduction of P3-01..P3-04 before any fix. EXIT=1.
+
+...............FF..F............................FF....s.s...FF.....F.F.. [ 96%]
+F.F                                                                      [100%]
+================================== FAILURES ===================================
+_____ test_builtin_strategy_does_not_depend_on_ambient_decimal_precision ______
+
+    def test_builtin_strategy_does_not_depend_on_ambient_decimal_precision():
+        values=['10000000000.000000000000000000']*2+['10000000000.000000000000000001','10000000000.000000000000000002']
+        data=dataset([bar(i,p) for i,p in enumerate(values)])
+        results=[]
+        for precision in [28,60]:
+            with localcontext() as ctx:
+                ctx.prec=precision
+                results.append(run_backtest(data,MovingAverageCrossover(1,2),config(quantity_precision=18)))
+>       assert results[0].decisions==results[1].decisions
+E       AssertionError: assert (Decision(bar...OLD: 'hold'>)) == (Decision(bar...OLD: 'hold'>))
+E         
+E         At index 2 diff: Decision(bar_index=2, open_time=datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc), signal=<Signal.HOLD: 'hold'>) != Decision(bar_index=2, open_time=datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc), signal=<Signal.ENTER: 'enter'>)
+E         Use -v to get more diff
+
+reports\evidence\phase3_independent\test_phase3_review.py:180: AssertionError
+___________ test_metrics_do_not_depend_on_ambient_decimal_precision ___________
+
+    def test_metrics_do_not_depend_on_ambient_decimal_precision():
+        result=run_backtest(dataset([bar(i,p) for i,p in enumerate(['10','11','13','12'])]),BuyAndHold(),config())
+        values=[]
+        for precision in [6,60]:
+            with localcontext() as ctx:
+                ctx.prec=precision
+                values.append(compute_metrics(result,timeframe='1h'))
+>       assert values[0]==values[1]
+E       AssertionError: assert Metrics(total..._not_filled=0) == Metrics(total..._not_filled=0)
+E         
+E         Omitting 18 identical items, use -vv to show
+E         Differing attributes:
+E         ['volatility', 'sharpe_ratio']
+E         
+E         Drill down into differing attribute volatility:
+E           volatility: Decimal('12.315954108451') != Decimal('12.315950378511')...
+E         
+E         ...Full output truncated (3 lines hidden), use '-vv' to show
+
+reports\evidence\phase3_independent\test_phase3_review.py:189: AssertionError
+_________________ test_walk_forward_enforces_warmup_per_slice _________________
+
+    def test_walk_forward_enforces_warmup_per_slice():
+        data=dataset([bar(i,str(10+i)) for i in range(12)])
+        with Session(create_engine('sqlite://')) as session:
+            runs=run_walk_forward(session,MovingAverageCrossover(1,3),data,train=2,validation=2,test=2,config=config(),persist=False)
+>       assert runs and all(o.status.value=='invalid' for w in runs for o in w.outcomes)
+E       AssertionError: assert ([WalkForwardOutcome(index=0, bounds=(SplitBounds(role=<SplitRole.TRAIN: 'train'>, start=0, stop=2, index=0), SplitBoun...25af10fc5acef6ae904d0d89b325a423b6bf74716c09420743ab9859', invalid_reason=None, invalid_detail=None, stored_id=None)))] and False)
+E        +  where False = all(<generator object test_walk_forward_enforces_warmup_per_slice.<locals>.<genexpr> at 0x0000019D0E2399A0>)
+
+reports\evidence\phase3_independent\test_phase3_review.py:199: AssertionError
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 15:05:41 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=ce230628-46be-4759-a591-ec0a5b866439 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:41 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=aa4eed7c-f56b-41d8-b417-0d5297b03413 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:41 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=369a5910-fac3-4f78-bfd4-548f6c6c3669 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:41 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=3b13058e-4f36-4b75-8097-273a716f38a4 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:41 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=e5522945-98d8-45b0-99b6-8b7dfab94e2e strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:41 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=a30706f0-a8dc-4230-8864-e8d42b3eeb92 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:41 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=80c2fa88-e01f-4300-9762-522de04c3357 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:41 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=7a158c3c-b81a-47f2-a3c7-7360d61985a5 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:41 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=2171dea5-8c34-4dec-8b84-ca79147d4f67 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:41 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=706b3801-8efd-43c8-9b91-e08278122f95 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:41 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=9d979bb1-be5f-4e12-bb7e-56e073f8c3f9 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:41 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=658ed9fc-3da1-4122-82ca-cd4096a461e9 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=0
+__ test_invalid_candle_duration_cannot_enable_execution_before_close[sqlite] __
+
+db = Engine(sqlite://)
+
+    def test_invalid_candle_duration_cannot_enable_execution_before_close(db):
+        seed(db,[bar(i) for i in range(5)])
+        with db.begin() as connection:
+            connection.execute(OhlcvCandle.__table__.update().where(OhlcvCandle.open_time==START).values(close_time=START+timedelta(hours=2)))
+        with Session(db) as session:
+            outcome=experiment(session,Scripted({0:Signal.ENTER}))
+>           assert outcome.status.value=='invalid',f'{outcome.status}: first close=02:00; fills={outcome.result.orders if outcome.result else None}'
+E           AssertionError: completed: first close=02:00; fills=(OrderRecord(sequence=1, side=<OrderSide.BUY: 'buy'>, status=<OrderStatus.FILLED: 'filled'>, signal_bar_index=0, signal_bar_open_time=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), execution_bar_index=1, execution_bar_open_time=datetime.datetime(2026, 1, 1, 1, 0, tzinfo=datetime.timezone.utc), reference_price=Decimal('10.000000000000000000'), fill_price=Decimal('10.000000000000000000'), quantity=Decimal('100'), notional=Decimal('1000.000000000000000000'), fee=Decimal('0E-18'), detail=None),)
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+reports\evidence\phase3_independent\test_phase3_review.py:257: AssertionError
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 15:05:48 [info     ] experiment_completed           bars=5 component=backtest event_type=experiment_completed experiment_id=4a35d8dc-c26b-4303-97c2-0588bf56f4ad strategy=qa-scripted symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:48 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=4a35d8dc-c26b-4303-97c2-0588bf56f4ad orders=1 status=completed strategy=qa-scripted trades=1
+_ test_invalid_candle_duration_cannot_enable_execution_before_close[postgres] _
+
+db = Engine(postgresql+psycopg://atlas:***@127.0.0.1:55432/atlas_test)
+
+    def test_invalid_candle_duration_cannot_enable_execution_before_close(db):
+        seed(db,[bar(i) for i in range(5)])
+        with db.begin() as connection:
+            connection.execute(OhlcvCandle.__table__.update().where(OhlcvCandle.open_time==START).values(close_time=START+timedelta(hours=2)))
+        with Session(db) as session:
+            outcome=experiment(session,Scripted({0:Signal.ENTER}))
+>           assert outcome.status.value=='invalid',f'{outcome.status}: first close=02:00; fills={outcome.result.orders if outcome.result else None}'
+E           AssertionError: completed: first close=02:00; fills=(OrderRecord(sequence=1, side=<OrderSide.BUY: 'buy'>, status=<OrderStatus.FILLED: 'filled'>, signal_bar_index=0, signal_bar_open_time=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), execution_bar_index=1, execution_bar_open_time=datetime.datetime(2026, 1, 1, 1, 0, tzinfo=datetime.timezone.utc), reference_price=Decimal('10.000000000000000000'), fill_price=Decimal('10.000000000000000000'), quantity=Decimal('100'), notional=Decimal('1000.000000000000000000'), fee=Decimal('0E-18'), detail=None),)
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+reports\evidence\phase3_independent\test_phase3_review.py:257: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 15:05:48 [info     ] experiment_completed           bars=5 component=backtest event_type=experiment_completed experiment_id=bcffdee1-9638-42ab-a271-ce3785d943a6 strategy=qa-scripted symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:48 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=bcffdee1-9638-42ab-a271-ce3785d943a6 orders=1 status=completed strategy=qa-scripted trades=1
+_________ test_exit_cannot_execute_before_signal_candle_close[sqlite] _________
+
+db = Engine(sqlite://)
+
+    def test_exit_cannot_execute_before_signal_candle_close(db):
+        seed(db,[bar(i) for i in range(5)])
+        with db.begin() as connection:
+            connection.execute(OhlcvCandle.__table__.update().where(OhlcvCandle.open_time==START+timedelta(hours=2)).values(close_time=START+timedelta(hours=4)))
+        with Session(db) as session:
+            result=experiment(session)
+>           assert result.status.value=='invalid',f'{result.status}: EXIT bar closes at 04:00 but execution={result.result.orders[-1] if result.result else None}'
+E           AssertionError: completed: EXIT bar closes at 04:00 but execution=OrderRecord(sequence=2, side=<OrderSide.SELL: 'sell'>, status=<OrderStatus.FILLED: 'filled'>, signal_bar_index=2, signal_bar_open_time=datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc), execution_bar_index=3, execution_bar_open_time=datetime.datetime(2026, 1, 1, 3, 0, tzinfo=datetime.timezone.utc), reference_price=Decimal('10.000000000000000000'), fill_price=Decimal('10.000000000000000000'), quantity=Decimal('100'), notional=Decimal('1000.000000000000000000'), fee=Decimal('0E-18'), detail=None)
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+reports\evidence\phase3_independent\test_phase3_followup.py:36: AssertionError
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 15:05:50 [info     ] experiment_completed           bars=5 component=backtest event_type=experiment_completed experiment_id=b6d470f8-d3c0-40c0-871c-f0872ac01745 strategy=qa-scripted symbol=BTC/USDT timeframe=1h trades=1
+2026-09-20 15:05:50 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=b6d470f8-d3c0-40c0-871c-f0872ac01745 orders=2 status=completed strategy=qa-scripted trades=1
+________ test_exit_cannot_execute_before_signal_candle_close[postgres] ________
+
+db = Engine(postgresql+psycopg://atlas:***@127.0.0.1:55432/atlas_test)
+
+    def test_exit_cannot_execute_before_signal_candle_close(db):
+        seed(db,[bar(i) for i in range(5)])
+        with db.begin() as connection:
+            connection.execute(OhlcvCandle.__table__.update().where(OhlcvCandle.open_time==START+timedelta(hours=2)).values(close_time=START+timedelta(hours=4)))
+        with Session(db) as session:
+            result=experiment(session)
+>           assert result.status.value=='invalid',f'{result.status}: EXIT bar closes at 04:00 but execution={result.result.orders[-1] if result.result else None}'
+E           AssertionError: completed: EXIT bar closes at 04:00 but execution=OrderRecord(sequence=2, side=<OrderSide.SELL: 'sell'>, status=<OrderStatus.FILLED: 'filled'>, signal_bar_index=2, signal_bar_open_time=datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc), execution_bar_index=3, execution_bar_open_time=datetime.datetime(2026, 1, 1, 3, 0, tzinfo=datetime.timezone.utc), reference_price=Decimal('10.000000000000000000'), fill_price=Decimal('10.000000000000000000'), quantity=Decimal('100'), notional=Decimal('1000.000000000000000000'), fee=Decimal('0E-18'), detail=None)
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+reports\evidence\phase3_independent\test_phase3_followup.py:36: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 15:05:50 [info     ] experiment_completed           bars=5 component=backtest event_type=experiment_completed experiment_id=06248992-6d43-4dd9-83f3-a78490c4be51 strategy=qa-scripted symbol=BTC/USDT timeframe=1h trades=1
+2026-09-20 15:05:50 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=06248992-6d43-4dd9-83f3-a78490c4be51 orders=2 status=completed strategy=qa-scripted trades=1
+_ test_partial_collection_quality_is_honored_over_requested_range[sqlite-conflict_first] _
+
+db = Engine(sqlite://), kind = 'conflict_first'
+
+    @pytest.mark.parametrize('kind',['gap','warning','conflict_first','conflict_middle','conflict_last'])
+    def test_partial_collection_quality_is_honored_over_requested_range(db,kind):
+        if kind=='gap':pages=[[row(0),row(2)]]
+        elif kind=='warning':pages=[[row(1),row(0),row(2)]]
+        else:
+            conflict={'conflict_first':0,'conflict_middle':1,'conflict_last':2}[kind]
+            rows=[]
+            for index in range(3):
+                rows.append(row(index))
+                if index==conflict:rows.append(row(index,'11'))
+            # Keep both terminal duplicates on the same returned page so the
+            # source conflict is actually observed before the present cutoff.
+            pages=[rows[:2],rows[2:]]
+        cfg=settings();now=START+timedelta(hours=3,minutes=30)
+        with Session(db) as session:
+            collection=collect_series(session,PublicExchange(Client(pages),cfg),SYMBOL,'1h',settings=cfg,since=START,now=now)
+            assert collection.status.value=='partial'
+            issues=[(issue.kind,issue.severity,issue.open_time) for issue in session.scalars(select(DataQualityIssue))]
+            assert issues
+            backtest=run_experiment(session,NoTrade(),exchange='independent',symbol=SYMBOL,timeframe='1h',config=config(),start=START,end=START+timedelta(hours=2),now=now)
+            session.commit()
+            expected='completed' if kind=='warning' else 'invalid'
+>           assert backtest.status.value==expected,f'{kind}: collected {collection}; issues={issues}; backtest={backtest.status}'
+E           AssertionError: conflict_first: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=<CollectionStatus.PARTIAL: 'partial'>, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc))]; backtest=completed
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+reports\evidence\phase3_independent\test_phase3_collection_boundary.py:36: AssertionError
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 15:05:51 [info     ] exchange_markets_loaded        component=collector event_type=markets_loaded
+2026-09-20 15:05:51 [info     ] series_collected               component=collector event_type=collection_finished
+2026-09-20 15:05:51 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=b8dabdf4-e5d1-4db6-b8ab-5a5a0e0ee13a strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:51 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=b8dabdf4-e5d1-4db6-b8ab-5a5a0e0ee13a orders=0 status=completed strategy=no_trade trades=0
+_ test_partial_collection_quality_is_honored_over_requested_range[sqlite-conflict_last] _
+
+db = Engine(sqlite://), kind = 'conflict_last'
+
+    @pytest.mark.parametrize('kind',['gap','warning','conflict_first','conflict_middle','conflict_last'])
+    def test_partial_collection_quality_is_honored_over_requested_range(db,kind):
+        if kind=='gap':pages=[[row(0),row(2)]]
+        elif kind=='warning':pages=[[row(1),row(0),row(2)]]
+        else:
+            conflict={'conflict_first':0,'conflict_middle':1,'conflict_last':2}[kind]
+            rows=[]
+            for index in range(3):
+                rows.append(row(index))
+                if index==conflict:rows.append(row(index,'11'))
+            # Keep both terminal duplicates on the same returned page so the
+            # source conflict is actually observed before the present cutoff.
+            pages=[rows[:2],rows[2:]]
+        cfg=settings();now=START+timedelta(hours=3,minutes=30)
+        with Session(db) as session:
+            collection=collect_series(session,PublicExchange(Client(pages),cfg),SYMBOL,'1h',settings=cfg,since=START,now=now)
+            assert collection.status.value=='partial'
+            issues=[(issue.kind,issue.severity,issue.open_time) for issue in session.scalars(select(DataQualityIssue))]
+            assert issues
+            backtest=run_experiment(session,NoTrade(),exchange='independent',symbol=SYMBOL,timeframe='1h',config=config(),start=START,end=START+timedelta(hours=2),now=now)
+            session.commit()
+            expected='completed' if kind=='warning' else 'invalid'
+>           assert backtest.status.value==expected,f'{kind}: collected {collection}; issues={issues}; backtest={backtest.status}'
+E           AssertionError: conflict_last: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=<CollectionStatus.PARTIAL: 'partial'>, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc))]; backtest=completed
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+reports\evidence\phase3_independent\test_phase3_collection_boundary.py:36: AssertionError
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 15:05:51 [info     ] exchange_markets_loaded        component=collector event_type=markets_loaded
+2026-09-20 15:05:51 [info     ] series_collected               component=collector event_type=collection_finished
+2026-09-20 15:05:51 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=61cdd8f3-a871-457b-a1fd-c549bb81e104 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:51 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=61cdd8f3-a871-457b-a1fd-c549bb81e104 orders=0 status=completed strategy=no_trade trades=0
+_ test_partial_collection_quality_is_honored_over_requested_range[postgres-conflict_first] _
+
+db = Engine(postgresql+psycopg://atlas:***@127.0.0.1:55432/atlas_test)
+kind = 'conflict_first'
+
+    @pytest.mark.parametrize('kind',['gap','warning','conflict_first','conflict_middle','conflict_last'])
+    def test_partial_collection_quality_is_honored_over_requested_range(db,kind):
+        if kind=='gap':pages=[[row(0),row(2)]]
+        elif kind=='warning':pages=[[row(1),row(0),row(2)]]
+        else:
+            conflict={'conflict_first':0,'conflict_middle':1,'conflict_last':2}[kind]
+            rows=[]
+            for index in range(3):
+                rows.append(row(index))
+                if index==conflict:rows.append(row(index,'11'))
+            # Keep both terminal duplicates on the same returned page so the
+            # source conflict is actually observed before the present cutoff.
+            pages=[rows[:2],rows[2:]]
+        cfg=settings();now=START+timedelta(hours=3,minutes=30)
+        with Session(db) as session:
+            collection=collect_series(session,PublicExchange(Client(pages),cfg),SYMBOL,'1h',settings=cfg,since=START,now=now)
+            assert collection.status.value=='partial'
+            issues=[(issue.kind,issue.severity,issue.open_time) for issue in session.scalars(select(DataQualityIssue))]
+            assert issues
+            backtest=run_experiment(session,NoTrade(),exchange='independent',symbol=SYMBOL,timeframe='1h',config=config(),start=START,end=START+timedelta(hours=2),now=now)
+            session.commit()
+            expected='completed' if kind=='warning' else 'invalid'
+>           assert backtest.status.value==expected,f'{kind}: collected {collection}; issues={issues}; backtest={backtest.status}'
+E           AssertionError: conflict_first: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=<CollectionStatus.PARTIAL: 'partial'>, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc))]; backtest=completed
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+reports\evidence\phase3_independent\test_phase3_collection_boundary.py:36: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 15:05:52 [info     ] exchange_markets_loaded        component=collector event_type=markets_loaded
+2026-09-20 15:05:52 [info     ] series_collected               component=collector event_type=collection_finished
+2026-09-20 15:05:52 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=56f9eb7e-869d-4d93-8f30-f56dffd71d40 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:52 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=56f9eb7e-869d-4d93-8f30-f56dffd71d40 orders=0 status=completed strategy=no_trade trades=0
+_ test_partial_collection_quality_is_honored_over_requested_range[postgres-conflict_last] _
+
+db = Engine(postgresql+psycopg://atlas:***@127.0.0.1:55432/atlas_test)
+kind = 'conflict_last'
+
+    @pytest.mark.parametrize('kind',['gap','warning','conflict_first','conflict_middle','conflict_last'])
+    def test_partial_collection_quality_is_honored_over_requested_range(db,kind):
+        if kind=='gap':pages=[[row(0),row(2)]]
+        elif kind=='warning':pages=[[row(1),row(0),row(2)]]
+        else:
+            conflict={'conflict_first':0,'conflict_middle':1,'conflict_last':2}[kind]
+            rows=[]
+            for index in range(3):
+                rows.append(row(index))
+                if index==conflict:rows.append(row(index,'11'))
+            # Keep both terminal duplicates on the same returned page so the
+            # source conflict is actually observed before the present cutoff.
+            pages=[rows[:2],rows[2:]]
+        cfg=settings();now=START+timedelta(hours=3,minutes=30)
+        with Session(db) as session:
+            collection=collect_series(session,PublicExchange(Client(pages),cfg),SYMBOL,'1h',settings=cfg,since=START,now=now)
+            assert collection.status.value=='partial'
+            issues=[(issue.kind,issue.severity,issue.open_time) for issue in session.scalars(select(DataQualityIssue))]
+            assert issues
+            backtest=run_experiment(session,NoTrade(),exchange='independent',symbol=SYMBOL,timeframe='1h',config=config(),start=START,end=START+timedelta(hours=2),now=now)
+            session.commit()
+            expected='completed' if kind=='warning' else 'invalid'
+>           assert backtest.status.value==expected,f'{kind}: collected {collection}; issues={issues}; backtest={backtest.status}'
+E           AssertionError: conflict_last: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=<CollectionStatus.PARTIAL: 'partial'>, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc))]; backtest=completed
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+reports\evidence\phase3_independent\test_phase3_collection_boundary.py:36: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 15:05:53 [info     ] exchange_markets_loaded        component=collector event_type=markets_loaded
+2026-09-20 15:05:53 [info     ] series_collected               component=collector event_type=collection_finished
+2026-09-20 15:05:53 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=19493697-2907-445f-abab-41961bb5b16d strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 15:05:53 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=19493697-2907-445f-abab-41961bb5b16d orders=0 status=completed strategy=no_trade trades=0
+=========================== short test summary info ===========================
+SKIPPED [1] reports\evidence\phase3_independent\test_phase3_review.py:305: SQLite SQL trigger parity explicitly not promised
+SKIPPED [1] reports\evidence\phase3_independent\test_phase3_review.py:317: Concurrent writer proof requires PostgreSQL
+11 failed, 62 passed, 2 skipped in 15.20s

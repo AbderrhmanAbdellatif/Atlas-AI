@@ -1,0 +1,583 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="24" skipped="0" tests="38" time="22.081" timestamp="2026-09-22T05:19:40.695405+00:00" hostname="160a42198dd6"><testcase classname="" name="test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[sqlite-0]" time="0.182"><failure message="Failed: DID NOT RAISE &lt;class 'app.evaluation.selection.TestBudgetExceeded'&gt;">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdb0b35070&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='1eea94f2-700c-4865-9262-7d0ba332990b')], ...})
+budget = 0
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    def test_decision_discovers_omitted_test_evaluation_in_development_diagnostics(case,budget):
+        s,h=case;c=candidate(s,h)
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        ex,_=pairs(s,h,'test')[0]
+        transported=replace(c,development=aggregate_runs([(ex,None)]))
+&gt;       with pytest.raises(BudgetError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'app.evaluation.selection.TestBudgetExceeded'&gt;
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:39: Failed</failure></testcase><testcase classname="" name="test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[sqlite-1]" time="0.200"><failure message="Failed: DID NOT RAISE &lt;class 'app.evaluation.selection.TestBudgetExceeded'&gt;">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdad95aab0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='d256a75c-c29a-4560-b82a-8582c7d0b47c')], ...})
+budget = 1
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    def test_decision_discovers_omitted_test_evaluation_in_development_diagnostics(case,budget):
+        s,h=case;c=candidate(s,h)
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        ex,_=pairs(s,h,'test')[0]
+        transported=replace(c,development=aggregate_runs([(ex,None)]))
+&gt;       with pytest.raises(BudgetError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'app.evaluation.selection.TestBudgetExceeded'&gt;
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:39: Failed</failure></testcase><testcase classname="" name="test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[sqlite-3]" time="0.165"><failure message="Failed: DID NOT RAISE &lt;class 'app.evaluation.selection.TestBudgetExceeded'&gt;">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdb0b8dfd0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='00f1a780-74a7-4c30-a03b-c1e3d27a0f94')], ...})
+budget = 3
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    def test_decision_discovers_omitted_test_evaluation_in_development_diagnostics(case,budget):
+        s,h=case;c=candidate(s,h)
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        ex,_=pairs(s,h,'test')[0]
+        transported=replace(c,development=aggregate_runs([(ex,None)]))
+&gt;       with pytest.raises(BudgetError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'app.evaluation.selection.TestBudgetExceeded'&gt;
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:39: Failed</failure></testcase><testcase classname="" name="test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[postgres-0]" time="0.968"><failure message="Failed: DID NOT RAISE &lt;class 'app.evaluation.selection.TestBudgetExceeded'&gt;">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdb0b37770&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='b35728cc-e61d-45e3-9bf8-12d26e7d4252')], ...})
+budget = 0
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    def test_decision_discovers_omitted_test_evaluation_in_development_diagnostics(case,budget):
+        s,h=case;c=candidate(s,h)
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        ex,_=pairs(s,h,'test')[0]
+        transported=replace(c,development=aggregate_runs([(ex,None)]))
+&gt;       with pytest.raises(BudgetError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'app.evaluation.selection.TestBudgetExceeded'&gt;
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:39: Failed</failure></testcase><testcase classname="" name="test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[postgres-1]" time="0.882"><failure message="Failed: DID NOT RAISE &lt;class 'app.evaluation.selection.TestBudgetExceeded'&gt;">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdabf5ba40&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='1146cd80-ce55-4cb8-9393-e17b99d7be58')], ...})
+budget = 1
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    def test_decision_discovers_omitted_test_evaluation_in_development_diagnostics(case,budget):
+        s,h=case;c=candidate(s,h)
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        ex,_=pairs(s,h,'test')[0]
+        transported=replace(c,development=aggregate_runs([(ex,None)]))
+&gt;       with pytest.raises(BudgetError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'app.evaluation.selection.TestBudgetExceeded'&gt;
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:39: Failed</failure></testcase><testcase classname="" name="test_decision_discovers_omitted_test_evaluation_in_development_diagnostics[postgres-3]" time="0.953"><failure message="Failed: DID NOT RAISE &lt;class 'app.evaluation.selection.TestBudgetExceeded'&gt;">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdabbd6ab0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='4d5e5d93-5d16-4577-8c49-2c99773a1fb5')], ...})
+budget = 3
+
+    @pytest.mark.parametrize('budget',[0,1,3])
+    def test_decision_discovers_omitted_test_evaluation_in_development_diagnostics(case,budget):
+        s,h=case;c=candidate(s,h)
+        for _ in range(max(1,budget)):held_out(s,h);s.commit()
+        settings=Settings(_env_file=None,max_test_consultations_per_specification=budget)
+        assert consultation_budget(s,h['specification_hash'],settings=settings).exhausted
+        ex,_=pairs(s,h,'test')[0]
+        transported=replace(c,development=aggregate_runs([(ex,None)]))
+&gt;       with pytest.raises(BudgetError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'app.evaluation.selection.TestBudgetExceeded'&gt;
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:39: Failed</failure></testcase><testcase classname="" name="test_selected_candidate_matches_ranked_evidence_not_just_specification_hash[sqlite]" time="0.209"><failure message="Failed: DID NOT RAISE any of (&lt;class 'app.evaluation.trusted.TrustedEvidenceError'&gt;, &lt;class 'app.evaluation.report.ReportError'&gt;, &lt;class 'app.evaluation.selection.SelectionError'&gt;)">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdab7e35f0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='47e11bf7-a6ff-4dc7-a1ab-fee525f7182a')], ...})
+
+    def test_selected_candidate_matches_ranked_evidence_not_just_specification_hash(case):
+        s,h=case;c=candidate(s,h);r=ranking(c)
+        # Same real rule, but a different transport candidate with no validation.
+        # It is not the ranked Candidate that r actually describes.
+&gt;       with pytest.raises(REFUSALS):
+             ^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE any of (&lt;class 'app.evaluation.trusted.TrustedEvidenceError'&gt;, &lt;class 'app.evaluation.report.ReportError'&gt;, &lt;class 'app.evaluation.selection.SelectionError'&gt;)
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:49: Failed</failure></testcase><testcase classname="" name="test_selected_candidate_matches_ranked_evidence_not_just_specification_hash[postgres]" time="0.838"><failure message="Failed: DID NOT RAISE any of (&lt;class 'app.evaluation.trusted.TrustedEvidenceError'&gt;, &lt;class 'app.evaluation.report.ReportError'&gt;, &lt;class 'app.evaluation.selection.SelectionError'&gt;)">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdab36d310&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='57f0c685-0841-4389-9de3-a7ea04482e8f')], ...})
+
+    def test_selected_candidate_matches_ranked_evidence_not_just_specification_hash(case):
+        s,h=case;c=candidate(s,h);r=ranking(c)
+        # Same real rule, but a different transport candidate with no validation.
+        # It is not the ranked Candidate that r actually describes.
+&gt;       with pytest.raises(REFUSALS):
+             ^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE any of (&lt;class 'app.evaluation.trusted.TrustedEvidenceError'&gt;, &lt;class 'app.evaluation.report.ReportError'&gt;, &lt;class 'app.evaluation.selection.SelectionError'&gt;)
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:49: Failed</failure></testcase><testcase classname="" name="test_ranking_report_cannot_attribute_one_rules_metrics_to_another_real_rule[sqlite]" time="0.130"><failure message="AssertionError: assert '30ba03cf490e...8a1316708c181' == '969e5a3f00d1...6e84ecc470b75'&#10;  &#10;  - 969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75&#10;  + 30ba03cf490eff4d1af6a5ebe958e88c2e362e91c867e820c1f8a1316708c181">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdabfb2f30&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='cb3df25a-1e4a-4bc0-b815-ff0053791f2a')], ...})
+
+    def test_ranking_report_cannot_attribute_one_rules_metrics_to_another_real_rule(case):
+        s,h=case;c=candidate(s,h);other=other_specification(s)
+        assert other.specification_hash!=c.specification_hash
+        swapped=candidate_from_hash(s,other.specification_hash,validation=c.validation)
+        p=report_for(swapped)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload['ranking']['ranked'][0]['specification_hash']==h['specification_hash']
+E           AssertionError: assert '30ba03cf490e...8a1316708c181' == '969e5a3f00d1...6e84ecc470b75'
+E             
+E             - 969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75
+E             + 30ba03cf490eff4d1af6a5ebe958e88c2e362e91c867e820c1f8a1316708c181
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:77: AssertionError</failure></testcase><testcase classname="" name="test_ranking_report_cannot_attribute_one_rules_metrics_to_another_real_rule[postgres]" time="0.877"><failure message="AssertionError: assert '30ba03cf490e...8a1316708c181' == '969e5a3f00d1...6e84ecc470b75'&#10;  &#10;  - 969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75&#10;  + 30ba03cf490eff4d1af6a5ebe958e88c2e362e91c867e820c1f8a1316708c181">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdada02d80&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='96a7b751-e548-42bf-86a4-33bb4e4cad9c')], ...})
+
+    def test_ranking_report_cannot_attribute_one_rules_metrics_to_another_real_rule(case):
+        s,h=case;c=candidate(s,h);other=other_specification(s)
+        assert other.specification_hash!=c.specification_hash
+        swapped=candidate_from_hash(s,other.specification_hash,validation=c.validation)
+        p=report_for(swapped)
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload['ranking']['ranked'][0]['specification_hash']==h['specification_hash']
+E           AssertionError: assert '30ba03cf490e...8a1316708c181' == '969e5a3f00d1...6e84ecc470b75'
+E             
+E             - 969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75
+E             + 30ba03cf490eff4d1af6a5ebe958e88c2e362e91c867e820c1f8a1316708c181
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:77: AssertionError</failure></testcase><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[sqlite-comparability_key]" time="0.122"><failure message="AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}&#10;  &#10;  Omitting 11 identical items, use -vv to show&#10;  Differing items:&#10;  {'comparability_key': {'compiler_version': '1.0.0', 'config_hash': 'ffffffffffffffffffffffffffffffffffffffffffffffffff...ataset_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}} != {'comparability_key': {'compiler_version': '1.0.0', 'config_hash': '9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a...ataset_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}}&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdabb0c230&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='a5052459-c443-42fb-8a24-50a8a16aae9d')], ...})
+section = 'comparability_key'
+
+    @pytest.mark.parametrize('section',['comparability_key','config_citation','dataset_citation','collection_citation','provenance_detail','suitability'])
+    def test_every_source_claim_in_a_report_is_verified_or_rebuilt(case,section):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        suitability=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert suitability.judgement.value=='usable'
+        p=payload(c.validation,provenance=[chain],suitability=[suitability],require_complete_provenance=True)
+        genuine=copy.deepcopy(p.body)
+        if section=='comparability_key':p.body['comparability_key']['config_hash']='f'*64
+        elif section=='config_citation':p.body['citations']['config_hashes']=['f'*64]
+        elif section=='dataset_citation':p.body['citations']['dataset_fingerprints']=['f'*64]
+        elif section=='collection_citation':p.body['citations']['collection_run_ids']=[2147483600]
+        elif section=='provenance_detail':
+            link=next(x for x in p.body['provenance'][0]['links'] if x['name']=='dataset_fingerprint')
+            link['detail']['dataset_fingerprint']='f'*64
+        else:p.body['suitability'][0]['judgement']='unusable'
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload==genuine
+E           AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}
+E             
+E             Omitting 11 identical items, use -vv to show
+E             Differing items:
+E             {'comparability_key': {'compiler_version': '1.0.0', 'config_hash': 'ffffffffffffffffffffffffffffffffffffffffffffffffff...ataset_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}} != {'comparability_key': {'compiler_version': '1.0.0', 'config_hash': '9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a...ataset_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}}
+E             Use -v to get more diff
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:103: AssertionError</failure></testcase><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[sqlite-config_citation]" time="0.112"><failure message="AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}&#10;  &#10;  Omitting 11 identical items, use -vv to show&#10;  Differing items:&#10;  {'citations': {'collection_run_ids': [1], 'config_hashes': ['fffffffffffffffffffffffffffffffffffffffffffffffffffffffff...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['a6681376-bee8-4327-964c-e28994744123'], ...}} != {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['a6681376-bee8-4327-964c-e28994744123'], ...}}&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdaaf63d40&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='8629b00c-87fb-40bc-afb7-2a67dd4543eb')], ...})
+section = 'config_citation'
+
+    @pytest.mark.parametrize('section',['comparability_key','config_citation','dataset_citation','collection_citation','provenance_detail','suitability'])
+    def test_every_source_claim_in_a_report_is_verified_or_rebuilt(case,section):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        suitability=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert suitability.judgement.value=='usable'
+        p=payload(c.validation,provenance=[chain],suitability=[suitability],require_complete_provenance=True)
+        genuine=copy.deepcopy(p.body)
+        if section=='comparability_key':p.body['comparability_key']['config_hash']='f'*64
+        elif section=='config_citation':p.body['citations']['config_hashes']=['f'*64]
+        elif section=='dataset_citation':p.body['citations']['dataset_fingerprints']=['f'*64]
+        elif section=='collection_citation':p.body['citations']['collection_run_ids']=[2147483600]
+        elif section=='provenance_detail':
+            link=next(x for x in p.body['provenance'][0]['links'] if x['name']=='dataset_fingerprint')
+            link['detail']['dataset_fingerprint']='f'*64
+        else:p.body['suitability'][0]['judgement']='unusable'
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload==genuine
+E           AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}
+E             
+E             Omitting 11 identical items, use -vv to show
+E             Differing items:
+E             {'citations': {'collection_run_ids': [1], 'config_hashes': ['fffffffffffffffffffffffffffffffffffffffffffffffffffffffff...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['a6681376-bee8-4327-964c-e28994744123'], ...}} != {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['a6681376-bee8-4327-964c-e28994744123'], ...}}
+E             Use -v to get more diff
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:103: AssertionError</failure></testcase><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[sqlite-dataset_citation]" time="0.112"><failure message="AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}&#10;  &#10;  Omitting 11 identical items, use -vv to show&#10;  Differing items:&#10;  {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...ffffffffffffffffffffffffffffffffffffffffffffffffff'], 'evaluation_ids': ['32081cba-fe05-432e-bd53-c9cfc3db8005'], ...}} != {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['32081cba-fe05-432e-bd53-c9cfc3db8005'], ...}}&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdaaffffb0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='ee994b2f-8b0e-486c-a2da-01753d5c57c5')], ...})
+section = 'dataset_citation'
+
+    @pytest.mark.parametrize('section',['comparability_key','config_citation','dataset_citation','collection_citation','provenance_detail','suitability'])
+    def test_every_source_claim_in_a_report_is_verified_or_rebuilt(case,section):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        suitability=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert suitability.judgement.value=='usable'
+        p=payload(c.validation,provenance=[chain],suitability=[suitability],require_complete_provenance=True)
+        genuine=copy.deepcopy(p.body)
+        if section=='comparability_key':p.body['comparability_key']['config_hash']='f'*64
+        elif section=='config_citation':p.body['citations']['config_hashes']=['f'*64]
+        elif section=='dataset_citation':p.body['citations']['dataset_fingerprints']=['f'*64]
+        elif section=='collection_citation':p.body['citations']['collection_run_ids']=[2147483600]
+        elif section=='provenance_detail':
+            link=next(x for x in p.body['provenance'][0]['links'] if x['name']=='dataset_fingerprint')
+            link['detail']['dataset_fingerprint']='f'*64
+        else:p.body['suitability'][0]['judgement']='unusable'
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload==genuine
+E           AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}
+E             
+E             Omitting 11 identical items, use -vv to show
+E             Differing items:
+E             {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...ffffffffffffffffffffffffffffffffffffffffffffffffff'], 'evaluation_ids': ['32081cba-fe05-432e-bd53-c9cfc3db8005'], ...}} != {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['32081cba-fe05-432e-bd53-c9cfc3db8005'], ...}}
+E             Use -v to get more diff
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:103: AssertionError</failure></testcase><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[sqlite-collection_citation]" time="0.123"><failure message="AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}&#10;  &#10;  Omitting 11 identical items, use -vv to show&#10;  Differing items:&#10;  {'citations': {'collection_run_ids': [2147483600], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c16...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['f3eb639e-d237-45d2-8b33-9fcea5121c6f'], ...}} != {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['f3eb639e-d237-45d2-8b33-9fcea5121c6f'], ...}}&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdaaa91b50&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='8865b0f2-1b5a-419c-b273-6830236ca6d4')], ...})
+section = 'collection_citation'
+
+    @pytest.mark.parametrize('section',['comparability_key','config_citation','dataset_citation','collection_citation','provenance_detail','suitability'])
+    def test_every_source_claim_in_a_report_is_verified_or_rebuilt(case,section):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        suitability=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert suitability.judgement.value=='usable'
+        p=payload(c.validation,provenance=[chain],suitability=[suitability],require_complete_provenance=True)
+        genuine=copy.deepcopy(p.body)
+        if section=='comparability_key':p.body['comparability_key']['config_hash']='f'*64
+        elif section=='config_citation':p.body['citations']['config_hashes']=['f'*64]
+        elif section=='dataset_citation':p.body['citations']['dataset_fingerprints']=['f'*64]
+        elif section=='collection_citation':p.body['citations']['collection_run_ids']=[2147483600]
+        elif section=='provenance_detail':
+            link=next(x for x in p.body['provenance'][0]['links'] if x['name']=='dataset_fingerprint')
+            link['detail']['dataset_fingerprint']='f'*64
+        else:p.body['suitability'][0]['judgement']='unusable'
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload==genuine
+E           AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}
+E             
+E             Omitting 11 identical items, use -vv to show
+E             Differing items:
+E             {'citations': {'collection_run_ids': [2147483600], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c16...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['f3eb639e-d237-45d2-8b33-9fcea5121c6f'], ...}} != {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['f3eb639e-d237-45d2-8b33-9fcea5121c6f'], ...}}
+E             Use -v to get more diff
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:103: AssertionError</failure></testcase><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[sqlite-provenance_detail]" time="0.227"><failure message="AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}&#10;  &#10;  Omitting 11 identical items, use -vv to show&#10;  Differing items:&#10;  {'provenance': [{'complete': True, 'links': [{'detail': {'evaluation_id': '25fa4138-7663-456e-8d34-fc9b116dc9f3', 'hyp...d': '25fa4138-7663-456e-8d34-fc9b116dc9f3', 'experiment_id': '74a72707-b6c4-430e-86fc-dfc3a79fd124', 'metric': None}}]} != {'provenance': [{'complete': True, 'links': [{'detail': {'evaluation_id': '25fa4138-7663-456e-8d34-fc9b116dc9f3', 'hyp...d': '25fa4138-7663-456e-8d34-fc9b116dc9f3', 'experiment_id': '74a72707-b6c4-430e-86fc-dfc3a79fd124', 'metric': None}}]}&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdaaa190a0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='74a72707-b6c4-430e-86fc-dfc3a79fd124')], ...})
+section = 'provenance_detail'
+
+    @pytest.mark.parametrize('section',['comparability_key','config_citation','dataset_citation','collection_citation','provenance_detail','suitability'])
+    def test_every_source_claim_in_a_report_is_verified_or_rebuilt(case,section):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        suitability=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert suitability.judgement.value=='usable'
+        p=payload(c.validation,provenance=[chain],suitability=[suitability],require_complete_provenance=True)
+        genuine=copy.deepcopy(p.body)
+        if section=='comparability_key':p.body['comparability_key']['config_hash']='f'*64
+        elif section=='config_citation':p.body['citations']['config_hashes']=['f'*64]
+        elif section=='dataset_citation':p.body['citations']['dataset_fingerprints']=['f'*64]
+        elif section=='collection_citation':p.body['citations']['collection_run_ids']=[2147483600]
+        elif section=='provenance_detail':
+            link=next(x for x in p.body['provenance'][0]['links'] if x['name']=='dataset_fingerprint')
+            link['detail']['dataset_fingerprint']='f'*64
+        else:p.body['suitability'][0]['judgement']='unusable'
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload==genuine
+E           AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}
+E             
+E             Omitting 11 identical items, use -vv to show
+E             Differing items:
+E             {'provenance': [{'complete': True, 'links': [{'detail': {'evaluation_id': '25fa4138-7663-456e-8d34-fc9b116dc9f3', 'hyp...d': '25fa4138-7663-456e-8d34-fc9b116dc9f3', 'experiment_id': '74a72707-b6c4-430e-86fc-dfc3a79fd124', 'metric': None}}]} != {'provenance': [{'complete': True, 'links': [{'detail': {'evaluation_id': '25fa4138-7663-456e-8d34-fc9b116dc9f3', 'hyp...d': '25fa4138-7663-456e-8d34-fc9b116dc9f3', 'experiment_id': '74a72707-b6c4-430e-86fc-dfc3a79fd124', 'metric': None}}]}
+E             Use -v to get more diff
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:103: AssertionError</failure></testcase><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[sqlite-suitability]" time="0.118"><failure message="AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}&#10;  &#10;  Omitting 11 identical items, use -vv to show&#10;  Differing items:&#10;  {'suitability': [{'candles': 6, 'cause': 'none', 'citations': {'collection_run_ids': [1], 'data_quality_issue_ids': []}, 'expected_candles': 6, ...}]} != {'suitability': [{'candles': 6, 'cause': 'none', 'citations': {'collection_run_ids': [1], 'data_quality_issue_ids': []}, 'expected_candles': 6, ...}]}&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdaabd78c0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='6b584ae0-91c3-4643-8c92-544079d67b47')], ...})
+section = 'suitability'
+
+    @pytest.mark.parametrize('section',['comparability_key','config_citation','dataset_citation','collection_citation','provenance_detail','suitability'])
+    def test_every_source_claim_in_a_report_is_verified_or_rebuilt(case,section):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        suitability=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert suitability.judgement.value=='usable'
+        p=payload(c.validation,provenance=[chain],suitability=[suitability],require_complete_provenance=True)
+        genuine=copy.deepcopy(p.body)
+        if section=='comparability_key':p.body['comparability_key']['config_hash']='f'*64
+        elif section=='config_citation':p.body['citations']['config_hashes']=['f'*64]
+        elif section=='dataset_citation':p.body['citations']['dataset_fingerprints']=['f'*64]
+        elif section=='collection_citation':p.body['citations']['collection_run_ids']=[2147483600]
+        elif section=='provenance_detail':
+            link=next(x for x in p.body['provenance'][0]['links'] if x['name']=='dataset_fingerprint')
+            link['detail']['dataset_fingerprint']='f'*64
+        else:p.body['suitability'][0]['judgement']='unusable'
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload==genuine
+E           AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}
+E             
+E             Omitting 11 identical items, use -vv to show
+E             Differing items:
+E             {'suitability': [{'candles': 6, 'cause': 'none', 'citations': {'collection_run_ids': [1], 'data_quality_issue_ids': []}, 'expected_candles': 6, ...}]} != {'suitability': [{'candles': 6, 'cause': 'none', 'citations': {'collection_run_ids': [1], 'data_quality_issue_ids': []}, 'expected_candles': 6, ...}]}
+E             Use -v to get more diff
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:103: AssertionError</failure></testcase><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[postgres-comparability_key]" time="0.909"><failure message="AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}&#10;  &#10;  Omitting 11 identical items, use -vv to show&#10;  Differing items:&#10;  {'comparability_key': {'compiler_version': '1.0.0', 'config_hash': 'ffffffffffffffffffffffffffffffffffffffffffffffffff...ataset_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}} != {'comparability_key': {'compiler_version': '1.0.0', 'config_hash': '9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a...ataset_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}}&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdaa81ee40&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='9d2ec9d6-5db8-4732-974c-9b46235108b5')], ...})
+section = 'comparability_key'
+
+    @pytest.mark.parametrize('section',['comparability_key','config_citation','dataset_citation','collection_citation','provenance_detail','suitability'])
+    def test_every_source_claim_in_a_report_is_verified_or_rebuilt(case,section):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        suitability=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert suitability.judgement.value=='usable'
+        p=payload(c.validation,provenance=[chain],suitability=[suitability],require_complete_provenance=True)
+        genuine=copy.deepcopy(p.body)
+        if section=='comparability_key':p.body['comparability_key']['config_hash']='f'*64
+        elif section=='config_citation':p.body['citations']['config_hashes']=['f'*64]
+        elif section=='dataset_citation':p.body['citations']['dataset_fingerprints']=['f'*64]
+        elif section=='collection_citation':p.body['citations']['collection_run_ids']=[2147483600]
+        elif section=='provenance_detail':
+            link=next(x for x in p.body['provenance'][0]['links'] if x['name']=='dataset_fingerprint')
+            link['detail']['dataset_fingerprint']='f'*64
+        else:p.body['suitability'][0]['judgement']='unusable'
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload==genuine
+E           AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}
+E             
+E             Omitting 11 identical items, use -vv to show
+E             Differing items:
+E             {'comparability_key': {'compiler_version': '1.0.0', 'config_hash': 'ffffffffffffffffffffffffffffffffffffffffffffffffff...ataset_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}} != {'comparability_key': {'compiler_version': '1.0.0', 'config_hash': '9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a...ataset_lineage': '9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c', 'engine': 'atlas-native-v1', ...}}
+E             Use -v to get more diff
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:103: AssertionError</failure></testcase><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[postgres-config_citation]" time="0.880"><failure message="AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}&#10;  &#10;  Omitting 11 identical items, use -vv to show&#10;  Differing items:&#10;  {'citations': {'collection_run_ids': [1], 'config_hashes': ['fffffffffffffffffffffffffffffffffffffffffffffffffffffffff...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['8f598663-eb31-4c50-bcec-b1aa8dc56632'], ...}} != {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['8f598663-eb31-4c50-bcec-b1aa8dc56632'], ...}}&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdad9dd3a0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='348dbc5c-2dcc-4092-8b0d-cf0566512d5a')], ...})
+section = 'config_citation'
+
+    @pytest.mark.parametrize('section',['comparability_key','config_citation','dataset_citation','collection_citation','provenance_detail','suitability'])
+    def test_every_source_claim_in_a_report_is_verified_or_rebuilt(case,section):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        suitability=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert suitability.judgement.value=='usable'
+        p=payload(c.validation,provenance=[chain],suitability=[suitability],require_complete_provenance=True)
+        genuine=copy.deepcopy(p.body)
+        if section=='comparability_key':p.body['comparability_key']['config_hash']='f'*64
+        elif section=='config_citation':p.body['citations']['config_hashes']=['f'*64]
+        elif section=='dataset_citation':p.body['citations']['dataset_fingerprints']=['f'*64]
+        elif section=='collection_citation':p.body['citations']['collection_run_ids']=[2147483600]
+        elif section=='provenance_detail':
+            link=next(x for x in p.body['provenance'][0]['links'] if x['name']=='dataset_fingerprint')
+            link['detail']['dataset_fingerprint']='f'*64
+        else:p.body['suitability'][0]['judgement']='unusable'
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload==genuine
+E           AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}
+E             
+E             Omitting 11 identical items, use -vv to show
+E             Differing items:
+E             {'citations': {'collection_run_ids': [1], 'config_hashes': ['fffffffffffffffffffffffffffffffffffffffffffffffffffffffff...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['8f598663-eb31-4c50-bcec-b1aa8dc56632'], ...}} != {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['8f598663-eb31-4c50-bcec-b1aa8dc56632'], ...}}
+E             Use -v to get more diff
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:103: AssertionError</failure></testcase><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[postgres-dataset_citation]" time="0.889"><failure message="AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}&#10;  &#10;  Omitting 11 identical items, use -vv to show&#10;  Differing items:&#10;  {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...ffffffffffffffffffffffffffffffffffffffffffffffffff'], 'evaluation_ids': ['399f4321-37a4-46c1-bcf7-7531ea2cd7c5'], ...}} != {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['399f4321-37a4-46c1-bcf7-7531ea2cd7c5'], ...}}&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdaa8e9010&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='4b1082ac-9cd7-4fd1-bb7c-21a0db20f0de')], ...})
+section = 'dataset_citation'
+
+    @pytest.mark.parametrize('section',['comparability_key','config_citation','dataset_citation','collection_citation','provenance_detail','suitability'])
+    def test_every_source_claim_in_a_report_is_verified_or_rebuilt(case,section):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        suitability=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert suitability.judgement.value=='usable'
+        p=payload(c.validation,provenance=[chain],suitability=[suitability],require_complete_provenance=True)
+        genuine=copy.deepcopy(p.body)
+        if section=='comparability_key':p.body['comparability_key']['config_hash']='f'*64
+        elif section=='config_citation':p.body['citations']['config_hashes']=['f'*64]
+        elif section=='dataset_citation':p.body['citations']['dataset_fingerprints']=['f'*64]
+        elif section=='collection_citation':p.body['citations']['collection_run_ids']=[2147483600]
+        elif section=='provenance_detail':
+            link=next(x for x in p.body['provenance'][0]['links'] if x['name']=='dataset_fingerprint')
+            link['detail']['dataset_fingerprint']='f'*64
+        else:p.body['suitability'][0]['judgement']='unusable'
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload==genuine
+E           AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}
+E             
+E             Omitting 11 identical items, use -vv to show
+E             Differing items:
+E             {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...ffffffffffffffffffffffffffffffffffffffffffffffffff'], 'evaluation_ids': ['399f4321-37a4-46c1-bcf7-7531ea2cd7c5'], ...}} != {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['399f4321-37a4-46c1-bcf7-7531ea2cd7c5'], ...}}
+E             Use -v to get more diff
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:103: AssertionError</failure></testcase><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[postgres-collection_citation]" time="0.889"><failure message="AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}&#10;  &#10;  Omitting 11 identical items, use -vv to show&#10;  Differing items:&#10;  {'citations': {'collection_run_ids': [2147483600], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c16...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['dbdf850d-3a15-493c-b342-b532aa3526f3'], ...}} != {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['dbdf850d-3a15-493c-b342-b532aa3526f3'], ...}}&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdaa7f31a0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='370ba4a9-22c3-4d81-ad47-83a45829340c')], ...})
+section = 'collection_citation'
+
+    @pytest.mark.parametrize('section',['comparability_key','config_citation','dataset_citation','collection_citation','provenance_detail','suitability'])
+    def test_every_source_claim_in_a_report_is_verified_or_rebuilt(case,section):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        suitability=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert suitability.judgement.value=='usable'
+        p=payload(c.validation,provenance=[chain],suitability=[suitability],require_complete_provenance=True)
+        genuine=copy.deepcopy(p.body)
+        if section=='comparability_key':p.body['comparability_key']['config_hash']='f'*64
+        elif section=='config_citation':p.body['citations']['config_hashes']=['f'*64]
+        elif section=='dataset_citation':p.body['citations']['dataset_fingerprints']=['f'*64]
+        elif section=='collection_citation':p.body['citations']['collection_run_ids']=[2147483600]
+        elif section=='provenance_detail':
+            link=next(x for x in p.body['provenance'][0]['links'] if x['name']=='dataset_fingerprint')
+            link['detail']['dataset_fingerprint']='f'*64
+        else:p.body['suitability'][0]['judgement']='unusable'
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload==genuine
+E           AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}
+E             
+E             Omitting 11 identical items, use -vv to show
+E             Differing items:
+E             {'citations': {'collection_run_ids': [2147483600], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c16...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['dbdf850d-3a15-493c-b342-b532aa3526f3'], ...}} != {'citations': {'collection_run_ids': [1], 'config_hashes': ['9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3...b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c'], 'evaluation_ids': ['dbdf850d-3a15-493c-b342-b532aa3526f3'], ...}}
+E             Use -v to get more diff
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:103: AssertionError</failure></testcase><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[postgres-provenance_detail]" time="0.892"><failure message="AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}&#10;  &#10;  Omitting 11 identical items, use -vv to show&#10;  Differing items:&#10;  {'provenance': [{'complete': True, 'links': [{'detail': {'evaluation_id': '33c2e020-5136-46ed-bb49-076f53bf06a6', 'hyp...d': '33c2e020-5136-46ed-bb49-076f53bf06a6', 'experiment_id': '149141e2-1bb3-4bc7-bbde-fb9739151c55', 'metric': None}}]} != {'provenance': [{'complete': True, 'links': [{'detail': {'evaluation_id': '33c2e020-5136-46ed-bb49-076f53bf06a6', 'hyp...d': '33c2e020-5136-46ed-bb49-076f53bf06a6', 'experiment_id': '149141e2-1bb3-4bc7-bbde-fb9739151c55', 'metric': None}}]}&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdaa60e390&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='149141e2-1bb3-4bc7-bbde-fb9739151c55')], ...})
+section = 'provenance_detail'
+
+    @pytest.mark.parametrize('section',['comparability_key','config_citation','dataset_citation','collection_citation','provenance_detail','suitability'])
+    def test_every_source_claim_in_a_report_is_verified_or_rebuilt(case,section):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        suitability=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert suitability.judgement.value=='usable'
+        p=payload(c.validation,provenance=[chain],suitability=[suitability],require_complete_provenance=True)
+        genuine=copy.deepcopy(p.body)
+        if section=='comparability_key':p.body['comparability_key']['config_hash']='f'*64
+        elif section=='config_citation':p.body['citations']['config_hashes']=['f'*64]
+        elif section=='dataset_citation':p.body['citations']['dataset_fingerprints']=['f'*64]
+        elif section=='collection_citation':p.body['citations']['collection_run_ids']=[2147483600]
+        elif section=='provenance_detail':
+            link=next(x for x in p.body['provenance'][0]['links'] if x['name']=='dataset_fingerprint')
+            link['detail']['dataset_fingerprint']='f'*64
+        else:p.body['suitability'][0]['judgement']='unusable'
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload==genuine
+E           AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}
+E             
+E             Omitting 11 identical items, use -vv to show
+E             Differing items:
+E             {'provenance': [{'complete': True, 'links': [{'detail': {'evaluation_id': '33c2e020-5136-46ed-bb49-076f53bf06a6', 'hyp...d': '33c2e020-5136-46ed-bb49-076f53bf06a6', 'experiment_id': '149141e2-1bb3-4bc7-bbde-fb9739151c55', 'metric': None}}]} != {'provenance': [{'complete': True, 'links': [{'detail': {'evaluation_id': '33c2e020-5136-46ed-bb49-076f53bf06a6', 'hyp...d': '33c2e020-5136-46ed-bb49-076f53bf06a6', 'experiment_id': '149141e2-1bb3-4bc7-bbde-fb9739151c55', 'metric': None}}]}
+E             Use -v to get more diff
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:103: AssertionError</failure></testcase><testcase classname="" name="test_every_source_claim_in_a_report_is_verified_or_rebuilt[postgres-suitability]" time="1.017"><failure message="AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}&#10;  &#10;  Omitting 11 identical items, use -vv to show&#10;  Differing items:&#10;  {'suitability': [{'candles': 6, 'cause': 'none', 'citations': {'collection_run_ids': [1], 'data_quality_issue_ids': []}, 'expected_candles': 6, ...}]} != {'suitability': [{'candles': 6, 'cause': 'none', 'citations': {'collection_run_ids': [1], 'data_quality_issue_ids': []}, 'expected_candles': 6, ...}]}&#10;  Use -v to get more diff">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdaa4712b0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='8325da1d-c54e-449b-a96f-139c4da69730')], ...})
+section = 'suitability'
+
+    @pytest.mark.parametrize('section',['comparability_key','config_citation','dataset_citation','collection_citation','provenance_detail','suitability'])
+    def test_every_source_claim_in_a_report_is_verified_or_rebuilt(case,section):
+        s,h=case;linked(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        chain=resolve_provenance(s,evaluation_id=ev.evaluation_id);assert chain.complete
+        suitability=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert suitability.judgement.value=='usable'
+        p=payload(c.validation,provenance=[chain],suitability=[suitability],require_complete_provenance=True)
+        genuine=copy.deepcopy(p.body)
+        if section=='comparability_key':p.body['comparability_key']['config_hash']='f'*64
+        elif section=='config_citation':p.body['citations']['config_hashes']=['f'*64]
+        elif section=='dataset_citation':p.body['citations']['dataset_fingerprints']=['f'*64]
+        elif section=='collection_citation':p.body['citations']['collection_run_ids']=[2147483600]
+        elif section=='provenance_detail':
+            link=next(x for x in p.body['provenance'][0]['links'] if x['name']=='dataset_fingerprint')
+            link['detail']['dataset_fingerprint']='f'*64
+        else:p.body['suitability'][0]['judgement']='unusable'
+        try:row=persist_report(s,p)
+        except REFUSALS:nothing_written(s);return
+        s.commit();identity=row.report_id
+        with Session(s.get_bind()) as fresh:
+            saved=fresh.scalar(select(AnalysisReport).where(AnalysisReport.report_id==identity))
+            assert verify_report(saved)
+&gt;           assert saved.payload==genuine
+E           AssertionError: assert {'aggregates'...1', ...}, ...} == {'aggregates'...1', ...}, ...}
+E             
+E             Omitting 11 identical items, use -vv to show
+E             Differing items:
+E             {'suitability': [{'candles': 6, 'cause': 'none', 'citations': {'collection_run_ids': [1], 'data_quality_issue_ids': []}, 'expected_candles': 6, ...}]} != {'suitability': [{'candles': 6, 'cause': 'none', 'citations': {'collection_run_ids': [1], 'data_quality_issue_ids': []}, 'expected_candles': 6, ...}]}
+E             Use -v to get more diff
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:103: AssertionError</failure></testcase><testcase classname="" name="test_persisted_exclusion_uses_same_half_open_window_as_api[sqlite]" time="0.111"><failure message="Failed: DID NOT RAISE any of (&lt;class 'app.evaluation.trusted.TrustedEvidenceError'&gt;, &lt;class 'app.evaluation.report.ReportError'&gt;, &lt;class 'app.evaluation.selection.SelectionError'&gt;)">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdaa8eac30&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='d53d1835-0f9c-4609-a73e-c959603bb166')], ...})
+
+    def test_persisted_exclusion_uses_same_half_open_window_as_api(case):
+        s,h=case;add_collection_run(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time&gt;=ex.period_end));s.commit()
+        genuine=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert genuine.judgement.value=='usable'
+        unsupported_exclusion=aggregate_runs([(ex,ev)],unusable_experiment_ids=frozenset({ex.experiment_id}))
+&gt;       with pytest.raises(REFUSALS):persist_report(s,payload(unsupported_exclusion))
+             ^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE any of (&lt;class 'app.evaluation.trusted.TrustedEvidenceError'&gt;, &lt;class 'app.evaluation.report.ReportError'&gt;, &lt;class 'app.evaluation.selection.SelectionError'&gt;)
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:113: Failed</failure></testcase><testcase classname="" name="test_persisted_exclusion_uses_same_half_open_window_as_api[postgres]" time="0.849"><failure message="Failed: DID NOT RAISE any of (&lt;class 'app.evaluation.trusted.TrustedEvidenceError'&gt;, &lt;class 'app.evaluation.report.ReportError'&gt;, &lt;class 'app.evaluation.selection.SelectionError'&gt;)">case = (&lt;sqlalchemy.orm.session.Session object at 0x78bdabfd4bf0&gt;, {'draft': HypothesisDraft(title='Fast mean crossing a slow...tion_at_end=True, orders_filled=1, orders_not_filled=0)), experiment_id='6a10edc4-b494-4418-8dc1-755451e6e279')], ...})
+
+    def test_persisted_exclusion_uses_same_half_open_window_as_api(case):
+        s,h=case;add_collection_run(s);c=candidate(s,h);ex,ev=pairs(s,h)[0]
+        s.execute(delete(OhlcvCandle).where(OhlcvCandle.open_time&gt;=ex.period_end));s.commit()
+        genuine=judge_suitability(s,exchange=EXCHANGE,symbol=SYMBOL,timeframe=TIMEFRAME,
+            window_start=ex.period_start,window_end=ex.period_end)
+        assert genuine.judgement.value=='usable'
+        unsupported_exclusion=aggregate_runs([(ex,ev)],unusable_experiment_ids=frozenset({ex.experiment_id}))
+&gt;       with pytest.raises(REFUSALS):persist_report(s,payload(unsupported_exclusion))
+             ^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE any of (&lt;class 'app.evaluation.trusted.TrustedEvidenceError'&gt;, &lt;class 'app.evaluation.report.ReportError'&gt;, &lt;class 'app.evaluation.selection.SelectionError'&gt;)
+
+/tmp/qa/test_phase5_reconstruction_boundary.py:113: Failed</failure></testcase><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[sqlite-aggregate-candle]" time="0.109" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[sqlite-aggregate-collection_run]" time="0.112" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[sqlite-ranking_only-candle]" time="0.109" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[sqlite-ranking_only-collection_run]" time="0.114" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[postgres-aggregate-candle]" time="0.850" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[postgres-aggregate-collection_run]" time="0.858" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[postgres-ranking_only-candle]" time="1.014" /><testcase classname="" name="test_complete_provenance_rechecked_after_real_source_deletion[postgres-ranking_only-collection_run]" time="0.899" /><testcase classname="" name="test_write_time_as_of_refusal_has_contract_reason_and_no_rows[sqlite-aggregate]" time="0.100" /><testcase classname="" name="test_write_time_as_of_refusal_has_contract_reason_and_no_rows[sqlite-ranking_only]" time="0.105" /><testcase classname="" name="test_write_time_as_of_refusal_has_contract_reason_and_no_rows[postgres-aggregate]" time="0.813" /><testcase classname="" name="test_write_time_as_of_refusal_has_contract_reason_and_no_rows[postgres-ranking_only]" time="0.859" /><testcase classname="" name="test_genuine_report_hash_and_citations_match_after_commit_and_fresh_session[sqlite]" time="0.136" /><testcase classname="" name="test_genuine_report_hash_and_citations_match_after_commit_and_fresh_session[postgres]" time="0.922" /></testsuite></testsuites>

@@ -1,0 +1,71 @@
+2026-09-20 14:21:48.284 +03 [25556] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-20 14:21:48.285 +03 [25556] LOG:  listening on IPv4 address "127.0.0.1", port 53157
+2026-09-20 14:21:48.357 +03 [43652] LOG:  database system was shut down at 2026-09-20 14:21:40 +03
+2026-09-20 14:21:48.394 +03 [25556] LOG:  database system is ready to accept connections
+2026-09-20 14:21:57.518 +03 [23412] ERROR:  new row for relation "simulated_orders" violates check constraint "ck_simulated_orders_fill_after_signal"
+2026-09-20 14:21:57.518 +03 [23412] DETAIL:  Failing row contains (8, 1, 9999, buy, filled, 2026-01-01 08:00:00+03, 2026-01-01 08:00:00+03, null, null, 1.000000000000000000, 1.000000000000000000, 0.000000000000000000, null).
+2026-09-20 14:21:57.518 +03 [23412] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, execution_bar_open_time, quantity, notional, fee) VALUES ($1, 9999, 'buy', 'filled', '2026-01-01T05:00:00+00', '2026-01-01T05:00:00+00', 1, 1, 0)
+2026-09-20 14:22:00.306 +03 [23412] ERROR:  table experiments is append-only: experiment records are immutable, record a new experiment instead
+2026-09-20 14:22:00.306 +03 [23412] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-20 14:22:00.306 +03 [23412] STATEMENT:  UPDATE experiments SET status = 'failed' WHERE experiment_id = $1
+2026-09-20 14:22:00.774 +03 [23412] ERROR:  table experiments is append-only: experiment records are immutable, record a new experiment instead
+2026-09-20 14:22:00.774 +03 [23412] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-20 14:22:00.774 +03 [23412] STATEMENT:  DELETE FROM experiments WHERE experiment_id = $1
+2026-09-20 14:22:01.343 +03 [23412] ERROR:  table simulated_orders is append-only: experiment records are immutable, record a new experiment instead
+2026-09-20 14:22:01.343 +03 [23412] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-20 14:22:01.343 +03 [23412] STATEMENT:  DELETE FROM simulated_orders WHERE experiment_id = $1
+2026-09-20 14:22:01.932 +03 [23412] ERROR:  table simulated_trades is append-only: experiment records are immutable, record a new experiment instead
+2026-09-20 14:22:01.932 +03 [23412] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-20 14:22:01.932 +03 [23412] STATEMENT:  DELETE FROM simulated_trades WHERE experiment_id = $1
+2026-09-20 14:22:02.488 +03 [23412] ERROR:  table experiments is append-only: experiment records are immutable, record a new experiment instead
+2026-09-20 14:22:02.488 +03 [23412] CONTEXT:  PL/pgSQL function atlas_reject_experiment_mutation() line 3 at RAISE
+2026-09-20 14:22:02.488 +03 [23412] STATEMENT:  UPDATE experiments SET trades_count = 0 WHERE experiment_id = $1
+2026-09-20 14:22:03.003 +03 [23412] ERROR:  duplicate key value violates unique constraint "experiment_identity"
+2026-09-20 14:22:03.003 +03 [23412] DETAIL:  Key (experiment_id)=(ddbf171c-3c13-4fee-82cf-43972a65e686) already exists.
+2026-09-20 14:22:03.003 +03 [23412] STATEMENT:  INSERT INTO experiments (experiment_id, strategy_name, strategy_version, engine, code_version, exchange, symbol, timeframe, requested_start, requested_end, period_start, period_end, dataset_fingerprint, dataset_rows, dataset_parent_fingerprint, split_role, split_index, initial_capital, fee_bps, slippage_bps, config, config_hash, status, invalid_reason, invalid_detail, trades_count, orders_count, simulated, executed_at) VALUES ($1::VARCHAR, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::VARCHAR, $9::TIMESTAMP WITH TIME ZONE, $10::TIMESTAMP WITH TIME ZONE, $11::TIMESTAMP WITH TIME ZONE, $12::TIMESTAMP WITH TIME ZONE, $13::VARCHAR, $14::INTEGER, $15::VARCHAR, $16::VARCHAR, $17::INTEGER, $18, $19, $20, $21::JSONB, $22::VARCHAR, $23::VARCHAR, $24::VARCHAR, $25::VARCHAR, $26::INTEGER, $27::INTEGER, $28, $29::TIMESTAMP WITH TIME ZONE) RETURNING experiments.id
+2026-09-20 14:22:03.488 +03 [23412] ERROR:  duplicate key value violates unique constraint "order_sequence_identity"
+2026-09-20 14:22:03.488 +03 [23412] DETAIL:  Key (experiment_id, sequence)=(1, 1) already exists.
+2026-09-20 14:22:03.488 +03 [23412] STATEMENT:  INSERT INTO simulated_orders (experiment_id, sequence, side, status, signal_bar_open_time, execution_bar_open_time, reference_price, fill_price, quantity, notional, fee, detail) VALUES ($1::INTEGER, $2::INTEGER, $3::VARCHAR, $4::VARCHAR, $5::TIMESTAMP WITH TIME ZONE, $6::TIMESTAMP WITH TIME ZONE, $7, $8, $9, $10, $11, $12::VARCHAR) RETURNING simulated_orders.id
+2026-09-20 14:22:09.081 +03 [47344] ERROR:  duplicate key value violates unique constraint "candle_identity"
+2026-09-20 14:22:09.081 +03 [47344] DETAIL:  Key (exchange, symbol, timeframe, open_time)=(pgtest, BTC/USDT, 1h, 2026-01-02 02:00:00+03) already exists.
+2026-09-20 14:22:09.081 +03 [47344] STATEMENT:  INSERT INTO ohlcv_candles (exchange, symbol, timeframe, open_time, close_time, open, high, low, close, volume, source, exchange_time, retrieved_at) VALUES ($1, $2, $3, $4, $5, 1, 1, 1, 1, 1, 'ccxt', $4, now())
+2026-09-20 14:22:09.780 +03 [47344] ERROR:  new row for relation "ohlcv_candles" violates check constraint "ck_ohlcv_candles_high_at_least_low"
+2026-09-20 14:22:09.780 +03 [47344] DETAIL:  Failing row contains (1, pgtest, BTC/USDT, 1h, 2026-01-02 02:00:00+03, 2026-01-02 03:00:00+03, 100.000000000000000000, 90.000000000000000000, 95.000000000000000000, 100.000000000000000000, 1.000000000000000000, ccxt, 2026-01-02 02:00:00+03, 2026-09-20 14:22:09.779448+03, null).
+2026-09-20 14:22:09.780 +03 [47344] STATEMENT:  INSERT INTO ohlcv_candles (exchange, symbol, timeframe, open_time, close_time, open, high, low, close, volume, source, exchange_time, retrieved_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'ccxt', $4, now())
+2026-09-20 14:22:10.222 +03 [47344] ERROR:  new row for relation "ohlcv_candles" violates check constraint "ck_ohlcv_candles_high_is_highest"
+2026-09-20 14:22:10.222 +03 [47344] DETAIL:  Failing row contains (1, pgtest, BTC/USDT, 1h, 2026-01-02 02:00:00+03, 2026-01-02 03:00:00+03, 100.000000000000000000, 99.000000000000000000, 90.000000000000000000, 95.000000000000000000, 1.000000000000000000, ccxt, 2026-01-02 02:00:00+03, 2026-09-20 14:22:10.221356+03, null).
+2026-09-20 14:22:10.222 +03 [47344] STATEMENT:  INSERT INTO ohlcv_candles (exchange, symbol, timeframe, open_time, close_time, open, high, low, close, volume, source, exchange_time, retrieved_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'ccxt', $4, now())
+2026-09-20 14:22:10.671 +03 [47344] ERROR:  new row for relation "ohlcv_candles" violates check constraint "ck_ohlcv_candles_low_is_lowest"
+2026-09-20 14:22:10.671 +03 [47344] DETAIL:  Failing row contains (1, pgtest, BTC/USDT, 1h, 2026-01-02 02:00:00+03, 2026-01-02 03:00:00+03, 100.000000000000000000, 110.000000000000000000, 101.000000000000000000, 105.000000000000000000, 1.000000000000000000, ccxt, 2026-01-02 02:00:00+03, 2026-09-20 14:22:10.670573+03, null).
+2026-09-20 14:22:10.671 +03 [47344] STATEMENT:  INSERT INTO ohlcv_candles (exchange, symbol, timeframe, open_time, close_time, open, high, low, close, volume, source, exchange_time, retrieved_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'ccxt', $4, now())
+2026-09-20 14:22:11.158 +03 [47344] ERROR:  new row for relation "ohlcv_candles" violates check constraint "ck_ohlcv_candles_volume_not_negative"
+2026-09-20 14:22:11.158 +03 [47344] DETAIL:  Failing row contains (1, pgtest, BTC/USDT, 1h, 2026-01-02 02:00:00+03, 2026-01-02 03:00:00+03, 100.000000000000000000, 110.000000000000000000, 90.000000000000000000, 105.000000000000000000, -1.000000000000000000, ccxt, 2026-01-02 02:00:00+03, 2026-09-20 14:22:11.157646+03, null).
+2026-09-20 14:22:11.158 +03 [47344] STATEMENT:  INSERT INTO ohlcv_candles (exchange, symbol, timeframe, open_time, close_time, open, high, low, close, volume, source, exchange_time, retrieved_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'ccxt', $4, now())
+2026-09-20 14:22:11.586 +03 [47344] ERROR:  new row for relation "ohlcv_candles" violates check constraint "ck_ohlcv_candles_close_after_open"
+2026-09-20 14:22:11.586 +03 [47344] DETAIL:  Failing row contains (1, pgtest, BTC/USDT, 1h, 2026-01-02 02:00:00+03, 2026-01-02 01:00:00+03, 1.000000000000000000, 1.000000000000000000, 1.000000000000000000, 1.000000000000000000, 1.000000000000000000, ccxt, 2026-01-02 02:00:00+03, 2026-09-20 14:22:11.586098+03, null).
+2026-09-20 14:22:11.586 +03 [47344] STATEMENT:  INSERT INTO ohlcv_candles (exchange, symbol, timeframe, open_time, close_time, open, high, low, close, volume, source, exchange_time, retrieved_at) VALUES ($1, $2, $3, $4, $5, 1, 1, 1, 1, 1, 'ccxt', $4, now())
+2026-09-20 14:22:20.764 +03 [41924] ERROR:  new row for relation "system_events" violates check constraint "ck_system_events_severity_allowed_values"
+2026-09-20 14:22:20.764 +03 [41924] DETAIL:  Failing row contains (1, 2026-09-20 14:22:20.764247+03, qa, test, INVALID, synthetic, null, 2026-09-20 14:22:20.764247+03, 2026-09-20 14:22:20.764247+03).
+2026-09-20 14:22:20.764 +03 [41924] STATEMENT:  INSERT INTO system_events (occurred_at, component, event_type, severity, message, created_at, updated_at) VALUES (now(), 'qa', 'test', 'INVALID', 'synthetic', now(), now())
+2026-09-20 14:22:22.662 +03 [41924] ERROR:  null value in column "message" of relation "system_events" violates not-null constraint
+2026-09-20 14:22:22.662 +03 [41924] DETAIL:  Failing row contains (1, 2026-09-20 14:22:22.661036+03, qa, t, info, null, null, 2026-09-20 14:22:22.661036+03, 2026-09-20 14:22:22.661036+03).
+2026-09-20 14:22:22.662 +03 [41924] STATEMENT:  INSERT INTO system_events (occurred_at, component, event_type, severity, message, created_at, updated_at) VALUES ($1::TIMESTAMP WITH TIME ZONE, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::TIMESTAMP WITH TIME ZONE, $7::TIMESTAMP WITH TIME ZONE) RETURNING system_events.id
+2026-09-20 14:22:23.714 +03 [45888] FATAL:  terminating connection due to administrator command
+2026-09-20 14:22:25.822 +03 [25556] LOG:  received fast shutdown request
+2026-09-20 14:22:25.826 +03 [25556] LOG:  aborting any active transactions
+2026-09-20 14:22:25.846 +03 [25556] LOG:  background worker "logical replication launcher" (PID 37312) exited with exit code 1
+2026-09-20 14:22:25.859 +03 [43656] LOG:  shutting down
+2026-09-20 14:22:25.861 +03 [43656] LOG:  checkpoint starting: shutdown immediate
+2026-09-20 14:22:31.591 +03 [43656] LOG:  checkpoint complete: wrote 1978 buffers (12.1%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.504 s, sync=3.348 s, total=5.733 s; sync files=3254, longest=0.016 s, average=0.002 s; distance=26064 kB, estimate=26064 kB; lsn=0/2EEC0F0, redo lsn=0/2EEC0F0
+2026-09-20 14:22:32.665 +03 [25556] LOG:  database system is shut down
+2026-09-20 14:22:32.886 +03 [41288] LOG:  starting PostgreSQL 16.10, compiled by Visual C++ build 1944, 64-bit
+2026-09-20 14:22:32.887 +03 [41288] LOG:  listening on IPv4 address "127.0.0.1", port 53157
+2026-09-20 14:22:32.970 +03 [45392] LOG:  database system was shut down at 2026-09-20 14:22:29 +03
+2026-09-20 14:22:33.023 +03 [41288] LOG:  database system is ready to accept connections
+2026-09-20 14:23:11.580 +03 [41288] LOG:  received fast shutdown request
+2026-09-20 14:23:11.583 +03 [41288] LOG:  aborting any active transactions
+2026-09-20 14:23:11.618 +03 [41288] LOG:  background worker "logical replication launcher" (PID 41924) exited with exit code 1
+2026-09-20 14:23:11.619 +03 [44396] LOG:  shutting down
+2026-09-20 14:23:11.621 +03 [44396] LOG:  checkpoint starting: shutdown immediate
+2026-09-20 14:23:12.131 +03 [44396] LOG:  checkpoint complete: wrote 304 buffers (1.9%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.143 s, sync=0.209 s, total=0.512 s; sync files=205, longest=0.003 s, average=0.002 s; distance=1579 kB, estimate=1579 kB; lsn=0/3077048, redo lsn=0/3077048
+2026-09-20 14:23:12.248 +03 [41288] LOG:  database system is shut down

@@ -1,0 +1,1541 @@
+{
+  "tree": "working tree, Phase 5 remediation",
+  "project": "atlas-p5fix-90056c05",
+  "image": "atlas-p5fix-90056c05:phase5fix",
+  "postgres_port": 57859,
+  "api_port": 57860,
+  "checks": [
+    {
+      "name": "docker-build",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "build",
+        "--no-cache",
+        "--progress=plain",
+        "-t",
+        "atlas-p5fix-90056c05:phase5fix",
+        "."
+      ],
+      "exit_code": 0,
+      "duration_seconds": 89.64,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-pip-check",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "run",
+        "--rm",
+        "atlas-p5fix-90056c05:phase5fix",
+        "pip",
+        "check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.39,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-import",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "run",
+        "--rm",
+        "atlas-p5fix-90056c05:phase5fix",
+        "python",
+        "-c",
+        "import app; print(app.__version__)"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.66,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-freeze",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "run",
+        "--rm",
+        "atlas-p5fix-90056c05:phase5fix",
+        "pip",
+        "freeze"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.08,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-lock-match",
+      "status": "PASS",
+      "details": {
+        "locked_count": 59,
+        "drift": {},
+        "linux_markers_verified": true
+      }
+    },
+    {
+      "name": "docker-user",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "run",
+        "--rm",
+        "atlas-p5fix-90056c05:phase5fix",
+        "whoami"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.62,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-nonroot",
+      "status": "PASS",
+      "details": {
+        "user": "atlas"
+      }
+    },
+    {
+      "name": "compose-up",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "up",
+        "-d",
+        "--build",
+        "--wait",
+        "--wait-timeout",
+        "180"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 14.52,
+      "status": "PASS"
+    },
+    {
+      "name": "compose-ps",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "ps",
+        "--format",
+        "json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.3,
+      "status": "PASS"
+    },
+    {
+      "name": "container-health",
+      "status": "PASS",
+      "details": [
+        {
+          "Service": "api",
+          "State": "running",
+          "Health": "healthy"
+        },
+        {
+          "Service": "postgres",
+          "State": "running",
+          "Health": "healthy"
+        }
+      ]
+    },
+    {
+      "name": "docker-migrate-up",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "alembic",
+        "upgrade",
+        "head"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.09,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-migrate-check",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "alembic",
+        "check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.92,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-migrate-down",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "alembic",
+        "downgrade",
+        "base"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.0,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-migrate-up-again",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "alembic",
+        "upgrade",
+        "head"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.27,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-http-health",
+      "status": "PASS",
+      "details": {
+        "/health": {
+          "status": "ok",
+          "app": "Atlas AI",
+          "version": "0.1.0",
+          "environment": "test"
+        },
+        "/health/ready": {
+          "status": "ok",
+          "version": "0.1.0",
+          "components": {
+            "database": {
+              "status": "ok",
+              "detail": null
+            },
+            "telegram": {
+              "status": "disabled",
+              "detail": null
+            },
+            "llm": {
+              "status": "disabled",
+              "detail": null
+            }
+          }
+        },
+        "/info": {
+          "app": "Atlas AI",
+          "version": "0.1.0",
+          "environment": "test",
+          "dry_run_only": true,
+          "live_trading_supported": false,
+          "config": {
+            "app_name": "Atlas AI",
+            "app_version": "0.1.0",
+            "environment": "test",
+            "debug": false,
+            "log_level": "INFO",
+            "log_format": "json",
+            "api_host": "0.0.0.0",
+            "api_port": 8000,
+            "database_url": "postgresql+psycopg://atlas:***@postgres:5432/atlas_phase5_fix",
+            "database_echo": false,
+            "database_pool_size": 5,
+            "database_pool_timeout_seconds": 30,
+            "database_connect_timeout_seconds": 10,
+            "exchange_id": "binance",
+            "market_symbols": [
+              "BTC/USDT",
+              "ETH/USDT"
+            ],
+            "market_timeframes": [
+              "1h"
+            ],
+            "history_days": 30,
+            "ohlcv_page_limit": 1000,
+            "ohlcv_max_pages": 500,
+            "exchange_request_timeout_seconds": 30,
+            "exchange_max_retries": 4,
+            "exchange_retry_backoff_seconds": 1.0,
+            "freshness_tolerance_intervals": 2,
+            "collection_interval_seconds": 900,
+            "backtest_initial_capital": "10000",
+            "backtest_fee_bps": "10",
+            "backtest_slippage_bps": "5",
+            "backtest_min_order_quote": "10",
+            "backtest_position_fraction": "1",
+            "backtest_quantity_precision": 8,
+            "backtest_max_missing_fraction": "0",
+            "max_test_consultations_per_specification": 1,
+            "llm_provider": "disabled",
+            "llm_model": "",
+            "llm_api_key": "***",
+            "llm_request_timeout_seconds": 60,
+            "telegram_enabled": false,
+            "telegram_bot_token": "***",
+            "telegram_chat_id": null,
+            "dry_run_only": true
+          }
+        }
+      }
+    },
+    {
+      "name": "compose-logs",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "logs",
+        "--no-color"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.31,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-no-secret-and-simulation",
+      "status": "PASS",
+      "details": {
+        "synthetic_secret_absent": true,
+        "simulation_only": true
+      }
+    },
+    {
+      "name": "docker-persistence-insert",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.56,
+      "status": "PASS"
+    },
+    {
+      "name": "compose-restart",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "restart",
+        "api",
+        "postgres"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.5,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-ready-after-restart",
+      "status": "PASS",
+      "details": {
+        "ready": true
+      }
+    },
+    {
+      "name": "docker-persistence-verify",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.53,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-migrate-up-final",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "alembic",
+        "upgrade",
+        "head"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.83,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase2-collector",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.59,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase2-collector",
+      "status": "PASS",
+      "details": {
+        "output": [
+          "phase2 collector ok: 5 candles stored, exact decimals, signed zero volume"
+        ]
+      }
+    },
+    {
+      "name": "docker-phase3-backtest",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "scripts/backtest_smoke.py",
+        "--json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.58,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase3-backtest",
+      "status": "PASS",
+      "details": {
+        "checks": [
+          [
+            "experiment-completed",
+            true
+          ],
+          [
+            "deterministic-metrics",
+            true
+          ],
+          [
+            "separate-immutable-rows",
+            true
+          ],
+          [
+            "persisted-with-orders",
+            true
+          ],
+          [
+            "fills-after-signals",
+            true
+          ],
+          [
+            "simulation-only",
+            true
+          ]
+        ],
+        "fingerprint": "0dc801b91ce47f9f17aacb3c7c281dff0409149a82b39b658289dfe15e97c978"
+      }
+    },
+    {
+      "name": "docker-phase3-backtest-repeat",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "scripts/backtest_smoke.py",
+        "--json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.7,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase3-deterministic",
+      "status": "PASS",
+      "details": {
+        "config_hash": "670d3e89058abbc8d95df7e8689cb3dff7bbf90e1c03f912d4e6c1acee18e406"
+      }
+    },
+    {
+      "name": "docker-phase3-immutability",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.47,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase3-immutability",
+      "status": "PASS",
+      "details": {
+        "output": [
+          "immutability enforced: IntegrityError"
+        ]
+      }
+    },
+    {
+      "name": "docker-phase3-simulation-only",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.95,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase3-simulation-only",
+      "status": "PASS",
+      "details": {
+        "output": [
+          "atlas modules exposing order methods: []",
+          "freqtrade installed: False"
+        ]
+      }
+    },
+    {
+      "name": "docker-phase3-remediation",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.59,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase3-remediation",
+      "status": "PASS",
+      "details": {
+        "output": [
+          "P3-02 ok: 12 short windows invalid",
+          "2026-09-21 19:25:13 [warning  ] experiment_invalid_dataset     component=backtest event_type=experiment_invalid experiment_id=1f3dd90c-2acb-43a2-9dca-8205ee701cb6 reason=inconsistent_candle_duration symbol=BTC/USDT timeframe=1h",
+          "P3-03 ok: stretched candle rejected",
+          "P3-03 ok: server constraint refuses an early fill",
+          "remediation gates ok"
+        ]
+      }
+    },
+    {
+      "name": "docker-p3r-decimal",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.83,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-p3r-decimal",
+      "status": "PASS",
+      "details": {
+        "output": [
+          "2026-09-21 19:25:16 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=8f76f366-b335-464a-9f99-64f643218318 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0",
+          "2026-09-21 19:25:16 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=538464c2-3ae6-4cf7-b0df-181e0f4bf9e9 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0",
+          "P3R end-to-end ok: completed 0dc801b91ce4 434b2d34c110",
+          "decimal remediation gates ok"
+        ]
+      }
+    },
+    {
+      "name": "docker-p3a-replay",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.67,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-p3a-replay",
+      "status": "PASS",
+      "details": {
+        "output": [
+          "2026-09-21 19:25:19 [info     ] experiment_completed           bars=3 component=backtest event_type=experiment_completed experiment_id=057fe5bc-1b63-4fe7-8175-f6668ae443d9 strategy=enter_once symbol=BTC/USDT timeframe=1h trades=0",
+          "2026-09-21 19:25:19 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=057fe5bc-1b63-4fe7-8175-f6668ae443d9 orders=1 status=completed strategy=enter_once trades=0",
+          "2026-09-21 19:25:19 [info     ] experiment_completed           bars=3 component=backtest event_type=experiment_completed experiment_id=55afbd6d-172d-48a9-8247-f212961b7674 strategy=enter_once symbol=BTC/USDT timeframe=1h trades=0",
+          "P3A-01 ok: persisted config replays skipped_min_notional",
+          "canonical replay gates ok"
+        ]
+      }
+    },
+    {
+      "name": "docker-phase4-research",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "scripts/research_smoke.py",
+        "--json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.55,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase4-research",
+      "status": "PASS",
+      "details": {
+        "checks": [
+          [
+            "candles-available",
+            true
+          ],
+          [
+            "specification-accepted",
+            true
+          ],
+          [
+            "cycle-evaluated",
+            true
+          ],
+          [
+            "lifecycle-versioned",
+            true
+          ],
+          [
+            "malformed-output-rejected",
+            true
+          ],
+          [
+            "stored-specification-replays",
+            true
+          ],
+          [
+            "evaluation-reproducible",
+            true
+          ],
+          [
+            "provenance-preserved",
+            true
+          ],
+          [
+            "simulation-only",
+            true
+          ]
+        ],
+        "verdict": "insufficient_data"
+      }
+    },
+    {
+      "name": "docker-phase4-boundary",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.8,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase4-boundary",
+      "status": "PASS",
+      "details": {
+        "output": [
+          "P4 ok: a model note cannot be a FACT",
+          "P4 ok: research runs with no external LLM",
+          "phase4 boundary gates ok"
+        ]
+      }
+    },
+    {
+      "name": "docker-p4fix-remediation",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.59,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-p4fix-remediation",
+      "status": "PASS",
+      "details": {
+        "output": [
+          "P4-05 ok: orphan references refused by the repository and by PostgreSQL",
+          "P4-06 ok: NOT(unavailable) stays unavailable",
+          "P4-07 ok: hypothesis and specification describe one rule",
+          "phase4 remediation gates ok"
+        ]
+      }
+    },
+    {
+      "name": "docker-p4f-final",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.78,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-p4f-final",
+      "status": "PASS",
+      "details": {
+        "output": [
+          "2026-09-21 19:25:30 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=f3eba0b3-5830-45c2-8191-9c538de0255d orders=1 status=completed strategy=close_above_threshold trades=1",
+          "2026-09-21 19:25:30 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0",
+          "2026-09-21 19:25:30 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=f3eba0b3-5830-45c2-8191-9c538de0255d specification_hash=713af0ab6b25a809a3f0e090cb988264f33fd8c5dfaddff73730054db70df0ae specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0",
+          "P4F-02 ok: TEST opens for the rule with real in-sample history",
+          "phase4 final gates ok"
+        ]
+      }
+    },
+    {
+      "name": "docker-p4fa-accepted",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.66,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-p4fa-accepted",
+      "status": "PASS",
+      "details": {
+        "output": [
+          "2026-09-21 19:25:32 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0",
+          "2026-09-21 19:25:32 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=e3700939-f0fe-4f36-9586-b81b36020122 specification_hash=713af0ab6b25a809a3f0e090cb988264f33fd8c5dfaddff73730054db70df0ae specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0",
+          "P4FA-01 ok: the persisted VALIDATED version still executes and is recorded as itself",
+          "phase4 accepted-round gates ok"
+        ]
+      }
+    },
+    {
+      "name": "docker-phase5",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.89,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase5",
+      "status": "PASS",
+      "details": {
+        "output": [
+          "2026-09-21 19:25:35 [info     ] selection_decision_recorded    component=evaluation event_type=selection_decision_recorded reason=docker_acceptance specification_hash=9a4769dcba4b1cd679cb3245217cffd20347570195d68659bb079f78a6ff67fc status=held",
+          "P5 ok: a system decision cites its rows, and both tables are append-only",
+          "P5 ok: accepted tables intact {\"experiments\": 14, \"hypothesis_evaluations\": 10, \"ohlcv_candles\": 25, \"research_hypotheses\": 11, \"strategy_specifications\": 8}",
+          "phase5 gates ok"
+        ]
+      }
+    },
+    {
+      "name": "docker-phase5-smoke",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "scripts/evaluation_smoke.py",
+        "--json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.59,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase5-smoke",
+      "status": "PASS",
+      "details": {
+        "checks": [
+          [
+            "registry-reads-experiments",
+            true
+          ],
+          [
+            "registry-reads-evaluations",
+            true
+          ],
+          [
+            "suitability-classified",
+            true
+          ],
+          [
+            "unknown-cause-not-guessed",
+            true
+          ],
+          [
+            "one-rule-selected-for-aggregation",
+            true
+          ],
+          [
+            "aggregate-balances-its-books",
+            true
+          ],
+          [
+            "comparability-mismatch-refused",
+            true
+          ],
+          [
+            "ranking-uses-validation",
+            true
+          ],
+          [
+            "no-validation-means-unrankable",
+            true
+          ],
+          [
+            "test-criterion-refused",
+            true
+          ],
+          [
+            "budget-derived-from-ledger",
+            true
+          ],
+          [
+            "budget-enforced",
+            true
+          ],
+          [
+            "report-is-deterministic",
+            true
+          ],
+          [
+            "report-hash-verifies",
+            true
+          ],
+          [
+            "provenance-resolves-or-says-why",
+            true
+          ],
+          [
+            "provenance-never-guesses",
+            true
+          ],
+          [
+            "decision-cites-source-rows",
+            true
+          ],
+          [
+            "decision-recorded",
+            true
+          ],
+          [
+            "reports-are-append-only",
+            true
+          ],
+          [
+            "decisions-are-append-only",
+            true
+          ],
+          [
+            "accepted-tables-unmodified",
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "name": "docker-phase5-readonly",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.03,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase5-readonly",
+      "status": "PASS",
+      "details": {
+        "output": [
+          "{\"event\": \"application_stopped\", \"level\": \"info\", \"logger\": \"app.api.app\", \"timestamp\": \"2026-09-21T19:25:41.429680Z\"}",
+          "phase5 read-only surface ok: ['GET']"
+        ]
+      }
+    },
+    {
+      "name": "docker-p5fix",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.97,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-p5fix",
+      "status": "PASS",
+      "details": {
+        "output": [
+          "2026-09-21 19:25:44 [info     ] analysis_report_recorded       component=evaluation event_type=analysis_report_recorded report_hash=aa62d6101d42dd78f7d3e2bfacad2f53a8a5f0d4130fd03d2e5c90329f446104 report_kind=walk_forward_summary",
+          "2026-09-21 19:25:44 [info     ] selection_decision_recorded    component=evaluation event_type=selection_decision_recorded reason=best_validation_excess_return specification_hash=d4792a336e2ecb1fba3ca922bb1d9146833774d686e06e1f666b4cf13a65d1c1 status=promoted",
+          "P5 remediation ok: the genuine path is unaffected",
+          "phase5 remediation gates ok"
+        ]
+      }
+    },
+    {
+      "name": "docker-qa-database",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "postgres",
+        "createdb",
+        "-U",
+        "atlas",
+        "atlas_qa_p4fix"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.39,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-qa-directory",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "mkdir",
+        "-p",
+        "/tmp/qa"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.31,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-qa-helper-dir",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "mkdir",
+        "-p",
+        "/app/tests"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.31,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-helper-__init__.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\tests\\__init__.py",
+        "api:/app/tests/__init__.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-helper-phase3_helpers.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\tests\\phase3_helpers.py",
+        "api:/app/tests/phase3_helpers.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.27,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-helper-phase4_helpers.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\tests\\phase4_helpers.py",
+        "api:/app/tests/phase4_helpers.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.27,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-helper-phase5_helpers.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\tests\\phase5_helpers.py",
+        "api:/app/tests/phase5_helpers.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_phase3_review.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_phase3_review.py",
+        "api:/tmp/qa/test_phase3_review.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_remediation_acceptance.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_remediation_acceptance.py",
+        "api:/tmp/qa/test_remediation_acceptance.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_migration_backfill.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_migration_backfill.py",
+        "api:/tmp/qa/test_migration_backfill.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_decimal_stored_path.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_decimal_stored_path.py",
+        "api:/tmp/qa/test_decimal_stored_path.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_final_determinism.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_final_determinism.py",
+        "api:/tmp/qa/test_final_determinism.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_lossless_canonical.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_lossless_canonical.py",
+        "api:/tmp/qa/test_lossless_canonical.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_final_acceptance_boundaries.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_final_acceptance_boundaries.py",
+        "api:/tmp/qa/test_final_acceptance_boundaries.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.23,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_phase4_independent.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_phase4_independent.py",
+        "api:/tmp/qa/test_phase4_independent.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.23,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_phase4_followup.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_phase4_followup.py",
+        "api:/tmp/qa/test_phase4_followup.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_corrected_acceptance.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_corrected_acceptance.py",
+        "api:/tmp/qa/test_corrected_acceptance.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_final_identity_eligibility.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_final_identity_eligibility.py",
+        "api:/tmp/qa/test_final_identity_eligibility.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_hypothesis_trust_acceptance.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_hypothesis_trust_acceptance.py",
+        "api:/tmp/qa/test_hypothesis_trust_acceptance.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_phase5_independent.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_phase5_independent.py",
+        "api:/tmp/qa/test_phase5_independent.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.27,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-copy-test_phase5_boundary_matrix.py",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_independent\\test_phase5_boundary_matrix.py",
+        "api:/tmp/qa/test_phase5_boundary_matrix.py"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase4-independent",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 221.91,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase4-independent-evidence",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "cp",
+        "api:/tmp/qa/container-phase4.xml",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_fix\\container-phase4.xml"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.28,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-phase4-independent",
+      "status": "PASS",
+      "details": {
+        "summary": [
+          "577 passed, 4 skipped, 1 warning in 215.24s (0:03:35)"
+        ]
+      }
+    },
+    {
+      "name": "compose-port",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "port",
+        "postgres",
+        "5432"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.25,
+      "status": "PASS"
+    },
+    {
+      "name": "docker-loopback",
+      "status": "PASS",
+      "details": {
+        "binding": "127.0.0.1:57859"
+      }
+    },
+    {
+      "name": "compose-final-logs",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "logs",
+        "--no-color"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.34,
+      "status": "PASS"
+    },
+    {
+      "name": "compose-down",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+        "compose",
+        "--project-name",
+        "atlas-p5fix-90056c05",
+        "--file",
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\docker-compose.yml",
+        "down",
+        "-v",
+        "--remove-orphans"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 5.16,
+      "status": "PASS"
+    }
+  ],
+  "acceptance": "PASS",
+  "own_stack_removed": true
+}

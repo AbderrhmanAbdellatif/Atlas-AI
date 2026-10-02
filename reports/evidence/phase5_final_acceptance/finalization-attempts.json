@@ -1,0 +1,8 @@
+[
+  {
+    "script": "final_verify.py",
+    "initial_exit_code": 1,
+    "reason": "QA inventory parser did not recognize test_decimal_stored_path.py invoked inside python -c pytest.main(...). Actual JUnit has 2 PASS and original command exit 0.",
+    "correction": "Inspect embedded command arguments as well as standalone filenames. No test or implementation modified."
+  }
+]

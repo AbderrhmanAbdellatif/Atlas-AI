@@ -1,0 +1,162 @@
+Atlas AI research report
+report_kind: walk_forward_summary
+report_id: ca8a068e-0f94-4c9c-97c8-fc3855164252
+report_hash: f886411677b801d697ac58e3f0004bf2f1a0f79b9253edafc352a67d8761edfd
+as_of: 2027-01-01T00:00:00+00:00
+simulated: true
+schema_version: 1.0
+integrity: verified
+
+== Filters ==
+config_hash: not available
+dataset_fingerprint: not available
+exchange: testex
+experiment_ids: none
+period_end_at_or_before: not available
+period_start_at_or_after: not available
+specification_hash: not available
+split_role: not available
+status: not available
+strategy_name: not available
+symbol: BTC/USDT
+timeframe: not available
+
+== Comparability key ==
+compiler_version: 1.0.0
+config_hash: 9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b
+dataset_lineage: 9f219d2d5cdba656d38e5edebcc44dead7641a22aff5b925f9ee3465bbef21ab
+engine: atlas-native-v1
+exchange: testex
+fee_bps: 10
+slippage_bps: 5
+specification_hash: 969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75
+symbol: BTC/USDT
+timeframe: 1h
+validator_version: 1.0.0
+
+== Aggregates ==
+-
+  accounting:
+    candidate_count: 1
+    excluded_count: 0
+    excluded_evaluation_ids: none
+    excluded_experiment_ids: none
+    exclusions: none
+    included_count: 1
+    included_evaluation_ids:
+      - ad97737f-e8de-4a85-8817-48b557ea2296
+    included_experiment_ids:
+      - c4ea27b7-52ae-4678-aa2a-af8b5078f9e0
+  aggregator_version: 1.0.0
+  code_versions:
+    - golden-fixture
+  comparability_key:
+    compiler_version: 1.0.0
+    config_hash: 9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b
+    dataset_lineage: 9f219d2d5cdba656d38e5edebcc44dead7641a22aff5b925f9ee3465bbef21ab
+    engine: atlas-native-v1
+    exchange: testex
+    fee_bps: 10
+    slippage_bps: 5
+    specification_hash: 969e5a3f00d1529a4a5227a0f4173a9aafb23e65a1ed2160a946e84ecc470b75
+    symbol: BTC/USDT
+    timeframe: 1h
+    validator_version: 1.0.0
+  split_roles:
+    - development
+  statistics:
+    compounded_benchmark_return: 0.018274059967
+    compounded_excess_return: -0.018274059967
+    compounded_total_return: 0
+    first_half_excess_return: not available
+    mean_excess_return: -0.018274059967
+    mean_sharpe_ratio: not available
+    second_half_excess_return: not available
+    sign_stability: 0
+    stdev_excess_return: not available
+    trades: 0
+  undefined_inputs:
+    benchmark_return: 0
+    excess_return: 0
+    sharpe_ratio: 1
+    total_return: 0
+  windows:
+    -
+      benchmark_return: 0.018274059967
+      evaluation_id: ad97737f-e8de-4a85-8817-48b557ea2296
+      excess_return: -0.018274059967
+      experiment_id: c4ea27b7-52ae-4678-aa2a-af8b5078f9e0
+      period_end: 2026-01-01T06:00:00+00:00
+      period_start: 2026-01-01T00:00:00+00:00
+      sharpe_ratio: not available
+      split_index: not available
+      split_role: development
+      total_return: 0
+      trades: 0
+
+== Ranking ==
+not available
+
+== Suitability ==
+-
+  candles: 6
+  cause: none
+  citations:
+    collection_run_ids:
+      - 1
+    data_quality_issue_ids: none
+  expected_candles: 6
+  issue_kinds: none
+  issue_severities: none
+  judgement: usable
+  run_statuses:
+    - succeeded
+  series:
+    exchange: testex
+    symbol: BTC/USDT
+    timeframe: 1h
+  window_end: 2026-01-01T06:00:00+00:00
+  window_start: 2026-01-01T00:00:00+00:00
+
+== Provenance ==
+none
+
+== Citations ==
+collection_run_ids:
+  - 1
+config_hashes:
+  - 9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b
+dataset_fingerprints:
+  - 9f219d2d5cdba656d38e5edebcc44dead7641a22aff5b925f9ee3465bbef21ab
+evaluation_ids:
+  - ad97737f-e8de-4a85-8817-48b557ea2296
+experiment_ids:
+  - 00000000-0000-4000-8000-000000000000
+  - 00000000-0000-4000-8000-000000000001
+  - 00000000-0000-4000-8000-000000000002
+  - 00000000-0000-4000-8000-000000000003
+  - 00000000-0000-4000-8000-000000000004
+  - 00000000-0000-4000-8000-000000000005
+  - 00000000-0000-4000-8000-000000000006
+  - 00000000-0000-4000-8000-000000000007
+  - 00000000-0000-4000-8000-000000000008
+  - 00000000-0000-4000-8000-000000000009
+  - 00000000-0000-4000-8000-000000000010
+  - 00000000-0000-4000-8000-000000000011
+  - 00000000-0000-4000-8000-000000000012
+  - 00000000-0000-4000-8000-000000000013
+  - 00000000-0000-4000-8000-000000000014
+  - 00000000-0000-4000-8000-000000000015
+  - 00000000-0000-4000-8000-000000000016
+  - 00000000-0000-4000-8000-000000000017
+  - 00000000-0000-4000-8000-000000000018
+  - 00000000-0000-4000-8000-000000000019
+  ... list truncated: further entries omitted
+
+== Versions ==
+aggregator_version: 1.0.0
+code_version: golden-fixture
+schema_version: 1.0
+
+== Disclaimer ==
+Historical simulation on recorded data. A ranking describes what already happened in sample; it is not a prediction of future performance.

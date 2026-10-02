@@ -1,0 +1,803 @@
+{
+  "generated_at_utc": "2026-09-22T16:34:11.736532+00:00",
+  "head": "bbd6331657984f4fcdfa9aaed04bf4cdfa157123",
+  "implementation": "05a53c1bf8b83874f9e29d0a3d9cca67db68b62d",
+  "decision": "FAIL",
+  "raw_totals": {
+    "PASS": 3768,
+    "FAIL": 29,
+    "SKIP": 13,
+    "BLOCKED": 0,
+    "executed": 3797,
+    "selected": 3810
+  },
+  "counts_policy": "JUnit test-case executions; repeated platforms count separately; gates excluded",
+  "mandatory_defects": [
+    {
+      "id": "P5C-01",
+      "severity": "Medium",
+      "title": "Trusted provenance evidence union disagrees with rebuilt report citations",
+      "executions_failed": 20,
+      "affected_files": [
+        "app/evaluation/report.py:298",
+        "app/evaluation/report.py:317",
+        "app/evaluation/trusted.py:1624",
+        "app/evaluation/report.py:487",
+        "app/evaluation/report.py:508"
+      ]
+    }
+  ],
+  "previous_fixes": {
+    "P5B-01": "PASS",
+    "P5B-02": "PARTIAL: budget/as_of PASS, complete citation persistence FAIL",
+    "P5B-03": "PASS"
+  },
+  "historical_failures": 3,
+  "qa_setup_failures_preserved": 6,
+  "mandatory_blocked_gates": 0,
+  "reduced_named_matrix": "PASS",
+  "reduced_with_new_contract_cases": "FAIL",
+  "full_historical_docker": "EXECUTED: 617 PASS, 1 historical FAIL",
+  "source_verification": {
+    "status": "PASS",
+    "head": "bbd6331657984f4fcdfa9aaed04bf4cdfa157123",
+    "implementation": "05a53c1bf8b83874f9e29d0a3d9cca67db68b62d",
+    "branch": "fix/phase1-qa-remediation",
+    "later_commit_docs_evidence_only": true,
+    "source_files_verified": 148,
+    "original_tests_verified": 30,
+    "protected_source_unchanged": true,
+    "docker_cleanup": true,
+    "temporary_env_absent": true,
+    "stopped_postgres_clusters": [
+      {
+        "manifest": "postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-c3m_84rm",
+        "port": 65230,
+        "stopped": true
+      },
+      {
+        "manifest": "boundaries_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3xv97zji",
+        "port": 61616,
+        "stopped": true
+      },
+      {
+        "manifest": "collection_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-kv_9oeqp",
+        "port": 60079,
+        "stopped": true
+      },
+      {
+        "manifest": "corrected_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-84d8x1zu",
+        "port": 53964,
+        "stopped": true
+      },
+      {
+        "manifest": "decimal_stored_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-8u5jmk7u",
+        "port": 65356,
+        "stopped": true
+      },
+      {
+        "manifest": "determinism_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-n71jwvm0",
+        "port": 52514,
+        "stopped": true
+      },
+      {
+        "manifest": "final_contract_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-sm1m84fc",
+        "port": 56869,
+        "stopped": true
+      },
+      {
+        "manifest": "final_matrix_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-nd0ze5jf",
+        "port": 53982,
+        "stopped": true
+      },
+      {
+        "manifest": "followup_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ahy0li5h",
+        "port": 52519,
+        "stopped": true
+      },
+      {
+        "manifest": "hypothesis_restart_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-mzer0kxd",
+        "port": 54410,
+        "stopped": true
+      },
+      {
+        "manifest": "hypothesis_trust_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-xiuupyd6",
+        "port": 54391,
+        "stopped": true
+      },
+      {
+        "manifest": "lossless_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-jukmvdej",
+        "port": 61571,
+        "stopped": true
+      },
+      {
+        "manifest": "migration_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-nti_7b0e",
+        "port": 61570,
+        "stopped": true
+      },
+      {
+        "manifest": "phase4_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-ljge8k82",
+        "port": 65244,
+        "stopped": true
+      },
+      {
+        "manifest": "phase4_followup_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-8el92qsi",
+        "port": 50946,
+        "stopped": true
+      },
+      {
+        "manifest": "phase5_boundary_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-38r5dc9t",
+        "port": 56597,
+        "stopped": true
+      },
+      {
+        "manifest": "phase5_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-q3krztpe",
+        "port": 52831,
+        "stopped": true
+      },
+      {
+        "manifest": "phase5_restart_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-dvzbdsge",
+        "port": 65111,
+        "stopped": true
+      },
+      {
+        "manifest": "reconstruction_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-vssp24qe",
+        "port": 64285,
+        "stopped": true
+      },
+      {
+        "manifest": "remediation_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-_0tr8z7r",
+        "port": 60117,
+        "stopped": true
+      },
+      {
+        "manifest": "research_restart_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-3uzrggnn",
+        "port": 53939,
+        "stopped": true
+      },
+      {
+        "manifest": "review_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-16a83bux",
+        "port": 51075,
+        "stopped": true
+      },
+      {
+        "manifest": "soft_spots_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-vadimsg0",
+        "port": 51512,
+        "stopped": true
+      },
+      {
+        "manifest": "trusted_edges_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-xyw0yk_j",
+        "port": 57421,
+        "stopped": true
+      },
+      {
+        "manifest": "typed_claims_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-e0gp0p7c",
+        "port": 52610,
+        "stopped": true
+      },
+      {
+        "manifest": "version_startup_database/postgres-disposable.json",
+        "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-8fbf68q9",
+        "port": 51513,
+        "stopped": true
+      }
+    ],
+    "commands": [
+      {
+        "name": "final-head",
+        "command": [
+          "git",
+          "rev-parse",
+          "HEAD"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "final-branch",
+        "command": [
+          "git",
+          "branch",
+          "--show-current"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "later-files",
+        "command": [
+          "git",
+          "diff",
+          "--name-only",
+          "05a53c1bf8b83874f9e29d0a3d9cca67db68b62d",
+          "bbd6331657984f4fcdfa9aaed04bf4cdfa157123"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "later-runtime-diff",
+        "command": [
+          "git",
+          "diff",
+          "05a53c1bf8b83874f9e29d0a3d9cca67db68b62d",
+          "bbd6331657984f4fcdfa9aaed04bf4cdfa157123",
+          "--",
+          "app",
+          "tests",
+          "scripts",
+          "migrations",
+          "pyproject.toml",
+          "requirements.lock.txt",
+          "Dockerfile",
+          "docker-compose.yml",
+          ".env.example",
+          ".github",
+          "alembic.ini",
+          ".dockerignore"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "protected-working-tree-diff",
+        "command": [
+          "git",
+          "diff",
+          "HEAD",
+          "--",
+          "app",
+          "tests",
+          "scripts",
+          "docs",
+          "migrations",
+          "requirements.lock.txt",
+          "pyproject.toml",
+          "alembic.ini",
+          "Dockerfile",
+          "docker-compose.yml",
+          ".dockerignore",
+          ".env.example",
+          ".github",
+          "reports/qa_tests"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "host-environment",
+        "command": [
+          "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+          "-c",
+          "import app,sys,platform,json,importlib.metadata as m; print(json.dumps({'python':sys.version,'platform':platform.platform(),'app_source':app.__file__,'packages':{p:m.version(p) for p in ['pytest','ruff','SQLAlchemy','alembic','psycopg','structlog','ccxt','fastapi']}}))"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_final_acceptance_snapshot",
+        "exit_code": 0
+      },
+      {
+        "name": "security-static-runtime",
+        "command": [
+          "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+          "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_final_acceptance\\security_probe.py"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase5_final_acceptance_snapshot",
+        "exit_code": 0
+      },
+      {
+        "name": "image-0-source",
+        "command": [
+          "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+          "run",
+          "--rm",
+          "atlas-qa-p2-f71930a6-api",
+          "python",
+          "-c",
+          "import pathlib,hashlib,json; files=['alembic.ini', 'app/__init__.py', 'app/api/__init__.py', 'app/api/app.py', 'app/api/dependencies.py', 'app/api/routes/__init__.py', 'app/api/routes/health.py', 'app/api/routes/research.py', 'app/backtest/__init__.py', 'app/backtest/bars.py', 'app/backtest/config.py', 'app/backtest/dataset.py', 'app/backtest/engine.py', 'app/backtest/execution.py', 'app/backtest/portfolio.py', 'app/backtest/repository.py', 'app/backtest/service.py', 'app/backtest/splits.py', 'app/browser/__init__.py', 'app/collectors/__init__.py', 'app/collectors/exchange.py', 'app/collectors/ohlcv.py', 'app/collectors/repository.py', 'app/collectors/service.py', 'app/collectors/timeframes.py', 'app/collectors/validation.py', 'app/config/__init__.py', 'app/config/settings.py', 'app/database/__init__.py', 'app/database/base.py', 'app/database/migrations/README', 'app/database/migrations/env.py', 'app/database/migrations/script.py.mako', 'app/database/migrations/versions/0afe4998f42d_phase5_analysis_reports_and_selection_.py', 'app/database/migrations/versions/1087bf9d32ee_phase1_system_events_audit_table.py', 'app/database/migrations/versions/2a4f1c9b7d10_constrain_system_event_severity.py', 'app/database/migrations/versions/446507b390b4_phase2_market_data_schema.py', 'app/database/migrations/versions/687b325adec0_phase3_backtesting_experiments.py', 'app/database/migrations/versions/9f2c41d7ba85_phase3_signal_close_time.py', 'app/database/migrations/versions/b17a83531441_phase4_research_hypotheses_and_.py', 'app/database/migrations/versions/d28f2cabc5e3_phase4_research_referential_integrity.py', 'app/database/models.py', 'app/database/session.py', 'app/errors.py', 'app/evaluation/__init__.py', 'app/evaluation/aggregate.py', 'app/evaluation/metrics.py', 'app/evaluation/report.py', 'app/evaluation/research.py', 'app/evaluation/selection.py', 'app/evaluation/suitability.py', 'app/evaluation/trusted.py', 'app/main.py', 'app/observability.py', 'app/redaction.py', 'app/reporting/__init__.py', 'app/research/__init__.py', 'app/research/hypothesis.py', 'app/research/model.py', 'app/research/repository.py', 'app/research/service.py', 'app/scheduler/__init__.py', 'app/strategies/__init__.py', 'app/strategies/base.py', 'app/strategies/baselines.py', 'app/strategies/compiler.py', 'app/strategies/spec.py', 'app/strategies/validator.py', 'app/tracking/__init__.py', 'app/tracking/provenance.py', 'app/tracking/repository.py', 'pyproject.toml', 'requirements.lock.txt', 'scripts/backtest_smoke.py', 'scripts/dev.sh', 'scripts/diagnose_actions.py', 'scripts/evaluation_smoke.py', 'scripts/local_postgres.py', 'scripts/research_smoke.py']; print(json.dumps({p:hashlib.sha256(pathlib.Path('/app',p).read_bytes()).hexdigest() for p in files}))"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "image-0-id",
+        "command": [
+          "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+          "image",
+          "inspect",
+          "atlas-qa-p2-f71930a6-api",
+          "--format",
+          "{{.Id}}"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "image-1-source",
+        "command": [
+          "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+          "run",
+          "--rm",
+          "atlas-qa-p2-f71930a6:bbd6331",
+          "python",
+          "-c",
+          "import pathlib,hashlib,json; files=['alembic.ini', 'app/__init__.py', 'app/api/__init__.py', 'app/api/app.py', 'app/api/dependencies.py', 'app/api/routes/__init__.py', 'app/api/routes/health.py', 'app/api/routes/research.py', 'app/backtest/__init__.py', 'app/backtest/bars.py', 'app/backtest/config.py', 'app/backtest/dataset.py', 'app/backtest/engine.py', 'app/backtest/execution.py', 'app/backtest/portfolio.py', 'app/backtest/repository.py', 'app/backtest/service.py', 'app/backtest/splits.py', 'app/browser/__init__.py', 'app/collectors/__init__.py', 'app/collectors/exchange.py', 'app/collectors/ohlcv.py', 'app/collectors/repository.py', 'app/collectors/service.py', 'app/collectors/timeframes.py', 'app/collectors/validation.py', 'app/config/__init__.py', 'app/config/settings.py', 'app/database/__init__.py', 'app/database/base.py', 'app/database/migrations/README', 'app/database/migrations/env.py', 'app/database/migrations/script.py.mako', 'app/database/migrations/versions/0afe4998f42d_phase5_analysis_reports_and_selection_.py', 'app/database/migrations/versions/1087bf9d32ee_phase1_system_events_audit_table.py', 'app/database/migrations/versions/2a4f1c9b7d10_constrain_system_event_severity.py', 'app/database/migrations/versions/446507b390b4_phase2_market_data_schema.py', 'app/database/migrations/versions/687b325adec0_phase3_backtesting_experiments.py', 'app/database/migrations/versions/9f2c41d7ba85_phase3_signal_close_time.py', 'app/database/migrations/versions/b17a83531441_phase4_research_hypotheses_and_.py', 'app/database/migrations/versions/d28f2cabc5e3_phase4_research_referential_integrity.py', 'app/database/models.py', 'app/database/session.py', 'app/errors.py', 'app/evaluation/__init__.py', 'app/evaluation/aggregate.py', 'app/evaluation/metrics.py', 'app/evaluation/report.py', 'app/evaluation/research.py', 'app/evaluation/selection.py', 'app/evaluation/suitability.py', 'app/evaluation/trusted.py', 'app/main.py', 'app/observability.py', 'app/redaction.py', 'app/reporting/__init__.py', 'app/research/__init__.py', 'app/research/hypothesis.py', 'app/research/model.py', 'app/research/repository.py', 'app/research/service.py', 'app/scheduler/__init__.py', 'app/strategies/__init__.py', 'app/strategies/base.py', 'app/strategies/baselines.py', 'app/strategies/compiler.py', 'app/strategies/spec.py', 'app/strategies/validator.py', 'app/tracking/__init__.py', 'app/tracking/provenance.py', 'app/tracking/repository.py', 'pyproject.toml', 'requirements.lock.txt', 'scripts/backtest_smoke.py', 'scripts/dev.sh', 'scripts/diagnose_actions.py', 'scripts/evaluation_smoke.py', 'scripts/local_postgres.py', 'scripts/research_smoke.py']; print(json.dumps({p:hashlib.sha256(pathlib.Path('/app',p).read_bytes()).hexdigest() for p in files}))"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "image-1-id",
+        "command": [
+          "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+          "image",
+          "inspect",
+          "atlas-qa-p2-f71930a6:bbd6331",
+          "--format",
+          "{{.Id}}"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "image-python",
+        "command": [
+          "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+          "run",
+          "--rm",
+          "atlas-qa-p2-f71930a6-api",
+          "python",
+          "--version"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "image-postgres-version",
+        "command": [
+          "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+          "run",
+          "--rm",
+          "postgres:16-alpine",
+          "postgres",
+          "--version"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "docker-version",
+        "command": [
+          "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+          "version",
+          "--format",
+          "{{json .}}"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "docker-compose-version",
+        "command": [
+          "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+          "compose",
+          "version"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "docker-final-containers-0",
+        "command": [
+          "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+          "ps",
+          "-a",
+          "--filter",
+          "label=com.docker.compose.project=atlas-qa-p2-f71930a6",
+          "--format",
+          "{{.ID}}"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "docker-final-volumes-0",
+        "command": [
+          "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+          "volume",
+          "ls",
+          "--filter",
+          "label=com.docker.compose.project=atlas-qa-p2-f71930a6",
+          "--format",
+          "{{.Name}}"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "docker-final-containers-1",
+        "command": [
+          "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+          "ps",
+          "-a",
+          "--filter",
+          "label=com.docker.compose.project=atlas-qa-p2-9fb8c7f1",
+          "--format",
+          "{{.ID}}"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "docker-final-volumes-1",
+        "command": [
+          "C:/Program Files/Docker/Docker/resources/bin/docker.exe",
+          "volume",
+          "ls",
+          "--filter",
+          "label=com.docker.compose.project=atlas-qa-p2-9fb8c7f1",
+          "--format",
+          "{{.Name}}"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      },
+      {
+        "name": "final-git-status",
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot",
+        "exit_code": 0
+      }
+    ]
+  },
+  "suites": [
+    {
+      "suite": "boundaries.xml",
+      "PASS": 12,
+      "FAIL": 1,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 13
+    },
+    {
+      "suite": "container-contract-alignment.xml",
+      "PASS": 10,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 10
+    },
+    {
+      "suite": "container-final-contract.xml",
+      "PASS": 44,
+      "FAIL": 8,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 52
+    },
+    {
+      "suite": "container-phase5-project.xml",
+      "PASS": 115,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 115
+    },
+    {
+      "suite": "container-phase5.xml",
+      "PASS": 208,
+      "FAIL": 0,
+      "SKIP": 4,
+      "BLOCKED": 0,
+      "executed": 208
+    },
+    {
+      "suite": "container-reconstruction.xml",
+      "PASS": 38,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 38
+    },
+    {
+      "suite": "container-remediation.xml",
+      "PASS": 617,
+      "FAIL": 1,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 618
+    },
+    {
+      "suite": "container-soft-spots.xml",
+      "PASS": 60,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 60
+    },
+    {
+      "suite": "container-trusted-edges.xml",
+      "PASS": 46,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 46
+    },
+    {
+      "suite": "container-typed-claims.xml",
+      "PASS": 10,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 10
+    },
+    {
+      "suite": "corrected-review.xml",
+      "PASS": 70,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 70
+    },
+    {
+      "suite": "decimal-stored.xml",
+      "PASS": 2,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 2
+    },
+    {
+      "suite": "decimal-zero.xml",
+      "PASS": 4,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 4
+    },
+    {
+      "suite": "determinism.xml",
+      "PASS": 95,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 95
+    },
+    {
+      "suite": "final-contract.xml",
+      "PASS": 38,
+      "FAIL": 14,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 52
+    },
+    {
+      "suite": "final-matrix.xml",
+      "PASS": 46,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 46
+    },
+    {
+      "suite": "hypothesis-trust.xml",
+      "PASS": 68,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 68
+    },
+    {
+      "suite": "independent.xml",
+      "PASS": 73,
+      "FAIL": 1,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 74
+    },
+    {
+      "suite": "live-http.xml",
+      "PASS": 5,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 5
+    },
+    {
+      "suite": "lossless.xml",
+      "PASS": 62,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 62
+    },
+    {
+      "suite": "migration-backfill.xml",
+      "PASS": 2,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 2
+    },
+    {
+      "suite": "network.xml",
+      "PASS": 7,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 7
+    },
+    {
+      "suite": "phase2-review.xml",
+      "PASS": 42,
+      "FAIL": 0,
+      "SKIP": 3,
+      "BLOCKED": 0,
+      "executed": 42
+    },
+    {
+      "suite": "phase3-collection.xml",
+      "PASS": 10,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 10
+    },
+    {
+      "suite": "phase3-followup.xml",
+      "PASS": 7,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 7
+    },
+    {
+      "suite": "phase3-review.xml",
+      "PASS": 56,
+      "FAIL": 0,
+      "SKIP": 2,
+      "BLOCKED": 0,
+      "executed": 56
+    },
+    {
+      "suite": "phase4-followup.xml",
+      "PASS": 15,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 15
+    },
+    {
+      "suite": "phase4-review.xml",
+      "PASS": 170,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 170
+    },
+    {
+      "suite": "phase5-boundary.xml",
+      "PASS": 34,
+      "FAIL": 0,
+      "SKIP": 4,
+      "BLOCKED": 0,
+      "executed": 34
+    },
+    {
+      "suite": "phase5-independent.xml",
+      "PASS": 174,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 174
+    },
+    {
+      "suite": "postgres-executed.xml",
+      "PASS": 108,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 108
+    },
+    {
+      "suite": "project.xml",
+      "PASS": 1250,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 1250
+    },
+    {
+      "suite": "provenance-focused-reproduction.xml",
+      "PASS": 1,
+      "FAIL": 4,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 5
+    },
+    {
+      "suite": "reconstruction-boundary.xml",
+      "PASS": 38,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 38
+    },
+    {
+      "suite": "remediation.xml",
+      "PASS": 75,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 75
+    },
+    {
+      "suite": "soft-spots.xml",
+      "PASS": 60,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 60
+    },
+    {
+      "suite": "trusted-edges.xml",
+      "PASS": 46,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 46
+    },
+    {
+      "suite": "typed-claims.xml",
+      "PASS": 10,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 10
+    },
+    {
+      "suite": "version-startup.xml",
+      "PASS": 6,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 6
+    },
+    {
+      "suite": "zero-acceptance.xml",
+      "PASS": 34,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 34
+    }
+  ],
+  "report": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\QA_REPORT_PHASE5_FINAL_ACCEPTANCE.md"
+}

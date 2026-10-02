@@ -1,0 +1,137 @@
+commit c2ae2b18c362b9e40cd188045eb0d0bd2dbc0e0b
+Author:     Abdurrahman DEMIREL <36771724+AbderrhmanAbdellatif@users.noreply.github.com>
+AuthorDate: Mon Sep 21 00:01:15 2026 +0300
+Commit:     Abdurrahman DEMIREL <36771724+AbderrhmanAbdellatif@users.noreply.github.com>
+CommitDate: Mon Sep 21 00:01:30 2026 +0300
+
+    Record the Phase 4 remediation review SHA in the handoff
+    
+    Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>
+
+commit ae46fa255635a51a07804d5e3ab965f6c3e692a0
+Author:     Abdurrahman DEMIREL <36771724+AbderrhmanAbdellatif@users.noreply.github.com>
+AuthorDate: Mon Sep 21 00:01:10 2026 +0300
+Commit:     Abdurrahman DEMIREL <36771724+AbderrhmanAbdellatif@users.noreply.github.com>
+CommitDate: Mon Sep 21 00:01:10 2026 +0300
+
+    Phase 4 remediation: fix P4-01..P4-07
+    
+    Seven defects from the independent review of b386577a. Five are the same
+    mistake - a fact derived twice, or left underivable, instead of having one
+    place it comes from - and two are guards that stopped one step short.
+    
+    P4-01 hostile input echoed into diagnostics. Our details never quoted the
+    payload, but the schema path passed Pydantic's msg through, and Pydantic
+    quotes what it rejected; the rejected key also reached the issue path, and
+    the repository logged the timeframe of rejected documents. Details now come
+    from a fixed sentence per issue code, path segments are emitted only when
+    they are known schema names (else <unknown>), and the timeframe is logged
+    only for an accepted document. No regex recognises any particular string:
+    the payload is never a candidate for the output. The audit document column
+    still stores it verbatim.
+    
+    P4-02 half-open windows met an inclusive query, so each role saw the first
+    bar of the next. query_bounds() converts the declared window for the loader;
+    the evaluation row keeps recording the declared half-open period.
+    
+    P4-03 the recorded hash need not be the executed rule. The rules now always
+    come from the stored record via load_accepted_specification(), which checks
+    existence, accepted status, hypothesis ownership by content hash, and that
+    the document still re-validates and re-hashes. A supplied specification is
+    only a cross-check; a mismatch refuses before anything is written.
+    
+    P4-04 the TEST window was reachable immediately. run_research_cycle refuses
+    split_role="test", and a test run requires a prior development or validation
+    evaluation of the same specification_hash - asked by hash, so editing the
+    rule sends it back in sample.
+    
+    P4-05 research rows could cite versions that were never written. Migration
+    d28f2cabc5e3 adds three composite foreign keys via batch_alter_table (one
+    code path for both engines); the repository checks every reference first and
+    raises OrphanReferenceError, an IntegrityError, so behaviour matches where
+    SQLite does not enforce keys.
+    
+    P4-06 UNAVAILABLE collapsed to False, so NOT fired during warm-up.
+    UNAVAILABLE is now a third value with Kleene semantics, __bool__ raises
+    TypeError, and decide() acts only on `is True`.
+    
+    P4-07 the default model derived its periods twice, so it stated one rule and
+    proposed another. _windows_of() resolves them from the hypothesis's own
+    recorded provenance.
+    
+    Tests: independent Phase 4 suites 185 passed (22 failed before); project
+    suite 1097 passed; PostgreSQL 91 passed 1 skipped; prior independent suites
+    401 passed 5 skipped; network 7 passed; ruff and pip check clean; migration
+    chain clean both directions; research smoke 10/10. Docker: clean --no-cache
+    build, 62 gate rows all PASS, including a gate that re-proves all seven
+    defects in the container and the reviewer's Phase 4 files re-run inside the
+    image (185 passed, 0 skipped). No independent test was modified; one test of
+    my own that encoded the P4-04 behaviour was corrected.
+    
+    Not merged. Phase 5 not started.
+    
+    Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>
+
+commit b386577a74ad1535a9b4258e32e8ac3e034fe64d
+Author:     Abdurrahman DEMIREL <36771724+AbderrhmanAbdellatif@users.noreply.github.com>
+AuthorDate: Sun Sep 20 22:38:32 2026 +0300
+Commit:     Abdurrahman DEMIREL <36771724+AbderrhmanAbdellatif@users.noreply.github.com>
+CommitDate: Sun Sep 20 22:38:32 2026 +0300
+
+    Phase 4: research hypotheses and strategy specification
+    
+    The chain is hypothesis -> specification -> validation -> compilation ->
+    Phase 3 backtest -> evaluation, and every arrow is a persisted row. A
+    research model appears only at the top: it proposes, and everything below
+    treats what it produced as untrusted input.
+    
+    The specification language (app/strategies/spec.py) is a closed, typed data
+    structure - Pydantic with extra="forbid", discriminated on kind, holding
+    price/constant/sma/stdev/highest/lowest/sum operands and
+    compare/crosses/all/any/not/never conditions. There is no expression
+    string, no callable, no path, no URL and no SQL field, so a model cannot
+    express those things at all; that is a stronger guarantee than filtering
+    them out afterwards. shift counts bars backwards and is non-negative by
+    schema, so "two bars ago" exists and "next bar" does not.
+    
+    The validator (app/strategies/validator.py) is the only gate and reports
+    structured, storable refusals - twelve issue codes, each with a path. It
+    never repairs a document, and its details never echo the offending value.
+    The compiler (app/strategies/compiler.py) walks the tree and evaluates it;
+    it generates no code, reads only through the Phase 3 BarHistory, treats an
+    incomplete window as unavailable rather than zero, and puts the canonical
+    document in parameters() so an experiment's config_hash covers the rules.
+    
+    Research records are append-only and versioned: a status change writes a
+    new hypothesis version, a changed rule a new specification hash, and
+    migration b17a83531441 adds four tables with the same ORM guard and
+    PostgreSQL trigger as the Phase 3 experiment tables. Rejected model output
+    is stored with its issues - "the model produced something invalid" is a
+    research finding. Evidence carries its epistemic kind, and the schema
+    refuses to file a model note, a URL or a paper as a measured FACT.
+    
+    The LLM boundary is a Protocol with a deterministic implementation, so the
+    tests, the smoke script and the Docker gate need no provider, key or
+    network: Phase 4 works with no external LLM. A hypothesis declares
+    development/validation/test windows, and the test window is unreachable
+    until the hypothesis is VALIDATED.
+    
+    Two repairs to accepted code were required and are documented: importing
+    app.strategies or app.evaluation on a clean interpreter failed at the
+    accepted Phase 3 commit, because app/backtest/__init__.py imported its whole
+    API eagerly. It now re-exports lazily (PEP 562), and four annotation-only
+    imports moved under TYPE_CHECKING. No behaviour changed; every prior suite
+    was re-run to show it.
+    
+    Verified: 1130 pytest cases executed, 1129 PASS, 0 FAIL, 1 declared SKIP;
+    Phase 4 added 181 (161 unit, 20 PostgreSQL), including one test per
+    mandatory acceptance criterion. All 17 prior independent QA suites pass
+    (401 passed, 5 declared skips), as do PostgreSQL 16.10 integration, the
+    six-revision migration chain both ways, ruff, pip check and 46 Docker gates
+    - among them a new in-container research cycle and a boundary gate proving
+    no order-placement surface, no credential field, hostile documents refused
+    and no external LLM needed. Evidence in reports/evidence/phase4/.
+    
+    Not merged. Phase 5 not started.
+    
+    Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>

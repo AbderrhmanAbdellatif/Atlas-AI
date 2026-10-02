@@ -1,0 +1,71 @@
+{
+  "as_of": "2027-01-01T00:00:00+00:00",
+  "payload": {
+    "aggregates": [],
+    "as_of": "2027-01-01T00:00:00+00:00",
+    "citations": {
+      "collection_run_ids": [
+        1
+      ],
+      "config_hashes": [],
+      "dataset_fingerprints": [],
+      "evaluation_ids": [],
+      "experiment_ids": []
+    },
+    "comparability_key": null,
+    "disclaimer": "Historical simulation on recorded data. A ranking describes what already happened in sample; it is not a prediction of future performance.",
+    "filters": {
+      "config_hash": null,
+      "dataset_fingerprint": null,
+      "exchange": "testex",
+      "experiment_ids": [],
+      "period_end_at_or_before": null,
+      "period_start_at_or_after": null,
+      "specification_hash": null,
+      "split_role": null,
+      "status": null,
+      "strategy_name": null,
+      "symbol": "BTC/USDT",
+      "timeframe": null
+    },
+    "provenance": [],
+    "ranking": null,
+    "report_kind": "suitability",
+    "schema_version": "1.0",
+    "suitability": [
+      {
+        "candles": 6,
+        "cause": "none",
+        "citations": {
+          "collection_run_ids": [
+            1
+          ],
+          "data_quality_issue_ids": []
+        },
+        "expected_candles": 6,
+        "issue_kinds": [],
+        "issue_severities": [],
+        "judgement": "usable",
+        "run_statuses": [
+          "succeeded"
+        ],
+        "series": {
+          "exchange": "testex",
+          "symbol": "BTC/USDT",
+          "timeframe": "1h"
+        },
+        "window_end": "2026-01-01T06:00:00+00:00",
+        "window_start": "2026-01-01T00:00:00+00:00"
+      }
+    ],
+    "versions": {
+      "aggregator_version": "1.0.0",
+      "code_version": "golden-fixture",
+      "schema_version": "1.0"
+    }
+  },
+  "report_hash": "dc4a8ce7f3d28295674ffa6843eca0f4fb73bd1a7b74b0d3086b7d9bfab8c818",
+  "report_id": "c12e31ff-b938-41e8-baa4-af1bcec7a6a3",
+  "report_kind": "suitability",
+  "simulated": true
+}

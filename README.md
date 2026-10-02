@@ -13,11 +13,11 @@ Autonomous cryptocurrency **market research and paper-trading** system.
 
 | Phase | Scope | State |
 |-------|-------|-------|
-| 1 | Foundation: config, database, migrations, logging, health checks, tests, Docker | **Implemented, tested** (Docker unverified locally — see *Known limitations*) |
-| 2 | Public market-data collector + validation | Not started |
-| 3 | Freqtrade integration, baseline strategy, backtest | Not started |
-| 4 | LLM research agent, browser research, hypotheses | Not started |
-| 5 | Experiment tracking and evaluation | Not started |
+| 1 | Foundation: config, database, migrations, logging, health checks, tests, Docker | **Implemented, independently accepted** at `29eecc3` |
+| 2 | Public market-data collector + validation | **Implemented, tested** (SQLite, PostgreSQL 16.10, live public exchange) |
+| 3 | Deterministic backtesting, strategy contract, baselines, experiments | **Implemented, tested** (SQLite, PostgreSQL 16.10, Docker) |
+| 4 | Research hypotheses, strategy specification DSL, validator, compiler, evaluations | **Implemented, tested** (SQLite, PostgreSQL 16.10, Docker) |
+| 5 | Experiment tracking and cross-run evaluation ([scope + design](docs/phase-5.md)) | **Implemented, tested** (SQLite, PostgreSQL 16.10, Docker) |
 | 6 | Telegram reporting, scheduling, deployment | Not started |
 
 ## Requirements
@@ -74,8 +74,11 @@ Two databases, deliberately separate:
 - **Research database** (PostgreSQL, this repo): market data, research
   findings, hypotheses, strategies, experiments, audit trail. Schema is
   managed exclusively by Alembic migrations.
-- **Simulation database** (Freqtrade's own, Phase 3): simulated trades and
-  positions. Never mixed with research data.
+- **Simulation results** (this repo, Phase 3): `experiments`,
+  `simulated_orders` and `simulated_trades` - insert-only tables in the
+  research database. Phase 3 chose an Atlas-native simulator over Freqtrade
+  (docs/phase-3.md §1), so there is no second database; if a Freqtrade
+  adapter is added later it keeps its own store behind that seam.
 
 ```bash
 alembic upgrade head                      # apply migrations
@@ -96,15 +99,35 @@ ruff check .
 
 - [`docs/architecture.md`](docs/architecture.md) — components, data flow, design decisions
 - [`docs/phase-1.md`](docs/phase-1.md) — what Phase 1 delivers, with real test output
+- [`docs/phase-2.md`](docs/phase-2.md) — market-data collection: decisions, defects found, limitations
+- [`docs/phase-5.md`](docs/phase-5.md) — cross-run evaluation: comparability, selection discipline, deterministic reports, provenance
+
+## Market data (Phase 2)
+
+Public endpoints only — no exchange account, and no configuration field for a
+key, secret or passphrase exists.
+
+```bash
+# a disposable local PostgreSQL for the integration tests
+python scripts/local_postgres.py start
+python scripts/local_postgres.py test
+
+pytest                                   # unit + Phase 1 regression
+pytest -m integration                    # needs ATLAS_TEST_DATABASE_URL
+ATLAS_ALLOW_NETWORK_TESTS=1 pytest -m network   # a real public exchange
+```
+
+Data-quality defects are **recorded, never repaired**: a gap stays a gap. See
+[`docs/phase-2.md`](docs/phase-2.md).
 
 ## Known limitations
 
-- **Docker and Docker Compose are not installed on the current development
-  machine**, so `docker compose up` has not been executed. The Compose file
-  and Dockerfile are written but unverified.
-- **PostgreSQL is not installed locally either.** The test suite runs on
-  SQLite; migrations were verified end-to-end (upgrade → `alembic check` →
-  downgrade) on SQLite only. PostgreSQL-specific behaviour (JSONB,
-  `timestamptz`) is covered by design but not yet executed.
-- Python 3.12 is specified as the target; the local environment has 3.11.9.
-  The code is compatible with both, the Docker image uses 3.12.
+- **CI has never run.** The workflow exists but every run so far ended in
+  `startup_failure`; the cause is undetermined and
+  `.github/workflows/probe.yml` is there to discriminate it.
+- **The collection scheduler is not wired up.** `collect_all` is ready;
+  APScheduler arrives in Phase 6.
+- **`/info` is unauthenticated.** Loopback by default, no secrets in the
+  payload.
+- Python 3.12 is the image target and is exercised there (3.12.14); the test
+  suite itself runs on 3.11.9 locally.

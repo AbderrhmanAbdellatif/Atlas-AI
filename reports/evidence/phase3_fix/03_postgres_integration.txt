@@ -1,0 +1,12 @@
+$ pytest -m integration -rsx
+................................................................s        [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\starlette\testclient.py:37
+  C:\Users\ABDULRAHMAN\AiBot\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+SKIPPED [1] tests\integration\test_postgres.py:266: set ATLAS_PG_ALLOW_RESTART=1 to allow restarting the test server
+64 passed, 1 skipped, 749 deselected, 1 warning in 29.34s
+EXIT=0

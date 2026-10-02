@@ -1,0 +1,5 @@
+Input passes candle validation: positive OHLC=1, volume=-0, valid UTC interval
+2026-09-20 12:44:19 [info     ] exchange_markets_loaded        component=collector event_type=markets_loaded
+2026-09-20 12:44:19 [warning  ] series_collection_failed       component=collector error_code=market_data_invalid error_type=IntegrityError event_type=collection_failed
+SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=<CollectionStatus.FAILED: 'failed'>, fetched=0, stored=0, duplicates_skipped=0, pages=0, dropped_forming=0, rejected=0, issue_counts={}, error_code='market_data_invalid')
+DEFECT REPRODUCED: valid zero-volume candle loses the run on SQLite; durable FAILED record retained

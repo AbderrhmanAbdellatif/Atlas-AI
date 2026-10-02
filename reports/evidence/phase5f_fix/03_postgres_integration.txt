@@ -1,0 +1,5 @@
+........................................................................ [ 67%]
+.s.................................                                      [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\integration\test_postgres.py:266: set ATLAS_PG_ALLOW_RESTART=1 to allow restarting the test server
+106 passed, 1 skipped, 7 deselected in 103.86s (0:01:43)

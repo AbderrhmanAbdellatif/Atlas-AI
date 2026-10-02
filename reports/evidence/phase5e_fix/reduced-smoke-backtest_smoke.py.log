@@ -1,0 +1,13 @@
+2026-09-22 19:41:09 [info     ] database_engine_created        database=atlas_reduced_smoke dialect=postgresql+psycopg host=postgres port=5432
+2026-09-22 19:41:10 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=7e0dfb0a-2034-4959-9555-0fb6aa646541 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=3
+2026-09-22 19:41:10 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=7e0dfb0a-2034-4959-9555-0fb6aa646541 orders=7 status=completed strategy=sma_crossover trades=4
+2026-09-22 19:41:10 [info     ] experiment_completed           bars=20 component=backtest event_type=experiment_completed experiment_id=d23f6071-dfd3-4c6b-b30d-09008fe96a03 strategy=sma_crossover symbol=BTC/USDT timeframe=1h trades=3
+2026-09-22 19:41:10 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=d23f6071-dfd3-4c6b-b30d-09008fe96a03 orders=7 status=completed strategy=sma_crossover trades=4
+PASS  experiment-completed
+PASS  deterministic-metrics
+PASS  separate-immutable-rows
+PASS  persisted-with-orders
+PASS  fills-after-signals
+PASS  simulation-only
+experiment 7e0dfb0a-2034-4959-9555-0fb6aa646541 fingerprint 0dc801b91ce47f9f17aacb3c7c281dff0409149a82b39b658289dfe15e97c978
+SCRIPT_EXIT=0

@@ -1,0 +1,1 @@
+First report-generation attempt raised NameError because an edit renamed fix_table in the report generator. No report was emitted. The dependent seal then raised FileNotFoundError. Corrected only the reviewer report builder and reran generation/seal; no application or test changes, and no test reruns resulted. These are report-authoring errors, not application test outcomes.

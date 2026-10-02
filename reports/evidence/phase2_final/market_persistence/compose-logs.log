@@ -1,0 +1,20 @@
+api-1       | {"event": "Started server process [1]", "color_message": "Started server process [\u001b[36m%d\u001b[0m]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T09:28:54.853974Z"}
+api-1       | {"event": "Waiting for application startup.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T09:28:54.854484Z"}
+api-1       | {"app": "Atlas AI", "version": "0.1.0", "environment": "test", "dry_run_only": true, "event": "application_starting", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T09:28:54.855038Z"}
+postgres-1  | 
+postgres-1  | PostgreSQL Database directory appears to contain a database; Skipping initialization
+postgres-1  | 
+postgres-1  | 2026-09-20 09:28:47.025 UTC [1] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+api-1       | {"dialect": "postgresql+psycopg", "host": "postgres", "port": 5432, "database": "atlas_qa_phase2", "event": "database_engine_created", "level": "info", "logger": "app.database.session", "timestamp": "2026-09-20T09:28:54.952659Z"}
+api-1       | {"event": "database_reachable", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T09:28:54.980247Z"}
+api-1       | {"event": "Application startup complete.", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T09:28:54.980836Z"}
+api-1       | {"event": "Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)", "color_message": "Uvicorn running on \u001b[1m%s://%s:%d\u001b[0m (Press CTRL+C to quit)", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-09-20T09:28:54.982092Z"}
+api-1       | {"status_code": 200, "duration_ms": 2.53, "event": "request_completed", "path": "/health", "request_id": "6be3f02fc32b42fd9fb37de3a7830b17", "method": "GET", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T09:28:57.824454Z"}
+api-1       | {"event": "127.0.0.1:45832 - \"GET /health HTTP/1.1\" 200", "path": "/health", "request_id": "6be3f02fc32b42fd9fb37de3a7830b17", "method": "GET", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-20T09:28:57.825157Z"}
+api-1       | {"status_code": 200, "duration_ms": 4.13, "event": "request_completed", "path": "/health/ready", "request_id": "7f06b708a9404b73a88e997645903118", "method": "GET", "level": "info", "logger": "app.api.app", "timestamp": "2026-09-20T09:29:01.162320Z"}
+api-1       | {"event": "172.18.0.1:47960 - \"GET /health/ready HTTP/1.1\" 200", "path": "/health/ready", "request_id": "7f06b708a9404b73a88e997645903118", "method": "GET", "level": "info", "logger": "uvicorn.access", "timestamp": "2026-09-20T09:29:01.163041Z"}
+postgres-1  | 2026-09-20 09:28:47.026 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+postgres-1  | 2026-09-20 09:28:47.026 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+postgres-1  | 2026-09-20 09:28:47.031 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+postgres-1  | 2026-09-20 09:28:47.039 UTC [29] LOG:  database system was shut down at 2026-09-20 09:28:45 UTC
+postgres-1  | 2026-09-20 09:28:47.047 UTC [1] LOG:  database system is ready to accept connections

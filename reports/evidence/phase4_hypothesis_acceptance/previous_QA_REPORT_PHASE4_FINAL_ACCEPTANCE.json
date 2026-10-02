@@ -1,0 +1,358 @@
+{
+  "title": "Atlas AI — Phase 4 Corrected Final Independent Acceptance",
+  "generated_utc": "2026-09-21T05:32:30.942128+00:00",
+  "tested_head": "c2ae2b18c362b9e40cd188045eb0d0bd2dbc0e0b",
+  "implementation_remediation": "ae46fa255635a51a07804d5e3ab965f6c3e692a0",
+  "previous_tested_commit": "b386577a74ad1535a9b4258e32e8ac3e034fe64d",
+  "branch": "fix/phase1-qa-remediation",
+  "version_gate": "PASS",
+  "tip_is_handoff_only": true,
+  "overall": "FAIL",
+  "phase4_accepted": false,
+  "counts": {
+    "PASS": 2422,
+    "FAIL": 14,
+    "SKIP": 5,
+    "BLOCKED": 0,
+    "executed": 2436,
+    "selected": 2441
+  },
+  "counting_policy": "JUnit test-case executions; repeated platforms count separately; gates excluded",
+  "original_phase4_host": {
+    "PASS": 185,
+    "FAIL": 0,
+    "SKIP": 0,
+    "BLOCKED": 0
+  },
+  "original_defects": {
+    "P4-01": {
+      "original": "PASS",
+      "acceptance": "PASS"
+    },
+    "P4-02": {
+      "original": "PASS",
+      "acceptance": "PASS"
+    },
+    "P4-03": {
+      "original": "PASS",
+      "acceptance": "FAIL",
+      "remaining": "P4F-01"
+    },
+    "P4-04": {
+      "original": "PASS",
+      "acceptance": "FAIL",
+      "remaining": "P4F-02"
+    },
+    "P4-05": {
+      "original": "PASS",
+      "acceptance": "PASS"
+    },
+    "P4-06": {
+      "original": "PASS",
+      "acceptance": "PASS"
+    },
+    "P4-07": {
+      "original": "PASS",
+      "acceptance": "PASS"
+    }
+  },
+  "remaining_defects": [
+    {
+      "id": "P4F-01",
+      "related": "P4-03",
+      "severity": "High",
+      "title": "هوية التقييم ما زالت تأتي من StoredSpecification الممررة بدل الصف المحمّل",
+      "files": [
+        {
+          "path": "app/research/service.py",
+          "line": 531
+        },
+        {
+          "path": "app/research/service.py",
+          "line": 568
+        }
+      ],
+      "prefixes": [
+        "test_wrong_hash_in_handle_never_corrupts_evaluation_identity",
+        "test_existing_but_conflicting_handle_version_cannot_misattribute_run"
+      ],
+      "mandatory_basis": "طلب المراجعة §5: wrong hash وهوية السجل يجب أن تطابق القاعدة المنفذة؛ docs/phase-4.md §9.",
+      "failed_cases": [
+        {
+          "suite": "container-remediation.xml",
+          "name": "test_wrong_hash_in_handle_never_corrupts_evaluation_identity[sqlite]"
+        },
+        {
+          "suite": "container-remediation.xml",
+          "name": "test_wrong_hash_in_handle_never_corrupts_evaluation_identity[postgres]"
+        },
+        {
+          "suite": "container-remediation.xml",
+          "name": "test_existing_but_conflicting_handle_version_cannot_misattribute_run[sqlite]"
+        },
+        {
+          "suite": "container-remediation.xml",
+          "name": "test_existing_but_conflicting_handle_version_cannot_misattribute_run[postgres]"
+        },
+        {
+          "suite": "corrected-review.xml",
+          "name": "test_wrong_hash_in_handle_never_corrupts_evaluation_identity[sqlite]"
+        },
+        {
+          "suite": "corrected-review.xml",
+          "name": "test_wrong_hash_in_handle_never_corrupts_evaluation_identity[postgres]"
+        },
+        {
+          "suite": "corrected-review.xml",
+          "name": "test_existing_but_conflicting_handle_version_cannot_misattribute_run[sqlite]"
+        },
+        {
+          "suite": "corrected-review.xml",
+          "name": "test_existing_but_conflicting_handle_version_cannot_misattribute_run[postgres]"
+        }
+      ]
+    },
+    {
+      "id": "P4F-02",
+      "related": "P4-04",
+      "severity": "High",
+      "title": "تقييم سابق rejected بلا تجربة يفتح نافذة TEST",
+      "files": [
+        {
+          "path": "app/research/service.py",
+          "line": 419
+        },
+        {
+          "path": "app/research/repository.py",
+          "line": 494
+        }
+      ],
+      "prefixes": [
+        "test_rejected_prior_evaluation_does_not_unlock_test"
+      ],
+      "mandatory_basis": "طلب المراجعة §6: rejected in-sample evaluation؛ لا يكفي وجود صف مرفوض لإثبات فحص القاعدة قبل TEST.",
+      "failed_cases": [
+        {
+          "suite": "container-remediation.xml",
+          "name": "test_rejected_prior_evaluation_does_not_unlock_test[sqlite]"
+        },
+        {
+          "suite": "container-remediation.xml",
+          "name": "test_rejected_prior_evaluation_does_not_unlock_test[postgres]"
+        },
+        {
+          "suite": "corrected-review.xml",
+          "name": "test_rejected_prior_evaluation_does_not_unlock_test[sqlite]"
+        },
+        {
+          "suite": "corrected-review.xml",
+          "name": "test_rejected_prior_evaluation_does_not_unlock_test[postgres]"
+        }
+      ]
+    }
+  ],
+  "known_prior_diagnostic_failed_executions": 2,
+  "suites": [
+    {
+      "suite": "boundaries.xml",
+      "PASS": 12,
+      "FAIL": 1,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 13
+    },
+    {
+      "suite": "container-remediation.xml",
+      "PASS": 497,
+      "FAIL": 7,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 504
+    },
+    {
+      "suite": "corrected-review.xml",
+      "PASS": 64,
+      "FAIL": 6,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 70
+    },
+    {
+      "suite": "decimal-stored.xml",
+      "PASS": 2,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 2
+    },
+    {
+      "suite": "decimal-zero.xml",
+      "PASS": 4,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 4
+    },
+    {
+      "suite": "determinism.xml",
+      "PASS": 95,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 95
+    },
+    {
+      "suite": "independent.xml",
+      "PASS": 74,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 74
+    },
+    {
+      "suite": "live-http.xml",
+      "PASS": 5,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 5
+    },
+    {
+      "suite": "lossless.xml",
+      "PASS": 62,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 62
+    },
+    {
+      "suite": "migration-backfill.xml",
+      "PASS": 2,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 2
+    },
+    {
+      "suite": "network.xml",
+      "PASS": 7,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 7
+    },
+    {
+      "suite": "phase2-review.xml",
+      "PASS": 42,
+      "FAIL": 0,
+      "SKIP": 3,
+      "BLOCKED": 0,
+      "executed": 42
+    },
+    {
+      "suite": "phase3-collection.xml",
+      "PASS": 10,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 10
+    },
+    {
+      "suite": "phase3-followup.xml",
+      "PASS": 7,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 7
+    },
+    {
+      "suite": "phase3-review.xml",
+      "PASS": 56,
+      "FAIL": 0,
+      "SKIP": 2,
+      "BLOCKED": 0,
+      "executed": 56
+    },
+    {
+      "suite": "phase4-followup.xml",
+      "PASS": 15,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 15
+    },
+    {
+      "suite": "phase4-review.xml",
+      "PASS": 170,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 170
+    },
+    {
+      "suite": "postgres-executed.xml",
+      "PASS": 92,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 92
+    },
+    {
+      "suite": "project.xml",
+      "PASS": 1097,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 1097
+    },
+    {
+      "suite": "remediation.xml",
+      "PASS": 75,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 75
+    },
+    {
+      "suite": "zero-acceptance.xml",
+      "PASS": 34,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "executed": 34
+    }
+  ],
+  "postgres16": "PASS",
+  "docker_infrastructure": "PASS",
+  "docker_acceptance_with_regressions": "FAIL",
+  "docker_command_check_counts": {
+    "PASS": 58,
+    "FAIL": 1
+  },
+  "environment": {
+    "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+    "platform": "Windows-10-10.0.26200-SP0",
+    "executable": "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+    "app_imported_from": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase4_final_acceptance_snapshot\\app\\__init__.py",
+    "packages": {
+      "pytest": "8.4.2",
+      "ruff": "0.16.8",
+      "SQLAlchemy": "2.0.54",
+      "alembic": "1.20.0",
+      "psycopg": "3.3.6",
+      "structlog": "25.5.0",
+      "ccxt": "4.5.81",
+      "pydantic": "2.13.5",
+      "fastapi": "0.115.14"
+    }
+  },
+  "source_files_verified": 129,
+  "original_qa_files_verified": 21,
+  "source_unchanged": true,
+  "push_or_merge": false,
+  "phase5_started": false,
+  "notification_sent": false,
+  "case_results": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase4_final_acceptance\\test-results.json",
+  "command_index": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase4_final_acceptance\\command-index.json",
+  "evidence_directory": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase4_final_acceptance"
+}

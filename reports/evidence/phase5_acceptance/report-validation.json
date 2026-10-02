@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "all_report_links_exist": true,
+  "links_checked": 83,
+  "counts_reconciled": true,
+  "pytest_defect_failures_reconciled": true,
+  "historical_diagnostics_reconciled": true,
+  "original_tests_unchanged": true,
+  "protected_source_diff_exit_code": 0,
+  "skip_reasons": {
+    "/tmp/qa/test_phase5_boundary_matrix.py:84: DB-trigger guarantee applies only to PostgreSQL; ORM guard separately tested on SQLite": 4,
+    "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_acceptance\\test_phase2_review.py:160: Concurrency proof requires PostgreSQL": 1,
+    "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_acceptance\\test_phase2_review.py:183: Concurrency proof requires PostgreSQL": 1,
+    "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_acceptance\\test_phase2_review.py:206: Concurrency proof requires PostgreSQL": 1,
+    "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_acceptance\\test_phase3_review.py:305: SQLite SQL trigger parity explicitly not promised": 1,
+    "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_acceptance\\test_phase3_review.py:317: Concurrent writer proof requires PostgreSQL": 1,
+    "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\evidence\\phase5_acceptance\\test_phase5_boundary_matrix.py:84: DB-trigger guarantee applies only to PostgreSQL; ORM guard separately tested on SQLite": 4
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "directory": "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-o543j0n9",
+  "port": 64995,
+  "isolated": true,
+  "commands": [
+    {
+      "name": "pg-version",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\postgres.exe",
+        "--version"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-init",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\initdb.exe",
+        "-D",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-o543j0n9\\data",
+        "-U",
+        "qa_phase2",
+        "--pwfile",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-o543j0n9\\init-password.txt",
+        "--auth-host=scram-sha-256",
+        "--auth-local=scram-sha-256",
+        "--encoding=UTF8",
+        "--locale=C"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-start",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+        "-D",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-o543j0n9\\data",
+        "-l",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-o543j0n9\\server.log",
+        "-o",
+        "-h 127.0.0.1 -p 64995",
+        "-w",
+        "start"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-createdb",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\createdb.exe",
+        "-h",
+        "127.0.0.1",
+        "-p",
+        "64995",
+        "-U",
+        "qa_phase2",
+        "atlas_phase2_test"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-upgrade",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "alembic",
+        "upgrade",
+        "head"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-check",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "alembic",
+        "check"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-downgrade",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "alembic",
+        "downgrade",
+        "base"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-upgrade-again",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "alembic",
+        "upgrade",
+        "head"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "reconstruction-boundary",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "../evidence/phase5_reacceptance/test_phase5_reconstruction_boundary.py",
+        "-c",
+        "pyproject.toml",
+        "--junitxml=../evidence/phase5_reacceptance/reconstruction-boundary.xml"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-persistence-insert",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: s.add(SystemEvent(component='qa-phase2',event_type='persistence',message='survives-real-server-restart'))\nprint('row committed')"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-restart",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+        "-D",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-o543j0n9\\data",
+        "-m",
+        "fast",
+        "-w",
+        "restart"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-persistence-verify",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
+        "-c",
+        "from sqlalchemy import select; from app.config import get_settings; from app.database.session import session_scope; from app.database.models import SystemEvent\nwith session_scope(get_settings()) as s: assert s.execute(select(SystemEvent)).scalar_one().message=='survives-real-server-restart'\nprint('persistence after real PostgreSQL restart verified')"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "pg-stop",
+      "command": [
+        "C:\\Users\\ABDULRAHMAN\\pgtools\\pgsql\\bin\\pg_ctl.exe",
+        "-D",
+        "C:\\Users\\ABDULRAHMAN\\AppData\\Local\\Temp\\atlas-phase2-qa-o543j0n9\\data",
+        "-m",
+        "fast",
+        "-w",
+        "stop"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "server_stopped": true
+}

@@ -1,0 +1,6 @@
+== baseline attribution for test_raw_decimal_parameters_are_outside_documented_json_storage_contract[postgres] ==
+application code at c2ae2b18 (git worktree), same disposable PostgreSQL 16.10, same venv:
+result: FAILED - TypeError: Object of type Decimal is not JSON serializable (not wrapped in StatementError)
+=> pre-existing on this host, independent of the P4F-01/P4F-02 changes
+sqlalchemy 2.0.54
+psycopg 3.3.6

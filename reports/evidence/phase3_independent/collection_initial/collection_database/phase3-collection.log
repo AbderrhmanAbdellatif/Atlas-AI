@@ -1,0 +1,155 @@
+..F.F..F.F                                                               [100%]
+================================== FAILURES ===================================
+_ test_partial_collection_quality_is_honored_over_requested_range[sqlite-conflict_first] _
+
+db = Engine(sqlite://), kind = 'conflict_first'
+
+    @pytest.mark.parametrize('kind',['gap','warning','conflict_first','conflict_middle','conflict_last'])
+    def test_partial_collection_quality_is_honored_over_requested_range(db,kind):
+        if kind=='gap':pages=[[row(0),row(2)]]
+        elif kind=='warning':pages=[[row(1),row(0),row(2)]]
+        else:
+            conflict={'conflict_first':0,'conflict_middle':1,'conflict_last':2}[kind]
+            rows=[]
+            for index in range(3):
+                rows.append(row(index))
+                if index==conflict:rows.append(row(index,'11'))
+            pages=[rows[:3],rows[3:]]
+        cfg=settings();now=START+timedelta(hours=3,minutes=30)
+        with Session(db) as session:
+            collection=collect_series(session,PublicExchange(Client(pages),cfg),SYMBOL,'1h',settings=cfg,since=START,now=now)
+            assert collection.status.value=='partial'
+            issues=[(issue.kind,issue.severity,issue.open_time) for issue in session.scalars(select(DataQualityIssue))]
+            assert issues
+            backtest=run_experiment(session,NoTrade(),exchange='independent',symbol=SYMBOL,timeframe='1h',config=config(),start=START,end=START+timedelta(hours=2),now=now)
+            session.commit()
+            expected='completed' if kind=='warning' else 'invalid'
+>           assert backtest.status.value==expected,f'{kind}: collected {collection}; issues={issues}; backtest={backtest.status}'
+E           AssertionError: conflict_first: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=<CollectionStatus.PARTIAL: 'partial'>, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc))]; backtest=completed
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+..\evidence\phase3_independent\test_phase3_collection_boundary.py:34: AssertionError
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 14:31:55 [info     ] exchange_markets_loaded        component=collector event_type=markets_loaded
+2026-09-20 14:31:55 [info     ] series_collected               component=collector event_type=collection_finished
+2026-09-20 14:31:55 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=75a0d6b4-4204-4816-b941-9ac25ac58b60 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 14:31:55 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=75a0d6b4-4204-4816-b941-9ac25ac58b60 orders=0 status=completed strategy=no_trade trades=0
+_ test_partial_collection_quality_is_honored_over_requested_range[sqlite-conflict_last] _
+
+db = Engine(sqlite://), kind = 'conflict_last'
+
+    @pytest.mark.parametrize('kind',['gap','warning','conflict_first','conflict_middle','conflict_last'])
+    def test_partial_collection_quality_is_honored_over_requested_range(db,kind):
+        if kind=='gap':pages=[[row(0),row(2)]]
+        elif kind=='warning':pages=[[row(1),row(0),row(2)]]
+        else:
+            conflict={'conflict_first':0,'conflict_middle':1,'conflict_last':2}[kind]
+            rows=[]
+            for index in range(3):
+                rows.append(row(index))
+                if index==conflict:rows.append(row(index,'11'))
+            pages=[rows[:3],rows[3:]]
+        cfg=settings();now=START+timedelta(hours=3,minutes=30)
+        with Session(db) as session:
+            collection=collect_series(session,PublicExchange(Client(pages),cfg),SYMBOL,'1h',settings=cfg,since=START,now=now)
+>           assert collection.status.value=='partial'
+E           AssertionError: assert 'succeeded' == 'partial'
+E             
+E             - partial
+E             + succeeded
+
+..\evidence\phase3_independent\test_phase3_collection_boundary.py:28: AssertionError
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 14:31:55 [info     ] exchange_markets_loaded        component=collector event_type=markets_loaded
+2026-09-20 14:31:55 [info     ] series_collected               component=collector event_type=collection_finished
+_ test_partial_collection_quality_is_honored_over_requested_range[postgres-conflict_first] _
+
+db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:64028/atlas_phase2_test)
+kind = 'conflict_first'
+
+    @pytest.mark.parametrize('kind',['gap','warning','conflict_first','conflict_middle','conflict_last'])
+    def test_partial_collection_quality_is_honored_over_requested_range(db,kind):
+        if kind=='gap':pages=[[row(0),row(2)]]
+        elif kind=='warning':pages=[[row(1),row(0),row(2)]]
+        else:
+            conflict={'conflict_first':0,'conflict_middle':1,'conflict_last':2}[kind]
+            rows=[]
+            for index in range(3):
+                rows.append(row(index))
+                if index==conflict:rows.append(row(index,'11'))
+            pages=[rows[:3],rows[3:]]
+        cfg=settings();now=START+timedelta(hours=3,minutes=30)
+        with Session(db) as session:
+            collection=collect_series(session,PublicExchange(Client(pages),cfg),SYMBOL,'1h',settings=cfg,since=START,now=now)
+            assert collection.status.value=='partial'
+            issues=[(issue.kind,issue.severity,issue.open_time) for issue in session.scalars(select(DataQualityIssue))]
+            assert issues
+            backtest=run_experiment(session,NoTrade(),exchange='independent',symbol=SYMBOL,timeframe='1h',config=config(),start=START,end=START+timedelta(hours=2),now=now)
+            session.commit()
+            expected='completed' if kind=='warning' else 'invalid'
+>           assert backtest.status.value==expected,f'{kind}: collected {collection}; issues={issues}; backtest={backtest.status}'
+E           AssertionError: conflict_first: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=<CollectionStatus.PARTIAL: 'partial'>, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc))]; backtest=completed
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+..\evidence\phase3_independent\test_phase3_collection_boundary.py:34: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 14:31:57 [info     ] exchange_markets_loaded        component=collector event_type=markets_loaded
+2026-09-20 14:31:57 [info     ] series_collected               component=collector event_type=collection_finished
+2026-09-20 14:31:57 [info     ] experiment_completed           bars=2 component=backtest event_type=experiment_completed experiment_id=18060d9d-2508-4cda-a5c8-d3a77de93154 strategy=no_trade symbol=BTC/USDT timeframe=1h trades=0
+2026-09-20 14:31:57 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=18060d9d-2508-4cda-a5c8-d3a77de93154 orders=0 status=completed strategy=no_trade trades=0
+_ test_partial_collection_quality_is_honored_over_requested_range[postgres-conflict_last] _
+
+db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:64028/atlas_phase2_test)
+kind = 'conflict_last'
+
+    @pytest.mark.parametrize('kind',['gap','warning','conflict_first','conflict_middle','conflict_last'])
+    def test_partial_collection_quality_is_honored_over_requested_range(db,kind):
+        if kind=='gap':pages=[[row(0),row(2)]]
+        elif kind=='warning':pages=[[row(1),row(0),row(2)]]
+        else:
+            conflict={'conflict_first':0,'conflict_middle':1,'conflict_last':2}[kind]
+            rows=[]
+            for index in range(3):
+                rows.append(row(index))
+                if index==conflict:rows.append(row(index,'11'))
+            pages=[rows[:3],rows[3:]]
+        cfg=settings();now=START+timedelta(hours=3,minutes=30)
+        with Session(db) as session:
+            collection=collect_series(session,PublicExchange(Client(pages),cfg),SYMBOL,'1h',settings=cfg,since=START,now=now)
+>           assert collection.status.value=='partial'
+E           AssertionError: assert 'succeeded' == 'partial'
+E             
+E             - partial
+E             + succeeded
+
+..\evidence\phase3_independent\test_phase3_collection_boundary.py:28: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
+INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
+INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
+INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments
+---------------------------- Captured stdout call -----------------------------
+2026-09-20 14:31:58 [info     ] exchange_markets_loaded        component=collector event_type=markets_loaded
+2026-09-20 14:31:58 [info     ] series_collected               component=collector event_type=collection_finished
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase3_independent\phase3-collection.xml -
+=========================== short test summary info ===========================
+FAILED ::test_partial_collection_quality_is_honored_over_requested_range[sqlite-conflict_first]
+FAILED ::test_partial_collection_quality_is_honored_over_requested_range[sqlite-conflict_last]
+FAILED ::test_partial_collection_quality_is_honored_over_requested_range[postgres-conflict_first]
+FAILED ::test_partial_collection_quality_is_honored_over_requested_range[postgres-conflict_last]
+4 failed, 6 passed in 4.80s

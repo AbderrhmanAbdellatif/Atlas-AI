@@ -1,0 +1,360 @@
+You are the independent QA engineer for Atlas AI.
+
+Claude Code has completed Phase 5 remediation.
+
+Implementation commit:
+a552a55d05301cbe2d2318b1f88b0989655339c1
+
+Current HEAD:
+37b740d01abdcaf0a1e53d19fd108d2648ee0148
+
+Branch:
+fix/phase1-qa-remediation
+
+The commits after the implementation are reported to contain documentation/evidence only.
+
+Your task is to perform the final independent Phase 5 acceptance review.
+
+Do not modify implementation.
+Do not weaken existing QA tests.
+Do not merge.
+Do not start Phase 6.
+
+## 1. Verify source identity
+
+Resolve HEAD and compare it with:
+
+a552a55d05301cbe2d2318b1f88b0989655339c1
+
+Verify whether all later changes are limited to documentation/evidence.
+
+Explicitly check:
+- app/
+- tests/
+- scripts/
+- migrations/
+- pyproject.toml
+- requirements.lock.txt
+- Dockerfile
+- docker-compose.yml
+
+Report:
+- tested HEAD
+- implementation SHA
+- whether runtime/source differs
+
+Verify working tree is clean.
+
+## 2. Read the Phase 5 contract and previous reports
+
+Read:
+- docs/phase-5.md
+- docs/QA_HANDOFF.md
+- reports/QA_REPORT_PHASE5_FINAL.md
+- the latest Phase 5 remediation documentation
+
+The relevant remediation areas are:
+
+P5A-01
+P5A-02
+P5A-03
+P5A-04
+P5A-05
+P5A-06
+
+The intended architecture is:
+
+persisted rows are authoritative;
+derived caller objects are transport only.
+
+Report/decision persistence must reconstruct trusted evidence before writing.
+
+## 3. Re-run the independent Phase 5 matrices unchanged
+
+Run:
+- original Phase 5 matrices
+- trusted-edge matrix
+- reconstruction-boundary matrix
+
+Use SQLite and disposable PostgreSQL 16 where applicable.
+
+Do not modify tests.
+
+Report:
+PASS / FAIL / SKIP / BLOCKED
+
+Do not count SKIP as PASS.
+
+## 4. Verify P5A-01 — hidden TEST evidence in decisions
+
+Attempt to hide persisted TEST evidence by omitting its evaluation handle from the candidate/ranking transport.
+
+Test budgets:
+- 0
+- 1
+- >1
+
+The decision path must discover related evaluations from persisted experiment relationships.
+
+Expected:
+test_budget_exceeded before selection_decision INSERT when over budget.
+
+Verify zero decision rows after refusal.
+
+## 5. Verify P5A-02 — metric ownership
+
+Create two real specifications A and B.
+
+Use valid metrics from A while claiming candidate/specification B.
+
+Expected:
+rejected before persistence.
+
+Every aggregate and evaluation used by a ranking candidate must belong to that candidate's trusted specification identity.
+
+No strategy may inherit another strategy's metrics.
+
+## 6. Verify P5A-03 — selected candidate must match ranked evidence
+
+Build a valid ranking.
+
+Then pass a modified candidate with:
+- same specification hash
+- missing/different validation evidence
+
+Expected:
+record_decision must reject it or replace it with the exact trusted ranked candidate.
+
+Membership by specification_hash alone is insufficient.
+
+The persisted decision evidence must exactly match the evidence used to rank the selected candidate.
+
+## 7. Verify P5A-04 — every report source claim is trusted
+
+Attempt to mutate, one at a time:
+
+- comparability_key
+- config_hash citations
+- dataset_fingerprint citations
+- collection_run_ids
+- suitability judgement
+- provenance details
+- top-level citations
+
+Expected:
+persist_report either reconstructs the correct trusted values or refuses.
+
+A valid report_hash over falsified source metadata must not be sufficient.
+
+Inspect all persisted source claims after a fresh Session.
+
+## 8. Verify P5A-05 — one half-open window definition
+
+The Phase 5 contract is:
+
+[start, end)
+
+Verify this consistently in:
+- API aggregation
+- suitability
+- exclusion verification at persistence
+
+A missing candle at open_time == end must not make the current window UNUSABLE.
+
+A REJECTED issue at exactly end belongs to the next window.
+
+Do not add timeframe_delta to period_end.
+
+## 9. Verify P5A-06 — clean deployment smoke sequence
+
+On a fresh disposable PostgreSQL database run sequentially:
+
+python scripts/backtest_smoke.py
+python scripts/research_smoke.py
+python scripts/evaluation_smoke.py
+
+All three must exit 0.
+
+Verify evaluation_smoke derives its comparability key from the same trusted aggregate/evidence used by its candidate.
+
+Do not weaken reconstruction to make the script pass.
+
+## 10. Audit trusted reconstruction
+
+Inspect:
+
+app/evaluation/trusted.py
+
+and both production write paths.
+
+For every persisted field ask:
+
+"Can this value be derived from persisted Atlas records?"
+
+If yes:
+it must be derived or verified from persisted rows.
+
+If no:
+it may remain caller-owned only if documented as inert/non-authoritative.
+
+Pay special attention to the documented caller-owned fields:
+- report filters
+- code_version
+- decision metadata
+- suitability window claims
+
+Attempt to determine whether any caller-owned field can alter:
+- metrics
+- ranking
+- suitability
+- provenance
+- TEST budget
+- evidence identity
+- decision meaning
+
+Report any reproducible trust-boundary bypass.
+
+## 11. Re-check the two declared soft spots
+
+### Report filters / code_version
+
+Verify these fields are truly inert metadata.
+
+Changing them must not:
+- change trusted evidence resolution
+- change metrics
+- change eligibility
+- change TEST consultation count
+- change suitability
+- change provenance
+
+If they affect only report metadata/hash as documented, that is acceptable.
+
+### Suitability stated window
+
+Attempt to provide a narrower or shifted window that hides:
+- WARNING
+- REJECTED issue
+- missing coverage
+
+Verify the trusted persisted experiment/evidence determines the allowable suitability window.
+
+A caller must not choose a flattering window that changes a run from UNUSABLE/IMPERFECT to USABLE while still claiming the same experiment evidence.
+
+If this is possible through a supported persistence path, report it as a Phase 5 defect.
+
+## 12. Full host/PostgreSQL regression
+
+Run:
+- full project suite
+- Phase 1 QA
+- Phase 2 QA
+- Phase 3 QA
+- Phase 4 QA
+- Phase 5 QA
+- PostgreSQL integration
+- network tests separately
+- Ruff
+- pip check
+
+Network tests must remain public/read-only and credential-free.
+
+Keep historical non-blocking diagnostics separately visible.
+
+## 13. Docker strategy
+
+The previous full Docker run was blocked twice by host-memory pressure.
+
+Do not treat that historical resource limitation as a product FAIL.
+
+First run the reduced Phase 5 Docker verification against the exact implementation:
+
+- original Phase 5 matrices
+- trusted-edge
+- reconstruction-boundary
+- backtest_smoke
+- research_smoke
+- evaluation_smoke
+- restart/persistence
+- credential leakage
+
+If the current QA machine has sufficient memory, also attempt the full Docker acceptance suite.
+
+If full prior-phase Docker corpora cannot complete because of host memory:
+
+report them as BLOCKED,
+not FAIL.
+
+Do not disable host memory safety mechanisms merely to obtain a PASS.
+
+A valid final decision may distinguish:
+
+Reduced Phase 5 Docker acceptance: PASS/FAIL
+Full historical Docker regression: PASS/FAIL/BLOCKED
+
+## 14. PostgreSQL and migrations
+
+Use disposable PostgreSQL 16.
+
+Run:
+- alembic upgrade head
+- alembic check
+- alembic downgrade base
+- alembic upgrade head
+
+Verify:
+- append-only
+- FK/RESTRICT
+- rollback
+- trusted report reconstruction
+- trusted decision reconstruction
+- restart persistence
+
+No user database.
+
+## 15. Final report
+
+Create:
+
+reports/QA_REPORT_PHASE5_ACCEPTED.md
+
+Include:
+
+- exact tested HEAD
+- exact implementation SHA
+- runtime/source diff status
+- working-tree status
+- overall PASS / FAIL / BLOCKED
+- raw PASS / FAIL / SKIP / BLOCKED counts
+- P5A-01 status
+- P5A-02 status
+- P5A-03 status
+- P5A-04 status
+- P5A-05 status
+- P5A-06 status
+- trusted reconstruction audit
+- caller-owned soft-spot findings
+- previous P5-01…P5-11 regression status
+- Phase 1–4 regression status
+- PostgreSQL result
+- reduced Docker result
+- full Docker result, with BLOCKED allowed for proven host-memory limitation
+- network result
+- historical non-blocking diagnostics
+- remaining mandatory Phase 5 defects
+- final acceptance decision
+
+Acceptance meanings:
+
+PASS:
+No mandatory Phase 5 defect remains reproducible.
+
+FAIL:
+At least one mandatory Phase 5 criterion has a reproducible product defect.
+
+BLOCKED:
+No mandatory product defect is known, but required verification could not be completed.
+
+Explain findings in Arabic.
+
+Stop after independent review.

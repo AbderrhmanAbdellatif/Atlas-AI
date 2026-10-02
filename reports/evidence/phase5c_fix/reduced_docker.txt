@@ -1,0 +1,59 @@
+{
+  "reduced_phase5_docker": "PASS",
+  "gates": {
+    "phase5-original": {
+      "pytest_exit": 0,
+      "tests": 212,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 4,
+      "failed_tests": []
+    },
+    "trusted-edge": {
+      "pytest_exit": 0,
+      "tests": 46,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "reconstruction-boundary": {
+      "pytest_exit": 0,
+      "tests": 38,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "soft-spots": {
+      "pytest_exit": 0,
+      "tests": 60,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "typed-claims": {
+      "pytest_exit": 0,
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    },
+    "contract-alignment": {
+      "pytest_exit": 0,
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed_tests": []
+    }
+  },
+  "smoke": {
+    "backtest_smoke.py": 0,
+    "research_smoke.py": 0,
+    "evaluation_smoke.py": 0
+  }
+}
+WRAPPER_EXIT=0

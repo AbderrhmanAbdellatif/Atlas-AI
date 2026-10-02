@@ -1,0 +1,19 @@
+2026-09-21 17:20:16 [info     ] database_engine_created        database=atlas_phase5 dialect=postgresql+psycopg host=postgres port=5432
+2026-09-21 17:20:16 [info     ] hypothesis_recorded            component=research event_type=hypothesis_recorded status=draft symbol=BTC/USDT timeframe=1h
+2026-09-21 17:20:16 [info     ] specification_recorded         component=research event_type=specification_recorded status=accepted timeframe=1h
+2026-09-21 17:20:16 [info     ] hypothesis_transitioned        component=research event_type=hypothesis_transitioned reason=validated status=validated
+2026-09-21 17:20:16 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=6cd9f713-baef-4ac6-a5aa-31382caea758 strategy=close_above_threshold symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 17:20:16 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=6cd9f713-baef-4ac6-a5aa-31382caea758 orders=0 status=completed strategy=close_above_threshold trades=0
+2026-09-21 17:20:16 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-21 17:20:16 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=6cd9f713-baef-4ac6-a5aa-31382caea758 specification_hash=713af0ab6b25a809a3f0e090cb988264f33fd8c5dfaddff73730054db70df0ae specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+P4F-01 ok: recorded identity == executed identity on PostgreSQL
+P4F-01 ok: three inconsistent handles refused, nothing written
+2026-09-21 17:20:16 [info     ] specification_recorded         component=research event_type=specification_recorded status=accepted timeframe=1h
+2026-09-21 17:20:16 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=invalid_data trades=0
+P4F-02 ok: a rejected prior evaluation does not unlock TEST
+2026-09-21 17:20:16 [info     ] experiment_completed           bars=6 component=backtest event_type=experiment_completed experiment_id=56582477-27bb-4e7c-82c3-6340f36eaacf strategy=close_above_threshold symbol=BTC/USDT timeframe=1h trades=0
+2026-09-21 17:20:16 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=56582477-27bb-4e7c-82c3-6340f36eaacf orders=1 status=completed strategy=close_above_threshold trades=1
+2026-09-21 17:20:16 [info     ] evaluation_recorded            component=research event_type=evaluation_recorded status=insufficient_data trades=0
+2026-09-21 17:20:16 [info     ] hypothesis_evaluated           component=research event_type=hypothesis_evaluated experiment_id=56582477-27bb-4e7c-82c3-6340f36eaacf specification_hash=713af0ab6b25a809a3f0e090cb988264f33fd8c5dfaddff73730054db70df0ae specification_version=1 status=insufficient_data symbol=BTC/USDT timeframe=1h trades=0
+P4F-02 ok: TEST opens for the rule with real in-sample history
+phase4 final gates ok

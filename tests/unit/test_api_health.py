@@ -66,15 +66,17 @@ def test_unhandled_errors_do_not_leak_internals(test_settings, db_engine, monkey
     def explode(settings=None):
         raise RuntimeError("secret-internal-detail")
 
-    monkeypatch.setattr("app.api.routes.health.get_settings", lambda: test_settings)
     monkeypatch.setattr("app.api.routes.health.check_database_connection", explode)
     # raise_server_exceptions=False makes the client behave like a real HTTP
     # peer: it receives the handler's 500 instead of re-raising in-process.
     error_client = TestClient(create_app(test_settings), raise_server_exceptions=False)
-    response = error_client.get("/health/ready")
+    response = error_client.get("/health/ready", headers={"x-request-id": "trace-500"})
     assert response.status_code == 500
     assert "secret-internal-detail" not in response.text
-    assert response.json() == {"detail": "Internal server error"}
+    assert response.json()["detail"] == "Internal server error"
+    # An error response must still be traceable back to its log line (QA-009).
+    assert response.headers["x-request-id"] == "trace-500"
+    assert response.json()["request_id"] == "trace-500"
 
 
 def test_openapi_schema_is_served(client: TestClient) -> None:
@@ -88,4 +90,4 @@ def test_openapi_schema_is_served(client: TestClient) -> None:
 def test_engine_is_disposed_on_shutdown(client: TestClient) -> None:
     """Exercised by the fixture teardown; assert the hook exists and is safe."""
     session_module.dispose_engine()
-    assert session_module._engine is None
+    assert session_module.active_engine_count() == 0

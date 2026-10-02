@@ -1,0 +1,15 @@
+M	app/backtest/config.py
+M	app/backtest/dataset.py
+M	app/backtest/engine.py
+M	app/backtest/execution.py
+M	app/backtest/portfolio.py
+M	app/backtest/repository.py
+M	app/backtest/service.py
+A	app/database/migrations/versions/9f2c41d7ba85_phase3_signal_close_time.py
+M	app/database/models.py
+M	app/evaluation/metrics.py
+M	app/strategies/baselines.py
+M	docs/QA_HANDOFF.md
+M	docs/phase-3.md
+M	tests/integration/test_backtest_postgres.py
+A	tests/unit/test_phase3_regressions.py

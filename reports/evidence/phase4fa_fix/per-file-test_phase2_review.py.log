@@ -1,0 +1,6 @@
+....................................s..s..s..                            [100%]
+- generated xml file: C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase4fa_fix\per-file-test_phase2_review.py.xml -
+=========================== short test summary info ===========================
+SKIPPED [1] reports\evidence\phase4_accepted\test_phase2_review.py:160: Concurrency proof requires PostgreSQL
+SKIPPED [1] reports\evidence\phase4_accepted\test_phase2_review.py:183: Concurrency proof requires PostgreSQL
+SKIPPED [1] reports\evidence\phase4_accepted\test_phase2_review.py:206: Concurrency proof requires PostgreSQL

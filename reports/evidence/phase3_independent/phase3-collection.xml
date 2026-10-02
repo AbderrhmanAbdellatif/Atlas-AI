@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="10" time="6.732" timestamp="2026-09-20T14:33:13.739591+03:00" hostname="Taha"><testcase classname="" name="test_partial_collection_quality_is_honored_over_requested_range[sqlite-gap]" time="0.173" /><testcase classname="" name="test_partial_collection_quality_is_honored_over_requested_range[sqlite-warning]" time="0.076" /><testcase classname="" name="test_partial_collection_quality_is_honored_over_requested_range[sqlite-conflict_first]" time="0.065"><failure message="AssertionError: conflict_first: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=&lt;CollectionStatus.PARTIAL: 'partial'&gt;, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc))]; backtest=completed&#10;assert 'completed' == 'invalid'&#10;  &#10;  - invalid&#10;  + completed">db = Engine(sqlite://), kind = 'conflict_first'
+
+    @pytest.mark.parametrize('kind',['gap','warning','conflict_first','conflict_middle','conflict_last'])
+    def test_partial_collection_quality_is_honored_over_requested_range(db,kind):
+        if kind=='gap':pages=[[row(0),row(2)]]
+        elif kind=='warning':pages=[[row(1),row(0),row(2)]]
+        else:
+            conflict={'conflict_first':0,'conflict_middle':1,'conflict_last':2}[kind]
+            rows=[]
+            for index in range(3):
+                rows.append(row(index))
+                if index==conflict:rows.append(row(index,'11'))
+            # Keep both terminal duplicates on the same returned page so the
+            # source conflict is actually observed before the present cutoff.
+            pages=[rows[:2],rows[2:]]
+        cfg=settings();now=START+timedelta(hours=3,minutes=30)
+        with Session(db) as session:
+            collection=collect_series(session,PublicExchange(Client(pages),cfg),SYMBOL,'1h',settings=cfg,since=START,now=now)
+            assert collection.status.value=='partial'
+            issues=[(issue.kind,issue.severity,issue.open_time) for issue in session.scalars(select(DataQualityIssue))]
+            assert issues
+            backtest=run_experiment(session,NoTrade(),exchange='independent',symbol=SYMBOL,timeframe='1h',config=config(),start=START,end=START+timedelta(hours=2),now=now)
+            session.commit()
+            expected='completed' if kind=='warning' else 'invalid'
+&gt;           assert backtest.status.value==expected,f'{kind}: collected {collection}; issues={issues}; backtest={backtest.status}'
+E           AssertionError: conflict_first: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=&lt;CollectionStatus.PARTIAL: 'partial'&gt;, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc))]; backtest=completed
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+..\evidence\phase3_independent\test_phase3_collection_boundary.py:36: AssertionError</failure></testcase><testcase classname="" name="test_partial_collection_quality_is_honored_over_requested_range[sqlite-conflict_middle]" time="0.070" /><testcase classname="" name="test_partial_collection_quality_is_honored_over_requested_range[sqlite-conflict_last]" time="0.069"><failure message="AssertionError: conflict_last: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=&lt;CollectionStatus.PARTIAL: 'partial'&gt;, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc))]; backtest=completed&#10;assert 'completed' == 'invalid'&#10;  &#10;  - invalid&#10;  + completed">db = Engine(sqlite://), kind = 'conflict_last'
+
+    @pytest.mark.parametrize('kind',['gap','warning','conflict_first','conflict_middle','conflict_last'])
+    def test_partial_collection_quality_is_honored_over_requested_range(db,kind):
+        if kind=='gap':pages=[[row(0),row(2)]]
+        elif kind=='warning':pages=[[row(1),row(0),row(2)]]
+        else:
+            conflict={'conflict_first':0,'conflict_middle':1,'conflict_last':2}[kind]
+            rows=[]
+            for index in range(3):
+                rows.append(row(index))
+                if index==conflict:rows.append(row(index,'11'))
+            # Keep both terminal duplicates on the same returned page so the
+            # source conflict is actually observed before the present cutoff.
+            pages=[rows[:2],rows[2:]]
+        cfg=settings();now=START+timedelta(hours=3,minutes=30)
+        with Session(db) as session:
+            collection=collect_series(session,PublicExchange(Client(pages),cfg),SYMBOL,'1h',settings=cfg,since=START,now=now)
+            assert collection.status.value=='partial'
+            issues=[(issue.kind,issue.severity,issue.open_time) for issue in session.scalars(select(DataQualityIssue))]
+            assert issues
+            backtest=run_experiment(session,NoTrade(),exchange='independent',symbol=SYMBOL,timeframe='1h',config=config(),start=START,end=START+timedelta(hours=2),now=now)
+            session.commit()
+            expected='completed' if kind=='warning' else 'invalid'
+&gt;           assert backtest.status.value==expected,f'{kind}: collected {collection}; issues={issues}; backtest={backtest.status}'
+E           AssertionError: conflict_last: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=&lt;CollectionStatus.PARTIAL: 'partial'&gt;, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc))]; backtest=completed
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+..\evidence\phase3_independent\test_phase3_collection_boundary.py:36: AssertionError</failure></testcase><testcase classname="" name="test_partial_collection_quality_is_honored_over_requested_range[postgres-gap]" time="0.973" /><testcase classname="" name="test_partial_collection_quality_is_honored_over_requested_range[postgres-warning]" time="0.596" /><testcase classname="" name="test_partial_collection_quality_is_honored_over_requested_range[postgres-conflict_first]" time="0.550"><failure message="AssertionError: conflict_first: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=&lt;CollectionStatus.PARTIAL: 'partial'&gt;, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc))]; backtest=completed&#10;assert 'completed' == 'invalid'&#10;  &#10;  - invalid&#10;  + completed">db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:64078/atlas_phase2_test)
+kind = 'conflict_first'
+
+    @pytest.mark.parametrize('kind',['gap','warning','conflict_first','conflict_middle','conflict_last'])
+    def test_partial_collection_quality_is_honored_over_requested_range(db,kind):
+        if kind=='gap':pages=[[row(0),row(2)]]
+        elif kind=='warning':pages=[[row(1),row(0),row(2)]]
+        else:
+            conflict={'conflict_first':0,'conflict_middle':1,'conflict_last':2}[kind]
+            rows=[]
+            for index in range(3):
+                rows.append(row(index))
+                if index==conflict:rows.append(row(index,'11'))
+            # Keep both terminal duplicates on the same returned page so the
+            # source conflict is actually observed before the present cutoff.
+            pages=[rows[:2],rows[2:]]
+        cfg=settings();now=START+timedelta(hours=3,minutes=30)
+        with Session(db) as session:
+            collection=collect_series(session,PublicExchange(Client(pages),cfg),SYMBOL,'1h',settings=cfg,since=START,now=now)
+            assert collection.status.value=='partial'
+            issues=[(issue.kind,issue.severity,issue.open_time) for issue in session.scalars(select(DataQualityIssue))]
+            assert issues
+            backtest=run_experiment(session,NoTrade(),exchange='independent',symbol=SYMBOL,timeframe='1h',config=config(),start=START,end=START+timedelta(hours=2),now=now)
+            session.commit()
+            expected='completed' if kind=='warning' else 'invalid'
+&gt;           assert backtest.status.value==expected,f'{kind}: collected {collection}; issues={issues}; backtest={backtest.status}'
+E           AssertionError: conflict_first: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=&lt;CollectionStatus.PARTIAL: 'partial'&gt;, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc))]; backtest=completed
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+..\evidence\phase3_independent\test_phase3_collection_boundary.py:36: AssertionError</failure></testcase><testcase classname="" name="test_partial_collection_quality_is_honored_over_requested_range[postgres-conflict_middle]" time="0.556" /><testcase classname="" name="test_partial_collection_quality_is_honored_over_requested_range[postgres-conflict_last]" time="0.516"><failure message="AssertionError: conflict_last: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=&lt;CollectionStatus.PARTIAL: 'partial'&gt;, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc))]; backtest=completed&#10;assert 'completed' == 'invalid'&#10;  &#10;  - invalid&#10;  + completed">db = Engine(postgresql+psycopg://qa_phase2:***@127.0.0.1:64078/atlas_phase2_test)
+kind = 'conflict_last'
+
+    @pytest.mark.parametrize('kind',['gap','warning','conflict_first','conflict_middle','conflict_last'])
+    def test_partial_collection_quality_is_honored_over_requested_range(db,kind):
+        if kind=='gap':pages=[[row(0),row(2)]]
+        elif kind=='warning':pages=[[row(1),row(0),row(2)]]
+        else:
+            conflict={'conflict_first':0,'conflict_middle':1,'conflict_last':2}[kind]
+            rows=[]
+            for index in range(3):
+                rows.append(row(index))
+                if index==conflict:rows.append(row(index,'11'))
+            # Keep both terminal duplicates on the same returned page so the
+            # source conflict is actually observed before the present cutoff.
+            pages=[rows[:2],rows[2:]]
+        cfg=settings();now=START+timedelta(hours=3,minutes=30)
+        with Session(db) as session:
+            collection=collect_series(session,PublicExchange(Client(pages),cfg),SYMBOL,'1h',settings=cfg,since=START,now=now)
+            assert collection.status.value=='partial'
+            issues=[(issue.kind,issue.severity,issue.open_time) for issue in session.scalars(select(DataQualityIssue))]
+            assert issues
+            backtest=run_experiment(session,NoTrade(),exchange='independent',symbol=SYMBOL,timeframe='1h',config=config(),start=START,end=START+timedelta(hours=2),now=now)
+            session.commit()
+            expected='completed' if kind=='warning' else 'invalid'
+&gt;           assert backtest.status.value==expected,f'{kind}: collected {collection}; issues={issues}; backtest={backtest.status}'
+E           AssertionError: conflict_last: collected SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=&lt;CollectionStatus.PARTIAL: 'partial'&gt;, fetched=4, stored=2, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=1, issue_counts={'duplicate_candle': 1}, error_code=None); issues=[('duplicate_candle', 'rejected', datetime.datetime(2026, 1, 1, 2, 0, tzinfo=datetime.timezone.utc))]; backtest=completed
+E           assert 'completed' == 'invalid'
+E             
+E             - invalid
+E             + completed
+
+..\evidence\phase3_independent\test_phase3_collection_boundary.py:36: AssertionError</failure></testcase></testsuite></testsuites>

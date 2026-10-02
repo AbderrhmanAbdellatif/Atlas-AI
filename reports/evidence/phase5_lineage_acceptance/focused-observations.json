@@ -1,0 +1,1379 @@
+[
+  {
+    "marker": "FREEZE_BOUNDARY",
+    "log": "freeze_trace_database/freeze-trace.log",
+    "observed": {
+      "dialect": "sqlite",
+      "with_chain": false,
+      "events": [
+        "discovery",
+        "body",
+        "guard"
+      ],
+      "final_citations": {
+        "experiment_ids": [
+          "3c6a1c86-d9c7-475c-827f-e0e68945b837"
+        ],
+        "evaluation_ids": [
+          "47679880-fab5-4745-a6df-4a9529eede7a"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "cc2d20d49d1e73ecd364f04c5eddec57278c538bd7e1861222a7b1a0dfb49334"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      }
+    }
+  },
+  {
+    "marker": "FREEZE_BOUNDARY",
+    "log": "freeze_trace_database/freeze-trace.log",
+    "observed": {
+      "dialect": "sqlite",
+      "with_chain": true,
+      "events": [
+        "discovery",
+        "body",
+        "guard"
+      ],
+      "final_citations": {
+        "experiment_ids": [
+          "bf8866fc-0db9-4869-8af0-36d3145f8c8e"
+        ],
+        "evaluation_ids": [
+          "54c7d363-9d5e-4298-876d-0bb73ce8f2ab"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "cc2d20d49d1e73ecd364f04c5eddec57278c538bd7e1861222a7b1a0dfb49334"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      }
+    }
+  },
+  {
+    "marker": "FREEZE_BOUNDARY",
+    "log": "freeze_trace_database/freeze-trace.log",
+    "observed": {
+      "dialect": "postgresql",
+      "with_chain": false,
+      "events": [
+        "discovery",
+        "body",
+        "guard"
+      ],
+      "final_citations": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "c15541fe-57ea-49fa-8175-3b572079e344"
+        ],
+        "experiment_ids": [
+          "43bd0cd0-8e71-4533-a8bc-df33d05632c2"
+        ],
+        "collection_run_ids": [
+          1
+        ],
+        "dataset_fingerprints": [
+          "cc2d20d49d1e73ecd364f04c5eddec57278c538bd7e1861222a7b1a0dfb49334"
+        ]
+      }
+    }
+  },
+  {
+    "marker": "FREEZE_BOUNDARY",
+    "log": "freeze_trace_database/freeze-trace.log",
+    "observed": {
+      "dialect": "postgresql",
+      "with_chain": true,
+      "events": [
+        "discovery",
+        "body",
+        "guard"
+      ],
+      "final_citations": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "e4aa067e-6c9c-4b94-9b20-9a0be1e83f0e"
+        ],
+        "experiment_ids": [
+          "bc3ae53c-f305-4269-87e1-da5675f934a1"
+        ],
+        "collection_run_ids": [
+          1
+        ],
+        "dataset_fingerprints": [
+          "cc2d20d49d1e73ecd364f04c5eddec57278c538bd7e1861222a7b1a0dfb49334"
+        ]
+      }
+    }
+  },
+  {
+    "marker": "RANKING_FIVE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "dialect": "sqlite",
+      "field": "experiment_ids",
+      "expected": [
+        "e18ce8c4-f027-4a01-8674-2a7cf5c01884"
+      ],
+      "actual": [
+        "e18ce8c4-f027-4a01-8674-2a7cf5c01884"
+      ]
+    }
+  },
+  {
+    "marker": "RANKING_FIVE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "dialect": "sqlite",
+      "field": "evaluation_ids",
+      "expected": [
+        "101435dc-a0bb-4aee-822f-87d9f2314d94"
+      ],
+      "actual": [
+        "101435dc-a0bb-4aee-822f-87d9f2314d94"
+      ]
+    }
+  },
+  {
+    "marker": "RANKING_FIVE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "dialect": "sqlite",
+      "field": "config_hashes",
+      "expected": [
+        "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+      ],
+      "actual": [
+        "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+      ]
+    }
+  },
+  {
+    "marker": "RANKING_FIVE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "dialect": "sqlite",
+      "field": "dataset_fingerprints",
+      "expected": [
+        "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+      ],
+      "actual": [
+        "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+      ]
+    }
+  },
+  {
+    "marker": "RANKING_FIVE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "dialect": "sqlite",
+      "field": "collection_run_ids",
+      "expected": [
+        1
+      ],
+      "actual": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "RANKING_FIVE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "dialect": "postgresql",
+      "field": "experiment_ids",
+      "expected": [
+        "0b799e48-7022-43c6-af07-5076c9d475a0"
+      ],
+      "actual": [
+        "0b799e48-7022-43c6-af07-5076c9d475a0"
+      ]
+    }
+  },
+  {
+    "marker": "RANKING_FIVE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "dialect": "postgresql",
+      "field": "evaluation_ids",
+      "expected": [
+        "74c6d6c4-cae5-4125-920d-b74c7b2f868a"
+      ],
+      "actual": [
+        "74c6d6c4-cae5-4125-920d-b74c7b2f868a"
+      ]
+    }
+  },
+  {
+    "marker": "RANKING_FIVE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "dialect": "postgresql",
+      "field": "config_hashes",
+      "expected": [
+        "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+      ],
+      "actual": [
+        "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+      ]
+    }
+  },
+  {
+    "marker": "RANKING_FIVE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "dialect": "postgresql",
+      "field": "dataset_fingerprints",
+      "expected": [
+        "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+      ],
+      "actual": [
+        "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+      ]
+    }
+  },
+  {
+    "marker": "RANKING_FIVE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "dialect": "postgresql",
+      "field": "collection_run_ids",
+      "expected": [
+        1
+      ],
+      "actual": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "COVERAGE_SCOPE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "role": "validation",
+      "scope": [
+        [
+          "fa9dcc4f-96fa-4bf6-9bef-60c3214659f5"
+        ],
+        []
+      ],
+      "chain_subjects": [
+        {
+          "experiment_id": "fa9dcc4f-96fa-4bf6-9bef-60c3214659f5",
+          "evaluation_id": null,
+          "metric": null
+        }
+      ],
+      "final_citations": {
+        "experiment_ids": [
+          "fa9dcc4f-96fa-4bf6-9bef-60c3214659f5"
+        ],
+        "evaluation_ids": [
+          "fb194641-7d0a-4acb-ae58-4ee271b594f9"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "explicit_scope_field_in_payload": false
+    }
+  },
+  {
+    "marker": "COVERAGE_SCOPE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "role": "test",
+      "scope": [
+        [
+          "6f074827-6a7e-470f-b322-6cc132a227ab"
+        ],
+        []
+      ],
+      "chain_subjects": [
+        {
+          "experiment_id": "6f074827-6a7e-470f-b322-6cc132a227ab",
+          "evaluation_id": null,
+          "metric": null
+        }
+      ],
+      "final_citations": {
+        "experiment_ids": [
+          "6f074827-6a7e-470f-b322-6cc132a227ab"
+        ],
+        "evaluation_ids": [
+          "903efd91-04e0-4821-a4a9-cd2678a45ee7"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "cc2d20d49d1e73ecd364f04c5eddec57278c538bd7e1861222a7b1a0dfb49334"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "explicit_scope_field_in_payload": false
+    }
+  },
+  {
+    "marker": "COVERAGE_SCOPE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "role": "validation",
+      "scope": [
+        [
+          "ee053a9f-7717-443e-ad3f-c57bd206c7da"
+        ],
+        []
+      ],
+      "chain_subjects": [
+        {
+          "metric": null,
+          "evaluation_id": null,
+          "experiment_id": "ee053a9f-7717-443e-ad3f-c57bd206c7da"
+        }
+      ],
+      "final_citations": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "81623b91-35f1-4a3c-b5ab-b5c76e51816d"
+        ],
+        "experiment_ids": [
+          "ee053a9f-7717-443e-ad3f-c57bd206c7da"
+        ],
+        "collection_run_ids": [
+          1
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ]
+      },
+      "explicit_scope_field_in_payload": false
+    }
+  },
+  {
+    "marker": "COVERAGE_SCOPE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "role": "test",
+      "scope": [
+        [
+          "7190d684-3cd4-4fc1-8aad-1531606aed89"
+        ],
+        []
+      ],
+      "chain_subjects": [
+        {
+          "metric": null,
+          "evaluation_id": null,
+          "experiment_id": "7190d684-3cd4-4fc1-8aad-1531606aed89"
+        }
+      ],
+      "final_citations": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "00270a9a-df2b-429f-97c4-1bd51b18e19a"
+        ],
+        "experiment_ids": [
+          "7190d684-3cd4-4fc1-8aad-1531606aed89"
+        ],
+        "collection_run_ids": [
+          1
+        ],
+        "dataset_fingerprints": [
+          "cc2d20d49d1e73ecd364f04c5eddec57278c538bd7e1861222a7b1a0dfb49334"
+        ]
+      },
+      "explicit_scope_field_in_payload": false
+    }
+  },
+  {
+    "marker": "FREEZE_ORDER",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "events": [
+        "discovery-complete",
+        "body-from-final",
+        "guard-from-final"
+      ],
+      "evaluation_id": "16981bcc-c6a8-46ee-82fd-c158c288340e",
+      "citations": {
+        "experiment_ids": [
+          "537959a0-cee5-4bba-b475-0c113ef5e6b1"
+        ],
+        "evaluation_ids": [
+          "16981bcc-c6a8-46ee-82fd-c158c288340e"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "cc2d20d49d1e73ecd364f04c5eddec57278c538bd7e1861222a7b1a0dfb49334"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      }
+    }
+  },
+  {
+    "marker": "FREEZE_ORDER",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "events": [
+        "discovery-complete",
+        "body-from-final",
+        "guard-from-final"
+      ],
+      "evaluation_id": "0d7d90d9-a1c4-4b7d-bdf5-1ba9ac0b225d",
+      "citations": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "0d7d90d9-a1c4-4b7d-bdf5-1ba9ac0b225d"
+        ],
+        "experiment_ids": [
+          "ef7509e5-7dc4-4104-8f90-79c6e343ce62"
+        ],
+        "collection_run_ids": [
+          1
+        ],
+        "dataset_fingerprints": [
+          "cc2d20d49d1e73ecd364f04c5eddec57278c538bd7e1861222a7b1a0dfb49334"
+        ]
+      }
+    }
+  },
+  {
+    "marker": "VERSION_SEQUENCE",
+    "log": "frozen_scope_database/frozen-scope.log",
+    "observed": {
+      "A_B_C_D": [
+        "2122b289f796c3480202a8eafc887de729d87d3a",
+        "QA_NEW_A",
+        "QA_NEW_B",
+        "2122b289f796c3480202a8eafc887de729d87d3a"
+      ],
+      "phase3_cached_value": "QA_PHASE3_POISON"
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "sqlite",
+      "case": "one",
+      "expected": {
+        "experiment_ids": [
+          "ce3e1ec8-d8c6-49d3-981e-9ea66a6dedf4"
+        ],
+        "evaluation_ids": [
+          "0528f994-8f1f-417f-8f02-4ed22d6ecfff"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "experiment_ids": [
+          "ce3e1ec8-d8c6-49d3-981e-9ea66a6dedf4"
+        ],
+        "evaluation_ids": [
+          "0528f994-8f1f-417f-8f02-4ed22d6ecfff"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "sqlite",
+      "case": "multiple",
+      "expected": {
+        "experiment_ids": [
+          "25ad1842-c82b-4554-a158-aa44601950e6"
+        ],
+        "evaluation_ids": [
+          "bd66a15d-e590-4216-972e-d0013bd93abd"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1,
+          2
+        ]
+      },
+      "actual": {
+        "experiment_ids": [
+          "25ad1842-c82b-4554-a158-aa44601950e6"
+        ],
+        "evaluation_ids": [
+          "bd66a15d-e590-4216-972e-d0013bd93abd"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1,
+          2
+        ]
+      },
+      "provenance_runs": [
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "sqlite",
+      "case": "duplicate_references",
+      "expected": {
+        "experiment_ids": [
+          "9a2f05e1-e81f-4c77-b0f7-a436d0e6ea7f"
+        ],
+        "evaluation_ids": [
+          "9a78f759-1848-4f99-b3b9-208e1b0f6714"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "experiment_ids": [
+          "9a2f05e1-e81f-4c77-b0f7-a436d0e6ea7f"
+        ],
+        "evaluation_ids": [
+          "9a78f759-1848-4f99-b3b9-208e1b0f6714"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "sqlite",
+      "case": "exchange",
+      "expected": {
+        "experiment_ids": [
+          "ae140e8b-4cd6-44aa-a3c0-20cbfea6c0f8"
+        ],
+        "evaluation_ids": [
+          "85999b4f-e3e0-4625-8988-4f1effd932a5"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "experiment_ids": [
+          "ae140e8b-4cd6-44aa-a3c0-20cbfea6c0f8"
+        ],
+        "evaluation_ids": [
+          "85999b4f-e3e0-4625-8988-4f1effd932a5"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "sqlite",
+      "case": "symbol",
+      "expected": {
+        "experiment_ids": [
+          "67925c7d-9d98-4b84-bf55-0d8c2829111b"
+        ],
+        "evaluation_ids": [
+          "fb8b16c4-d734-4f71-a0bc-9d65b7f73324"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "experiment_ids": [
+          "67925c7d-9d98-4b84-bf55-0d8c2829111b"
+        ],
+        "evaluation_ids": [
+          "fb8b16c4-d734-4f71-a0bc-9d65b7f73324"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "sqlite",
+      "case": "timeframe",
+      "expected": {
+        "experiment_ids": [
+          "3cd24623-39c9-4cce-bc4e-b8c9ca03ef49"
+        ],
+        "evaluation_ids": [
+          "551c0869-1a0b-404b-95bb-2f7c7450450e"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "experiment_ids": [
+          "3cd24623-39c9-4cce-bc4e-b8c9ca03ef49"
+        ],
+        "evaluation_ids": [
+          "551c0869-1a0b-404b-95bb-2f7c7450450e"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "sqlite",
+      "case": "before_start",
+      "expected": {
+        "experiment_ids": [
+          "f748987e-e341-4cfa-8697-6eca45ea0de7"
+        ],
+        "evaluation_ids": [
+          "aed12049-1c2c-4d6c-a090-6fc2bc9f54c0"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "experiment_ids": [
+          "f748987e-e341-4cfa-8697-6eca45ea0de7"
+        ],
+        "evaluation_ids": [
+          "aed12049-1c2c-4d6c-a090-6fc2bc9f54c0"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "sqlite",
+      "case": "after_end",
+      "expected": {
+        "experiment_ids": [
+          "9a12f89c-7b97-4620-8fe3-01de3b68cd47"
+        ],
+        "evaluation_ids": [
+          "242405fa-e2cb-44c8-8ab5-beacc297dc1a"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "experiment_ids": [
+          "9a12f89c-7b97-4620-8fe3-01de3b68cd47"
+        ],
+        "evaluation_ids": [
+          "242405fa-e2cb-44c8-8ab5-beacc297dc1a"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "sqlite",
+      "case": "exact_end",
+      "expected": {
+        "experiment_ids": [
+          "0b91f067-0b6c-4c25-a438-57de1c2e04e8"
+        ],
+        "evaluation_ids": [
+          "1f81bdee-f67f-44c3-9140-56a83f7e14ba"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "experiment_ids": [
+          "0b91f067-0b6c-4c25-a438-57de1c2e04e8"
+        ],
+        "evaluation_ids": [
+          "1f81bdee-f67f-44c3-9140-56a83f7e14ba"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "sqlite",
+      "case": "no_links",
+      "expected": {
+        "experiment_ids": [
+          "be97ea61-59e8-41f8-bb66-79cf15ce4568"
+        ],
+        "evaluation_ids": [
+          "0d5f4843-2812-4893-92aa-1fd097f3f4d8"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": []
+      },
+      "actual": {
+        "experiment_ids": [
+          "be97ea61-59e8-41f8-bb66-79cf15ce4568"
+        ],
+        "evaluation_ids": [
+          "0d5f4843-2812-4893-92aa-1fd097f3f4d8"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": []
+      },
+      "provenance_runs": []
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "postgresql",
+      "case": "one",
+      "expected": {
+        "experiment_ids": [
+          "ce05cd2f-ff7c-4454-a11f-67ed48783d07"
+        ],
+        "evaluation_ids": [
+          "ed11b52f-6849-47a7-a6fc-b19c7dba95db"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "ed11b52f-6849-47a7-a6fc-b19c7dba95db"
+        ],
+        "experiment_ids": [
+          "ce05cd2f-ff7c-4454-a11f-67ed48783d07"
+        ],
+        "collection_run_ids": [
+          1
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "postgresql",
+      "case": "multiple",
+      "expected": {
+        "experiment_ids": [
+          "42b41f97-248b-4158-b941-d9d055ec4820"
+        ],
+        "evaluation_ids": [
+          "ab382c78-8cd0-4ee0-af4e-067eba6057f3"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1,
+          2
+        ]
+      },
+      "actual": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "ab382c78-8cd0-4ee0-af4e-067eba6057f3"
+        ],
+        "experiment_ids": [
+          "42b41f97-248b-4158-b941-d9d055ec4820"
+        ],
+        "collection_run_ids": [
+          1,
+          2
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ]
+      },
+      "provenance_runs": [
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "postgresql",
+      "case": "duplicate_references",
+      "expected": {
+        "experiment_ids": [
+          "baab80ea-283e-4bb9-9158-5079849ff7a3"
+        ],
+        "evaluation_ids": [
+          "33f64f81-ed61-4e26-8025-47a59b1ddf36"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "33f64f81-ed61-4e26-8025-47a59b1ddf36"
+        ],
+        "experiment_ids": [
+          "baab80ea-283e-4bb9-9158-5079849ff7a3"
+        ],
+        "collection_run_ids": [
+          1
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "postgresql",
+      "case": "exchange",
+      "expected": {
+        "experiment_ids": [
+          "f92778fe-3237-4f71-b968-87d8ddecaca6"
+        ],
+        "evaluation_ids": [
+          "f8d2dd28-a7d9-489d-a5d5-79b3a0a03f34"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "f8d2dd28-a7d9-489d-a5d5-79b3a0a03f34"
+        ],
+        "experiment_ids": [
+          "f92778fe-3237-4f71-b968-87d8ddecaca6"
+        ],
+        "collection_run_ids": [
+          1
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "postgresql",
+      "case": "symbol",
+      "expected": {
+        "experiment_ids": [
+          "9f6ef59c-dc52-46df-b866-04d4a3ba219e"
+        ],
+        "evaluation_ids": [
+          "16b1bd28-c920-4a35-b0d3-2b79c1b99810"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "16b1bd28-c920-4a35-b0d3-2b79c1b99810"
+        ],
+        "experiment_ids": [
+          "9f6ef59c-dc52-46df-b866-04d4a3ba219e"
+        ],
+        "collection_run_ids": [
+          1
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "postgresql",
+      "case": "timeframe",
+      "expected": {
+        "experiment_ids": [
+          "1892d571-96a2-46c4-b7d7-89b02e9cb846"
+        ],
+        "evaluation_ids": [
+          "c33b3e75-1791-433b-b3cd-0216eb75b2cf"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "c33b3e75-1791-433b-b3cd-0216eb75b2cf"
+        ],
+        "experiment_ids": [
+          "1892d571-96a2-46c4-b7d7-89b02e9cb846"
+        ],
+        "collection_run_ids": [
+          1
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "postgresql",
+      "case": "before_start",
+      "expected": {
+        "experiment_ids": [
+          "a02a1cfc-4be0-4f5a-af2a-2aabbc1c0521"
+        ],
+        "evaluation_ids": [
+          "e8c6f651-fb06-48d5-84eb-a1290e3b7b2e"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "e8c6f651-fb06-48d5-84eb-a1290e3b7b2e"
+        ],
+        "experiment_ids": [
+          "a02a1cfc-4be0-4f5a-af2a-2aabbc1c0521"
+        ],
+        "collection_run_ids": [
+          1
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "postgresql",
+      "case": "after_end",
+      "expected": {
+        "experiment_ids": [
+          "6c9f4001-eabd-4f25-9bf3-170805b8bf9d"
+        ],
+        "evaluation_ids": [
+          "9558de84-ff1b-4d3b-bac1-8c6447999ecc"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "9558de84-ff1b-4d3b-bac1-8c6447999ecc"
+        ],
+        "experiment_ids": [
+          "6c9f4001-eabd-4f25-9bf3-170805b8bf9d"
+        ],
+        "collection_run_ids": [
+          1
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "postgresql",
+      "case": "exact_end",
+      "expected": {
+        "experiment_ids": [
+          "ae2a2f06-427a-4c47-a758-3653c4a0ed20"
+        ],
+        "evaluation_ids": [
+          "b3ae8d6a-4fa7-4411-be4d-a4b88cb5d488"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": [
+          1
+        ]
+      },
+      "actual": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "b3ae8d6a-4fa7-4411-be4d-a4b88cb5d488"
+        ],
+        "experiment_ids": [
+          "ae2a2f06-427a-4c47-a758-3653c4a0ed20"
+        ],
+        "collection_run_ids": [
+          1
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ]
+      },
+      "provenance_runs": [
+        1
+      ]
+    }
+  },
+  {
+    "marker": "LINEAGE_CASE",
+    "log": "lineage_database/lineage.log",
+    "observed": {
+      "dialect": "postgresql",
+      "case": "no_links",
+      "expected": {
+        "experiment_ids": [
+          "a5da1611-cf6f-4744-942d-f8b2f82cc125"
+        ],
+        "evaluation_ids": [
+          "65408150-d793-4223-8247-b9b6de8b87bf"
+        ],
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ],
+        "collection_run_ids": []
+      },
+      "actual": {
+        "config_hashes": [
+          "9d39773876a5a08f964713f31412c03b0ebc2794b8581c162a8d26bc3622fb1b"
+        ],
+        "evaluation_ids": [
+          "65408150-d793-4223-8247-b9b6de8b87bf"
+        ],
+        "experiment_ids": [
+          "a5da1611-cf6f-4744-942d-f8b2f82cc125"
+        ],
+        "collection_run_ids": [],
+        "dataset_fingerprints": [
+          "9c8840efb93859b6dde4d6eb74e3790188f22d556bd166e2be21384986b3cd1c"
+        ]
+      },
+      "provenance_runs": []
+    }
+  }
+]
