@@ -3695,3 +3695,39 @@ python -m pip check
 ```
 
 **Independent Step 13 acceptance is required.**
+
+### 40.1 Step 13 remediation (P6S13-01, P6S13-02)
+
+The independent acceptance of `9c0fdba` failed with two defects. Both are
+fixed in `app/scheduler/service.py` only, and each is contained at the point
+it arises rather than redacted afterwards.
+
+- **P6S13-01, the Settings boundary.**
+  - `main()` now builds `Settings` (through `_load_settings`) inside the
+    same refusal boundary as `SchedulerService`.
+  - A parsing or validation error exits **2**. It logs only
+    `scheduler.refused_to_start`, `stage=settings`, and an allow-listed
+    `error_type`.
+  - The `ValidationError` is never rendered, so its `input_value` cannot
+    reach a log. No engine or APScheduler object is created.
+  - A valid service that fails to start logs `scheduler.failed` by type and
+    exits 1.
+- **P6S13-02, the BaseException executor path.**
+  - `run_with_fire_times` no longer re-raises `KeyboardInterrupt` /
+    `SystemExit` into the thread pool. Like APScheduler's `run_job`, it
+    returns an error event, and that event carries
+    `ScheduledWorkError(<type>)` rather than the original exception.
+  - `FireTimeExecutor._run_job_error` overrides APScheduler's `exc_info`
+    logger. It releases the instance count and logs the type only.
+  - The runner's own `BaseException` handling is unchanged: attempt
+    `FAILED`, lock released, exception re-raised out of the work.
+
+**New tests:**
+- **Unit:**
+  - the real `python -m app.scheduler.service` with a sitecustomize
+    tripwire, 14 cases;
+  - the direct executor path;
+  - the executor `_run_job_error`;
+  - a real `BackgroundScheduler` subprocess.
+- **PostgreSQL:** a real `SchedulerService` whose Step 8 collection raises
+  `KeyboardInterrupt` / `SystemExit` with a synthetic secret.

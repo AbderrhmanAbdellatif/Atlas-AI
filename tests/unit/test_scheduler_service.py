@@ -8,6 +8,7 @@ death and reconciliation - is tests/integration/test_scheduler_service_postgres.
 from __future__ import annotations
 
 import ast
+import os
 import subprocess
 import sys
 import time
@@ -21,6 +22,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 from sqlalchemy import create_engine
 from structlog.testing import capture_logs
 
+from app.config import Settings
 from app.database.identity import canonical_config_identity, logical_job_key
 from app.database.models import JobErrorClass, JobType
 from app.reporting.delivery import DeliveryOutcome, RecipientAllowlist
@@ -177,6 +179,147 @@ def test_a_failing_fire_is_logged_by_type_only():
     assert [e.code for e in events] == [EVENT_JOB_ERROR]
     assert "QA13_SECRET" not in repr(logs)
     assert any(entry.get("error_type") == "RuntimeError" for entry in logs)
+
+
+QA13_SECRET = "QA13_PRIVATE_REPORT_BODY_5d2f"
+
+
+@pytest.mark.parametrize("failure", [KeyboardInterrupt, SystemExit])
+def test_an_interrupting_fire_returns_an_error_event_without_its_message(failure):
+    def interrupt(fire):
+        raise failure(QA13_SECRET)
+
+    later = []
+    with capture_logs() as logs:
+        events = run_with_fire_times(fake_job(lambda fire: (later.append(fire), interrupt(fire))),
+                                     "default", [datetime.now(UTC), datetime.now(UTC)], "x")
+    # Not re-raised into the pool; one error event; the batch stops, as when it propagated.
+    assert [e.code for e in events] == [EVENT_JOB_ERROR] and len(later) == 1
+    assert isinstance(events[0].exception, service.ScheduledWorkError)
+    assert events[0].exception.args == (failure.__name__,) and events[0].traceback is None
+    assert QA13_SECRET not in repr(logs) + repr(events[0].__dict__)
+    assert [entry.get("error_type") for entry in logs] == [failure.__name__]
+
+
+def _started_executor():
+    executor = service.FireTimeExecutor(max_workers=1)
+    executor.start(SimpleNamespace(_create_lock=lambda: __import__("threading").RLock(),
+                                   _dispatch_event=lambda event: None), "default")
+    return executor
+
+
+@pytest.mark.parametrize("failure", [RuntimeError, KeyboardInterrupt, SystemExit])
+def test_the_executor_never_hands_the_exception_to_exc_info_logging(failure, caplog):
+    def work(fire):
+        time.sleep(0.2)  # completes after submit_job has counted the instance, as real work
+        raise failure(QA13_SECRET)
+
+    executor = _started_executor()
+    job = SimpleNamespace(id="j", func=work, args=(), kwargs={}, misfire_grace_time=60,
+                          max_instances=1, _jobstore_alias="default")
+    with capture_logs() as logs, caplog.at_level("DEBUG"):
+        executor.submit_job(job, [datetime.now(UTC)])
+        executor.shutdown(wait=True)
+        # Even a fault outside the work reaches only the safe override.
+        executor._instances["k"] += 1
+        executor._run_job_error("k", SystemExit(QA13_SECRET), None)
+    assert dict(executor._instances) == {}  # every instance released exactly once
+    emitted = repr(logs) + caplog.text + repr([r.exc_info for r in caplog.records])
+    assert QA13_SECRET not in emitted
+    assert all(r.exc_info is None for r in caplog.records)
+
+
+@pytest.mark.parametrize("failure", ["RuntimeError", "KeyboardInterrupt", "SystemExit"])
+def test_a_real_background_scheduler_emits_only_the_type(failure):
+    code = (
+        "import time\nfrom datetime import UTC, datetime\n"
+        "from apscheduler.schedulers.background import BackgroundScheduler\n"
+        "from app.config import Settings\nfrom app.observability import configure_logging\n"
+        "from app.scheduler.service import FireTimeExecutor\n"
+        "configure_logging(Settings(_env_file=None, log_level='DEBUG'))\n"
+        "runs = []\n"
+        f"def work(fire=None):\n    runs.append(fire)\n    raise {failure}('{QA13_SECRET}')\n"
+        "executor = FireTimeExecutor()\n"
+        "s = BackgroundScheduler(executors={'default': executor})\n"
+        "s.add_job(work, 'interval', seconds=1, id='qa.synthetic', max_instances=1)\n"
+        "s.start()\ntime.sleep(2.6)\nprint('RUNNING', s.running, 'RUNS', len(runs))\n"
+        "s.shutdown(wait=True)\nprint('INSTANCES', dict(executor._instances))\n")
+    result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True,
+                            text=True, timeout=60)
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output[-2000:]
+    assert QA13_SECRET not in output and "Traceback" not in output
+    assert "scheduler.fire_failed" in output and failure in output
+    # The scheduler keeps its schedule and its instance accounting after the failure.
+    runs = int(output.split("RUNS ")[1].split()[0])
+    assert "RUNNING True" in output and runs >= 2 and "INSTANCES {}" in output
+
+
+# --- the real entry point: every refusal is type-only, exit 2 ----------------------------
+
+TRIPWIRE = """\
+import sqlalchemy, apscheduler.schedulers.background as background
+def _tripped(*args, **kwargs):
+    raise SystemExit("QA_TRIPWIRE_REACHED")
+sqlalchemy.create_engine = _tripped
+background.BackgroundScheduler.__init__ = _tripped
+"""
+
+VALID_ENV = dict(DATABASE_URL="postgresql+psycopg://qa:synthetic@127.0.0.1:1/unused",
+                 SCHEDULER_ENABLED="true", SCHEDULER_PIPELINE_INTERVAL_SECONDS="3600",
+                 SCHEDULER_RECONCILIATION_INTERVAL_SECONDS="600",
+                 SCHEDULER_ATTEMPT_LEASE_SECONDS="3600",
+                 SCHEDULER_LONGEST_EXPECTED_JOB_SECONDS="1800", TELEGRAM_ENABLED="false",
+                 LOG_FORMAT="json")
+
+
+def run_entry_point(tmp_path, overrides):
+    """``python -m app.scheduler.service`` in a directory with no .env.
+
+    A sitecustomize tripwire makes any engine or APScheduler construction exit
+    with a marker, so its absence proves neither was reached.
+    """
+    (tmp_path / "sitecustomize.py").write_text(TRIPWIRE, encoding="utf-8")
+    env = {k: v for k, v in os.environ.items()
+           if k.lower() not in Settings.model_fields and not k.startswith("ATLAS_")}
+    env.update(VALID_ENV, **overrides)
+    env["PYTHONPATH"] = os.pathsep.join([str(tmp_path), str(ROOT)])
+    return subprocess.run([sys.executable, "-m", "app.scheduler.service"], cwd=tmp_path,
+                          env=env, capture_output=True, text=True, timeout=60)
+
+
+@pytest.mark.parametrize("overrides,stage", [
+    ({"SCHEDULER_ENABLED": "perhaps"}, "settings"),
+    ({"SCHEDULER_PIPELINE_INTERVAL_SECONDS": "0"}, "settings"),
+    ({"SCHEDULER_PIPELINE_INTERVAL_SECONDS": ""}, "settings"),
+    ({"SCHEDULER_RECONCILIATION_INTERVAL_SECONDS": "-1"}, "settings"),
+    ({"SCHEDULER_ATTEMPT_LEASE_SECONDS": "0"}, "settings"),
+    ({"SCHEDULER_MISFIRE_GRACE_SECONDS": "0"}, "settings"),
+    ({"SCHEDULER_ATTEMPT_LEASE_SECONDS": f"postgresql://qa:{QA13_SECRET}@127.0.0.1/db"},
+     "settings"),
+    ({"SCHEDULER_MISFIRE_GRACE_SECONDS": f"Bearer {QA13_SECRET}"}, "settings"),
+    ({"SCHEDULER_RESEARCH_JOBS": f"spec:{QA13_SECRET}:development"}, "service"),
+    ({"SCHEDULER_REPORT_JOBS": QA13_SECRET}, "service"),
+    ({"SCHEDULER_TIMEZONE": f"Mars/{QA13_SECRET}"}, "service"),
+    ({"SCHEDULER_DELIVERY_RECIPIENTS": QA13_SECRET}, "service"),
+    ({"SCHEDULER_DELIVERY_RECIPIENTS": "ops", "TELEGRAM_ENABLED": "true",
+      "TELEGRAM_BOT_TOKEN": f"123456:{QA13_SECRET}", "TELEGRAM_RECIPIENTS": "desk=-1001"},
+     "service"),
+    ({"TELEGRAM_ENABLED": "true"}, "service"),  # enabled without a token
+])
+def test_the_entry_point_refuses_type_only_with_exit_2(tmp_path, overrides, stage):
+    result = run_entry_point(tmp_path, overrides)
+    output = result.stdout + result.stderr
+    assert result.returncode == 2, output[-2000:]
+    assert QA13_SECRET not in output
+    for leaked in ("Traceback", "input_value", "validation error", "QA_TRIPWIRE_REACHED",
+                   "-1001", "qa:synthetic"):
+        assert leaked not in output
+    lines = [line for line in output.splitlines() if line.strip()]
+    assert len(lines) == 1 and '"scheduler.refused_to_start"' in lines[0]
+    assert f'"stage": "{stage}"' in lines[0]
+    error_type = lines[0].split('"error_type": "')[1].split('"')[0]
+    assert error_type in service.STARTUP_REFUSAL_TYPES
 
 
 def test_registered_jobs_have_the_overlap_and_misfire_rules():

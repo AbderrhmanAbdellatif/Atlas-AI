@@ -11,7 +11,9 @@ reconciliation are all the accepted Step 3-12 code, called unchanged.
 
 * **Configuration** is read from ``Settings`` and validated *before* anything
   starts (:class:`SchedulerConfig`). A bad value refuses to start; nothing
-  partial runs.
+  partial runs. ``main`` parses ``Settings`` inside the same type-only
+  boundary, so a parsing error is refused the same way (exit 2) and its
+  rejected input is never rendered.
 * **Fire times** come from APScheduler. :class:`FireTimeExecutor` hands each
   job the trigger's own scheduled run time, which becomes the canonical UTC
   ``scheduled_for`` of every stage (S9.1). The interval grid is anchored at a
@@ -19,7 +21,9 @@ reconciliation are all the accepted Step 3-12 code, called unchanged.
 * **Overlap and misfires** (S3): ``max_instances=1`` (an overlapping tick is
   dropped, never queued), ``coalesce=True`` (a backlog collapses to its latest
   fire) and ``misfire_grace_time`` (a fire older than the grace is not run).
-  These are conveniences: the runner's advisory lock is the correctness
+  An exception from the work - any ``BaseException`` - is logged by type and
+  becomes an error event; it is never handed to APScheduler's ``exc_info``
+  logging. These are conveniences: the runner's advisory lock is the correctness
   authority across processes (S9.6), so a second service gets ``NOT_RUN``.
   Fires missed while the service was down are not replayed; the next fire is
   a new logical job, and collection resumes from its newest candle.
@@ -169,12 +173,35 @@ class SchedulerConfig:
                    misfire_grace_seconds=settings.scheduler_misfire_grace_seconds, lease=lease)
 
 
+class ScheduledWorkError(Exception):
+    """What an error event carries instead of the job's own exception.
+
+    Its only content is the original exception's type name, so no listener or
+    future logging path can ever reach the original message (S16).
+    """
+
+
+def _safe_error_event(job, jobstore_alias, run_time, error: BaseException) -> JobExecutionEvent:
+    return JobExecutionEvent(EVENT_JOB_ERROR, job.id, jobstore_alias, run_time,
+                             exception=ScheduledWorkError(type(error).__name__), traceback=None)
+
+
 def run_with_fire_times(job, jobstore_alias, run_times, logger_name) -> list[JobExecutionEvent]:
     """APScheduler's ``run_job``, except the job receives its scheduled run time.
 
-    The misfire rule is APScheduler's own. The one difference besides the
-    argument: an exception is reported by *type*, never by message or
-    traceback, because a message is how a credential reaches a log (S16).
+    The misfire rule is APScheduler's own. The differences besides the
+    argument are about what reaches a log (S16):
+
+    * an exception is reported by *type*, never by message or traceback;
+    * like APScheduler's ``run_job``, *any* ``BaseException`` from the work -
+      ``KeyboardInterrupt`` and ``SystemExit`` included - becomes an error
+      event and this function returns normally. It is never re-raised into
+      the thread pool, whose completion path would hand the exception object
+      to APScheduler's ``exc_info`` logging. The work itself has already seen
+      the exception: the runner closed its attempt ``FAILED`` and released its
+      lock before the exception left it, and the pipeline ran no later stage.
+      A ``BaseException`` also ends this batch: later coalesced run times are
+      not run, as when it propagated.
     """
     events = []
     for run_time in run_times:
@@ -189,13 +216,12 @@ def run_with_fire_times(job, jobstore_alias, run_times, logger_name) -> list[Job
         try:
             value = job.func(run_time, *job.args, **job.kwargs)
         except BaseException as error:
-            events.append(JobExecutionEvent(EVENT_JOB_ERROR, job.id, jobstore_alias, run_time,
-                                            exception=error, traceback=None))
+            events.append(_safe_error_event(job, jobstore_alias, run_time, error))
             logger.error("scheduler.fire_failed", component="scheduler",
                          error_type=type(error).__name__)
             traceback.clear_frames(error.__traceback__)
             if not isinstance(error, Exception):
-                raise
+                break
         else:
             events.append(JobExecutionEvent(EVENT_JOB_EXECUTED, job.id, jobstore_alias,
                                             run_time, retval=value))
@@ -211,8 +237,13 @@ class FireTimeExecutor(BaseExecutor):
 
     def _do_submit_job(self, job, run_times) -> None:
         def done(future: concurrent.futures.Future) -> None:
-            error = future.exception()
-            if error is not None:
+            # ``run_with_fire_times`` returns normally for any failure of the
+            # work; an exception here is a fault outside it. Either way the
+            # instance count is released exactly once and nothing but the
+            # exception type is logged.
+            if future.cancelled():
+                self._run_job_error(job.id, None, None)
+            elif (error := future.exception()) is not None:
                 self._run_job_error(job.id, error, None)
             else:
                 self._run_job_success(job.id, future.result())
@@ -220,6 +251,19 @@ class FireTimeExecutor(BaseExecutor):
         future = self._pool.submit(run_with_fire_times, job, job._jobstore_alias, run_times,
                                    self._logger.name)
         future.add_done_callback(done)
+
+    def _run_job_error(self, job_id, exc, traceback=None) -> None:
+        """Release the instance count; log the type only - never ``exc_info``.
+
+        Replaces APScheduler's ``BaseExecutor._run_job_error``, which logs the
+        exception with ``exc_info`` and so its message (S16).
+        """
+        with self._lock:
+            self._instances[job_id] -= 1
+            if self._instances[job_id] == 0:
+                del self._instances[job_id]
+        logger.error("scheduler.fire_failed", component="scheduler",
+                     error_type=type(exc).__name__ if exc is not None else "CancelledError")
 
     def shutdown(self, wait: bool = True) -> None:
         self._pool.shutdown(wait)
@@ -335,8 +379,20 @@ class SchedulerService:
     def start(self) -> None:
         """The boot hook: reconcile first, then start the timers."""
         self.reconcile()
-        self.scheduler = self.build_scheduler()
-        self.scheduler.start()
+        scheduler = self.build_scheduler()
+        try:
+            scheduler.start()
+        except BaseException:
+            # Published only once started, so ``stop`` never sees a scheduler
+            # that did not start; anything it did start is shut down here.
+            if getattr(scheduler, "running", False):
+                try:
+                    scheduler.shutdown(wait=False)
+                except Exception as cleanup:
+                    logger.error("scheduler.stop_failed", component="scheduler",
+                                 error_type=type(cleanup).__name__)
+            raise
+        self.scheduler = scheduler
         logger.info("scheduler.started", component="scheduler",
                     jobs=len(self.scheduler.get_jobs()))
 
@@ -352,8 +408,8 @@ class SchedulerService:
         """Run until ``stop`` is set (or a signal arrives), then stop cleanly."""
         stop = stop or threading.Event()
         _install_signal_handlers(stop)
-        self.start()
         try:
+            self.start()
             while not stop.wait(1.0):
                 pass
         finally:
@@ -368,13 +424,57 @@ def _install_signal_handlers(stop: threading.Event) -> None:
             signal.signal(getattr(signal, name), lambda *_: stop.set())
 
 
-def main(argv: list[str] | None = None) -> int:
-    """``python -m app.scheduler.service``. Exit 2 when configuration is refused."""
-    del argv
+#: The startup refusals a log may name. Anything else is reported as
+#: ``unexpected``: a type name is code, but the contract names the vocabulary.
+STARTUP_REFUSAL_TYPES = frozenset({
+    "ValidationError", "SettingsError", "SchedulerConfigurationError",
+    "DeliveryConfigurationError", "ScheduledJobDefinitionError", "PipelineError",
+    "ValueError", "TypeError",
+})
+
+
+def _refusal_type(error: BaseException) -> str:
+    name = type(error).__name__
+    return name if name in STARTUP_REFUSAL_TYPES else "unexpected"
+
+
+def _load_settings() -> tuple[Settings | None, str | None]:
+    """Settings, or the refusal type. The error is never rendered (S16).
+
+    Pydantic's ``ValidationError`` text carries each rejected ``input_value``,
+    so a credential typed into the wrong variable would be echoed by a
+    traceback. Only its type name leaves this function.
+    """
     from app.config import get_settings
+
+    try:
+        return get_settings(), None
+    except Exception as error:
+        return None, _refusal_type(error)
+
+
+def _refuse(stage: str, error_type: str) -> int:
+    logger.error("scheduler.refused_to_start", component="scheduler", stage=stage,
+                 error_type=error_type)
+    return 2
+
+
+def main(argv: list[str] | None = None) -> int:
+    """``python -m app.scheduler.service``.
+
+    Exit 2 when configuration is refused - at Settings parsing or at service
+    validation, both inside the same type-only boundary, before any engine or
+    timer exists. Exit 1 when a valid service fails to start or run.
+    """
+    del argv
     from app.observability import configure_logging
 
-    settings = get_settings()
+    settings, refused = _load_settings()
+    if settings is None:
+        # No validated Settings exist to configure logging from; the defaults
+        # are used, without reading the environment that was just refused.
+        configure_logging(Settings.model_construct())
+        return _refuse("settings", refused)
     configure_logging(settings)
     if not settings.scheduler_enabled:
         # Idle, not exiting: under ``restart: unless-stopped`` an exit would loop.
@@ -387,10 +487,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         service = SchedulerService(settings)
     except Exception as error:
-        logger.error("scheduler.refused_to_start", component="scheduler",
-                     error_type=type(error).__name__)
-        return 2
-    service.run()
+        return _refuse("service", _refusal_type(error))
+    try:
+        service.run()
+    except Exception as error:
+        # e.g. the database is unreachable at the boot reconciliation. Its
+        # message may name connection details, so only the type is logged.
+        # ``run`` has already stopped the service.
+        logger.error("scheduler.failed", component="scheduler", error_type=type(error).__name__)
+        return 1
     return 0
 
 

@@ -1347,6 +1347,18 @@ their own.
 **Configuration.** `SchedulerConfig.from_settings` validates everything
 before an engine connects or a timer exists. A refusal exits with code 2,
 logged by error type only.
+- **One startup boundary (remediation P6S13-01).** `main()` builds
+  `Settings` inside the same refusal boundary as `SchedulerService`.
+  - A parsing or validation error therefore also exits 2. It logs
+    `scheduler.refused_to_start` with `stage=settings` and an allow-listed
+    `error_type` (`STARTUP_REFUSAL_TYPES`, otherwise `unexpected`).
+  - The `ValidationError` is never rendered: no traceback, no `str`/`repr`,
+    no `input_value`. That logging uses the unvalidated defaults
+    (`Settings.model_construct()`).
+  - Service-level refusals log `stage=service`.
+  - A valid service that fails to start or run, for example with the
+    database unreachable at the boot reconciliation, logs
+    `scheduler.failed` by type, is stopped, and exits 1.
 - **Refused:** a missing interval or lease, an unknown zone, a `test` research
   role, a malformed definition, and delivery recipients that are not allowlist
   names or are set without Telegram.
@@ -1370,6 +1382,19 @@ logged by error type only.
 - **Not the authority:** these are conveniences. The runner's advisory lock is
   the correctness authority, so a second process gets `NOT_RUN` (§9.6).
 - **Missed fires:** fires missed while the service was down are not replayed.
+- **Errors from scheduled work (remediation P6S13-02).**
+  - Any `BaseException`, `KeyboardInterrupt` and `SystemExit` included,
+    becomes an `EVENT_JOB_ERROR` event. This is APScheduler's own `run_job`
+    rule. The event carries `ScheduledWorkError(<type name>)`, never the
+    original exception, and `scheduler.fire_failed` logs the type only.
+  - The exception is never re-raised into the thread pool, whose completion
+    path would hand it to APScheduler's `exc_info` logging.
+    `FireTimeExecutor._run_job_error` replaces that method: it releases the
+    instance count and logs the type only.
+  - Before the exception leaves the work, the runner has already closed the
+    attempt `FAILED` and released the lock, and the pipeline runs no later
+    stage. A `BaseException` also ends that batch of coalesced run times.
+  - The scheduler keeps its schedule.
 
 **Boot and shutdown.**
 1. Validate the configuration.

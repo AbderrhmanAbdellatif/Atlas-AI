@@ -5,6 +5,7 @@ fake and Telegram is the Step 11 fake transport. No network.
 """
 from __future__ import annotations
 
+import io
 import multiprocessing
 import time
 
@@ -13,7 +14,9 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import NullPool
 
+from app.observability import configure_logging
 from app.scheduler.runner import RunOutcome
+from tests.collection_support import VenueFactory
 from tests.delivery_support import FakeTelegram
 from tests.integration.conftest import database_url
 from tests.step12_support import seed_report_evidence
@@ -328,3 +331,48 @@ def test_contention_with_a_live_owner_is_not_run(observer):
     finally:
         finish(process, parent, child)
     wait_for_no_locks(observer)
+
+
+# --- an interrupting exception in scheduled work (P6S13-02) -----------------------------
+
+INTERRUPT_SECRET = "QA13_PRIVATE_REPORT_BODY_9b41"
+
+
+@pytest.mark.parametrize("failure", [KeyboardInterrupt, SystemExit])
+def test_an_interrupt_in_scheduled_work_is_contained_and_logged_by_type(observer, failure):
+    """Real BackgroundScheduler, real service, the accepted collection job and runner."""
+    settings = scheduler_settings(scheduler_pipeline_interval_seconds=1, log_format="json")
+    output = io.StringIO()
+    configure_logging(settings, force=True, stream=output)
+    fetched = []
+
+    def interrupt(symbol):
+        fetched.append(symbol)
+        raise failure(INTERRUPT_SECRET)
+
+    service, engine = make_service(database_url(), settings,
+                                   venue=VenueFactory(on_fetch=interrupt))
+    executor = None
+    try:
+        service.start()
+        executor = service.scheduler._executors["default"]
+        deadline = time.monotonic() + 20
+        while len(fetched) < 2 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        running_after_failure = service.scheduler.running
+    finally:
+        service.stop()
+        checked_out = engine.pool.checkedout()
+        engine.dispose()
+        configure_logging(settings, force=True)
+    emitted = output.getvalue()
+    attempts = rows(observer, "job_attempts")
+    # The schedule survived the first interrupt: a later fire ran too.
+    assert len(fetched) >= 2 and running_after_failure
+    assert len({a["scheduled_job_fk"] for a in attempts}) >= 2
+    assert attempts and {a["status"] for a in attempts} == {"FAILED"}
+    assert dict(executor._instances) == {} and checked_out == 0
+    assert INTERRUPT_SECRET not in emitted + repr(attempts)
+    assert "Traceback" not in emitted and '"exception"' not in emitted
+    assert f'"error_type": "{failure.__name__}"' in emitted
+    clean(observer)
