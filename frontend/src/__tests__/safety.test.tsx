@@ -1,51 +1,143 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { ATTEMPT_STATUSES, JOB_TYPES, REPORT_KINDS } from "../api/types";
 import { ROUTES } from "../routes";
-import { renderAt } from "../test/fakeApi";
+import { fakeApi, GROUP, page, renderAt } from "../test/fakeApi";
 import { readSourceFiles } from "../test/sources";
 
 /**
  * Atlas AI is research and simulation only. No page may offer, or even name,
- * a trading, custody or credential control.
+ * a trading, custody or credential control - and the operational pages may
+ * read the scheduler, never steer it.
  */
 const FORBIDDEN =
   /\b(buy|sell|trade|trading|leverage|margin|withdraw\w*|deposit\w*|wallet|order|orders|exchange credentials?|api[ _-]?key|secret|place order|long|short)\b/i;
 
-const CONTROL_ROLES = ["button", "link", "textbox", "checkbox", "radio", "combobox", "switch", "slider", "spinbutton"];
+/** Nothing a recipient, a transport or a report's evidence could be shown as. */
+const NEVER_SHOWN =
+  /\b(recipient\w*|chat[ _-]?id|token|bot|request url|payload|evidence|citations?|cited_\w+|transport detail)\b/i;
 
-describe("safety boundary", () => {
+/** Scheduler and TEST-policy control words. */
+const NO_SCHEDULER_CONTROL =
+  /\b(start|stop|pause|resume|enable|disable|cadence|authori[sz]e\w*|test policy|test consultation)\b/i;
+
+/** What a scheduled-time grouping must never be called. */
+const NOT_AN_IDENTITY = /\b(run|fire|pipeline)[ _-]?(id|identifier|identity)\b/i;
+
+const CONTROL_ROLES = ["button", "link", "textbox", "checkbox", "radio", "combobox", "switch", "slider", "spinbutton"];
+const ALLOWED_BUTTONS = new Set(["Retry", "Next page", "Previous page"]);
+const ALLOWED_SELECT_OPTIONS = new Set<string>(["", ...JOB_TYPES, ...ATTEMPT_STATUSES, ...REPORT_KINDS]);
+
+/** Every loading state has resolved, so the page shows its real content. */
+async function settled(): Promise<void> {
+  await screen.findByRole("heading", { level: 1 });
+  await waitFor(() => expect(screen.queryAllByRole("status")).toHaveLength(0));
+}
+
+describe("safety boundary - rendered pages", () => {
   it.each(ROUTES.map((route) => [route.path]))(
-    "%s offers no trading, custody or credential control",
+    "%s offers no trading, custody, credential or scheduler control",
     async (path) => {
       renderAt(path);
-      await screen.findByRole("heading", { level: 1 });
+      await settled();
       for (const role of CONTROL_ROLES) {
         for (const control of screen.queryAllByRole(role)) {
           const name = control.getAttribute("aria-label") ?? control.textContent ?? "";
           expect(name, `${role} "${name}" on ${path}`).not.toMatch(FORBIDDEN);
+          expect(name, `${role} "${name}" on ${path}`).not.toMatch(NO_SCHEDULER_CONTROL);
         }
       }
-      expect(document.body.textContent ?? "").not.toMatch(FORBIDDEN);
+      const text = document.body.textContent ?? "";
+      expect(text).not.toMatch(FORBIDDEN);
+      expect(text).not.toMatch(NEVER_SHOWN);
+      expect(text).not.toMatch(NOT_AN_IDENTITY);
     },
   );
 
-  it("has no form, text input or mutation control on any page", async () => {
+  it("has no form or free-text input, and only read-only controls", async () => {
     for (const route of ROUTES) {
       const { unmount, container } = renderAt(route.path);
-      await screen.findByRole("heading", { level: 1 });
-      expect(container.querySelector("form, input, textarea, select")).toBeNull();
-      const buttons = screen.queryAllByRole("button").map((button) => button.textContent);
-      expect(buttons.every((label) => label === "Retry")).toBe(true);
+      await settled();
+      expect(container.querySelector("form, input, textarea, [contenteditable]")).toBeNull();
+      for (const button of screen.queryAllByRole("button")) {
+        expect(ALLOWED_BUTTONS.has(button.textContent ?? ""), `${route.path}: ${button.textContent}`).toBe(true);
+        expect(button.getAttribute("type")).toBe("button");
+      }
+      for (const select of container.querySelectorAll("select")) {
+        for (const option of select.options) {
+          expect(ALLOWED_SELECT_OPTIONS.has(option.value), `${route.path}: ${option.value}`).toBe(true);
+        }
+      }
+      for (const link of container.querySelectorAll("a")) {
+        const href = link.getAttribute("href") ?? "";
+        expect(href.startsWith("/") || href.startsWith("#"), `${route.path}: ${href}`).toBe(true);
+      }
       unmount();
     }
   });
 
-  it("keeps forbidden words out of the application source", () => {
-    for (const file of readSourceFiles({ includeTests: false })) {
-      // Comments may explain the rule; shipped strings and identifiers may not.
-      const code = file.text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-      const exceptions = /live_trading_supported/g;
-      expect(code.replace(exceptions, ""), file.path).not.toMatch(FORBIDDEN);
+  it("labels a scheduled-time grouping as a grouping, never as a run identity", async () => {
+    renderAt("/");
+    expect(await screen.findByText("Scheduled-time grouping")).toBeVisible();
+    expect(document.body.textContent ?? "").not.toMatch(NOT_AN_IDENTITY);
+  });
+
+  it("shows the backend's stage state even when the counts would suggest another", async () => {
+    // A frontend that recomputed state from counts would show "succeeded" here.
+    const contradictory = {
+      ...GROUP,
+      stages: GROUP.stages.map((stage) => ({
+        ...stage,
+        state: "failed" as const,
+        counts: { failed: 0, running: 0, no_attempt: 0, skipped: 0, succeeded: 4 },
+      })),
+    };
+    renderAt("/", fakeApi({ scheduledGroups: () => Promise.resolve(page([contradictory])) }));
+    await screen.findByText("Scheduled-time grouping");
+    const badges = [...document.querySelectorAll(".pipeline [data-status]")];
+    expect(badges.map((badge) => badge.getAttribute("data-status"))).toEqual([
+      "failed", "failed", "failed", "failed",
+    ]);
+    expect(screen.getAllByText("4 succeeded")).toHaveLength(4);
+  });
+});
+
+describe("safety boundary - application source", () => {
+  const files = readSourceFiles({ includeTests: false }).map((file) => ({
+    ...file,
+    // Comments may explain the rules; shipped strings and identifiers may not.
+    code: file.text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, ""),
+  }));
+
+  it("keeps trading words out of the application source", () => {
+    for (const file of files) {
+      expect(file.code.replace(/live_trading_supported/g, ""), file.path).not.toMatch(FORBIDDEN);
+    }
+  });
+
+  it("has no recipient, payload or evidence field anywhere", () => {
+    for (const file of files) {
+      expect(file.code, file.path).not.toMatch(/recipient|payload|evidence|cited_|chat_id|token/i);
+    }
+  });
+
+  it("never decodes, builds or edits a cursor", () => {
+    for (const file of files) {
+      expect(file.code, file.path).not.toMatch(/\batob\b|\bbtoa\b|base64|Buffer\b|TextDecoder|JSON\.parse/);
+      expect(file.code, file.path).not.toMatch(/cursor\s*\+|\+\s*cursor|cursor\.(slice|split|replace|substring)/i);
+    }
+  });
+
+  it("has no offset pagination", () => {
+    for (const file of files) {
+      expect(file.code, file.path).not.toMatch(/\boffset\b|\bskip:|page=\d|pageNumber\s*\*/);
+    }
+  });
+
+  it("never recomputes a stage state", () => {
+    for (const file of files) {
+      // State is only ever read from `stage.state`; no code assigns or derives one.
+      expect(file.code, file.path).not.toMatch(/state\s*[:=]\s*["'](failed|running|no_attempt|skipped|succeeded|not_scheduled)["']/);
     }
   });
 });

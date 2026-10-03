@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { DashboardPage } from "./pages/DashboardPage";
+import { JobsPage } from "./pages/JobsPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { ReportsPage } from "./pages/ReportsPage";
+import { SchedulerPage } from "./pages/SchedulerPage";
 
 export interface AppRoute {
   path: string;
@@ -16,7 +19,7 @@ interface PlannedPage {
 }
 
 /**
- * Pages that exist as routes only in Step 1. ``needs`` lists the read
+ * Pages that exist as routes only, until the backend has a read for them. ``needs`` lists the read
  * endpoints the backend does not have yet; nothing on these pages acts.
  */
 const PLANNED: PlannedPage[] = [
@@ -33,28 +36,10 @@ const PLANNED: PlannedPage[] = [
     needs: ["an approved backend research action"],
   },
   {
-    path: "/jobs",
-    label: "Jobs",
-    purpose: "Scheduled jobs and every attempt, with outcome and error class.",
-    needs: ["GET /scheduler/jobs", "GET /scheduler/attempts"],
-  },
-  {
-    path: "/reports",
-    label: "Reports",
-    purpose: "Stored analysis reports and their hash verification.",
-    needs: ["newest-first ordering on GET /research/reports"],
-  },
-  {
     path: "/market-data",
     label: "Market Data",
     purpose: "Collection runs and data-quality issues per series.",
     needs: ["GET /market-data/collection-runs", "GET /market-data/quality-issues"],
-  },
-  {
-    path: "/scheduler",
-    label: "Scheduler",
-    purpose: "Scheduler state and recent fires. Read-only.",
-    needs: ["GET /scheduler/status"],
   },
   {
     path: "/logs",
@@ -70,11 +55,25 @@ const PLANNED: PlannedPage[] = [
   },
 ];
 
-export const ROUTES: AppRoute[] = [
-  { path: "/", label: "Dashboard", element: <DashboardPage /> },
-  ...PLANNED.map((page) => ({
+function planned(path: string): AppRoute {
+  const page = PLANNED.find((entry) => entry.path === path);
+  if (!page) throw new Error(`No planned page at ${path}`);
+  return {
     path: page.path,
     label: page.label,
     element: <PlaceholderPage title={page.label} purpose={page.purpose} needs={page.needs} />,
-  })),
+  };
+}
+
+/** The navigation, in order. Pages without a backend read yet are placeholders. */
+export const ROUTES: AppRoute[] = [
+  { path: "/", label: "Dashboard", element: <DashboardPage /> },
+  planned("/assets"),
+  planned("/run-research"),
+  { path: "/jobs", label: "Jobs", element: <JobsPage /> },
+  { path: "/reports", label: "Reports", element: <ReportsPage /> },
+  planned("/market-data"),
+  { path: "/scheduler", label: "Scheduler", element: <SchedulerPage /> },
+  planned("/logs"),
+  planned("/settings"),
 ];

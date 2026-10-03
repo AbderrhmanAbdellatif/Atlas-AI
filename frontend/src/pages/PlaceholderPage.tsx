@@ -14,7 +14,7 @@ export function PlaceholderPage({
         <p className="page__lede">{purpose}</p>
       </header>
       <section className="panel placeholder" aria-label={`${title} status`}>
-        <p>This page is not built yet. It is part of Phase 7 Step 2.</p>
+        <p>This page is not built yet. It needs a backend read that does not exist yet.</p>
         <p className="state__meta">Backend reads it will need:</p>
         <ul className="placeholder__needs">
           {needs.map((need) => (

@@ -1,50 +1,34 @@
-import type { ReactNode } from "react";
 import { ENDPOINTS } from "../api/paths";
-import type { ReadinessResponse, ReportView } from "../api/types";
-import { DataTable, type Column } from "../components/DataTable";
+import { Link } from "react-router";
+import type {
+  AttemptView,
+  Page,
+  ReadinessResponse,
+  ReportSummaryView,
+  ScheduledGroupView,
+} from "../api/types";
 import { Panel } from "../components/Panel";
-import { PipelineTrack, type PipelineStage } from "../components/PipelineTrack";
-import { EmptyState, ErrorState, LoadingState, UnavailableState } from "../components/States";
+import { ResourceView } from "../components/ResourceView";
+import { ScheduledGroup } from "../components/ScheduledGroup";
+import { EmptyState, UnavailableState } from "../components/States";
+import { SchedulerHealthBody } from "../components/SchedulerHealth";
 import { StatusBadge } from "../components/StatusBadge";
-import { formatAge, formatUtc, shortId } from "../format";
-import { useResource, type Loader, type Resource } from "../hooks/useResource";
-
-/** How many reports the overview asks for. */
-export const DASHBOARD_REPORT_LIMIT = 10;
+import { AttemptsTable, ReportSummaryTable } from "../components/Tables";
+import { useResource, type Loader } from "../hooks/useResource";
+import { DASHBOARD_LIMITS } from "./limits";
 
 const loadReadiness: Loader<ReadinessResponse> = (api, signal) => api.readiness(signal);
-const loadReports: Loader<ReportView[]> = (api, signal) =>
-  api.reports(DASHBOARD_REPORT_LIMIT, signal);
-
-/**
- * The four job types of the per-fire pipeline (app/database/models.py JobType).
- * The backend exposes no per-type attempt status yet, so every stage reports
- * "no data" rather than a value inferred from somewhere else.
- */
-const PIPELINE: PipelineStage[] = [
-  { name: "Collection", jobType: "collect_market_data", status: null, note: "No per-stage read yet" },
-  { name: "Research", jobType: "run_research", status: null, note: "No per-stage read yet" },
-  { name: "Report", jobType: "build_report", status: null, note: "No per-stage read yet" },
-  { name: "Delivery", jobType: "deliver_report", status: null, note: "No per-stage read yet" },
-];
+const loadLatestGroup: Loader<Page<ScheduledGroupView>> = (api, signal) =>
+  api.scheduledGroups({ limit: 1 }, signal);
+const loadRecentAttempts: Loader<Page<AttemptView>> = (api, signal) =>
+  api.attempts({ limit: DASHBOARD_LIMITS.attempts }, signal);
+// The backend filters failures and skips; nothing is filtered here.
+const loadProblems: Loader<Page<AttemptView>> = (api, signal) =>
+  api.attempts({ statuses: ["FAILED", "SKIPPED"], limit: DASHBOARD_LIMITS.problems }, signal);
+const loadReports: Loader<Page<ReportSummaryView>> = (api, signal) =>
+  api.reportSummaries({ limit: DASHBOARD_LIMITS.reports }, signal);
 
 const COMPONENT_ORDER = ["database", "scheduler", "telegram", "llm"];
-
-function ResourceView<T>({
-  resource,
-  what,
-  onRetry,
-  children,
-}: {
-  resource: Resource<T>;
-  what: string;
-  onRetry: () => void;
-  children: (data: T) => ReactNode;
-}) {
-  if (resource.state === "loading") return <LoadingState what={what} />;
-  if (resource.state === "error") return <ErrorState error={resource.error} onRetry={onRetry} />;
-  return <>{children(resource.data)}</>;
-}
 
 function ReadinessBody({ data }: { data: ReadinessResponse }) {
   const names = [
@@ -80,75 +64,12 @@ function ReadinessBody({ data }: { data: ReadinessResponse }) {
   );
 }
 
-function SchedulerBody({ data }: { data: ReadinessResponse }) {
-  const scheduler = data.components.scheduler;
-  if (!scheduler) return <EmptyState>The API did not report a scheduler component.</EmptyState>;
-  if (scheduler.status === "disabled" && !scheduler.last_attempt_status) {
-    return (
-      <>
-        <div className="kv kv--lead">
-          <span className="kv__label">State</span>
-          <StatusBadge status="disabled" />
-        </div>
-        <EmptyState>No scheduled attempt has been recorded against this database.</EmptyState>
-      </>
-    );
-  }
-  return (
-    <dl className="kv-list">
-      <div className="kv kv--lead">
-        <dt className="kv__label">State</dt>
-        <dd>
-          <StatusBadge status={scheduler.status} />
-          {scheduler.detail && <span className="kv__aside">{scheduler.detail}</span>}
-        </dd>
-      </div>
-      <div className="kv">
-        <dt className="kv__label">Last attempt</dt>
-        <dd>
-          <StatusBadge status={scheduler.last_attempt_status} label={scheduler.last_attempt_status ?? "none"} />
-        </dd>
-      </div>
-      <div className="kv">
-        <dt className="kv__label">Started</dt>
-        <dd>{formatAge(scheduler.last_attempt_age_seconds)}</dd>
-      </div>
-    </dl>
-  );
-}
-
-const REPORT_COLUMNS: Column<ReportView>[] = [
-  {
-    key: "id",
-    header: "Report",
-    render: (row) => (
-      <code title={row.report_id}>{shortId(row.report_id)}</code>
-    ),
-  },
-  { key: "kind", header: "Kind", render: (row) => row.report_kind },
-  { key: "as_of", header: "As of", render: (row) => formatUtc(row.as_of) },
-  { key: "generated", header: "Generated", render: (row) => formatUtc(row.generated_at) },
-  {
-    key: "hash",
-    header: "Hash",
-    render: (row) =>
-      row.hash_verified ? (
-        <StatusBadge status="ok" label="verified" />
-      ) : (
-        <StatusBadge status="failed" label="mismatch" />
-      ),
-  },
-  {
-    key: "mode",
-    header: "Mode",
-    render: (row) => (row.simulated ? "simulated" : "not simulated"),
-  },
-];
-
 export function DashboardPage() {
   const [readiness, reloadReadiness] = useResource(loadReadiness);
+  const [latestGroup, reloadLatestGroup] = useResource(loadLatestGroup);
+  const [attempts, reloadAttempts] = useResource(loadRecentAttempts);
+  const [problems, reloadProblems] = useResource(loadProblems);
   const [reports, reloadReports] = useResource(loadReports);
-  const scheduler = readiness.state === "ready" ? readiness.data.components.scheduler : undefined;
 
   return (
     <div className="page">
@@ -159,26 +80,21 @@ export function DashboardPage() {
         </p>
       </header>
 
-      <Panel
-        title="Pipeline"
-        className="panel--pipeline"
-        footer={
-          <span>
-            Most recent attempt of any stage:{" "}
-            {scheduler?.last_attempt_status ? (
-              <>
-                <StatusBadge status={scheduler.last_attempt_status} />{" "}
-                {formatAge(scheduler.last_attempt_age_seconds)}
-              </>
-            ) : readiness.state === "loading" ? (
-              "loading…"
+      <Panel title="Pipeline" source={ENDPOINTS.scheduledGroups} className="panel--pipeline">
+        <ResourceView
+          resource={latestGroup}
+          what="the latest scheduled-time grouping"
+          onRetry={reloadLatestGroup}
+        >
+          {(page) => {
+            const group = page.items[0];
+            return group ? (
+              <ScheduledGroup group={group} />
             ) : (
-              "none recorded"
-            )}
-          </span>
-        }
-      >
-        <PipelineTrack stages={PIPELINE} />
+              <EmptyState>No scheduled jobs have been recorded yet.</EmptyState>
+            );
+          }}
+        </ResourceView>
       </Panel>
 
       <div className="grid grid--status">
@@ -189,7 +105,7 @@ export function DashboardPage() {
         </Panel>
         <Panel title="Scheduler" source={ENDPOINTS.readiness}>
           <ResourceView resource={readiness} what="scheduler status" onRetry={reloadReadiness}>
-            {(data) => <SchedulerBody data={data} />}
+            {(data) => <SchedulerHealthBody data={data} />}
           </ResourceView>
         </Panel>
         <Panel title="Tracked assets">
@@ -197,34 +113,47 @@ export function DashboardPage() {
         </Panel>
       </div>
 
-      <div className="grid grid--wide">
-        <Panel
-          title="Reports"
-          source={`${ENDPOINTS.reports}?limit=${DASHBOARD_REPORT_LIMIT}`}
-          footer="Listed as the backend returns them: oldest generated first."
-        >
-          <ResourceView resource={reports} what="reports" onRetry={reloadReports}>
-            {(rows) =>
-              rows.length === 0 ? (
-                <EmptyState>No reports have been stored yet.</EmptyState>
-              ) : (
-                <DataTable
-                  caption="Stored analysis reports"
-                  columns={REPORT_COLUMNS}
-                  rows={rows}
-                  rowKey={(row) => row.report_id}
-                />
-              )
-            }
-          </ResourceView>
-        </Panel>
-        <Panel title="Recent jobs">
-          <UnavailableState needs="GET /scheduler/attempts" />
-        </Panel>
-      </div>
+      <Panel
+        title="Recent jobs"
+        source={ENDPOINTS.attempts}
+        footer={<Link to="/jobs">All job attempts</Link>}
+      >
+        <ResourceView resource={attempts} what="recent job attempts" onRetry={reloadAttempts}>
+          {(page) =>
+            page.items.length === 0 ? (
+              <EmptyState>No job attempts have been recorded yet.</EmptyState>
+            ) : (
+              <AttemptsTable rows={page.items} caption="Recent job attempts, newest first" />
+            )
+          }
+        </ResourceView>
+      </Panel>
 
-      <Panel title="Recent failures and skips">
-        <UnavailableState needs="GET /scheduler/attempts?status=FAILED,SKIPPED" />
+      <Panel
+        title="Reports"
+        source={ENDPOINTS.reportSummaries}
+        footer={<Link to="/reports">All reports</Link>}
+      >
+        <ResourceView resource={reports} what="reports" onRetry={reloadReports}>
+          {(page) =>
+            page.items.length === 0 ? (
+              <EmptyState>No reports have been stored yet.</EmptyState>
+            ) : (
+              <ReportSummaryTable rows={page.items} caption="Latest reports, newest first" />
+            )
+          }
+        </ResourceView>
+      </Panel>
+      <Panel title="Recent failures and skips" source={`${ENDPOINTS.attempts}?status=FAILED&status=SKIPPED`}>
+        <ResourceView resource={problems} what="failures and skips" onRetry={reloadProblems}>
+          {(page) =>
+            page.items.length === 0 ? (
+              <EmptyState>No failed or skipped attempts are recorded.</EmptyState>
+            ) : (
+              <AttemptsTable rows={page.items} caption="Failed and skipped attempts, newest first" />
+            )
+          }
+        </ResourceView>
       </Panel>
     </div>
   );

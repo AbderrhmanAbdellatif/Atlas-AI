@@ -81,7 +81,7 @@ describe("frontend/backend boundary", () => {
   it("lets only the API layer name backend paths", () => {
     for (const file of appFiles) {
       if (file.path.startsWith("api/")) continue;
-      expect(file.text, file.path).not.toMatch(/["'`]\/(health|info|research)\b/);
+      expect(file.text, file.path).not.toMatch(/["'`]\/(health|info|research|operations)\b/);
     }
   });
 });

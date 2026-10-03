@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { createHttpApi, REPORTS_MAX_LIMIT } from "../api/client";
+import {
+  createHttpApi,
+  GROUPS_DEFAULT_LIMIT,
+  GROUPS_MAX_LIMIT,
+  LIST_DEFAULT_LIMIT,
+  LIST_MAX_LIMIT,
+} from "../api/client";
 import { ApiError, assertApiPath, getJson } from "../api/http";
-import { READY } from "../test/fakeApi";
+import type { JobType, ReportKind } from "../api/types";
+import { page, READY } from "../test/fakeApi";
 
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -10,26 +17,49 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
   });
 }
 
-function stubFetch(response: Response | Error) {
-  const fetchMock = vi.fn((..._args: unknown[]) =>
-    response instanceof Error ? Promise.reject(response) : Promise.resolve(response),
-  );
+/** A fresh response per call, recording every request made. */
+function stubFetch(make: () => Response | Error) {
+  const fetchMock = vi.fn((..._args: unknown[]) => {
+    const response = make();
+    return response instanceof Error ? Promise.reject(response) : Promise.resolve(response);
+  });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
 
+function urls(fetchMock: ReturnType<typeof stubFetch>): string[] {
+  return fetchMock.mock.calls.map((call) => String(call[0]));
+}
+
 describe("API client boundary", () => {
   it("issues only same-origin GET requests with no body", async () => {
-    const fetchMock = stubFetch(jsonResponse(READY));
-    await createHttpApi().readiness();
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    const api = createHttpApi();
+    await api.readiness().catch(() => undefined);
+    await api.attempts({});
+    await api.scheduledGroups({});
+    await api.reportSummaries({});
+    await api.deliveries({});
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("/health/ready");
-    expect(init.method).toBe("GET");
-    expect(init.body).toBeUndefined();
-    expect(init.credentials).toBe("same-origin");
-    expect(init.headers).toEqual({ Accept: "application/json" });
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    for (const call of fetchMock.mock.calls) {
+      const init = call[1] as RequestInit;
+      expect(init.method).toBe("GET");
+      expect(init.body).toBeUndefined();
+      expect(init.credentials).toBe("same-origin");
+      expect(init.headers).toEqual({ Accept: "application/json" });
+    }
+  });
+
+  it("exposes read methods only", () => {
+    expect(Object.keys(createHttpApi()).sort()).toEqual([
+      "attempts",
+      "deliveries",
+      "info",
+      "readiness",
+      "reportSummaries",
+      "scheduledGroups",
+    ]);
   });
 
   it.each([
@@ -37,10 +67,11 @@ describe("API client boundary", () => {
     "//example.com/health",
     "/health/../admin",
     "/scheduler/jobs",
+    "/operationsx",
     "/healthz",
     "health",
   ])("refuses %s before touching the network", async (path) => {
-    const fetchMock = stubFetch(jsonResponse({}));
+    const fetchMock = stubFetch(() => jsonResponse({}));
     expect(() => assertApiPath(path)).toThrow(ApiError);
     await expect(getJson(path)).rejects.toMatchObject({ kind: "refused" });
     expect(fetchMock).not.toHaveBeenCalled();
@@ -48,56 +79,167 @@ describe("API client boundary", () => {
 
   it("accepts the 503 body of a degraded readiness probe", async () => {
     const degraded = { ...READY, status: "degraded" };
-    stubFetch(jsonResponse(degraded, 503));
+    stubFetch(() => jsonResponse(degraded, 503));
     await expect(createHttpApi().readiness()).resolves.toEqual(degraded);
   });
+});
 
-  it("does not accept 503 from any other endpoint", async () => {
-    stubFetch(jsonResponse({ detail: "x" }, 503));
-    await expect(createHttpApi().info()).rejects.toMatchObject({ kind: "http", status: 503 });
+describe("operations reads", () => {
+  it("asks for attempts with repeated vocabulary filters", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    await createHttpApi().attempts({
+      jobTypes: ["run_research", "build_report"],
+      statuses: ["FAILED", "SKIPPED"],
+      limit: 8,
+    });
+    expect(urls(fetchMock)).toEqual([
+      "/operations/attempts?job_type=run_research&job_type=build_report&status=FAILED&status=SKIPPED&limit=8",
+    ]);
   });
 
-  it("reports an HTTP error with the backend's request id", async () => {
-    stubFetch(jsonResponse({ detail: "Internal server error" }, 500, { "x-request-id": "req-7" }));
-    await expect(createHttpApi().reports(10)).rejects.toMatchObject({
-      kind: "http",
-      status: 500,
-      requestId: "req-7",
-      path: "/research/reports",
+  it("drops any value outside the fixed vocabularies", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    await createHttpApi().attempts({
+      jobTypes: ["run_research", "drop_tables" as JobType],
+      statuses: ["FAILED", "PENDING" as "FAILED"],
     });
+    await createHttpApi().reportSummaries({
+      reportKinds: ["suitability", "payload" as ReportKind],
+    });
+    expect(urls(fetchMock)).toEqual([
+      "/operations/attempts?job_type=run_research&status=FAILED",
+      "/research/report-summaries?report_kind=suitability",
+    ]);
+  });
+
+  it("keeps page sizes inside the backend's bounds", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    const api = createHttpApi();
+    await api.attempts({ limit: 10_000 });
+    await api.scheduledGroups({ limit: 10_000 });
+    await api.deliveries({ limit: 0 });
+    expect(urls(fetchMock)).toEqual([
+      `/operations/attempts?limit=${LIST_MAX_LIMIT}`,
+      `/operations/scheduled-groups?limit=${GROUPS_MAX_LIMIT}`,
+      "/operations/deliveries?limit=1",
+    ]);
+  });
+
+  it("passes a cursor back exactly as the backend issued it", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    const issued = "eyJ2IjoxLCJlIjoiYXR0ZW1wdHMiLCJrIjpbN119-_x";
+    await createHttpApi().attempts({ cursor: issued });
+    await createHttpApi().reportSummaries({ cursor: issued });
+    for (const url of urls(fetchMock)) {
+      expect(new URL(url, "http://local").searchParams.get("cursor")).toBe(issued);
+    }
+  });
+
+  it("sends no report, recipient or time parameter to the deliveries read", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    await createHttpApi().deliveries({ limit: 5, cursor: "abc" });
+    const params = [...new URL(urls(fetchMock)[0] ?? "", "http://local").searchParams.keys()];
+    expect(params.sort()).toEqual(["cursor", "limit"]);
+  });
+
+  it("rejects a list answer without items", async () => {
+    stubFetch(() => jsonResponse({ rows: [] }));
+    await expect(createHttpApi().attempts({})).rejects.toMatchObject({ kind: "parse" });
+  });
+});
+
+describe("P7S2C-02: page sizes on the wire", () => {
+  const methods = ["attempts", "scheduledGroups", "reportSummaries", "deliveries"] as const;
+  const declaredDefault = {
+    attempts: LIST_DEFAULT_LIMIT,
+    scheduledGroups: GROUPS_DEFAULT_LIMIT,
+    reportSummaries: LIST_DEFAULT_LIMIT,
+    deliveries: LIST_DEFAULT_LIMIT,
+  } as const;
+
+  it.each(methods.flatMap((method) => [Number.NaN, Infinity, -Infinity].map((limit) => [method, limit] as const)))(
+    "%s never sends a non-finite limit (%s): it sends the declared default",
+    async (method, limit) => {
+      const fetchMock = stubFetch(() => jsonResponse(page([])));
+      await createHttpApi()[method]({ limit });
+      const sent = new URL(urls(fetchMock)[0] ?? "", "http://local").searchParams.get("limit");
+      expect(sent).toBe(String(declaredDefault[method]));
+      expect(urls(fetchMock)[0]).not.toMatch(/NaN|Infinity/);
+    },
+  );
+
+  it.each([
+    [0, "1"],
+    [-1, "1"],
+    [1.5, "1"],
+    [201, String(LIST_MAX_LIMIT)],
+  ])("keeps finite limits clamped as before (%s -> %s)", async (limit, expected) => {
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    await createHttpApi().attempts({ limit });
+    expect(new URL(urls(fetchMock)[0] ?? "", "http://local").searchParams.get("limit")).toBe(expected);
+  });
+
+  it("sends no limit when none is asked for", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    await createHttpApi().attempts({});
+    expect(new URL(urls(fetchMock)[0] ?? "", "http://local").searchParams.has("limit")).toBe(false);
+  });
+});
+
+describe("error contract", () => {
+  it.each(["invalid_limit", "invalid_cursor", "invalid_filter"])(
+    "reads the top-level %s refusal",
+    async (reason) => {
+      stubFetch(() => jsonResponse({ reason, detail: "the cursor is malformed" }, 422));
+      const error = await createHttpApi()
+        .attempts({})
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).toMatchObject({ kind: "http", status: 422, reason });
+      expect((error as ApiError).message).toBe(
+        `The API refused the request (${reason}): the cursor is malformed`,
+      );
+    },
+  );
+
+  it("does not show a 422 body that is not the approved refusal shape", async () => {
+    stubFetch(() =>
+      jsonResponse({ detail: [{ loc: ["query", "limit"], msg: "Input should be a valid int" }] }, 422),
+    );
+    const error = (await createHttpApi()
+      .attempts({})
+      .catch((caught: unknown) => caught)) as ApiError;
+    expect(error.reason).toBeNull();
+    expect(error.message).toBe("The API answered 422 for /operations/attempts.");
+  });
+
+  it("never surfaces a server error body, only its request id", async () => {
+    stubFetch(() =>
+      jsonResponse(
+        { detail: "Traceback (most recent call last): File app/x.py" },
+        500,
+        { "x-request-id": "req-7" },
+      ),
+    );
+    const error = (await createHttpApi()
+      .reportSummaries({})
+      .catch((caught: unknown) => caught)) as ApiError;
+    expect(error).toMatchObject({ status: 500, requestId: "req-7", reason: null });
+    expect(error.message).not.toMatch(/Traceback|app\/x\.py/);
   });
 
   it("points at the API process when a proxy answers 502", async () => {
-    stubFetch(new Response("", { status: 502 }));
+    stubFetch(() => new Response("", { status: 502 }));
     await expect(createHttpApi().info()).rejects.toThrow("Check that the API is running.");
   });
 
   it("reports an unreachable API as a network error", async () => {
-    stubFetch(new TypeError("Failed to fetch"));
-    await expect(createHttpApi().info()).rejects.toMatchObject({ kind: "network" });
+    stubFetch(() => new TypeError("Failed to fetch"));
+    await expect(createHttpApi().deliveries({})).rejects.toMatchObject({ kind: "network" });
   });
 
   it("reports a non-JSON body as a parse error", async () => {
-    stubFetch(new Response("<html>proxy error</html>", { status: 200 }));
+    stubFetch(() => new Response("<html>proxy error</html>", { status: 200 }));
     await expect(createHttpApi().info()).rejects.toMatchObject({ kind: "parse" });
-  });
-
-  it("rejects a response of the wrong shape", async () => {
-    stubFetch(jsonResponse({ not: "a list" }));
-    await expect(createHttpApi().reports(10)).rejects.toMatchObject({ kind: "parse" });
-  });
-
-  it("keeps the reports limit inside the backend's bounds", async () => {
-    const fetchMock = vi.fn((..._args: unknown[]) => Promise.resolve(jsonResponse([])));
-    vi.stubGlobal("fetch", fetchMock);
-    const api = createHttpApi();
-    await api.reports(10_000);
-    await api.reports(0);
-    const urls = fetchMock.mock.calls.map((call) => call[0]);
-    expect(urls).toEqual([`/research/reports?limit=${REPORTS_MAX_LIMIT}`, "/research/reports?limit=1"]);
-  });
-
-  it("exposes read methods only", () => {
-    expect(Object.keys(createHttpApi()).sort()).toEqual(["info", "readiness", "reports"]);
   });
 });
