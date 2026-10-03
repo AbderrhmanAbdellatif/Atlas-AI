@@ -11,7 +11,7 @@ import structlog
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
-from app.api.routes import health, research
+from app.api.routes import health, operations, research
 from app.config import Settings, get_settings
 from app.database.session import check_database_connection, dispose_engine
 from app.errors import ErrorCode, error_context
@@ -113,6 +113,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Phase 5: read-only views over the research record. No route in it
     # mutates anything, and none serves a stored hostile document.
     app.include_router(research.router)
+    # Phase 7: read-only operational views over the Phase 6 tables, through
+    # app.database.operations_read. Like /research, nothing in it mutates.
+    app.include_router(operations.router)
     return app
 
 

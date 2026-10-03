@@ -26,13 +26,23 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db
-from app.database.models import AnalysisReport, SelectionDecision
+from app.api.routes.operations import (
+    REFUSAL_RESPONSES,
+    ClosedModel,
+    LimitQuery,
+    Page,
+    page_limit,
+    refuse,
+)
+from app.database import operations_read
+from app.database.models import AnalysisReport, ReportKind, SelectionDecision
 from app.evaluation.aggregate import AggregationError, aggregate_runs
 from app.evaluation.report import verify_report
 from app.evaluation.selection import consultation_budget
@@ -419,6 +429,99 @@ def _report_view(row: AnalysisReport) -> ReportView:
         simulated=row.simulated,
         payload=dict(row.payload),
     )
+
+
+class ReportScopeView(ClosedModel):
+    """The allowlisted projection of a report's ``filters``. Exactly these fields."""
+
+    specification_hash: str | None
+    split_role: str | None
+    exchange: str | None
+    symbol: str | None
+    timeframe: str | None
+
+
+class MarketRefView(ClosedModel):
+    exchange: str
+    symbol: str
+    timeframe: str
+
+
+class DeliveryRollupView(ClosedModel):
+    """Per-delivery states (see /operations/deliveries), counted for one report."""
+
+    total: int
+    confirmed: int
+    unknown: int
+    failed: int
+    in_progress: int
+    no_attempt: int
+
+
+class ReportSummaryView(ClosedModel):
+    """A stored report without its payload, evidence or verification.
+
+    The full payload and hash verification stay with ``/research/reports/{id}``.
+    """
+
+    report_id: str
+    report_kind: str
+    schema_version: str
+    as_of: datetime
+    generated_at: datetime
+    report_hash: str
+    simulated: bool
+    aggregator_version: str
+    code_version: str | None
+    market: MarketRefView | None = Field(
+        description="The series in the stored comparability key; null when it names none."
+    )
+    scope: ReportScopeView
+    produced_by_fire_count: int = Field(description=(
+        "Distinct scheduled_for values of SUCCEEDED build_report attempts that "
+        "recorded this report. 0 for a report made outside the scheduler."
+    ))
+    latest_produced_for: datetime | None = Field(
+        description="The latest of those scheduled_for values; null when there are none."
+    )
+    deliveries: DeliveryRollupView
+
+
+@router.get(
+    "/report-summaries",
+    response_model=Page[ReportSummaryView],
+    responses=REFUSAL_RESPONSES,
+    summary="Report summaries, newest first",
+)
+def list_report_summaries(
+    request: Request,
+    session: Annotated[Session, Depends(get_db)],
+    report_kind: Annotated[
+        list[str] | None,
+        Query(
+            description="Only these report kinds. Repeatable.",
+            json_schema_extra={"items": {"type": "string", "enum": list(ReportKind.values())}},
+        ),
+    ] = None,
+    limit: LimitQuery = None,
+    cursor: Annotated[
+        str | None, Query(description="The `next_cursor` of the previous page, unchanged.")
+    ] = None,
+) -> Page[ReportSummaryView] | JSONResponse:
+    """Newest first by ``generated_at``. Never selects the payload column."""
+    del limit  # documented by LimitQuery; parsed from the raw query by page_limit
+    try:
+        size = page_limit(
+            request,
+            default=operations_read.LIST_DEFAULT_LIMIT,
+            maximum=operations_read.LIST_MAX_LIMIT,
+        )
+        page = operations_read.read_report_summaries(
+            session, report_kinds=report_kind, limit=size, cursor=cursor
+        )
+    except operations_read.OperationsReadError as error:
+        return refuse(error)
+    return Page[ReportSummaryView].model_validate(page)
 
 
 @router.get("/reports/{report_id}", response_model=ReportView, summary="One report")
