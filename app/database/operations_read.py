@@ -35,6 +35,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -70,6 +71,10 @@ ENDPOINT_ATTEMPTS = "attempts"
 ENDPOINT_GROUPS = "scheduled-groups"
 ENDPOINT_REPORT_SUMMARIES = "report-summaries"
 ENDPOINT_DELIVERIES = "deliveries"
+# Phase 7 step 3B (app/database/market_data_read.py).
+ENDPOINT_MARKET_SERIES = "market-series"
+ENDPOINT_COLLECTION_RUNS = "collection-runs"
+ENDPOINT_QUALITY_ISSUES = "quality-issues"
 
 #: The stage each job type belongs to, in pipeline order (S9.9).
 STAGE_OF_JOB_TYPE: dict[str, str] = {
@@ -153,6 +158,26 @@ CURSOR_VERSION = 1
 #: Generous for every key this module issues; bounds the work a hostile one costs.
 MAX_CURSOR_LENGTH = 512
 
+
+#: Unicode general categories a series value may not contain: ``Cc`` is every
+#: control character - C0 (NUL included: PostgreSQL text cannot hold it), DEL
+#: and C1 such as U+0085 and U+009F (P7S3B-02) - and ``Cs`` is a lone
+#: surrogate, which cannot be encoded as UTF-8 to bind at all.
+_REFUSED_CATEGORIES = frozenset({"Cc", "Cs"})
+
+
+def is_series_text(value: object, max_length: int) -> bool:
+    """A series identity value: 1..max_length characters, none of them refused.
+
+    The one predicate for series filters and text cursor keys. Printable
+    characters of any script - and emoji outside the BMP - are accepted.
+    """
+    if not isinstance(value, str) or not 0 < len(value) <= max_length:
+        return False
+    return not any(
+        unicodedata.category(character) in _REFUSED_CATEGORIES for character in value
+    )
+
 #: The URL-safe Base64 alphabet, without padding: exactly what encode_cursor
 #: emits. Anything else - ``!``, ``+``, ``/``, ``=``, whitespace - is refused
 #: rather than silently discarded by the decoder (P7S2B-01).
@@ -169,10 +194,51 @@ MAX_CURSOR_ID = 2**31 - 1
 
 #: The key shape each endpoint issues: a tuple of "int" / "instant".
 _CURSOR_SHAPES: dict[str, tuple[str, ...]] = {
+    ENDPOINT_MARKET_SERIES: ("text:64", "text:64", "text:16"),
+    ENDPOINT_COLLECTION_RUNS: ("int",),
+    ENDPOINT_QUALITY_ISSUES: ("int",),
     ENDPOINT_ATTEMPTS: ("int",),
     ENDPOINT_GROUPS: ("instant",),
     ENDPOINT_REPORT_SUMMARIES: ("instant", "int"),
     ENDPOINT_DELIVERIES: ("int",),
+}
+
+
+#: The widest character a text key may hold, as the cursor's JSON spells it.
+#: ``json.dumps`` escapes every non-ASCII character; one outside the BMP becomes
+#: a surrogate pair - twelve characters - which no other accepted character
+#: exceeds. U+10FFFF is such a character and is accepted by is_series_text.
+_WIDEST_TEXT_CHARACTER = chr(0x10FFFF)
+
+
+def _worst_case_token_length(shape: tuple[str, ...]) -> int:
+    """The longest token encode_cursor can issue for this shape (P7S3B-01).
+
+    Built by serialising the widest accepted key the same way encode_cursor
+    does, so the decoder's bound is a fact about the encoder, not a guess.
+    """
+    key: list[int | str] = []
+    for kind in shape:
+        if kind.startswith("text:"):
+            key.append(_WIDEST_TEXT_CHARACTER * int(kind.removeprefix("text:")))
+        elif kind == "int":
+            key.append(MAX_CURSOR_ID)
+        else:
+            key.append(canonical_utc(datetime.max.replace(tzinfo=UTC)))
+    body = json.dumps(
+        {"v": CURSOR_VERSION, "e": "x" * max(len(name) for name in _CURSOR_SHAPES), "k": key},
+        separators=(",", ":"),
+        sort_keys=True,
+    )
+    return len(base64.urlsafe_b64encode(body.encode("utf-8")).rstrip(b"="))
+
+
+#: Endpoints with text keys accept exactly the longest token they can issue.
+#: Every other endpoint - all of Step 2B - keeps MAX_CURSOR_LENGTH unchanged.
+_CURSOR_LENGTH_FOR: dict[str, int] = {
+    endpoint: max(MAX_CURSOR_LENGTH, _worst_case_token_length(shape))
+    for endpoint, shape in _CURSOR_SHAPES.items()
+    if any(kind.startswith("text:") for kind in shape)
 }
 
 
@@ -185,10 +251,14 @@ def encode_cursor(endpoint: str, key: Sequence[int | datetime]) -> str:
     shape = _CURSOR_SHAPES[endpoint]
     if len(key) != len(shape):  # pragma: no cover - a programming error
         raise ValueError("cursor key does not match the endpoint's shape")
-    encoded: list[int | str] = [
-        canonical_utc(_as_utc(part)) if kind == "instant" else int(part)  # type: ignore[arg-type]
-        for kind, part in zip(shape, key, strict=True)
-    ]
+    encoded: list[int | str] = []
+    for kind, part in zip(shape, key, strict=True):
+        if kind == "instant":
+            encoded.append(canonical_utc(_as_utc(part)))  # type: ignore[arg-type]
+        elif kind.startswith("text:"):
+            encoded.append(str(part))
+        else:
+            encoded.append(int(part))  # type: ignore[arg-type]
     body = json.dumps(
         {"v": CURSOR_VERSION, "e": endpoint, "k": encoded},
         separators=(",", ":"),
@@ -244,7 +314,8 @@ def decode_cursor(endpoint: str, token: str | None) -> tuple[Any, ...] | None:
     """The key a cursor carries, or :class:`CursorError`. ``None`` means page one."""
     if token is None:
         return None
-    if not isinstance(token, str) or not token or len(token) > MAX_CURSOR_LENGTH:
+    longest = _CURSOR_LENGTH_FOR.get(endpoint, MAX_CURSOR_LENGTH)
+    if not isinstance(token, str) or not token or len(token) > longest:
         raise CursorError("the cursor is malformed")
     raw = _decode_token(token)
     try:
@@ -269,6 +340,10 @@ def decode_cursor(endpoint: str, token: str | None) -> tuple[Any, ...] | None:
                 raise CursorError("the cursor's key has the wrong type")
             if not 1 <= part <= MAX_CURSOR_ID:
                 raise CursorError("the cursor's key is out of range")
+            decoded.append(part)
+        elif kind.startswith("text:"):
+            if not is_series_text(part, int(kind.removeprefix("text:"))):
+                raise CursorError("the cursor's key is not a valid series value")
             decoded.append(part)
         else:
             decoded.append(_parse_instant(part))
@@ -986,3 +1061,9 @@ def read_deliveries(
         ))
     next_cursor = encode_cursor(ENDPOINT_DELIVERIES, [rows[-1].id]) if more else None
     return Page(items=items, next_cursor=next_cursor, limit=size)
+
+
+# Public names for the shared plumbing reused by app/database/market_data_read.py.
+as_utc = _as_utc
+begin_read_only = _begin_read_only
+page_rows = _page

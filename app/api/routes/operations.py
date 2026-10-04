@@ -25,7 +25,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db
+from app.api.dependencies import get_db, settings_from_request
+from app.config import Settings
+from app.database import market_data_read as market_reads
 from app.database import operations_read as reads
 from app.database.models import DeliveryChannel, JobAttemptStatus, JobType
 
@@ -336,3 +338,281 @@ def list_deliveries(
     except reads.OperationsReadError as error:
         return refuse(error)
     return Page[DeliveryView].model_validate(page)
+
+
+# ==========================================================================
+# Phase 7 step 3B: Assets and Market Data (app/database/market_data_read.py)
+#
+# Configured series come from THIS API process's settings, as one exact-string
+# set. The scheduler runs as its own process; these settings are not proof of
+# its configuration. Nothing here says "tracked", "healthy", "open" or
+# "resolved", and no coverage or gap judgement is computed.
+# ==========================================================================
+
+Outcome = Literal["succeeded", "partial", "failed", "unfinished"]
+
+OUTCOME_DESCRIPTION = (
+    "`unfinished` when the run has no finished_at, whatever its provisional stored status; "
+    "otherwise the stored status."
+)
+
+
+class SeriesRefView(ClosedModel):
+    exchange: str
+    symbol: str
+    timeframe: str
+
+
+class LatestOutcomeCountsView(ClosedModel):
+    succeeded: int
+    partial: int
+    failed: int
+    unfinished: int
+
+
+class MarketSummaryView(ClosedModel):
+    """Counts of configured and stored facts. No tracked count, no health score."""
+
+    configured_series: int = Field(
+        description="Distinct exact (exchange_id, symbol, timeframe) triples in the API settings."
+    )
+    series_with_candles: int
+    series_with_collection_runs: int
+    persisted_markets: int
+    latest_collection_outcomes: LatestOutcomeCountsView = Field(
+        description="Each series' highest-id collection run, by outcome. " + OUTCOME_DESCRIPTION
+    )
+    configuration_source: Literal["api_settings"] = Field(
+        description=(
+            "Configured series are read from the API process's settings. They are not proof "
+            "of the scheduler process's configuration."
+        )
+    )
+
+
+class StoredMarketView(ClosedModel):
+    base: str
+    quote: str
+    market_type: str
+    active_on_exchange: bool = Field(
+        description="The exchange's own flag when the market was last read. Not a tracking flag."
+    )
+    retrieved_at: datetime
+
+
+class CandleCoverageView(ClosedModel):
+    """Stored candle aggregates only; no coverage or gap judgement."""
+
+    count: int
+    oldest_open_time: datetime | None
+    newest_open_time: datetime | None
+
+
+class CollectionOutcomeView(ClosedModel):
+    outcome: Outcome = Field(description=OUTCOME_DESCRIPTION)
+    started_at: datetime
+    finished_at: datetime | None
+    candles_fetched: int
+    candles_stored: int
+    duplicates_skipped: int
+    pages_fetched: int
+    error_code: str | None = Field(description="A stable error code; never exception text.")
+
+
+class LatestIssueView(ClosedModel):
+    kind: str
+    severity: Literal["rejected", "warning"]
+    detected_at: datetime
+    open_time: datetime | None
+
+
+LATEST_RECORDED_ISSUE_DESCRIPTION = (
+    "The series' most recently RECORDED issue: the highest insertion id. It is not "
+    "necessarily the issue with the latest detected_at. Issues have no open/resolved state."
+)
+
+
+class MarketSeriesView(ClosedModel):
+    series: SeriesRefView
+    configured: bool = Field(
+        description="Whether this exact series is in the API process's configured set."
+    )
+    market: StoredMarketView | None = Field(
+        description="Stored market metadata for (exchange, symbol); null when none is stored."
+    )
+    candles: CandleCoverageView
+    latest_collection: CollectionOutcomeView | None = Field(
+        description="The series' highest-id collection run; null when it was never collected."
+    )
+    latest_recorded_issue: LatestIssueView | None = Field(
+        description=LATEST_RECORDED_ISSUE_DESCRIPTION
+    )
+
+
+class CollectionRunView(ClosedModel):
+    series: SeriesRefView
+    outcome: Outcome = Field(description=OUTCOME_DESCRIPTION)
+    started_at: datetime
+    finished_at: datetime | None
+    requested_since: datetime | None
+    candles_fetched: int
+    candles_stored: int
+    duplicates_skipped: int
+    pages_fetched: int
+    error_code: str | None = Field(description="A stable error code; never exception text.")
+    source: str = Field(description="The data source the collector used (the literal `ccxt`).")
+
+
+class QualityIssueView(ClosedModel):
+    """A recorded issue. No detail text, no context, no open/resolved state."""
+
+    series: SeriesRefView
+    kind: str
+    severity: Literal["rejected", "warning"]
+    detected_at: datetime
+    open_time: datetime | None
+    collection_started_at: datetime | None = Field(
+        description="When the run that recorded the issue started; null when none is linked."
+    )
+
+
+def configured_from(settings: Settings) -> frozenset[tuple[str, str, str]]:
+    """The one configured set for this request: exact settings strings."""
+    return market_reads.configured_series(
+        settings.exchange_id, settings.market_symbols, settings.market_timeframes
+    )
+
+
+SeriesFilter = Annotated[str | None, Query(description="Exact match.")]
+
+
+@router.get(
+    "/market-summary",
+    response_model=MarketSummaryView,
+    responses=REFUSAL_RESPONSES,
+    summary="Market data counts for the dashboard",
+)
+def market_summary(
+    session: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(settings_from_request)],
+) -> MarketSummaryView:
+    summary = market_reads.read_market_summary(session, configured=configured_from(settings))
+    return MarketSummaryView.model_validate(summary)
+
+
+@router.get(
+    "/market-series",
+    response_model=Page[MarketSeriesView],
+    responses=REFUSAL_RESPONSES,
+    summary="Market series, ordered by exchange, symbol, timeframe",
+)
+def list_market_series(
+    request: Request,
+    session: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(settings_from_request)],
+    exchange: SeriesFilter = None,
+    symbol: SeriesFilter = None,
+    timeframe: SeriesFilter = None,
+    configured: Annotated[
+        str | None,
+        Query(
+            description="Only configured (true) or only unconfigured (false) series.",
+            json_schema_extra={"enum": ["true", "false"]},
+        ),
+    ] = None,
+    limit: LimitQuery = None,
+    cursor: CursorQuery = None,
+) -> Page[MarketSeriesView] | JSONResponse:
+    del limit  # documented by LimitQuery; parsed from the raw query by page_limit
+    try:
+        size = page_limit(request, default=reads.LIST_DEFAULT_LIMIT, maximum=reads.LIST_MAX_LIMIT)
+        page = market_reads.read_market_series(
+            session,
+            configured=configured_from(settings),
+            exchange=exchange,
+            symbol=symbol,
+            timeframe=timeframe,
+            configured_filter=configured,
+            limit=size,
+            cursor=cursor,
+        )
+    except reads.OperationsReadError as error:
+        return refuse(error)
+    return Page[MarketSeriesView].model_validate(page)
+
+
+@router.get(
+    "/collection-runs",
+    response_model=Page[CollectionRunView],
+    responses=REFUSAL_RESPONSES,
+    summary="Collection runs, newest first",
+)
+def list_collection_runs(
+    request: Request,
+    session: Annotated[Session, Depends(get_db)],
+    exchange: SeriesFilter = None,
+    symbol: SeriesFilter = None,
+    timeframe: SeriesFilter = None,
+    outcome: Annotated[
+        list[str] | None,
+        Query(
+            description="Only runs with these outcomes. Repeatable.",
+            json_schema_extra={"items": {"type": "string", "enum": list(market_reads.OUTCOMES)}},
+        ),
+    ] = None,
+    limit: LimitQuery = None,
+    cursor: CursorQuery = None,
+) -> Page[CollectionRunView] | JSONResponse:
+    del limit  # documented by LimitQuery; parsed from the raw query by page_limit
+    try:
+        size = page_limit(request, default=reads.LIST_DEFAULT_LIMIT, maximum=reads.LIST_MAX_LIMIT)
+        page = market_reads.read_collection_runs(
+            session, exchange=exchange, symbol=symbol, timeframe=timeframe,
+            outcomes=outcome, limit=size, cursor=cursor,
+        )
+    except reads.OperationsReadError as error:
+        return refuse(error)
+    return Page[CollectionRunView].model_validate(page)
+
+
+@router.get(
+    "/quality-issues",
+    response_model=Page[QualityIssueView],
+    responses=REFUSAL_RESPONSES,
+    summary="Recorded data-quality issues, newest first",
+)
+def list_quality_issues(
+    request: Request,
+    session: Annotated[Session, Depends(get_db)],
+    exchange: SeriesFilter = None,
+    symbol: SeriesFilter = None,
+    timeframe: SeriesFilter = None,
+    kind: Annotated[
+        list[str] | None,
+        Query(
+            description="Only these issue kinds. Repeatable.",
+            json_schema_extra={"items": {"type": "string", "enum": list(market_reads.ISSUE_KINDS)}},
+        ),
+    ] = None,
+    severity: Annotated[
+        list[str] | None,
+        Query(
+            description="Only these severities. Repeatable.",
+            json_schema_extra={
+                "items": {"type": "string", "enum": list(market_reads.ISSUE_SEVERITIES)}
+            },
+        ),
+    ] = None,
+    limit: LimitQuery = None,
+    cursor: CursorQuery = None,
+) -> Page[QualityIssueView] | JSONResponse:
+    del limit  # documented by LimitQuery; parsed from the raw query by page_limit
+    try:
+        size = page_limit(request, default=reads.LIST_DEFAULT_LIMIT, maximum=reads.LIST_MAX_LIMIT)
+        page = market_reads.read_quality_issues(
+            session, exchange=exchange, symbol=symbol, timeframe=timeframe,
+            kinds=kind, severities=severity, limit=size, cursor=cursor,
+        )
+    except reads.OperationsReadError as error:
+        return refuse(error)
+    return Page[QualityIssueView].model_validate(page)

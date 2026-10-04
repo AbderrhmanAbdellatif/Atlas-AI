@@ -1108,6 +1108,9 @@ def test_the_new_routes_are_get_only(client: TestClient) -> None:
     assert {route.path for route in routes} == {
         "/operations/attempts", "/operations/scheduled-groups", "/operations/deliveries",
         "/research/report-summaries",
+        # Phase 7 step 3B (approved additions; GET-only like the rest).
+        "/operations/market-summary", "/operations/market-series",
+        "/operations/collection-runs", "/operations/quality-issues",
     }
     for route in routes:
         assert route.methods <= {"GET", "HEAD"}, (route.path, route.methods)

@@ -140,3 +140,95 @@ index-only revision once query plans or timings show they are needed:
 * `job_attempts (report_id)` - report-summary production counts;
 * `analysis_reports (generated_at, id)` - report-summary order and cursor;
 * optional `job_attempts (status, id)` - status-filtered attempt paging.
+
+## Step 3B - Assets and Market Data read API
+
+Four more GET endpoints on the operations router, read through
+`app/database/market_data_read.py`. That module imports only
+`app.database.models` and the shared cursor/transaction helpers in
+`app.database.operations_read`; it reaches no `app.collectors`,
+`app.scheduler`, `app.reporting` or `app.evaluation` module and never
+imports CCXT or reads settings.
+
+| Endpoint | Order | SELECTs per request |
+|---|---|---|
+| `GET /operations/market-summary` | single object | 4 |
+| `GET /operations/market-series` | `exchange, symbol, timeframe` ascending | 5 (1 for an empty page) |
+| `GET /operations/collection-runs` | `collection_runs.id` desc | 1 |
+| `GET /operations/quality-issues` | `data_quality_issues.id` desc | 1 |
+
+Paging, limits and refusals follow Step 2B. The market-series cursor carries
+a text key `(exchange, symbol, timeframe)`. Each value - in a cursor key and
+in a series filter alike, through one predicate - must be 1-64 characters
+(timeframe 1-16) containing no Unicode control character (general category
+`Cc`: C0 including NUL, DEL, and C1 such as U+0085 and U+009F) and no lone
+surrogate (`Cs`). Printable text of any script, including characters outside
+the BMP, is accepted. Integer cursors keep the 1..2^31-1 bound.
+
+Every cursor the server issues decodes again: the length bound for a
+text-key endpoint is computed from the encoder's worst case - the widest
+accepted key, with every character outside the BMP spelt by JSON as a
+twelve-character surrogate pair - rather than estimated. Step 2B endpoints
+keep their 512-character bound.
+
+### Terminology - what the schema can and cannot say
+
+| Term | Source |
+|---|---|
+| configured series | the API process's settings: one exact-string set (below) |
+| series with stored candles | distinct series in `ohlcv_candles` |
+| series with collection history | distinct series in `collection_runs` |
+| persisted markets | rows in `markets` (exchange, symbol; no timeframe) |
+| latest collection outcome | the series' highest-id collection run |
+| latest recorded issue | the series' highest-id data-quality issue |
+
+Atlas persists no "tracked" set, no health state, no open/resolved state for
+an issue and no computed coverage or gap judgement, and the API claims none
+of them. `markets.active` is exposed as `active_on_exchange`: the venue's own
+flag when it was read, not a tracking flag. There is no candle-price
+endpoint.
+
+### Configured series
+
+```
+CONFIGURED = frozenset(
+    (settings.exchange_id, symbol, timeframe)
+    for symbol in settings.market_symbols
+    for timeframe in settings.market_timeframes
+)
+```
+
+Exact strings: no strip, no case folding (CCXT symbols and timeframes are
+case-sensitive; `1m` is a minute and `1M` a month); repeated settings
+collapse. The same set gives `configured_series`, each row's `configured`
+flag and the configured part of the series universe. The collector persists
+the CCXT client id, which equals the configured `exchange_id` for every
+exchange in the installed CCXT build - a test pins that invariant.
+`configuration_source = "api_settings"`: the API process's settings are not
+proof of the scheduler process's configuration.
+
+### Outcomes and "latest"
+
+A collection run with no `finished_at` is `unfinished`, whatever its
+provisional stored `status` (the collector inserts runs as `succeeded`
+before it knows the result). Otherwise the outcome is the stored status.
+"Latest" means highest insertion id, for runs and for issues:
+`latest_recorded_issue` is the most recently recorded issue, not
+necessarily the one with the latest `detected_at`.
+
+### Never serialised
+
+`markets.metadata_snapshot`, `data_quality_issues.detail` and `context`,
+system-event text, candle prices and volumes, every serial id and every
+`collection_run_id`, and any setting beyond the three that define the
+configured series. `collection_runs.source` is exposed: its only writer
+leaves the literal default `ccxt` (a test pins the writer).
+
+### Performance follow-ups (not added)
+
+Correct with existing indexes. Candidates only if measured:
+
+* the distinct-series scan of `ohlcv_candles` grows with candle count - a
+  recursive skip-scan over the existing index needs no migration;
+* `collection_runs (exchange, symbol, timeframe, id)` for the latest-run
+  lookup.
