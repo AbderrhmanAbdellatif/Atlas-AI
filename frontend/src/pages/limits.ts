@@ -8,3 +8,6 @@ export const REPORTS_PAGE_SIZE = 25;
 export const DELIVERIES_PAGE_SIZE = 15;
 export const SCHEDULER_GROUPS_PAGE_SIZE = 3;
 export const SCHEDULER_ATTEMPTS_LIMIT = 20;
+export const ASSETS_PAGE_SIZE = 25;
+export const SERIES_PICKER_PAGE_SIZE = 50;
+export const MARKET_DATA_PAGE_SIZE = 25;

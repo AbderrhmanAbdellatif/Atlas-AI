@@ -5,6 +5,10 @@ import type { AtlasApi } from "../api/client";
 import { ApiProvider } from "../api/context";
 import type {
   AttemptView,
+  CollectionRunView,
+  MarketSeriesView,
+  MarketSummaryView,
+  QualityIssueView,
   DeliveryView,
   InfoResponse,
   Page,
@@ -145,6 +149,118 @@ export function delivery(overrides: Partial<DeliveryView> = {}): DeliveryView {
   };
 }
 
+// ---- Step 3C market data ------------------------------------------------
+
+/**
+ * Values that must never reach the screen. The backend does not send them;
+ * these fixtures add them anyway, as a hostile or future backend might, to
+ * prove the UI renders only the fields it declares.
+ */
+export const HIDDEN = {
+  metadata_snapshot: { raw: "SENTINEL-METADATA-SNAPSHOT", url: "https://user:SENTINEL-PASS@x.io" },
+  detail: "SENTINEL-ISSUE-DETAIL",
+  context: { note: "SENTINEL-ISSUE-CONTEXT" },
+  id: 975318642,
+  collection_run_id: 864209753,
+  market_id: 531975,
+  open: "98765.4321",
+  close: "98765.4321",
+  volume: "13579.2468",
+  api_key: "SENTINEL-API-KEY",
+  raw_response: "SENTINEL-RAW-EXCHANGE-RESPONSE",
+  status: "succeeded",
+  tracked: true,
+  healthy: true,
+  resolved: false,
+} as const;
+export const HIDDEN_TEXT = [
+  "SENTINEL", "975318642", "864209753", "531975", "98765.4321", "13579.2468", "user:", "https://",
+];
+
+function withHidden<T>(value: T): T {
+  return { ...value, ...HIDDEN } as T;
+}
+
+export const MARKET_SUMMARY: MarketSummaryView = withHidden({
+  configured_series: 2,
+  series_with_candles: 1,
+  series_with_collection_runs: 3,
+  persisted_markets: 4,
+  latest_collection_outcomes: { succeeded: 1, partial: 1, failed: 0, unfinished: 1 },
+  configuration_source: "api_settings",
+});
+
+export function seriesRow(overrides: Partial<MarketSeriesView> = {}): MarketSeriesView {
+  return withHidden({
+    series: { exchange: "binance", symbol: "BTC/USDT", timeframe: "1h" },
+    configured: true,
+    market: withHidden({
+      base: "BTC",
+      quote: "USDT",
+      market_type: "spot",
+      active_on_exchange: true,
+      retrieved_at: "2026-09-01T00:00:00Z",
+    }),
+    candles: { count: 4, oldest_open_time: "2026-09-01T00:00:00Z", newest_open_time: "2026-09-01T09:00:00Z" },
+    latest_collection: withHidden({
+      outcome: "unfinished" as const,
+      started_at: "2026-09-02T00:00:00Z",
+      finished_at: null,
+      candles_fetched: 10,
+      candles_stored: 9,
+      duplicates_skipped: 1,
+      pages_fetched: 2,
+      error_code: null,
+    }),
+    latest_recorded_issue: withHidden({
+      kind: "missing_interval",
+      severity: "warning" as const,
+      detected_at: "2026-09-01T00:00:00Z",
+      open_time: "2026-08-31T23:00:00Z",
+    }),
+    ...overrides,
+  });
+}
+
+/** A series nobody configured, with no stored market, candles, run or issue. */
+export const BARE_ROW: MarketSeriesView = seriesRow({
+  series: { exchange: " binance", symbol: "eth/usdt", timeframe: "1M" },
+  configured: false,
+  market: null,
+  candles: { count: 0, oldest_open_time: null, newest_open_time: null },
+  latest_collection: null,
+  latest_recorded_issue: null,
+});
+
+export function runRow(overrides: Partial<CollectionRunView> = {}): CollectionRunView {
+  return withHidden({
+    series: { exchange: "binance", symbol: "BTC/USDT", timeframe: "1h" },
+    outcome: "failed" as const,
+    started_at: "2026-09-02T00:00:00Z",
+    finished_at: "2026-09-02T00:00:30Z",
+    requested_since: "2026-09-01T00:00:00Z",
+    candles_fetched: 0,
+    candles_stored: 0,
+    duplicates_skipped: 0,
+    pages_fetched: 1,
+    error_code: "market_data_unavailable",
+    source: "ccxt",
+    ...overrides,
+  });
+}
+
+export function issueRow(overrides: Partial<QualityIssueView> = {}): QualityIssueView {
+  return withHidden({
+    series: { exchange: "binance", symbol: "BTC/USDT", timeframe: "1h" },
+    kind: "out_of_order",
+    severity: "rejected" as const,
+    detected_at: "2026-09-02T00:00:00Z",
+    open_time: null,
+    collection_started_at: "2026-09-02T00:00:00Z",
+    ...overrides,
+  });
+}
+
 export function page<T>(items: T[], nextCursor: string | null = null, limit = 50): Page<T> {
   return { items, next_cursor: nextCursor, limit };
 }
@@ -162,6 +278,10 @@ export function fakeApi(overrides: Partial<AtlasApi> = {}): AtlasApi {
     scheduledGroups: () => Promise.resolve(page([GROUP], null, 10)),
     reportSummaries: () => Promise.resolve(page([summary()])),
     deliveries: () => Promise.resolve(page([delivery()])),
+    marketSummary: () => Promise.resolve(MARKET_SUMMARY),
+    marketSeries: () => Promise.resolve(page([seriesRow(), BARE_ROW])),
+    collectionRuns: () => Promise.resolve(page([runRow(), runRow({ outcome: "unfinished", finished_at: null, error_code: null })])),
+    qualityIssues: () => Promise.resolve(page([issueRow()])),
     ...overrides,
   };
 }

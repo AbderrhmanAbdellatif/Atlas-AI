@@ -29,13 +29,16 @@ export function toneFor(status: string | null | undefined): Tone {
     case "skipped":
     case "partial":
     case "unknown":
+    case "warning":
       return "warn";
     case "error":
     case "failed":
+    case "rejected":
       return "fail";
     case "disabled":
     case "not_scheduled":
     case "no_attempt":
+    case "unfinished":
       return "idle";
     default:
       return "unknown";

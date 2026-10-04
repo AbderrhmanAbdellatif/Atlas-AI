@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+import { AssetsPage } from "./pages/AssetsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { JobsPage } from "./pages/JobsPage";
+import { MarketDataPage } from "./pages/MarketDataPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { SchedulerPage } from "./pages/SchedulerPage";
@@ -24,22 +26,10 @@ interface PlannedPage {
  */
 const PLANNED: PlannedPage[] = [
   {
-    path: "/assets",
-    label: "Assets",
-    purpose: "Tracked markets and the series collected for each.",
-    needs: ["GET /markets"],
-  },
-  {
     path: "/run-research",
     label: "Run Research",
     purpose: "Request an approved research run. Actions arrive in a later step.",
     needs: ["an approved backend research action"],
-  },
-  {
-    path: "/market-data",
-    label: "Market Data",
-    purpose: "Collection runs and data-quality issues per series.",
-    needs: ["GET /market-data/collection-runs", "GET /market-data/quality-issues"],
   },
   {
     path: "/logs",
@@ -68,11 +58,11 @@ function planned(path: string): AppRoute {
 /** The navigation, in order. Pages without a backend read yet are placeholders. */
 export const ROUTES: AppRoute[] = [
   { path: "/", label: "Dashboard", element: <DashboardPage /> },
-  planned("/assets"),
+  { path: "/assets", label: "Assets", element: <AssetsPage /> },
   planned("/run-research"),
   { path: "/jobs", label: "Jobs", element: <JobsPage /> },
   { path: "/reports", label: "Reports", element: <ReportsPage /> },
-  planned("/market-data"),
+  { path: "/market-data", label: "Market Data", element: <MarketDataPage /> },
   { path: "/scheduler", label: "Scheduler", element: <SchedulerPage /> },
   planned("/logs"),
   planned("/settings"),

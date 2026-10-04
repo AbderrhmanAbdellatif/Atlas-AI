@@ -15,4 +15,9 @@ export const ENDPOINTS = {
   scheduledGroups: "/operations/scheduled-groups",
   deliveries: "/operations/deliveries",
   reportSummaries: "/research/report-summaries",
+  // Phase 7 step 3B: Assets and Market Data.
+  marketSummary: "/operations/market-summary",
+  marketSeries: "/operations/market-series",
+  collectionRuns: "/operations/collection-runs",
+  qualityIssues: "/operations/quality-issues",
 } as const;

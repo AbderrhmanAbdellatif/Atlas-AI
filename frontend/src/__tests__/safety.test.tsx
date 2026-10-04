@@ -1,6 +1,13 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ATTEMPT_STATUSES, JOB_TYPES, REPORT_KINDS } from "../api/types";
+import {
+  ATTEMPT_STATUSES,
+  COLLECTION_OUTCOMES,
+  ISSUE_KINDS,
+  ISSUE_SEVERITIES,
+  JOB_TYPES,
+  REPORT_KINDS,
+} from "../api/types";
 import { ROUTES } from "../routes";
 import { fakeApi, GROUP, page, renderAt } from "../test/fakeApi";
 import { readSourceFiles } from "../test/sources";
@@ -26,7 +33,17 @@ const NOT_AN_IDENTITY = /\b(run|fire|pipeline)[ _-]?(id|identifier|identity)\b/i
 
 const CONTROL_ROLES = ["button", "link", "textbox", "checkbox", "radio", "combobox", "switch", "slider", "spinbutton"];
 const ALLOWED_BUTTONS = new Set(["Retry", "Next page", "Previous page"]);
-const ALLOWED_SELECT_OPTIONS = new Set<string>(["", ...JOB_TYPES, ...ATTEMPT_STATUSES, ...REPORT_KINDS]);
+const ALLOWED_SELECT_OPTIONS = new Set<string>([
+  "", ...JOB_TYPES, ...ATTEMPT_STATUSES, ...REPORT_KINDS,
+  // Step 3C: the configured filter, collection outcomes, issue kinds/severities.
+  "true", "false", ...COLLECTION_OUTCOMES, ...ISSUE_KINDS, ...ISSUE_SEVERITIES,
+]);
+/** The series picker's options are positions in the backend's page, never typed values. */
+const SERIES_PICKER_OPTION = /^(\d+|selected)$/;
+
+/** Step 3C: words the schema cannot back. */
+const NO_QUALITY_CLAIM =
+  /\b(tracked|healthy|unhealthy|resolved|unresolved|open issues?|coverage quality|gaps? detected|quality score|health score)\b/i;
 
 /** Every loading state has resolved, so the page shows its real content. */
 async function settled(): Promise<void> {
@@ -48,6 +65,7 @@ describe("safety boundary - rendered pages", () => {
         }
       }
       const text = document.body.textContent ?? "";
+      expect(text).not.toMatch(NO_QUALITY_CLAIM);
       expect(text).not.toMatch(FORBIDDEN);
       expect(text).not.toMatch(NEVER_SHOWN);
       expect(text).not.toMatch(NOT_AN_IDENTITY);
@@ -64,8 +82,12 @@ describe("safety boundary - rendered pages", () => {
         expect(button.getAttribute("type")).toBe("button");
       }
       for (const select of container.querySelectorAll("select")) {
+        const picker = select.closest(".picker") !== null;
         for (const option of select.options) {
-          expect(ALLOWED_SELECT_OPTIONS.has(option.value), `${route.path}: ${option.value}`).toBe(true);
+          const allowed = picker
+            ? option.value === "" || SERIES_PICKER_OPTION.test(option.value)
+            : ALLOWED_SELECT_OPTIONS.has(option.value);
+          expect(allowed, `${route.path}: ${option.value}`).toBe(true);
         }
       }
       for (const link of container.querySelectorAll("a")) {
@@ -118,6 +140,13 @@ describe("safety boundary - application source", () => {
   it("has no recipient, payload or evidence field anywhere", () => {
     for (const file of files) {
       expect(file.code, file.path).not.toMatch(/recipient|payload|evidence|cited_|chat_id|token/i);
+    }
+  });
+
+  it("makes no market quality, tracking or open/resolved claim", () => {
+    for (const file of files) {
+      expect(file.code, file.path).not.toMatch(NO_QUALITY_CLAIM);
+      expect(file.code, file.path).not.toMatch(/metadata_snapshot|collection_run_id|raw_response/);
     }
   });
 

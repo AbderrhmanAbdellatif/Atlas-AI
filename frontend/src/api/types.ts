@@ -200,3 +200,108 @@ export interface DeliveryView {
   } | null;
   last_activity_at: string | null;
 }
+
+// ---- Step 3B market-data reads (app/api/routes/operations.py) -------------
+// Only the fields the backend sends. There is no market metadata payload, no
+// issue detail or context, no row id and no candle price anywhere here.
+
+export const COLLECTION_OUTCOMES = ["succeeded", "partial", "failed", "unfinished"] as const;
+export type CollectionOutcome = (typeof COLLECTION_OUTCOMES)[number];
+
+/** The backend's DataQualityKind values, in its order. */
+export const ISSUE_KINDS = [
+  "duplicate_candle",
+  "malformed_row",
+  "missing_interval",
+  "invalid_timestamp",
+  "unaligned_timestamp",
+  "inconsistent_ohlc",
+  "negative_volume",
+  "non_positive_price",
+  "stale_series",
+  "incomplete_candle",
+  "out_of_order",
+] as const;
+export type IssueKind = (typeof ISSUE_KINDS)[number];
+
+export const ISSUE_SEVERITIES = ["rejected", "warning"] as const;
+export type IssueSeverity = (typeof ISSUE_SEVERITIES)[number];
+
+/** A series exactly as the backend returned it. Never built from user input. */
+export interface SeriesRef {
+  exchange: string;
+  symbol: string;
+  timeframe: string;
+}
+
+/** GET /operations/market-summary */
+export interface MarketSummaryView {
+  configured_series: number;
+  series_with_candles: number;
+  series_with_collection_runs: number;
+  persisted_markets: number;
+  latest_collection_outcomes: Record<CollectionOutcome, number>;
+  configuration_source: "api_settings";
+}
+
+export interface StoredMarketView {
+  base: string;
+  quote: string;
+  market_type: string;
+  /** The exchange's own flag when the market was last read. */
+  active_on_exchange: boolean;
+  retrieved_at: string;
+}
+
+export interface CandleCoverageView {
+  count: number;
+  oldest_open_time: string | null;
+  newest_open_time: string | null;
+}
+
+export interface CollectionOutcomeView {
+  /** Decided by the backend; shown as sent, never recomputed. */
+  outcome: CollectionOutcome;
+  started_at: string;
+  finished_at: string | null;
+  candles_fetched: number;
+  candles_stored: number;
+  duplicates_skipped: number;
+  pages_fetched: number;
+  error_code: string | null;
+}
+
+export interface LatestIssueView {
+  kind: string;
+  severity: IssueSeverity;
+  detected_at: string;
+  open_time: string | null;
+}
+
+/** GET /operations/market-series */
+export interface MarketSeriesView {
+  series: SeriesRef;
+  configured: boolean;
+  market: StoredMarketView | null;
+  candles: CandleCoverageView;
+  latest_collection: CollectionOutcomeView | null;
+  /** The most recently recorded issue (highest insertion id). */
+  latest_recorded_issue: LatestIssueView | null;
+}
+
+/** GET /operations/collection-runs */
+export interface CollectionRunView extends CollectionOutcomeView {
+  series: SeriesRef;
+  requested_since: string | null;
+  source: string;
+}
+
+/** GET /operations/quality-issues */
+export interface QualityIssueView {
+  series: SeriesRef;
+  kind: string;
+  severity: IssueSeverity;
+  detected_at: string;
+  open_time: string | null;
+  collection_started_at: string | null;
+}

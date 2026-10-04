@@ -2,6 +2,7 @@ import { ENDPOINTS } from "../api/paths";
 import { Link } from "react-router";
 import type {
   AttemptView,
+  MarketSummaryView,
   Page,
   ReadinessResponse,
   ReportSummaryView,
@@ -10,7 +11,8 @@ import type {
 import { Panel } from "../components/Panel";
 import { ResourceView } from "../components/ResourceView";
 import { ScheduledGroup } from "../components/ScheduledGroup";
-import { EmptyState, UnavailableState } from "../components/States";
+import { MarketSummaryBody } from "../components/MarketData";
+import { EmptyState } from "../components/States";
 import { SchedulerHealthBody } from "../components/SchedulerHealth";
 import { StatusBadge } from "../components/StatusBadge";
 import { AttemptsTable, ReportSummaryTable } from "../components/Tables";
@@ -25,6 +27,7 @@ const loadRecentAttempts: Loader<Page<AttemptView>> = (api, signal) =>
 // The backend filters failures and skips; nothing is filtered here.
 const loadProblems: Loader<Page<AttemptView>> = (api, signal) =>
   api.attempts({ statuses: ["FAILED", "SKIPPED"], limit: DASHBOARD_LIMITS.problems }, signal);
+const loadMarketSummary: Loader<MarketSummaryView> = (api, signal) => api.marketSummary(signal);
 const loadReports: Loader<Page<ReportSummaryView>> = (api, signal) =>
   api.reportSummaries({ limit: DASHBOARD_LIMITS.reports }, signal);
 
@@ -70,6 +73,7 @@ export function DashboardPage() {
   const [attempts, reloadAttempts] = useResource(loadRecentAttempts);
   const [problems, reloadProblems] = useResource(loadProblems);
   const [reports, reloadReports] = useResource(loadReports);
+  const [marketSummary, reloadMarketSummary] = useResource(loadMarketSummary);
 
   return (
     <div className="page">
@@ -108,8 +112,14 @@ export function DashboardPage() {
             {(data) => <SchedulerHealthBody data={data} />}
           </ResourceView>
         </Panel>
-        <Panel title="Tracked assets">
-          <UnavailableState needs="GET /markets" />
+        <Panel
+          title="Market series"
+          source={ENDPOINTS.marketSummary}
+          footer={<Link to="/assets">All market series</Link>}
+        >
+          <ResourceView resource={marketSummary} what="market series" onRetry={reloadMarketSummary}>
+            {(data) => <MarketSummaryBody data={data} />}
+          </ResourceView>
         </Panel>
       </div>
 

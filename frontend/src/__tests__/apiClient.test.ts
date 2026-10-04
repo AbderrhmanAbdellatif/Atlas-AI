@@ -54,8 +54,12 @@ describe("API client boundary", () => {
   it("exposes read methods only", () => {
     expect(Object.keys(createHttpApi()).sort()).toEqual([
       "attempts",
+      "collectionRuns",
       "deliveries",
       "info",
+      "marketSeries",
+      "marketSummary",
+      "qualityIssues",
       "readiness",
       "reportSummaries",
       "scheduledGroups",
@@ -183,6 +187,116 @@ describe("P7S2C-02: page sizes on the wire", () => {
     const fetchMock = stubFetch(() => jsonResponse(page([])));
     await createHttpApi().attempts({});
     expect(new URL(urls(fetchMock)[0] ?? "", "http://local").searchParams.has("limit")).toBe(false);
+  });
+});
+
+describe("Step 3C market-data reads", () => {
+  const backendSeries = { exchange: " binance", symbol: "Eth/usdt ", timeframe: "1M" };
+
+  function params(url: string): [string, string][] {
+    return [...new URL(url, "http://local").searchParams.entries()];
+  }
+
+  it("reads the market summary with no parameters", async () => {
+    const fetchMock = stubFetch(() => jsonResponse({ configured_series: 0 }));
+    await createHttpApi().marketSummary();
+    expect(urls(fetchMock)).toEqual(["/operations/market-summary"]);
+  });
+
+  it("asks for market series with only the configured filter and paging", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    const api = createHttpApi();
+    await api.marketSeries({});
+    await api.marketSeries({ configured: true, limit: 25, cursor: "opaque_cursor-1" });
+    await api.marketSeries({ configured: false });
+    expect(urls(fetchMock)).toEqual([
+      "/operations/market-series",
+      "/operations/market-series?configured=true&limit=25&cursor=opaque_cursor-1",
+      "/operations/market-series?configured=false",
+    ]);
+  });
+
+  it.each([
+    ["true", true, "true"],
+    ["false", false, "false"],
+  ])("P7S3C-01: sends configured=%s only for the boolean itself", async (_name, value, expected) => {
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    await createHttpApi().marketSeries({ configured: value });
+    expect(params(urls(fetchMock)[0] ?? "")).toEqual([["configured", expected]]);
+  });
+
+  it.each([
+    ["the string yes", "yes"],
+    ["the string no", "no"],
+    ["the string false", "false"],
+    ["the string true", "true"],
+    ["one", 1],
+    ["zero", 0],
+    ["NaN", Number.NaN],
+    ["null", null],
+    ["an object", {}],
+    ["an array", []],
+    ["a boxed boolean", Object(true)],
+  ])("P7S3C-01: omits configured when it is %s (types bypassed)", async (_name, value) => {
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    await createHttpApi().marketSeries({ configured: value as unknown as boolean, limit: 5 });
+    const sent = params(urls(fetchMock)[0] ?? "");
+    expect(sent.find(([key]) => key === "configured")).toBeUndefined();
+    expect(sent).toEqual([["limit", "5"]]);
+  });
+
+  it("sends a backend series triple exactly - no trim, no case folding", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    await createHttpApi().collectionRuns({ series: backendSeries });
+    await createHttpApi().qualityIssues({ series: backendSeries });
+    for (const url of urls(fetchMock)) {
+      const sent = Object.fromEntries(params(url));
+      expect([sent.exchange, sent.symbol, sent.timeframe]).toEqual([" binance", "Eth/usdt ", "1M"]);
+    }
+  });
+
+  it("sends only fixed-list outcome, kind and severity values", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    await createHttpApi().collectionRuns({
+      series: backendSeries,
+      outcomes: ["unfinished", "healthy" as "failed"],
+    });
+    await createHttpApi().qualityIssues({
+      series: backendSeries,
+      kinds: ["out_of_order", "gap_detected" as "out_of_order"],
+      severities: ["warning", "critical" as "warning"],
+    });
+    const [runs, issues] = urls(fetchMock).map(params);
+    expect(runs?.filter(([key]) => key === "outcome")).toEqual([["outcome", "unfinished"]]);
+    expect(issues?.filter(([key]) => ["kind", "severity"].includes(key))).toEqual([
+      ["kind", "out_of_order"],
+      ["severity", "warning"],
+    ]);
+  });
+
+  it.each([Number.NaN, Infinity, -Infinity])(
+    "never sends a non-finite limit (%s) on the new reads",
+    async (limit) => {
+      const fetchMock = stubFetch(() => jsonResponse(page([])));
+      const api = createHttpApi();
+      await api.marketSeries({ limit });
+      await api.collectionRuns({ series: backendSeries, limit });
+      await api.qualityIssues({ series: backendSeries, limit });
+      for (const url of urls(fetchMock)) {
+        expect(new URL(url, "http://local").searchParams.get("limit")).toBe(String(LIST_DEFAULT_LIMIT));
+      }
+    },
+  );
+
+  it("passes market-data cursors back exactly", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(page([])));
+    const issued = "eyJ2IjoxLCJlIjoibWFya2V0LXNlcmllcyJ9-_Q";
+    await createHttpApi().marketSeries({ cursor: issued });
+    await createHttpApi().collectionRuns({ series: backendSeries, cursor: issued });
+    await createHttpApi().qualityIssues({ series: backendSeries, cursor: issued });
+    for (const url of urls(fetchMock)) {
+      expect(new URL(url, "http://local").searchParams.get("cursor")).toBe(issued);
+    }
   });
 });
 

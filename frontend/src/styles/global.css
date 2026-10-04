@@ -591,3 +591,45 @@ a {
 .muted {
   color: var(--faint);
 }
+
+/* ---- step 3C: market data ---------------------------------------------- */
+
+.stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.series strong {
+  font-weight: 600;
+}
+.picker .filter__select {
+  min-width: min(28rem, 100%);
+  max-width: 100%;
+}
+.picker {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.details {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3) var(--space-5);
+}
+.details dt {
+  color: var(--muted);
+  font-size: var(--step--1);
+  margin-bottom: var(--space-1);
+}
+.details dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.outcomes {
+  margin: var(--space-3) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
