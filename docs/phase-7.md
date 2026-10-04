@@ -232,3 +232,34 @@ Correct with existing indexes. Candidates only if measured:
   recursive skip-scan over the existing index needs no migration;
 * `collection_runs (exchange, symbol, timeframe, id)` for the latest-run
   lookup.
+
+## Step 4B0 - `/info` publishes an allowlist
+
+`/info.config` used to be `Settings.safe_dump()`: every setting, with a
+denylist applied. That published the raw Telegram chat id, the database
+user, host, port and name, the API bind address, the scheduler's research
+and report job definitions, the delivery recipient names, the LLM provider
+and model - and any setting added later. The dashboard layout requests
+`/info` on every page, so all of it reached the browser.
+
+`config` is now the closed model `InfoConfig` (`app/api/routes/health.py`),
+filled field by field from `Settings`:
+
+| Group | Fields |
+|---|---|
+| Market data | `exchange_id`, `market_symbols`, `market_timeframes`, `collection_interval_seconds` |
+| Scheduler configuration | `scheduler_enabled`, `scheduler_timezone`, `scheduler_collection_enabled`, `scheduler_pipeline_interval_seconds`, `scheduler_reconciliation_interval_seconds`, `scheduler_misfire_grace_seconds` |
+| Research policy | `max_test_consultations_per_specification`, `atlas_allow_new_test_consultation` |
+
+Nothing else is published, and a setting added later is not published
+unless it is added to `InfoConfig` by name. Both models forbid extra
+fields, so the OpenAPI schema enumerates exactly these. The published text
+values still have URL credentials stripped, as before. The top-level
+fields (`app`, `version`, `environment`, `dry_run_only`,
+`live_trading_supported`) are unchanged.
+
+These are the **API process's** settings. They do not show how a
+separately deployed scheduler process is configured, or whether one runs.
+
+`Settings.safe_dump()` itself is unchanged; it is still used for logs and
+the smoke scripts, never for an HTTP response.

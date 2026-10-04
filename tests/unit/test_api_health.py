@@ -58,7 +58,10 @@ def test_info_reports_simulation_only_and_redacts_secrets(client: TestClient) ->
     body = response.json()
     assert body["dry_run_only"] is True
     assert body["live_trading_supported"] is False
-    assert "://" in body["config"]["database_url"]
+    # Step 4B0: /info no longer publishes the (redacted) database URL - its
+    # host, port, user and database name are not dashboard configuration.
+    assert "database_url" not in body["config"]
+    assert "://" not in response.text
     assert "password" not in response.text.lower()
 
 

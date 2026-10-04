@@ -69,8 +69,10 @@ Three separations that are deliberate and load-bearing:
   (`tests/unit/test_config.py::test_dry_run_only_cannot_be_disabled`.)
 - No exchange API key, secret or passphrase exists anywhere in the
   configuration schema. Public endpoints only.
-- `/info` exposes configuration with `safe_dump()`, which redacts every
-  `SecretStr` and strips userinfo from connection URLs.
+- `/info` publishes a closed allowlist of non-secret settings
+  (`InfoConfig`, docs/phase-7.md Step 4B0); a setting not named there is
+  never returned. `safe_dump()`, which redacts every `SecretStr` and strips
+  userinfo from connection URLs, is for logs, not for HTTP responses.
 - The logging pipeline has a `_redact_sensitive` processor that blanks known
   sensitive keys regardless of what a caller passes.
 - SQLAlchemy statement logging is off unless `DATABASE_ECHO=true`, because
