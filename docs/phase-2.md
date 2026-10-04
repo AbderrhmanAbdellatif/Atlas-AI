@@ -11,7 +11,7 @@ and a live public exchange.
 | Historical retrieval | `fetch_closed_candles` pagination | `test_pagination_*` |
 | Configurable intervals | `market_timeframes`, `collection_interval_seconds` | `test_config.py` |
 | Exchange and symbol metadata | `markets` table, `PublicExchange.describe_market` | `test_market_metadata_*` |
-| UTC timestamps | `UtcDateTime`, `app/collectors/timeframes.py` | `test_timeframes.py` (39 tests) |
+| UTC timestamps | `UtcDateTime`, `app/timeframes.py` (re-exported by `app/collectors/timeframes.py` since Phase 7 step 5B1b) | `test_timeframes.py` (39 tests) |
 | Retry and timeout | `fetch_page`, `exchange_request_timeout_seconds` | `test_a_network_error_is_retried_*` |
 | Rate-limit handling | `enableRateLimit=True`, never disabled | `test_the_rate_limiter_is_enabled` (live) |
 | Duplicate detection | `candle_identity` unique constraint + `ON CONFLICT DO NOTHING` | `test_duplicate_candles_are_skipped_by_the_database` |

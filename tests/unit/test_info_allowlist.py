@@ -101,6 +101,8 @@ EXCLUDED_ENV = {
     "delivery_unknown_resend_after_seconds": "5555123",
     # Phase 7 step 5B1a: not published (docs/phase-7.md).
     "research_run_max_active": "73",
+    # Phase 7 step 5B1b: not published either.
+    "research_run_requests_enabled": "true",
 }
 
 #: Distinctive values for the published settings, so the test can tell that

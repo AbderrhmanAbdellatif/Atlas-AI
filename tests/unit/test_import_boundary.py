@@ -236,3 +236,147 @@ def test_the_api_reaches_no_phase_6_module_and_reads_status_through_persistence(
     assert not is_phase_6(read_model)
     assert find_path(graph, read_model, phase_6_nodes) is None
     assert find_path(graph, "app.api.routes.health", {read_model}) is not None
+
+
+# --- Phase 7 step 5B1b: the one mutation records, it never executes ------------
+
+#: Packages whose code executes research, jobs, reports, deliveries or exchange
+#: calls. The actions router must not reach any of them, even transitively -
+#: and with no exception: the timeframe table it validates settings with is the
+#: neutral app.timeframes, outside app.collectors (P7S5B1B-01).
+EXECUTION_PACKAGES = (
+    "app.scheduler", "app.reporting", "app.research", "app.evaluation", "app.backtest",
+    "app.tracking", "app.strategies", "app.browser", "app.collectors",
+)
+#: Everything the actions router reaches, exactly. A new transitive import
+#: changes this set and must be reviewed, not absorbed.
+ACTIONS_REACH = frozenset({
+    "app.api.dependencies", "app.api.routes.actions", "app.api.routes.operations",
+    "app.config", "app.config.settings", "app.database.base",
+    "app.database.identity", "app.database.manual_research_read",
+    "app.database.manual_research_write", "app.database.market_data_read",
+    "app.database.models", "app.database.operations_read", "app.database.session",
+    "app.errors", "app.observability", "app.redaction", "app.timeframes",
+})
+
+
+def _reach(graph: dict[str, frozenset[str]], start: str) -> set[str]:
+    seen: set[str] = set()
+    stack = [start]
+    while stack:
+        module = stack.pop()
+        if module not in seen:
+            seen.add(module)
+            stack.extend(graph.get(module, ()))
+    return seen
+
+
+def test_the_actions_router_reaches_no_execution_code() -> None:
+    root = Path(__file__).resolve().parents[2]
+    graph = build_import_graph(root, scope="all")
+    assert "app.api.routes.actions" in graph
+    forbidden = {
+        module for module in graph
+        if module.startswith(tuple(f"{package}." for package in EXECUTION_PACKAGES))
+        or module in EXECUTION_PACKAGES
+    }
+    for start in ("app.api.routes.actions", "app.database.manual_research_write",
+                  "app.config.settings"):
+        trail = find_path(graph, start, forbidden)
+        assert trail is None, " -> ".join(trail or [])
+    reached = {module for module in _reach(graph, "app.api.routes.actions")
+               if module.startswith("app")}
+    assert reached == ACTIONS_REACH
+
+
+# --- the same boundary, observed at runtime ---------------------------------------
+#
+# The static graph above records the module a ``from a.b.c import x`` names, but
+# Python also executes ``a/__init__.py`` and ``a/b/__init__.py`` first. That gap
+# hid P7S5B1B-01: Settings imported app.collectors.timeframes, and executing
+# app/collectors/__init__.py loaded the exchange client and ccxt into every API
+# process. These tests run a fresh interpreter and read sys.modules, so package
+# __init__ side effects are observed, not inferred.
+
+_EXCHANGE_CODE = ("app.collectors", "ccxt")
+_NEVER_IN_THE_API = ("app.collectors", "ccxt", "app.scheduler", "app.reporting", "app.research")
+#: What serving the action may load at all: API plumbing, config and persistence.
+_ACTIONS_RUNTIME = frozenset({
+    "app.api", "app.config", "app.database", "app.errors", "app.observability",
+    "app.redaction", "app.timeframes",
+})
+
+
+def _fresh_interpreter(code: str) -> dict:
+    import json
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[2]
+    env = {key: value for key, value in __import__("os").environ.items()
+           if key not in ("DATABASE_URL", "ATLAS_TEST_DATABASE_URL")}
+    env["PYTHONPATH"] = str(root)
+    result = subprocess.run([sys.executable, "-c", textwrap.dedent(code)], cwd=root, env=env,
+                            capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stderr[-2000:]
+    return json.loads(result.stdout.strip().splitlines()[-1])
+
+
+def _matching(modules: list[str], prefixes: tuple[str, ...]) -> list[str]:
+    return sorted(m for m in modules
+                  if any(m == p or m.startswith(p + ".") for p in prefixes))
+
+
+def test_the_api_application_loads_no_exchange_scheduler_or_reporting_code() -> None:
+    loaded = _fresh_interpreter("""
+        import json, sys
+        import app.api.app
+        from app.config import Settings
+        app.api.app.create_app(Settings(_env_file=None))
+        print(json.dumps(sorted(sys.modules)))
+    """)
+    assert _matching(loaded, _NEVER_IN_THE_API) == []
+
+
+def test_a_real_submission_loads_only_api_config_and_persistence_code(tmp_path: Path) -> None:
+    """The action route alone, serving an accepted request end to end."""
+    out = _fresh_interpreter(f"""
+        import json, sys, hashlib
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+        from app.api.routes import actions
+        from app.config import Settings
+        from app.database import session as session_module
+        from app.database.base import Base
+        from app.database.models import HypothesisRecord, SpecificationRecord
+
+        settings = Settings(_env_file=None, environment="test",
+                            database_url=r"sqlite+pysqlite:///{tmp_path / 'runtime.sqlite3'}",
+                            research_run_requests_enabled=True)
+        Base.metadata.create_all(session_module.get_engine(settings))
+        with session_module.session_scope(settings) as db:
+            db.add(HypothesisRecord(hypothesis_id="h", version=1, content_hash="0" * 64,
+                   title="t", statement="s", rationale="r", content={{}},
+                   symbol_list="BTC/USDT", timeframe="1h", status="validated",
+                   author_type="human"))
+            db.flush()
+            db.add(SpecificationRecord(specification_id="s", version=1,
+                   specification_hash=hashlib.sha256(b"s").hexdigest(), hypothesis_id="h",
+                   hypothesis_version=1, name="n", declared_version="1", schema_version="1",
+                   timeframe="1h", symbol_list="BTC/USDT", document={{}}, status="accepted",
+                   validator_version="v", author_type="human"))
+        app = FastAPI()
+        app.state.settings = settings
+        app.include_router(actions.router)
+        response = TestClient(app, base_url="http://127.0.0.1:8000").post(
+            "/actions/research-runs",
+            content=json.dumps({{"specification_id": "s", "specification_version": 1,
+                                "split_role": "validation"}}),
+            headers={{"content-type": "application/json",
+                     "idempotency-key": "runtime-boundary-0001"}})
+        print(json.dumps({{"status": response.status_code, "modules": sorted(sys.modules)}}))
+    """)
+    assert out["status"] == 202
+    app_packages = {".".join(m.split(".")[:2]) for m in out["modules"] if m.startswith("app.")}
+    assert app_packages <= _ACTIONS_RUNTIME, sorted(app_packages - _ACTIONS_RUNTIME)
+    assert _matching(out["modules"], _EXCHANGE_CODE) == []

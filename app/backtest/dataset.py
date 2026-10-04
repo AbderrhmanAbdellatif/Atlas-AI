@@ -31,16 +31,16 @@ from sqlalchemy.orm import Session
 
 from app.backtest.bars import Bar
 from app.backtest.config import deterministic
-from app.collectors.timeframes import (
-    expected_open_times,
-    is_aligned,
-    timeframe_delta,
-    to_milliseconds,
-)
 from app.database.models import (
     DataQualityIssue,
     DataQualitySeverity,
     OhlcvCandle,
+)
+from app.timeframes import (
+    expected_open_times,
+    is_aligned,
+    timeframe_delta,
+    to_milliseconds,
 )
 
 # A dataset with fewer bars than this cannot produce a single decision plus

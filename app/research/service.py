@@ -48,7 +48,6 @@ from sqlalchemy.orm import Session
 from app.backtest.config import BacktestConfig
 from app.backtest.dataset import DataQualityPolicy, InvalidDatasetError, load_dataset
 from app.backtest.service import ExperimentOutcome, config_from_settings, run_experiment
-from app.collectors.timeframes import timeframe_delta
 from app.config import Settings, get_settings
 from app.database.models import (
     ExperimentStatus,
@@ -73,6 +72,7 @@ from app.strategies.validator import (
     ValidationReport,
     parse_specification,
 )
+from app.timeframes import timeframe_delta
 
 logger = get_logger(__name__)
 

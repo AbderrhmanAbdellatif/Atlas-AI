@@ -24,7 +24,7 @@ from typing import Any
 
 from app.backtest.config import canonical_decimal_text, deterministic
 from app.backtest.engine import BacktestResult, EquityPoint, TradeRecord
-from app.collectors.timeframes import timeframe_delta
+from app.timeframes import timeframe_delta
 
 #: Metrics are reported at 12 decimal places: enough that a basis point of a
 #: basis point is visible, few enough that two runs cannot differ in a digit

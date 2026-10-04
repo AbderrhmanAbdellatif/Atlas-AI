@@ -21,7 +21,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.collectors.timeframes import SUPPORTED_TIMEFRAMES
+from app.timeframes import SUPPORTED_TIMEFRAMES
 
 
 class HypothesisStatus(StrEnum):

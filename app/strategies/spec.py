@@ -32,7 +32,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.backtest.config import canonical_decimal_text
-from app.collectors.timeframes import SUPPORTED_TIMEFRAMES
+from app.timeframes import SUPPORTED_TIMEFRAMES
 
 #: Bumped when the schema changes shape. Stored on every specification so an
 #: old record stays interpretable after the language grows.

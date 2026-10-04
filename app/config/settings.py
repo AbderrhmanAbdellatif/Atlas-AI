@@ -117,7 +117,7 @@ class Settings(BaseSettings):
     @field_validator("market_timeframes")
     @classmethod
     def _validate_timeframes(cls, value: tuple[str, ...]) -> tuple[str, ...]:
-        from app.collectors.timeframes import is_supported_timeframe
+        from app.timeframes import is_supported_timeframe
 
         if not value:
             raise ValueError("at least one timeframe is required")
@@ -201,6 +201,11 @@ class Settings(BaseSettings):
     # running - at once. Read by the submission route (step 5B1b), which
     # refuses a request beyond it; nothing reads it before then.
     research_run_max_active: int = Field(default=5, ge=1, le=100)
+    # Step 5B1b: whether POST /actions/research-runs accepts *new* requests.
+    # Off by default. It gates new submissions only: replaying an already
+    # accepted request (same Idempotency-Key, same body) still answers, and the
+    # scheduler process keeps executing requests already recorded.
+    research_run_requests_enabled: bool = False
 
     # --- llm provider (adapter is added in Phase 4) ----------------------
     llm_provider: str = "disabled"

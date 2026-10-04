@@ -34,8 +34,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.backtest.config import canonical_utc_text
-from app.collectors.timeframes import timeframe_delta
 from app.database.models import CollectionRun, CollectionStatus, DataQualityIssue
+from app.timeframes import timeframe_delta
 from app.tracking.provenance import candle_count
 
 

@@ -579,13 +579,22 @@ def test_sqlite_still_enforces_the_role_check(ops: ResearchOps) -> None:
     ops.session.rollback()
 
 
-def test_the_api_has_no_mutation_route(client: TestClient) -> None:
+def test_the_api_has_exactly_one_mutation_route(client: TestClient) -> None:
+    """Step 5B1a made the API entirely GET; step 5B1b adds exactly one action.
+
+    Any second non-GET operation - anywhere, and above all under /research or
+    /operations - fails here.
+    """
+    mutations = []
     for route in client.app.routes:
-        methods = getattr(route, "methods", None)
-        if methods:
-            assert methods <= {"GET", "HEAD"}, (getattr(route, "path", route), methods)
-    assert client.post("/actions/research-runs", json={}).status_code == 404
+        methods = getattr(route, "methods", None) or set()
+        path = getattr(route, "path", "")
+        mutations += [(path, method) for method in methods if method not in {"GET", "HEAD"}]
+        if path.startswith(("/research", "/operations")):
+            assert methods <= {"GET", "HEAD"}, (path, methods)
+    assert sorted(mutations) == [("/actions/research-runs", "POST")]
     paths = client.get("/openapi.json").json()["paths"]
-    assert not any(path.startswith("/actions") for path in paths)
-    for operations in paths.values():
-        assert set(operations) <= {"get"}, operations
+    assert [path for path in paths if path.startswith("/actions")] == ["/actions/research-runs"]
+    for path, operations in paths.items():
+        expected = {"post"} if path == "/actions/research-runs" else {"get"}
+        assert set(operations) == expected, (path, operations)

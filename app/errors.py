@@ -219,6 +219,11 @@ SAFE_DIAGNOSTIC_FIELDS: frozenset[str] = frozenset(
         "jobs",
         "reconciled",
         "refused",
+        # Phase 7 step 5B1b. A manual research request's public id: a UUID4
+        # the server generated, never a value a client sent - the same
+        # category as job_attempt_id. It ties the HTTP request_id to the
+        # request it recorded. The idempotency key is deliberately not here.
+        "run_request_id",
     }
 )
 

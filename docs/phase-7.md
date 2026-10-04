@@ -349,3 +349,119 @@ Neither change parses or matches `config_identity`.
 `RESEARCH_RUN_MAX_ACTIVE` (default 5, 1-100): queued plus running manual
 requests. Declared now, read by the step 5B1b submission route. Not published
 by `/info`.
+
+## Step 5B1b - submitting a manual research run (the one mutation)
+
+`POST /actions/research-runs` records one `research_run_requests` row and
+returns. It executes nothing - no job, attempt, evaluation, report or delivery
+is created. The scheduler process will execute recorded requests (step 5B2).
+This is the only non-GET operation in the application; `/research` and
+`/operations` stay GET-only, and a test fails if a second mutation appears
+anywhere.
+
+### Import boundary
+
+* **The action** (`app/api/routes/actions.py`, `app/database/manual_research_write.py`)
+  reaches only API plumbing, configuration, persistence, error and logging
+  helpers and the neutral `app.timeframes` - no `app.collectors`,
+  `app.scheduler`, `app.reporting`, `app.research`, `app.evaluation`,
+  `app.backtest`, `app.tracking` or `app.strategies` module.
+* **The whole API process** (`import app.api.app`, `create_app`) loads no
+  `app.collectors` module, no `ccxt`, and nothing from `app.scheduler`,
+  `app.reporting` or `app.research`. It does load `app.evaluation`,
+  `app.backtest`, `app.strategies` and `app.tracking`, as it has since Phase 5,
+  for the read-only `/research` routes.
+
+Both are pinned twice in `tests/unit/test_import_boundary.py`: statically, and
+at runtime in a fresh interpreter that reads `sys.modules` - the second one
+performs a real accepted submission. The runtime check exists because the
+static graph does not see package `__init__` side effects (P7S5B1B-01).
+
+**Timeframes are neutral.** The pure timeframe vocabulary and arithmetic live
+in `app/timeframes.py` (standard library only). `Settings` validates
+`MARKET_TIMEFRAMES` with it, and so do the research, evaluation, backtest and
+strategy modules. Previously they imported `app.collectors.timeframes`, and
+executing `app/collectors/__init__.py` loaded the exchange client and `ccxt`
+into every API process. `app.collectors.timeframes` remains as a re-export of
+the same objects for the collectors' own code.
+
+### Request
+
+* Body, closed and strict: `{specification_id: 1-36 printable chars,
+  specification_version: integer 1-2147483647, split_role: "development" |
+  "validation"}`. Anything else - including `scheduled_for`, `dry_run`,
+  `live_trading`, a callable, recipient, TEST authorisation, budget, any job,
+  request, report or evaluation identity, or `trigger` - is `422 invalid_request`.
+  No validation message is returned, so nothing sent is echoed.
+* `Content-Type: application/json`, optionally `; charset=utf-8` (case and
+  quoting tolerant). Any other media type, parameter or charset, or none:
+  `415 unsupported_media_type`.
+* At most 4096 bytes, refused while reading: `413 request_too_large`.
+* Strict JSON: UTF-8, no duplicate keys, no `NaN`/`Infinity`, an object.
+* `Idempotency-Key`: exactly one header matching `^[A-Za-z0-9_-]{16,64}$`
+  (a `crypto.randomUUID()` is valid), else `422 invalid_idempotency_key`.
+
+### Local trust boundary (not authentication)
+
+* `Host` must be `localhost`, `127.0.0.1` or `[::1]`, optionally with a port
+  1-65535 without a leading zero; anything else is `403 host_not_allowed`.
+* A present `Origin` must be exactly `http://` + that same host and port; a
+  foreign host, port or scheme, `null` or a malformed value is
+  `403 origin_not_allowed`, as is `Sec-Fetch-Site: cross-site`. An absent
+  `Origin` (a local non-browser client) is allowed.
+* These checks come first, so a foreign caller learns nothing else.
+
+The request-logging middleware now reads the path from the ASGI scope rather
+than `request.url`, which parsed `Host` and raised on a malformed one (`[::1`)
+before any route could refuse it.
+
+### Transaction (`app/database/manual_research_write.py`)
+
+One short transaction. On PostgreSQL: `SET LOCAL lock_timeout` and
+`statement_timeout` (5 s each), then the global
+`pg_advisory_xact_lock(SUBMIT_LOCK_KEY)` - global because the active cap spans
+every subject. Then:
+
+1. look up the `Idempotency-Key`: same body fingerprint - replay (`200`, current
+   derived status); different - `409 idempotency_key_reused`;
+2. for a new key only, `RESEARCH_RUN_REQUESTS_ENABLED` (default `false`) -
+   `403 actions_disabled`;
+3. the specification: absent - `422 unknown_specification`; not accepted -
+   `422 specification_not_runnable`;
+4. an active (queued or running) request for the same subject -
+   `409 run_already_pending` with that request's `run_request_id`;
+5. active requests >= `RESEARCH_RUN_MAX_ACTIVE` - `409 queue_full`;
+6. server-generated `run_request_id` (UUID4) and `requested_at`, the trusted
+   manual identity, one INSERT, COMMIT - `202` with status `queued`.
+
+The fingerprint is SHA-256 of the canonical `{specification_id,
+specification_version, split_role}`; the idempotency key is in neither the
+fingerprint, the manual config nor the job key. "Active" is one SQL predicate,
+`active_request_condition()`, the twin of the read model's
+`run_request_status` (a test holds them equal).
+
+A database failure before commit rolls back and returns
+`503 {"detail": "dependency unavailable", "request_id"}` for an unavailable
+database or an expired lock wait; any other error is the existing sanitised
+500. Neither carries driver text.
+
+### Statement budget (PostgreSQL, measured by test)
+
+| Path | SELECT (incl. lock) | INSERT | SET LOCAL | Commit | Rollback |
+|---|---|---|---|---|---|
+| new, accepted | 5 | 1 | 2 | 1 | 0 |
+| replay | 3 | 0 | 2 | 0 | 1 |
+| duplicate subject | 4 | 0 | 2 | 0 | 1 |
+| queue full | 5 | 0 | 2 | 0 | 1 |
+| new while disabled | 2 | 0 | 2 | 0 | 1 |
+
+The active count scans `research_run_requests` with two correlated
+existence checks on unique keys; it grows with the number of requests ever
+recorded. No index can follow a status that lives in another table; if it is
+ever measured to matter, the scan can be bounded by `requested_at` once
+step 5B2 defines how long a request may stay active.
+
+### Settings
+
+`RESEARCH_RUN_REQUESTS_ENABLED` (default `false`) gates new submissions only;
+replays and the future consumer are unaffected. Not published by `/info`.

@@ -29,7 +29,6 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from app.collectors.timeframes import SUPPORTED_TIMEFRAMES
 from app.strategies.spec import (
     MAX_DEPTH,
     MAX_NODES,
@@ -41,6 +40,7 @@ from app.strategies.spec import (
     StrategySpecification,
     Window,
 )
+from app.timeframes import SUPPORTED_TIMEFRAMES
 
 #: Bumped whenever a rule here changes. Stored on every specification record,
 #: because "this passed validation" only means something alongside *which*

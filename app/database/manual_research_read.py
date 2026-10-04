@@ -255,3 +255,8 @@ def _jobs_by_key(
         row.logical_job_key: (row.status, row.job_attempt_id)
         for row in session.execute(statement)
     }
+
+
+#: Public for the submission path (manual_research_write), so a replayed
+#: request's status comes from exactly the same lookup the read model uses.
+jobs_by_key = _jobs_by_key

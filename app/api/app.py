@@ -11,7 +11,7 @@ import structlog
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
-from app.api.routes import health, operations, research
+from app.api.routes import actions, health, operations, research
 from app.config import Settings, get_settings
 from app.database.session import check_database_connection, dispose_engine
 from app.errors import ErrorCode, error_context
@@ -72,8 +72,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Bind a request id to the log context and record latency."""
         request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
         structlog.contextvars.clear_contextvars()
+        # The path from the ASGI scope, not request.url: building the URL
+        # parses the Host header, and a malformed one ("[::1") raised here,
+        # before any route could refuse it (Phase 7 step 5B1b).
         structlog.contextvars.bind_contextvars(
-            request_id=request_id, method=request.method, path=request.url.path
+            request_id=request_id, method=request.method, path=request.scope.get("path", "")
         )
         request.state.request_id = request_id
         started = time.perf_counter()
@@ -116,6 +119,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Phase 7: read-only operational views over the Phase 6 tables, through
     # app.database.operations_read. Like /research, nothing in it mutates.
     app.include_router(operations.router)
+    # Phase 7 step 5B1b: the one intentional mutation. It records a manual
+    # research request and executes nothing (app/api/routes/actions.py).
+    app.include_router(actions.router)
     return app
 
 
