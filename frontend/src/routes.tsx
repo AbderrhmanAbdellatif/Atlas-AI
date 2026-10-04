@@ -6,6 +6,7 @@ import { MarketDataPage } from "./pages/MarketDataPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { SchedulerPage } from "./pages/SchedulerPage";
+import { SettingsPage } from "./pages/SettingsPage";
 
 export interface AppRoute {
   path: string;
@@ -37,12 +38,6 @@ const PLANNED: PlannedPage[] = [
     purpose: "System events recorded by the backend.",
     needs: ["GET /system-events"],
   },
-  {
-    path: "/settings",
-    label: "Settings",
-    purpose: "The backend's redacted runtime configuration. Read-only.",
-    needs: ["a settings view over GET /info"],
-  },
 ];
 
 function planned(path: string): AppRoute {
@@ -65,5 +60,5 @@ export const ROUTES: AppRoute[] = [
   { path: "/market-data", label: "Market Data", element: <MarketDataPage /> },
   { path: "/scheduler", label: "Scheduler", element: <SchedulerPage /> },
   planned("/logs"),
-  planned("/settings"),
+  { path: "/settings", label: "Settings", element: <SettingsPage /> },
 ];

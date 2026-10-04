@@ -40,7 +40,20 @@ export const INFO: InfoResponse = {
   environment: "development",
   dry_run_only: true,
   live_trading_supported: false,
-  config: {},
+  config: {
+    exchange_id: "binance",
+    market_symbols: ["BTC/USDT", "ETH/USDT"],
+    market_timeframes: ["1h", "4h"],
+    collection_interval_seconds: 900,
+    scheduler_enabled: true,
+    scheduler_timezone: "UTC",
+    scheduler_collection_enabled: true,
+    scheduler_pipeline_interval_seconds: 3600,
+    scheduler_reconciliation_interval_seconds: null,
+    scheduler_misfire_grace_seconds: 60,
+    max_test_consultations_per_specification: 1,
+    atlas_allow_new_test_consultation: false,
+  },
 };
 
 export function attempt(overrides: Partial<AttemptView> = {}): AttemptView {

@@ -30,6 +30,26 @@ export interface ReadinessResponse {
   };
 }
 
+/**
+ * app/api/routes/health.py InfoConfig (Step 4B0): the closed allowlist of the
+ * API process's settings. No other setting is ever published, so none is
+ * modelled here.
+ */
+export interface InfoConfig {
+  exchange_id: string;
+  market_symbols: string[];
+  market_timeframes: string[];
+  collection_interval_seconds: number;
+  scheduler_enabled: boolean;
+  scheduler_timezone: string;
+  scheduler_collection_enabled: boolean;
+  scheduler_pipeline_interval_seconds: number | null;
+  scheduler_reconciliation_interval_seconds: number | null;
+  scheduler_misfire_grace_seconds: number;
+  max_test_consultations_per_specification: number;
+  atlas_allow_new_test_consultation: boolean;
+}
+
 /** GET /info */
 export interface InfoResponse {
   app: string;
@@ -37,7 +57,7 @@ export interface InfoResponse {
   environment: string;
   dry_run_only: boolean;
   live_trading_supported: false;
-  config: Record<string, unknown>;
+  config: InfoConfig;
 }
 
 // ---- Step 2B operational reads (app/api/routes/operations.py) -------------

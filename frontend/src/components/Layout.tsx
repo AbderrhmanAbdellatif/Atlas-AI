@@ -5,14 +5,24 @@ import type { AppRoute } from "../routes";
 
 const loadInfo: Loader<InfoResponse> = (api, signal) => api.info(signal);
 
+/**
+ * A /info metadata value, only when the backend sent an actual string. Anything else - an object,
+ * an array, a boxed string, a number, a symbol - is never rendered or converted to text (P7S4C-01).
+ */
+function metadataText(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
 function EnvironmentTag() {
   const [info] = useResource(loadInfo);
   if (info.state !== "ready") return null;
-  const { environment, version, live_trading_supported } = info.data;
+  const environment = metadataText(info.data.environment);
+  const version = metadataText(info.data.version);
+  const { live_trading_supported } = info.data;
   return (
     <span className="topbar__env">
-      <span>{environment}</span>
-      <span className="topbar__version">v{version}</span>
+      <span>{environment ?? "Not reported"}</span>
+      <span className="topbar__version">{version === null ? "Not reported" : <>v{version}</>}</span>
       {/* The backend states this as a constant; the dashboard only echoes it. */}
       {live_trading_supported !== false && (
         <span className="badge badge--fail" role="alert">

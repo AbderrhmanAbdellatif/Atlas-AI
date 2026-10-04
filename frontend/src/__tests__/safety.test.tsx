@@ -45,6 +45,13 @@ const SERIES_PICKER_OPTION = /^(\d+|selected)$/;
 const NO_QUALITY_CLAIM =
   /\b(tracked|healthy|unhealthy|resolved|unresolved|open issues?|coverage quality|gaps? detected|quality score|health score)\b/i;
 
+/**
+ * Step 4C: the Settings page states the backend's constant as a fact - "Live trading supported:
+ * No". That one exact label is the only trading word allowed, exactly as the identifier
+ * `live_trading_supported` already is in source. Any other use, or any other casing, still fails.
+ */
+const SAFETY_FACT_LABEL = /Live trading supported/g;
+
 /** Every loading state has resolved, so the page shows its real content. */
 async function settled(): Promise<void> {
   await screen.findByRole("heading", { level: 1 });
@@ -66,7 +73,7 @@ describe("safety boundary - rendered pages", () => {
       }
       const text = document.body.textContent ?? "";
       expect(text).not.toMatch(NO_QUALITY_CLAIM);
-      expect(text).not.toMatch(FORBIDDEN);
+      expect(text.replace(SAFETY_FACT_LABEL, "")).not.toMatch(FORBIDDEN);
       expect(text).not.toMatch(NEVER_SHOWN);
       expect(text).not.toMatch(NOT_AN_IDENTITY);
     },
@@ -133,7 +140,8 @@ describe("safety boundary - application source", () => {
 
   it("keeps trading words out of the application source", () => {
     for (const file of files) {
-      expect(file.code.replace(/live_trading_supported/g, ""), file.path).not.toMatch(FORBIDDEN);
+      const code = file.code.replace(/live_trading_supported|"Live trading supported"/g, "");
+      expect(code, file.path).not.toMatch(FORBIDDEN);
     }
   });
 
