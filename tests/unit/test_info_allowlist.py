@@ -99,6 +99,8 @@ EXCLUDED_ENV = {
     "delivery_max_attempts": "7",
     "delivery_unknown_policy": "resend_after",
     "delivery_unknown_resend_after_seconds": "5555123",
+    # Phase 7 step 5B1a: not published (docs/phase-7.md).
+    "research_run_max_active": "73",
 }
 
 #: Distinctive values for the published settings, so the test can tell that

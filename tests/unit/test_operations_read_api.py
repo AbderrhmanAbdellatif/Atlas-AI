@@ -197,8 +197,11 @@ def test_attempt_rows_carry_the_approved_fields_only(client: TestClient, ops: Op
     assert set(item) == {
         "job_attempt_id", "scheduled_job_id", "job_type", "scheduled_for", "attempt", "status",
         "error_class", "started_at", "finished_at", "report_id", "correlation_id",
+        # Phase 7 step 5B1a: derived provenance (approved addition).
+        "trigger", "run_request_id",
     }
     assert item["report_id"] == report_id and item["attempt"] == 1
+    assert item["trigger"] == "scheduled" and item["run_request_id"] is None
 
 
 MAXIMUM = {
@@ -1111,6 +1114,8 @@ def test_the_new_routes_are_get_only(client: TestClient) -> None:
         # Phase 7 step 3B (approved additions; GET-only like the rest).
         "/operations/market-summary", "/operations/market-series",
         "/operations/collection-runs", "/operations/quality-issues",
+        # Phase 7 step 5B1a (approved addition; GET-only like the rest).
+        "/operations/research-requests",
     }
     for route in routes:
         assert route.methods <= {"GET", "HEAD"}, (route.path, route.methods)

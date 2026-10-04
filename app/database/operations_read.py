@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Select, and_, distinct, func, or_, select, text
+from sqlalchemy import Select, and_, distinct, exists, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.database.identity import canonical_utc
@@ -55,6 +55,7 @@ from app.database.models import (
     JobAttemptStatus,
     JobType,
     ReportKind,
+    ResearchRunRequest,
     ScheduledJob,
 )
 
@@ -75,6 +76,9 @@ ENDPOINT_DELIVERIES = "deliveries"
 ENDPOINT_MARKET_SERIES = "market-series"
 ENDPOINT_COLLECTION_RUNS = "collection-runs"
 ENDPOINT_QUALITY_ISSUES = "quality-issues"
+# Phase 7 step 5B1a (app/database/manual_research_read.py).
+ENDPOINT_SPECIFICATIONS = "specifications"
+ENDPOINT_RUN_REQUESTS = "run-requests"
 
 #: The stage each job type belongs to, in pipeline order (S9.9).
 STAGE_OF_JOB_TYPE: dict[str, str] = {
@@ -201,6 +205,8 @@ _CURSOR_SHAPES: dict[str, tuple[str, ...]] = {
     ENDPOINT_GROUPS: ("instant",),
     ENDPOINT_REPORT_SUMMARIES: ("instant", "int"),
     ENDPOINT_DELIVERIES: ("int",),
+    ENDPOINT_SPECIFICATIONS: ("instant", "int"),
+    ENDPOINT_RUN_REQUESTS: ("instant", "int"),
 }
 
 
@@ -512,6 +518,10 @@ class AttemptRow:
     finished_at: datetime | None
     report_id: str | None
     correlation_id: str
+    #: ``manual`` when a research_run_requests row names this attempt's job
+    #: (by logical_job_key), otherwise ``scheduled``. Derived, never stored.
+    trigger: str
+    run_request_id: str | None
 
 
 @dataclass(frozen=True)
@@ -642,6 +652,23 @@ def _attempt_summary(row: Any) -> AttemptSummary | None:
     )
 
 
+#: How a job came to exist, as the attempts projection reports it.
+TRIGGER_SCHEDULED = "scheduled"
+TRIGGER_MANUAL = "manual"
+
+
+def _scheduled_not_manual() -> Any:
+    """``scheduled_jobs`` rows that no manual research request names.
+
+    Relational provenance: ``NOT EXISTS`` on the unique
+    ``research_run_requests.logical_job_key``. ``config_identity`` is never
+    parsed or matched for this.
+    """
+    return ~exists().where(
+        ResearchRunRequest.logical_job_key == ScheduledJob.logical_job_key
+    )
+
+
 # --------------------------------------------------------------------------
 # 1. Attempts
 # --------------------------------------------------------------------------
@@ -655,7 +682,12 @@ def read_attempts(
     limit: int | None = None,
     cursor: str | None = None,
 ) -> Page:
-    """Attempts newest first, by insertion order. One query."""
+    """Attempts newest first, by insertion order. One query.
+
+    A manual research run is recognised relationally - its job's
+    ``logical_job_key`` is a ``research_run_requests`` row's - never from
+    the stored configuration.
+    """
     types = check_values("job_type", job_types, JobType.values())
     wanted = check_values("status", statuses, JobAttemptStatus.values())
     size = check_limit(limit, default=LIST_DEFAULT_LIMIT, maximum=LIST_MAX_LIMIT)
@@ -676,8 +708,13 @@ def read_attempts(
             JobAttempt.finished_at,
             JobAttempt.report_id,
             JobAttempt.correlation_id,
+            ResearchRunRequest.run_request_id,
         )
         .join(ScheduledJob, ScheduledJob.id == JobAttempt.scheduled_job_fk)
+        .outerjoin(
+            ResearchRunRequest,
+            ResearchRunRequest.logical_job_key == ScheduledJob.logical_job_key,
+        )
         .order_by(JobAttempt.id.desc())
         .limit(size + 1)
     )
@@ -702,6 +739,8 @@ def read_attempts(
             finished_at=_as_utc(row.finished_at) if row.finished_at else None,
             report_id=row.report_id,
             correlation_id=row.correlation_id,
+            trigger=TRIGGER_MANUAL if row.run_request_id is not None else TRIGGER_SCHEDULED,
+            run_request_id=row.run_request_id,
         )
         for row in rows
     ]
@@ -724,6 +763,12 @@ def read_scheduled_groups(
     3. the report each group's ``build_report`` jobs recorded on a SUCCEEDED
        attempt - the pipeline's own rule (``_fired_report_id``), never "the
        newest report".
+
+    A manual research run is not a scheduler fire, so its job is excluded
+    from all three - relationally, by ``NOT EXISTS`` against
+    ``research_run_requests`` on ``logical_job_key``. The filter is in the
+    keys query itself, so a manual-only instant is never a page key and the
+    keyset walk stays exact.
     """
     size = check_limit(limit, default=GROUPS_DEFAULT_LIMIT, maximum=GROUPS_MAX_LIMIT)
     after = decode_cursor(ENDPOINT_GROUPS, cursor)
@@ -731,6 +776,7 @@ def read_scheduled_groups(
 
     keys_statement = (
         select(ScheduledJob.scheduled_for)
+        .where(_scheduled_not_manual())
         .group_by(ScheduledJob.scheduled_for)
         .order_by(ScheduledJob.scheduled_for.desc())
         .limit(size + 1)
@@ -742,7 +788,7 @@ def read_scheduled_groups(
     if not keys:
         return Page(items=[], next_cursor=None, limit=size)
 
-    in_page = ScheduledJob.scheduled_for.in_(keys)
+    in_page = and_(ScheduledJob.scheduled_for.in_(keys), _scheduled_not_manual())
     page_jobs = select(ScheduledJob.id).where(in_page).scalar_subquery()
     latest = (
         select(
@@ -1067,3 +1113,4 @@ def read_deliveries(
 as_utc = _as_utc
 begin_read_only = _begin_read_only
 page_rows = _page
+keyset_before = _keyset_before

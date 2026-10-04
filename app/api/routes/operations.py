@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db, settings_from_request
 from app.config import Settings
+from app.database import manual_research_read as manual_reads
 from app.database import market_data_read as market_reads
 from app.database import operations_read as reads
 from app.database.models import DeliveryChannel, JobAttemptStatus, JobType
@@ -70,6 +71,13 @@ class AttemptView(ClosedModel):
     finished_at: datetime | None
     report_id: str | None
     correlation_id: str
+    trigger: Literal["scheduled", "manual"] = Field(description=(
+        "`manual` when the job is a manual research run (a run request names it), "
+        "otherwise `scheduled`. Derived from the run-request record, never stored."
+    ))
+    run_request_id: str | None = Field(
+        description="The manual run request this job came from; null for a scheduled job."
+    )
 
 
 class AttemptSummaryView(ClosedModel):
@@ -616,3 +624,52 @@ def list_quality_issues(
     except reads.OperationsReadError as error:
         return refuse(error)
     return Page[QualityIssueView].model_validate(page)
+
+
+# --- Phase 7 step 5B1a: manual research run requests (read only) -----------
+
+RunRequestStatusName = Literal["queued", "running", "succeeded", "skipped", "failed"]
+
+
+class ResearchRequestView(ClosedModel):
+    """One manual research run request and its derived status.
+
+    The request row is append-only and holds no status; ``status`` is read off
+    the job it became. Nothing that identifies the request internally - serial
+    id, idempotency key, body fingerprint, job key - is served.
+    """
+
+    run_request_id: str
+    requested_at: datetime
+    specification_id: str
+    specification_version: int
+    split_role: Literal["development", "validation"]
+    status: RunRequestStatusName = Field(description=(
+        "Derived: `queued` until the scheduler claims it, then the latest attempt's "
+        "status (`running`, `succeeded`, `skipped` or `failed`)."
+    ))
+    job_attempt_id: str | None = Field(
+        description="The public id of the latest attempt; null while queued."
+    )
+
+
+@router.get(
+    "/research-requests",
+    response_model=Page[ResearchRequestView],
+    responses=REFUSAL_RESPONSES,
+    summary="Manual research run requests, newest first",
+)
+def list_research_requests(
+    request: Request,
+    session: Annotated[Session, Depends(get_db)],
+    limit: LimitQuery = None,
+    cursor: CursorQuery = None,
+) -> Page[ResearchRequestView] | JSONResponse:
+    """Newest first by ``requested_at``, then insertion order. Read only."""
+    del limit  # documented above; parsed from the raw query by page_limit
+    try:
+        size = page_limit(request, default=reads.LIST_DEFAULT_LIMIT, maximum=reads.LIST_MAX_LIMIT)
+        page = manual_reads.read_run_requests(session, limit=size, cursor=cursor)
+    except reads.OperationsReadError as error:
+        return refuse(error)
+    return Page[ResearchRequestView].model_validate(page)

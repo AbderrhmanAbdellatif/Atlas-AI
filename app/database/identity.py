@@ -34,6 +34,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import unicodedata
+import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -170,3 +173,110 @@ def recipient_key(*, channel: str, recipient_reference: str) -> str:
         raise IdentityError("recipient_reference must be a non-empty string")
     material = FIELD_SEPARATOR.join((channel, recipient_reference))
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
+# --- Phase 7 step 5B1a: the identity of a manual research run --------------
+
+#: The job type a manual research run becomes. ``JobType.RUN_RESEARCH``; a
+#: literal here because this module imports nothing from the application.
+MANUAL_RESEARCH_JOB_TYPE = "run_research"
+#: Marks a manual run's configuration. Scheduled configurations never carry a
+#: ``trigger`` key, so no historical identity changes; readers tell the two
+#: apart relationally (``research_run_requests.logical_job_key``), never by it.
+MANUAL_RESEARCH_TRIGGER = "manual"
+#: ``app.database.models.MANUAL_RESEARCH_ROLES``, repeated for the same reason
+#: as ``canonical_utc``; a test asserts the two are equal.
+MANUAL_RESEARCH_ROLES = ("development", "validation")
+#: ``specification_version`` is a PostgreSQL ``integer``.
+_MAX_SPECIFICATION_VERSION = 2**31 - 1
+_MAX_SPECIFICATION_ID = 36
+
+
+@dataclass(frozen=True)
+class ManualResearchIdentity:
+    """What a manual research run is, as the job tables will know it."""
+
+    config_identity: str
+    scheduled_for: datetime
+    logical_job_key: str
+
+
+def _manual_text(name: str, value: object, *, limit: int) -> str:
+    if type(value) is not str or not 0 < len(value) <= limit:
+        raise IdentityError(f"{name} must be a string of 1-{limit} characters")
+    if any(unicodedata.category(character) in ("Cc", "Cs") for character in value):
+        raise IdentityError(f"{name} must not contain control characters")
+    return value
+
+
+def manual_research_config(
+    *, run_request_id: str, specification_id: str, specification_version: int, split_role: str
+) -> dict[str, Any]:
+    """The trusted configuration of one manual research run - a new dict each call.
+
+    Every value is server-owned: ``run_request_id`` is the UUID the server
+    assigned the request, and the subject is the one it validated. Nothing a
+    client sends besides that subject reaches it, and ``trigger`` is fixed.
+    ``run_request_id`` makes the identity unique by construction, so it never
+    depends on two requests happening to be recorded at different instants.
+    """
+    if type(run_request_id) is not str:
+        raise IdentityError("run_request_id must be a canonical UUID string")
+    try:
+        canonical_id = str(uuid.UUID(run_request_id))
+    except ValueError:
+        raise IdentityError("run_request_id must be a canonical UUID string") from None
+    if canonical_id != run_request_id:
+        raise IdentityError("run_request_id must be a canonical UUID string")
+    _manual_text("specification_id", specification_id, limit=_MAX_SPECIFICATION_ID)
+    if type(specification_version) is not int or not (
+        1 <= specification_version <= _MAX_SPECIFICATION_VERSION
+    ):
+        raise IdentityError(
+            f"specification_version must be an integer 1-{_MAX_SPECIFICATION_VERSION}"
+        )
+    if split_role not in MANUAL_RESEARCH_ROLES:
+        raise IdentityError(f"split_role must be one of {', '.join(MANUAL_RESEARCH_ROLES)}")
+    return {
+        "run_request_id": run_request_id,
+        "specification_id": specification_id,
+        "specification_version": specification_version,
+        "split_role": split_role,
+        "trigger": MANUAL_RESEARCH_TRIGGER,
+    }
+
+
+def manual_research_identity(
+    *,
+    run_request_id: str,
+    specification_id: str,
+    specification_version: int,
+    split_role: str,
+    requested_at: datetime,
+) -> ManualResearchIdentity:
+    """The manual run's ``config_identity``, ``scheduled_for`` and ``logical_job_key``.
+
+    ``scheduled_for`` is the instant the server recorded the request, in UTC;
+    the key hashes its canonical spelling exactly as every scheduled job's
+    does. A naive instant is refused rather than read as UTC: the server
+    always records an aware one, so a naive value here is a bug, not a path.
+    """
+    config = manual_research_config(
+        run_request_id=run_request_id,
+        specification_id=specification_id,
+        specification_version=specification_version,
+        split_role=split_role,
+    )
+    if not isinstance(requested_at, datetime) or requested_at.utcoffset() is None:
+        raise IdentityError("requested_at must be a timezone-aware instant")
+    scheduled_for = requested_at.astimezone(UTC)
+    config_identity = canonical_config_identity(config)
+    return ManualResearchIdentity(
+        config_identity=config_identity,
+        scheduled_for=scheduled_for,
+        logical_job_key=logical_job_key(
+            job_type=MANUAL_RESEARCH_JOB_TYPE,
+            scheduled_for=scheduled_for,
+            config_identity=config_identity,
+        ),
+    )

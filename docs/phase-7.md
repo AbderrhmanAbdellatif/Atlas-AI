@@ -263,3 +263,89 @@ separately deployed scheduler process is configured, or whether one runs.
 
 `Settings.safe_dump()` itself is unchanged; it is still used for logs and
 the smoke scripts, never for an HTTP response.
+
+## Step 5B1a - manual research: persistence and reads (no mutation)
+
+The foundation for a manual simulation research run (design: Step 5A.1). The
+API is still entirely GET: nothing in this step creates a request, and
+nothing executes one. The submission route is step 5B1b; the scheduler-side
+consumer is step 5B2.
+
+### `research_run_requests` (revision `a523b4d673a9`)
+
+| Column | Type | Rule |
+|---|---|---|
+| `id` | integer PK | internal, never served |
+| `run_request_id` | varchar(36) | unique (`research_run_request_identity`); the public identity |
+| `idempotency_key` | varchar(64) | unique (`research_run_request_idempotency`); CHECK length 16-64 |
+| `request_fingerprint` | varchar(64) | CHECK length 64 (SHA-256 of the canonical body) |
+| `specification_id`, `specification_version` | varchar(36), integer | CHECK version >= 1; composite FK to `strategy_specifications (specification_id, version)`, `RESTRICT` |
+| `split_role` | varchar(16) | CHECK `development` / `validation` |
+| `requested_at` | timestamptz | server-recorded; the manual job's `scheduled_for` |
+| `logical_job_key` | varchar(64) | unique (`research_run_request_job`); CHECK length 64 |
+| `created_at` | timestamptz | |
+
+Index `ix_research_run_requests_subject (specification_id,
+specification_version, split_role, id)` serves the later duplicate check.
+There is no status, claim flag, outcome, error or payload column, and no
+foreign key to `scheduled_jobs` (the job does not exist until it is claimed).
+
+**Append-only**: the ORM guard (`_reject_mutation`) and, on PostgreSQL, the
+trigger `research_run_requests_immutable` calling
+`atlas_reject_run_request_mutation()` refuse every UPDATE and DELETE with
+`restrict_violation`. The downgrade removes the trigger, the function, the
+index and the table.
+
+### Manual identity
+
+`app.database.identity.manual_research_identity` computes, from server-owned
+values only, the manual job's identity:
+
+* config `{"run_request_id", "specification_id", "specification_version",
+  "split_role", "trigger": "manual"}` - canonical JSON as for every job;
+* `scheduled_for` = `requested_at` in UTC;
+* `logical_job_key` = the existing `logical_job_key(job_type="run_research", ...)`.
+
+`run_request_id` makes the identity unique by construction. Scheduled
+configurations never carry `trigger`, so no historical identity changes.
+
+### Reads
+
+| Route | Order and cursor | Queries |
+|---|---|---|
+| `GET /research/specifications` | `created_at DESC, id DESC`; cursor `("instant","int")` | 1 |
+| `GET /operations/research-requests` | `requested_at DESC, id DESC`; cursor `("instant","int")` | 2 |
+
+Specifications: accepted rows only, serving `specification_id`,
+`specification_version`, `timeframe`, `symbols`, `created_at`. Never the
+document, name, declared version, validation issues, provenance, hash or ids.
+
+Requests serve `run_request_id`, `requested_at`, the subject, `status` and
+`job_attempt_id` (the attempt's public UUID string; the serial id is never
+served). No idempotency key, fingerprint, job key, correlation id, detail or
+evaluation id - there is no typed path from an attempt to its evaluation.
+
+**Status is derived** from the job the request became (joined by
+`logical_job_key`): no `scheduled_jobs` row - `queued`; a job without an
+attempt - `running` (unreachable: claim and attempt commit together; reported
+active on purpose); otherwise the latest attempt by highest `attempt`:
+RUNNING - `running`, SUCCEEDED / SKIPPED / FAILED - `succeeded` / `skipped` /
+`failed`.
+
+### Changes to the Step 2B reads
+
+* `GET /operations/attempts` adds `trigger` (`scheduled` / `manual`) and
+  `run_request_id`, from a LEFT JOIN on `research_run_requests.logical_job_key`.
+  Still one query; historical jobs read `scheduled`.
+* `GET /operations/scheduled-groups` excludes manual jobs with `NOT EXISTS
+  (SELECT 1 FROM research_run_requests r WHERE r.logical_job_key =
+  scheduled_jobs.logical_job_key)` in the keys query and in the page's job and
+  report queries. A manual-only instant is never a group; still three queries.
+
+Neither change parses or matches `config_identity`.
+
+### Settings
+
+`RESEARCH_RUN_MAX_ACTIVE` (default 5, 1-100): queued plus running manual
+requests. Declared now, read by the step 5B1b submission route. Not published
+by `/info`.

@@ -196,6 +196,12 @@ class Settings(BaseSettings):
     # "name,name" - names from the Step 11 allowlist.
     scheduler_delivery_recipients: str = ""
 
+    # --- manual research runs (Phase 7, step 5B1a) -----------------------
+    # The most manual research requests that may be active - queued plus
+    # running - at once. Read by the submission route (step 5B1b), which
+    # refuses a request beyond it; nothing reads it before then.
+    research_run_max_active: int = Field(default=5, ge=1, le=100)
+
     # --- llm provider (adapter is added in Phase 4) ----------------------
     llm_provider: str = "disabled"
     llm_model: str = ""

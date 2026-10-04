@@ -1693,6 +1693,91 @@ class DeliveryAttempt(Base):
         )
 
 
+#: The research roles a manual run may name (docs/phase-7.md Step 5B1a). The
+#: held-out ``test`` role is never one of them, whatever a request says.
+MANUAL_RESEARCH_ROLES: tuple[str, ...] = ("development", "validation")
+
+
+class ResearchRunRequest(Base):
+    """One accepted request for a manual simulation research run. Append-only.
+
+    The row is the durable record that an operator asked for a run; it is
+    never updated, so it carries no status, claim flag, outcome or error.
+    Whether the run is queued, running or finished is derived from the job
+    tables through ``logical_job_key`` - the key of the manual job this
+    request will become - which is computed when the request is recorded
+    (``app.database.identity.manual_research_identity``) and joins to
+    ``scheduled_jobs.logical_job_key`` once the scheduler claims it.
+
+    There is deliberately no foreign key to ``scheduled_jobs``: the job does
+    not exist until it is claimed. The unique key is the relationship.
+
+    ``id`` is internal. The public identity is ``run_request_id``; the
+    idempotency key and the body fingerprint exist only so a repeated
+    submission can be recognised, and never take part in what the run is.
+    """
+
+    __tablename__ = "research_run_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_request_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: SHA-256 hex of the canonical request body.
+    request_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    specification_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    specification_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    split_role: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: Server-recorded; the manual job's canonical ``scheduled_for``.
+    requested_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    #: The manual job's ``scheduled_jobs.logical_job_key``, fixed at insert.
+    logical_job_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("run_request_id", name="research_run_request_identity"),
+        UniqueConstraint("idempotency_key", name="research_run_request_idempotency"),
+        UniqueConstraint("logical_job_key", name="research_run_request_job"),
+        CheckConstraint(
+            "length(idempotency_key) BETWEEN 16 AND 64",
+            name="idempotency_key_length",
+        ),
+        CheckConstraint(
+            "length(request_fingerprint) = 64",
+            name="fingerprint_is_a_sha256",
+        ),
+        CheckConstraint(
+            "specification_version >= 1", name="version_positive"
+        ),
+        CheckConstraint(
+            _in_clause("split_role", MANUAL_RESEARCH_ROLES),
+            name="split_role_allowed_values",
+        ),
+        CheckConstraint(
+            "length(logical_job_key) = 64",
+            name="logical_job_key_is_a_sha256",
+        ),
+        # A request names a specification version that exists. Append-only on
+        # both sides, so RESTRICT states that nothing cascades.
+        ForeignKeyConstraint(
+            ["specification_id", "specification_version"],
+            ["strategy_specifications.specification_id", "strategy_specifications.version"],
+            name="research_run_request_specification",
+            ondelete="RESTRICT",
+        ),
+        # The duplicate check asks "is a run of this subject still active".
+        Index(
+            "ix_research_run_requests_subject",
+            "specification_id", "specification_version", "split_role", "id",
+        ),
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover - diagnostics only
+        return (
+            f"<ResearchRunRequest {self.run_request_id} {self.specification_id}"
+            f"/{self.specification_version} {self.split_role}>"
+        )
+
+
 class SettledAttemptError(RuntimeError):
     """An attempt that had already been closed was changed again.
 
@@ -1843,6 +1928,12 @@ def _reject_attempt_delete(_mapper: object, _connection: object, target: object)
 for _immutable_logical in (ScheduledJob, Delivery):
     event.listen(_immutable_logical, "before_update", _reject_mutation)
     event.listen(_immutable_logical, "before_delete", _reject_mutation)
+
+# A manual research request is never edited or removed: its status is derived
+# from the job tables, so there is nothing on the row to change. PostgreSQL
+# enforces the same from ``atlas_reject_run_request_mutation()``.
+event.listen(ResearchRunRequest, "before_update", _reject_mutation)
+event.listen(ResearchRunRequest, "before_delete", _reject_mutation)
 
 # The attempt rows get the weaker, and correct, guarantee: inserted RUNNING,
 # closed once, never deleted. PostgreSQL enforces the same three rules from

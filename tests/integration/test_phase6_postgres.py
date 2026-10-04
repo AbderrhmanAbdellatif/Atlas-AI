@@ -28,6 +28,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from alembic import command
+from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -1018,9 +1019,17 @@ def test_the_migration_round_trips_and_phase_5_data_survives(pg_engine: Engine) 
         command.upgrade(config, "head")
         command.check(config)
         with pg_engine.connect() as connection:
-            assert connection.execute(
+            # "head" was this revision until Phase 7 step 5B1a added a later
+            # one; what matters here is that head is reached and still
+            # descends from the Phase 6 revision, with the Phase 5 rows intact.
+            current = connection.execute(
                 text("SELECT version_num FROM alembic_version")
-            ).scalar_one() == PHASE_6_HEAD
+            ).scalar_one()
+            script = ScriptDirectory.from_config(config)
+            assert current == script.get_current_head()
+            assert PHASE_6_HEAD in {
+                revision.revision for revision in script.walk_revisions("base", current)
+            }
             phase_5_rows_intact(connection)
     finally:
         command.downgrade(config, "base")

@@ -41,7 +41,7 @@ from app.api.routes.operations import (
     page_limit,
     refuse,
 )
-from app.database import operations_read
+from app.database import manual_research_read, operations_read
 from app.database.models import AnalysisReport, ReportKind, SelectionDecision
 from app.evaluation.aggregate import AggregationError, aggregate_runs
 from app.evaluation.report import verify_report
@@ -522,6 +522,49 @@ def list_report_summaries(
     except operations_read.OperationsReadError as error:
         return refuse(error)
     return Page[ReportSummaryView].model_validate(page)
+
+
+class SpecificationView(ClosedModel):
+    """An accepted specification, as much as choosing one needs (Phase 7 step 5B1a).
+
+    Not served: the document, the name (a model may have written it), the
+    declared version, validation issues, provenance, the hash, the hypothesis
+    and every serial id.
+    """
+
+    specification_id: str
+    specification_version: int
+    timeframe: str
+    symbols: list[str]
+    created_at: datetime
+
+
+@router.get(
+    "/specifications",
+    response_model=Page[SpecificationView],
+    responses=REFUSAL_RESPONSES,
+    summary="Accepted specifications, newest first",
+)
+def list_specifications(
+    request: Request,
+    session: Annotated[Session, Depends(get_db)],
+    limit: LimitQuery = None,
+    cursor: Annotated[
+        str | None, Query(description="The `next_cursor` of the previous page, unchanged.")
+    ] = None,
+) -> Page[SpecificationView] | JSONResponse:
+    """Accepted only, newest first by ``created_at`` then insertion order."""
+    del limit  # documented by LimitQuery; parsed from the raw query by page_limit
+    try:
+        size = page_limit(
+            request,
+            default=operations_read.LIST_DEFAULT_LIMIT,
+            maximum=operations_read.LIST_MAX_LIMIT,
+        )
+        page = manual_research_read.read_specifications(session, limit=size, cursor=cursor)
+    except operations_read.OperationsReadError as error:
+        return refuse(error)
+    return Page[SpecificationView].model_validate(page)
 
 
 @router.get("/reports/{report_id}", response_model=ReportView, summary="One report")
