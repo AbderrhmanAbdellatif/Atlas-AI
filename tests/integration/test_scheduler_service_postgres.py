@@ -219,8 +219,10 @@ def test_a_service_process_boots_registers_its_jobs_and_stops_cleanly(observer):
     process, parent, child = spawn(service_child, database_url(), settings_kwargs(settings), "boot")
     try:
         assert parent.poll(120), "the service never started"
+        # Phase 7 step 5B2 registers the manual research consumer (approved addition).
         assert parent.recv() == {"event": "started",
-                                 "jobs": ["atlas.pipeline", "atlas.reconciliation"]}
+                                 "jobs": ["atlas.manual-research", "atlas.pipeline",
+                                          "atlas.reconciliation"]}
         parent.send("stop")
         assert parent.poll(60) and parent.recv() == {"event": "stopped", "alive": False}
         process.join(60)

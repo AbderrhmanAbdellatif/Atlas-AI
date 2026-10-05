@@ -195,6 +195,9 @@ class Settings(BaseSettings):
     scheduler_report_jobs: str = ""
     # "name,name" - names from the Step 11 allowlist.
     scheduler_delivery_recipients: str = ""
+    # Phase 7 step 5B2: how often the scheduler looks for one queued manual
+    # research request. Scheduler-only; not published, not client-controlled.
+    scheduler_manual_research_poll_seconds: int = Field(default=30, ge=5, le=3600)
 
     # --- manual research runs (Phase 7, step 5B1a) -----------------------
     # The most manual research requests that may be active - queued plus

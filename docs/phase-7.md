@@ -465,3 +465,105 @@ step 5B2 defines how long a request may stay active.
 
 `RESEARCH_RUN_REQUESTS_ENABLED` (default `false`) gates new submissions only;
 replays and the future consumer are unaffected. Not published by `/info`.
+
+## Step 5B2 - the manual research consumer (scheduler process)
+
+```
+POST /actions/research-runs -> research_run_requests -> scheduler consumer
+  -> run_research_job (accepted runner) -> scheduled_jobs / job_attempts -> evaluation
+```
+
+The API still executes nothing. Only the scheduler process
+(`python -m app.scheduler.service`) consumes requests, through
+`app/scheduler/manual_research.py`; no `app.api` or `app.database` module
+imports it. No migration, no new column: a request's status stays derived
+(Step 5B1a), and `research_run_requests` is never written by the consumer.
+
+### One tick
+
+Registered in the existing service as `atlas.manual-research`:
+`IntervalTrigger(seconds=SCHEDULER_MANUAL_RESEARCH_POLL_SECONDS)` (default
+30, 5-3600, scheduler-only, not in `/info`), on the same executor and job
+defaults as the pipeline (`max_instances=1`, `coalesce=True`). It exists only
+when the scheduler service runs: with `SCHEDULER_ENABLED=false` the service
+idles and nothing drains.
+
+Each invocation:
+
+1. takes the **consumer lock** - `job_lock(engine, "atlas.scheduler.manual-research-consumer.v1")`,
+   a dedicated session-level advisory lock; if another consumer holds it the
+   tick is a no-op;
+2. selects the oldest unclaimed request, in a short read:
+   `NOT EXISTS (scheduled_jobs with the same logical_job_key)`,
+   `ORDER BY requested_at, id LIMIT 1`; none - a no-op;
+3. builds a `ManualResearchJob` from that row only, recomputing
+   `manual_research_identity` and requiring the stored `logical_job_key`; a
+   mismatch runs nothing and is logged by `run_request_id`;
+4. calls the accepted `run_research_job` with `scheduled_for` = the request's
+   recorded `requested_at` - the runner takes its per-job lock, claims, records
+   the RUNNING attempt, evaluates, closes;
+5. releases the consumer lock.
+
+Lock order is always consumer lock, then the runner's per-job lock. The
+consumer lock is held from before selection until the runner returns, so two
+scheduler processes can never both select a request: without it, a consumer
+arriving after the winner closed its attempt would find the per-job lock free
+and the claim made, and the runner would record **attempt 2**. The three lock
+key spaces cannot coincide: `job_lock` hashes its argument, logical job keys
+are 64-hex strings and the consumer name is not, and the API's submission lock
+hashes a different literal.
+
+`ManualResearchJob` is a trusted type beside the scheduled `ResearchJob`
+(`run_research_job` accepts exactly these two). It has no cadence; it refuses
+`test` by its own role rule; its configuration is the Step 5B1a manual config.
+`ResearchJob` and every scheduled identity are unchanged (pinned by test).
+
+### Policy
+
+Development and validation only, with `requires_new_test_consultation=False`:
+no TEST budget is spent and `ATLAS_ALLOW_NEW_TEST_CONSULTATION` has no effect.
+The consumer never reads `RESEARCH_RUN_REQUESTS_ENABLED`: an accepted request is
+drained even if new submissions are later turned off. No report, no delivery.
+
+### Failure and no retry
+
+| When | Effect |
+|---|---|
+| before the runner's claim (e.g. the process dies) | no scheduled job; the request stays `queued`; a later tick runs it |
+| after the claim | `scheduled_jobs` + `RUNNING` exist; the request is never selected again; a dead process's attempt is closed `FAILED`/`interrupted` by the accepted reconciliation |
+| after the close | never selected again - `failed` stays `failed` |
+| identity mismatch | nothing is created; the row stays queued and is refused (and logged) on every tick - fail closed, operator attention required |
+
+**Operational limitation.** A database-tampered request whose stored key does
+not match its recomputed identity stays first in FIFO order, so it blocks every
+later queued manual request until an operator intervenes. There is deliberately
+no skip flag, dead-letter status, mutable request state or automatic repair.
+
+A new run is a new request.
+
+### Database connections
+
+The service engine is built by `scheduler_engine()` with `pool_size=6,
+max_overflow=0` (`SCHEDULER_POOL_SIZE`). Tests build their service engines
+through the same function, so a test cannot run with a larger pool than
+production.
+
+The executor (`EXECUTOR_WORKERS = 2`, unchanged) runs at most two jobs at once;
+the boot reconciliation runs before the scheduler starts and cannot overlap
+them. Peak checked-out connections per job, measured on PostgreSQL by
+`tests/integration/test_scheduler_capacity_postgres.py`:
+
+| Job | Peak | Held at the peak |
+|---|---|---|
+| manual research | 3 | consumer lock, runner per-job lock, work session |
+| pipeline delivery stage | 3 | runner per-job lock, delivery lock, session |
+| pipeline collection / research / report stage | 2 | runner per-job lock, session |
+| reconciliation | 1 | its lock connection (the close runs on it) |
+
+The supported worst pair is a manual run beside a delivery stage: **six**. Six
+is the pool, with no headroom; it is the proven bound for the current executor
+configuration, not a margin. With five - the size this step first shipped
+with - the delivery stage could not obtain its third connection, timed out and
+failed while the manual run held its three (reproduced by the same test file).
+More executor workers, or a job holding more connections, would need this
+bound re-derived.

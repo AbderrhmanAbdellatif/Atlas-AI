@@ -103,6 +103,8 @@ EXCLUDED_ENV = {
     "research_run_max_active": "73",
     # Phase 7 step 5B1b: not published either.
     "research_run_requests_enabled": "true",
+    # Phase 7 step 5B2: scheduler-only, not published either.
+    "scheduler_manual_research_poll_seconds": "37",
 }
 
 #: Distinctive values for the published settings, so the test can tell that

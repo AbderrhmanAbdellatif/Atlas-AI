@@ -65,6 +65,7 @@ from app.database.base import utcnow
 from app.observability import get_logger
 from app.reporting.delivery import DeliveryConfig, delivery_config_from_settings
 from app.scheduler.locks import BACKEND_POSTGRESQL
+from app.scheduler.manual_research import ConsumerTick, consume_one_manual_request
 from app.scheduler.pipeline import PipelineError, PipelinePlan, run_pipeline
 from app.scheduler.policy import HeldOutPolicy
 from app.scheduler.reconciliation import AttemptLease, reconcile_stale_attempts
@@ -80,7 +81,34 @@ logger = get_logger(__name__)
 SCHEDULE_ANCHOR = datetime(2000, 1, 1, tzinfo=UTC)
 PIPELINE_JOB_ID = "atlas.pipeline"
 RECONCILIATION_JOB_ID = "atlas.reconciliation"
+#: Phase 7 step 5B2: one queued manual research request per tick.
+MANUAL_RESEARCH_JOB_ID = "atlas.manual-research"
 #: Bound on reconciliation pages per pass; each page is the Step 7 bounded page.
+#: The service's own connection pool (Phase 7 step 5B2). Sized from the jobs it
+#: can run, not guessed: the executor runs at most two jobs at once
+#: (``EXECUTOR_WORKERS``), and the two heaviest - a manual research run (consumer
+#: lock + runner lock + session) and a pipeline delivery stage (runner lock +
+#: delivery lock + session) - hold three connections each. Six, and no
+#: overflow, so a seventh is never silently opened. docs/phase-7.md Step 5B2.
+SCHEDULER_POOL_SIZE = 6
+SCHEDULER_POOL_MAX_OVERFLOW = 0
+#: Concurrent executor jobs. The pool size above is derived from it.
+EXECUTOR_WORKERS = 2
+
+
+def scheduler_engine(url: str, **options: Any) -> Engine:
+    """The scheduler service's engine, with its production pool shape.
+
+    ``options`` may add driver or timeout settings; the pool size and overflow
+    are fixed here, and tests build their service engines through this too.
+    """
+    for fixed in ("pool_size", "max_overflow", "poolclass"):
+        if fixed in options:
+            raise SchedulerConfigurationError(f"{fixed} is fixed by the scheduler service")
+    return create_engine(url, pool_size=SCHEDULER_POOL_SIZE,
+                         max_overflow=SCHEDULER_POOL_MAX_OVERFLOW, pool_pre_ping=True, **options)
+
+
 MAX_RECONCILIATION_PAGES = 100
 RECONCILIATION_PAGE = 100
 
@@ -297,8 +325,7 @@ class SchedulerService:
         self.exchange_factory = exchange_factory
         self.clock = clock
         self._owns_engine = engine is None
-        self.engine = engine if engine is not None else create_engine(
-            settings.database_url, pool_size=5, max_overflow=0, pool_pre_ping=True)
+        self.engine = engine if engine is not None else scheduler_engine(settings.database_url)
         if self.engine.dialect.name != BACKEND_POSTGRESQL:
             if self._owns_engine:
                 self.engine.dispose()
@@ -344,6 +371,18 @@ class SchedulerService:
         del scheduled_for  # the lease is judged against the clock, not the grid
         return self.reconcile()
 
+    def fire_manual_research(self, scheduled_for: datetime) -> ConsumerTick:
+        """One queued manual research request, if any (Phase 7 step 5B2).
+
+        The tick's own time is not the run's identity: a manual run's fire time
+        is the instant its request was recorded, read from the row.
+        """
+        del scheduled_for
+        return consume_one_manual_request(engine=self.engine,
+                                          session_factory=self.session_factory,
+                                          settings=self.settings, policy=self.policy,
+                                          now=self.clock)
+
     # APScheduler checks a job's signature against the arguments given at
     # registration; the fire time arrives at run time, from FireTimeExecutor.
     # So the registered callables take it with a default, and refuse to run
@@ -358,12 +397,17 @@ class SchedulerService:
             raise SchedulerConfigurationError("a reconciliation fire needs its scheduled time")
         return self.fire_reconciliation(scheduled_for)
 
+    def _on_manual_research_fire(self, scheduled_for: datetime | None = None):
+        if scheduled_for is None:
+            raise SchedulerConfigurationError("a manual research fire needs its scheduled time")
+        return self.fire_manual_research(scheduled_for)
+
     # --- APScheduler --------------------------------------------------------------------
 
     def build_scheduler(self) -> BackgroundScheduler:
         scheduler = BackgroundScheduler(
             timezone=ZoneInfo(self.config.timezone),
-            executors={"default": FireTimeExecutor(max_workers=2)},
+            executors={"default": FireTimeExecutor(max_workers=EXECUTOR_WORKERS)},
             job_defaults={"coalesce": True, "max_instances": 1,
                           "misfire_grace_time": self.config.misfire_grace_seconds},
         )
@@ -374,6 +418,13 @@ class SchedulerService:
             seconds=self.config.reconciliation_interval_seconds, start_date=SCHEDULE_ANCHOR,
             timezone=UTC), id=RECONCILIATION_JOB_ID, name="reconciliation",
             replace_existing=True)
+        # Same executor, same defaults (max_instances=1, coalesce=True): a
+        # research run longer than the poll interval drops the overlapping
+        # ticks in this process, and the consumer lock covers other processes.
+        scheduler.add_job(self._on_manual_research_fire, IntervalTrigger(
+            seconds=self.settings.scheduler_manual_research_poll_seconds,
+            start_date=SCHEDULE_ANCHOR, timezone=UTC), id=MANUAL_RESEARCH_JOB_ID,
+            name="manual-research", replace_existing=True)
         return scheduler
 
     def start(self) -> None:

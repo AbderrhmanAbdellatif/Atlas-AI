@@ -37,6 +37,7 @@ from app.scheduler.pipeline import (
 from app.scheduler.research_jobs import ReportJob, ResearchJob
 from app.scheduler.runner import JobFailure
 from app.scheduler.service import (
+    MANUAL_RESEARCH_JOB_ID,
     PIPELINE_JOB_ID,
     RECONCILIATION_JOB_ID,
     SCHEDULE_ANCHOR,
@@ -330,14 +331,50 @@ def test_registered_jobs_have_the_overlap_and_misfire_rules():
         jobs = {job.id: job for job in scheduler.get_jobs()}
     finally:
         scheduler.shutdown(wait=False)
-    assert set(jobs) == {PIPELINE_JOB_ID, RECONCILIATION_JOB_ID}
+    # Phase 7 step 5B2 adds the manual research consumer (approved addition).
+    assert set(jobs) == {PIPELINE_JOB_ID, RECONCILIATION_JOB_ID, MANUAL_RESEARCH_JOB_ID}
     for job in jobs.values():
         assert (job.coalesce, job.max_instances, job.misfire_grace_time) == (True, 1, 60)
         assert job.trigger.start_date == SCHEDULE_ANCHOR
     assert jobs[PIPELINE_JOB_ID].trigger.interval == timedelta(seconds=86_400)
     assert jobs[RECONCILIATION_JOB_ID].trigger.interval == timedelta(seconds=600)
+    assert jobs[MANUAL_RESEARCH_JOB_ID].trigger.interval == timedelta(seconds=30)
     assert isinstance(scheduler._executors["default"], service.FireTimeExecutor)
     svc.engine.dispose()
+
+
+def test_the_service_pool_is_sized_for_two_three_connection_jobs():
+    """Phase 7 step 5B2: two executor workers x three connections at most = six."""
+    svc = SchedulerService(scheduler_settings(), delivery_config=None)
+    try:
+        assert (svc.engine.pool.size(), svc.engine.pool._max_overflow) == (6, 0)
+        assert (service.SCHEDULER_POOL_SIZE, service.SCHEDULER_POOL_MAX_OVERFLOW) == (6, 0)
+        assert service.SCHEDULER_POOL_SIZE == service.EXECUTOR_WORKERS * 3
+        scheduler = svc.build_scheduler()
+        assert scheduler._executors["default"]._pool._max_workers == service.EXECUTOR_WORKERS == 2
+    finally:
+        svc.engine.dispose()
+
+
+def test_tests_build_service_engines_with_the_production_pool():
+    import tests.step13_support as support
+
+    service_engine, test_engine = None, None
+    try:
+        svc, test_engine = support.make_service(PG, scheduler_settings())
+        service_engine = service.scheduler_engine(PG)
+        assert (test_engine.pool.size(), test_engine.pool._max_overflow) == (
+            service_engine.pool.size(), service_engine.pool._max_overflow) == (6, 0)
+    finally:
+        for engine in (service_engine, test_engine):
+            if engine is not None:
+                engine.dispose()
+
+
+@pytest.mark.parametrize("option", ["pool_size", "max_overflow", "poolclass"])
+def test_the_pool_shape_cannot_be_overridden(option):
+    with pytest.raises(SchedulerConfigurationError):
+        service.scheduler_engine(PG, **{option: 1})
 
 
 def test_a_running_scheduler_hands_each_fire_its_grid_time(monkeypatch):

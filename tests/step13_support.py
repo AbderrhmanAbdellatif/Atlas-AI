@@ -11,7 +11,7 @@ import time
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import create_engine, text, update
+from sqlalchemy import text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
@@ -64,9 +64,11 @@ def pipeline_settings(history: dict[str, Any], **overrides: Any) -> Settings:
 
 def make_service(url: str, settings: Settings, *, fake: FakeTelegram | None = None,
                  venue: VenueFactory | None = None):
-    from app.scheduler.service import SchedulerService
+    from app.scheduler.service import SchedulerService, scheduler_engine
 
-    engine = create_engine(url, pool_size=6, max_overflow=0)
+    # The production pool shape, never a test-specific one (P7 step 5B2: a
+    # larger helper pool once hid a production pool exhaustion).
+    engine = scheduler_engine(url)
     service = SchedulerService(settings, engine=engine, session_factory=sessionmaker(engine),
                                exchange_factory=venue or VenueFactory(now=CLOCK),
                                delivery_config=config(fake or FakeTelegram()),

@@ -31,6 +31,12 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.database.base import utcnow
+from app.database.identity import (
+    IdentityError,
+    ManualResearchIdentity,
+    manual_research_config,
+    manual_research_identity,
+)
 from app.database.models import (
     AnalysisReport,
     HypothesisEvaluation,
@@ -156,6 +162,83 @@ class ResearchJob:
         }
 
 
+class ManualIdentityMismatch(ScheduledJobDefinitionError):
+    """A stored manual request whose job key is not the one its fields derive.
+
+    Raised before anything runs. The request row is never repaired: it is
+    append-only, and a key that does not recompute is evidence, not a typo.
+    """
+
+
+@dataclass(frozen=True)
+class ManualResearchJob:
+    """One manual research run: a stored ``research_run_requests`` row, verified.
+
+    Built only by :meth:`from_request` from a persisted row (Phase 7 step 5B2),
+    never from a payload. Its identity is the one the API recorded:
+    ``manual_research_identity`` recomputes the key from the row's own fields
+    and it must equal the stored ``logical_job_key``, or construction fails
+    and nothing runs. There is no cadence - a manual run has none, and a fake
+    one would change nothing but the identity.
+    """
+
+    run_request_id: str
+    specification_id: str
+    specification_version: int
+    split_role: str
+    requested_at: datetime
+    logical_job_key: str
+
+    def __post_init__(self) -> None:
+        _identifier("run_request_id", self.run_request_id, limit=36)
+        _identifier("specification_id", self.specification_id, limit=36)
+        _positive("specification_version", self.specification_version)
+        _aware(self.requested_at)
+        if self.split_role not in RESEARCH_ROLES:
+            raise ScheduledJobDefinitionError(
+                "a manual research job runs on development or validation only"
+            )
+        if self._identity().logical_job_key != self.logical_job_key:
+            raise ManualIdentityMismatch("the stored job key does not match the request")
+
+    @classmethod
+    def from_request(cls, row: Any) -> ManualResearchJob:
+        """From a persisted request row (or a snapshot of its columns)."""
+        return cls(
+            run_request_id=row.run_request_id,
+            specification_id=row.specification_id,
+            specification_version=row.specification_version,
+            split_role=row.split_role,
+            requested_at=row.requested_at,
+            logical_job_key=row.logical_job_key,
+        )
+
+    def _identity(self) -> ManualResearchIdentity:
+        try:
+            return manual_research_identity(
+                run_request_id=self.run_request_id,
+                specification_id=self.specification_id,
+                specification_version=self.specification_version,
+                split_role=self.split_role,
+                requested_at=self.requested_at,
+            )
+        except IdentityError as error:
+            raise ManualIdentityMismatch("the request cannot form a manual identity") from error
+
+    @property
+    def scheduled_for(self) -> datetime:
+        """The manual job's canonical fire time: the recorded request instant, UTC."""
+        return self._identity().scheduled_for
+
+    def config(self) -> dict[str, Any]:
+        return manual_research_config(
+            run_request_id=self.run_request_id,
+            specification_id=self.specification_id,
+            specification_version=self.specification_version,
+            split_role=self.split_role,
+        )
+
+
 def research_result(evaluation: HypothesisEvaluation) -> JobResult:
     """S10.3: a recorded evaluation is SUCCEEDED; one that could not judge is SKIPPED."""
     detail = {"evaluation_id": evaluation.evaluation_id}
@@ -166,7 +249,7 @@ def research_result(evaluation: HypothesisEvaluation) -> JobResult:
     return JobResult.succeeded(detail=detail)
 
 
-def _handles(session: Session, job: ResearchJob):
+def _handles(session: Session, job: ResearchJob | ManualResearchJob):
     """The stored handles evaluate_specification checks, read from the rows."""
     specification = research_repository.require_specification_version(
         session, job.specification_id, job.specification_version
@@ -197,13 +280,19 @@ def run_research_job(
     engine: Engine,
     session_factory: Callable[[], Session],
     scheduled_for: datetime,
-    job: ResearchJob,
+    job: ResearchJob | ManualResearchJob,
     settings: Settings,
     policy: HeldOutPolicy | None = None,
     correlation_id: str | None = None,
     now: Callable[[], datetime] = utcnow,
 ) -> RunReport:
     """Run one research job for one canonical fire time, through the runner.
+
+    ``job`` is a scheduled :class:`ResearchJob` or a verified
+    :class:`ManualResearchJob` - both trusted types, both DEVELOPMENT or
+    VALIDATION only. A manual job's fire time is its own recorded request
+    instant; any other ``scheduled_for`` would be a different identity, and
+    is refused.
 
     Lifecycle unchanged: lock -> claim + RUNNING -> held-out gate -> Phase 4
     ``evaluate_specification`` -> terminal close -> release.
@@ -213,8 +302,10 @@ def run_research_job(
     n+1 returns it, with no new experiment and no new evaluation.
     """
     _aware(scheduled_for)
-    if not isinstance(job, ResearchJob):
-        raise ScheduledJobDefinitionError("job must be a ResearchJob")
+    if not isinstance(job, (ResearchJob, ManualResearchJob)):
+        raise ScheduledJobDefinitionError("job must be a ResearchJob or a ManualResearchJob")
+    if isinstance(job, ManualResearchJob) and scheduled_for != job.scheduled_for:
+        raise ScheduledJobDefinitionError("a manual research job runs at its recorded instant")
     gate = _policy(settings, policy)
 
     def research(context: JobContext) -> JobResult:
