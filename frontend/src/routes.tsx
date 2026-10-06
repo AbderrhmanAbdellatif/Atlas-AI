@@ -5,6 +5,7 @@ import { JobsPage } from "./pages/JobsPage";
 import { MarketDataPage } from "./pages/MarketDataPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { ReportsPage } from "./pages/ReportsPage";
+import { RunResearchPage } from "./pages/RunResearchPage";
 import { SchedulerPage } from "./pages/SchedulerPage";
 import { SettingsPage } from "./pages/SettingsPage";
 
@@ -27,12 +28,6 @@ interface PlannedPage {
  */
 const PLANNED: PlannedPage[] = [
   {
-    path: "/run-research",
-    label: "Run Research",
-    purpose: "Request an approved research run. Actions arrive in a later step.",
-    needs: ["an approved backend research action"],
-  },
-  {
     path: "/logs",
     label: "Logs",
     purpose: "System events recorded by the backend.",
@@ -50,11 +45,11 @@ function planned(path: string): AppRoute {
   };
 }
 
-/** The navigation, in order. Pages without a backend read yet are placeholders. */
+/** The navigation, in order. Logs has no backend read yet and stays a placeholder. */
 export const ROUTES: AppRoute[] = [
   { path: "/", label: "Dashboard", element: <DashboardPage /> },
   { path: "/assets", label: "Assets", element: <AssetsPage /> },
-  planned("/run-research"),
+  { path: "/run-research", label: "Run Research", element: <RunResearchPage /> },
   { path: "/jobs", label: "Jobs", element: <JobsPage /> },
   { path: "/reports", label: "Reports", element: <ReportsPage /> },
   { path: "/market-data", label: "Market Data", element: <MarketDataPage /> },

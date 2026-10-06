@@ -1,12 +1,16 @@
-import { API_PREFIXES } from "./paths";
+import { READ_PREFIXES, RESEARCH_RUN_ACTION } from "./paths";
+import { SPLIT_ROLES, type ResearchRunSubmission } from "./types";
 
 /**
  * The only module in the dashboard that touches the network.
  *
- * It can issue GET requests and nothing else: there is no method parameter,
- * no request body and no way to send a header beyond Accept. A path must be
- * relative to the dashboard's own origin and sit under one of the approved
- * backend prefixes, so a component cannot point the client anywhere else.
+ * It issues GET requests, plus exactly one POST: `postResearchRun`, bound to
+ * POST /actions/research-runs (Phase 7 step 5C). `getJson` has no method
+ * parameter, no request body and no header beyond Accept. Its path must be
+ * relative to the dashboard's own origin and sit under one of the read
+ * prefixes, so a component cannot point it anywhere else. There is no
+ * general-purpose POST: the action's path, body fields and headers are fixed
+ * here and take no caller-chosen path.
  */
 
 export type ApiErrorKind = "http" | "network" | "parse" | "refused";
@@ -57,7 +61,7 @@ export function assertApiPath(path: string): void {
     path.startsWith("/") &&
     !path.startsWith("//") &&
     !path.includes("..") &&
-    API_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+    READ_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
   if (!allowed) {
     throw new ApiError("refused", path, `Refused to request ${path}: not an approved API path.`);
   }
@@ -147,4 +151,70 @@ export async function getJson<T>(path: string, options: GetOptions = {}): Promis
       requestId,
     );
   }
+}
+
+// ---- Phase 7 step 5C: the one action ------------------------------------------
+
+/** The backend's Idempotency-Key pattern (app/api/routes/actions.py). */
+const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+
+/**
+ * What came back from the action, uninterpreted: either nothing (the request
+ * may or may not have reached the API), or a status and the JSON body if the
+ * body was JSON. client.ts decides what it means; nothing here is shown.
+ */
+export type ActionAnswer =
+  | { reached: false }
+  | { reached: true; status: number; body: unknown; requestId: string | null };
+
+/**
+ * POST /actions/research-runs - the dashboard's only mutation.
+ *
+ * The body is rebuilt here from exactly three fields, so nothing else a
+ * caller's object carries can be sent. The only headers set are Accept,
+ * Content-Type and Idempotency-Key; Host, Origin and the fetch-metadata
+ * headers belong to the browser. Values the backend would refuse are refused
+ * here, before the network.
+ */
+export async function postResearchRun(
+  submission: ResearchRunSubmission,
+  idempotencyKey: string,
+): Promise<ActionAnswer> {
+  const valid =
+    IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey) &&
+    typeof submission.specification_id === "string" &&
+    submission.specification_id.length > 0 &&
+    Number.isInteger(submission.specification_version) &&
+    (SPLIT_ROLES as readonly string[]).includes(submission.split_role);
+  if (!valid) {
+    throw new ApiError("refused", RESEARCH_RUN_ACTION, "Refused to send an invalid research run request.");
+  }
+  const body = JSON.stringify({
+    specification_id: submission.specification_id,
+    specification_version: submission.specification_version,
+    split_role: submission.split_role,
+  });
+
+  let response: Response;
+  try {
+    response = await fetch(RESEARCH_RUN_ACTION, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "Idempotency-Key": idempotencyKey,
+      },
+      credentials: "same-origin",
+      body,
+    });
+  } catch {
+    return { reached: false };
+  }
+  const parsed: unknown = await response.json().catch(() => undefined);
+  return {
+    reached: true,
+    status: response.status,
+    body: parsed,
+    requestId: response.headers.get("x-request-id"),
+  };
 }

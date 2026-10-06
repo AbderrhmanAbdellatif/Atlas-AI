@@ -698,3 +698,57 @@ a {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---- step 5C: run research ---------------------------------------------- */
+
+.request-controls,
+.action-row {
+  margin-top: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.button--primary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.button--primary:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--bg);
+}
+.notice {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--accent);
+  color: var(--muted);
+  max-width: 72ch;
+}
+.details code,
+.outcome code {
+  overflow-wrap: anywhere;
+}
+.outcome p {
+  margin: 0 0 var(--space-3);
+  overflow-wrap: anywhere;
+}
+.outcome__lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+  font-size: var(--step-1);
+}
+.outcome--refused .outcome__lead {
+  color: var(--fail);
+}
+.outcome--uncertain .outcome__lead {
+  color: var(--warn);
+}
+.attempt {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+}

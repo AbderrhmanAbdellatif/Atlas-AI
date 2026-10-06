@@ -14,7 +14,9 @@ import type {
   Page,
   ReadinessResponse,
   ReportSummaryView,
+  ResearchRequestView,
   ScheduledGroupView,
+  SpecificationView,
   StageView,
 } from "../api/types";
 
@@ -274,6 +276,71 @@ export function issueRow(overrides: Partial<QualityIssueView> = {}): QualityIssu
   });
 }
 
+// ---- Step 5C run research ---------------------------------------------------
+
+export function specification(overrides: Partial<SpecificationView> = {}): SpecificationView {
+  return {
+    specification_id: "spec-uuid-0001",
+    specification_version: 1,
+    timeframe: "1h",
+    symbols: ["BTC/USDT", "ETH/USDT"],
+    created_at: "2026-09-20T08:00:00Z",
+    ...overrides,
+  };
+}
+
+export const SPECIFICATIONS: SpecificationView[] = [
+  specification({ specification_id: "spec-uuid-0002", specification_version: 3, timeframe: "4h", symbols: ["SOL/USDT"] }),
+  specification(),
+];
+
+export function researchRequest(overrides: Partial<ResearchRequestView> = {}): ResearchRequestView {
+  return {
+    run_request_id: "6f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
+    status: "queued",
+    requested_at: "2026-10-05T09:00:00Z",
+    specification_id: "spec-uuid-0001",
+    specification_version: 1,
+    split_role: "development",
+    job_attempt_id: null,
+    ...overrides,
+  };
+}
+
+export const RESEARCH_REQUESTS: ResearchRequestView[] = [
+  researchRequest(),
+  researchRequest({
+    run_request_id: "0b9a8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",
+    status: "succeeded",
+    requested_at: "2026-10-04T09:00:00Z",
+    split_role: "validation",
+    job_attempt_id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+  }),
+];
+
+/**
+ * Step 5C: values a hostile or future backend might add to a specification,
+ * a run request, the action's answer or a refusal. None may be held or shown.
+ */
+export const SENTINEL_FIELDS = {
+  idempotency_key: "SENTINEL-IDEMPOTENCY-KEY-0001",
+  request_fingerprint: "SENTINEL-FINGERPRINT",
+  logical_job_key: "SENTINEL-LOGICAL-JOB-KEY",
+  correlation_id: "SENTINEL-CORRELATION-ID",
+  config_identity: "SENTINEL-CONFIG-IDENTITY",
+  id: 97531864,
+  detail: "SENTINEL-DETAIL",
+  traceback: "Traceback (most recent call last): SENTINEL-TRACEBACK",
+  database_url: "postgresql://atlas:SENTINEL-DB-PASSWORD@db.internal:5432/atlas",
+  token: "SENTINEL-TOKEN",
+  recipient: "SENTINEL-RECIPIENT",
+  credential_url: "https://user:SENTINEL-CREDENTIAL@example.invalid/",
+  arbitrary_future_setting: "SENTINEL-FUTURE-SETTING",
+} as const;
+
+/** Fragments of SENTINEL_FIELDS that must never appear in text, HTML or attributes. */
+export const SENTINEL_TEXT = ["SENTINEL", "97531864", "postgresql://", "https://", "Traceback"];
+
 export function page<T>(items: T[], nextCursor: string | null = null, limit = 50): Page<T> {
   return { items, next_cursor: nextCursor, limit };
 }
@@ -295,6 +362,14 @@ export function fakeApi(overrides: Partial<AtlasApi> = {}): AtlasApi {
     marketSeries: () => Promise.resolve(page([seriesRow(), BARE_ROW])),
     collectionRuns: () => Promise.resolve(page([runRow(), runRow({ outcome: "unfinished", finished_at: null, error_code: null })])),
     qualityIssues: () => Promise.resolve(page([issueRow()])),
+    specifications: () => Promise.resolve(page(SPECIFICATIONS)),
+    researchRequests: () => Promise.resolve(page(RESEARCH_REQUESTS)),
+    submitResearchRun: (submission) =>
+      Promise.resolve({
+        outcome: "accepted",
+        replayed: false,
+        request: researchRequest({ ...submission, requested_at: "2026-10-05T10:00:00Z" }),
+      }),
     ...overrides,
   };
 }

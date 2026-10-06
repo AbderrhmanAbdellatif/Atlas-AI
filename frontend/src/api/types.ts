@@ -325,3 +325,71 @@ export interface QualityIssueView {
   open_time: string | null;
   collection_started_at: string | null;
 }
+
+// ---- Step 5C manual research runs -----------------------------------------
+// GET /research/specifications, GET /operations/research-requests and
+// POST /actions/research-runs. The request body has three fields; everything
+// else about a run - its time, its job, its identity - is the server's.
+
+/** The in-sample roles a manual run may use. There is no held-out role here. */
+export const SPLIT_ROLES = ["development", "validation"] as const;
+export type SplitRole = (typeof SPLIT_ROLES)[number];
+
+/** GET /research/specifications - SpecificationView (accepted versions only). */
+export interface SpecificationView {
+  specification_id: string;
+  specification_version: number;
+  timeframe: string;
+  symbols: string[];
+  created_at: string;
+}
+
+/** The backend's derived request status: queued until claimed, then the attempt's. */
+export const RUN_REQUEST_STATUSES = ["queued", "running", "succeeded", "skipped", "failed"] as const;
+export type RunRequestStatus = (typeof RUN_REQUEST_STATUSES)[number];
+
+/** GET /operations/research-requests and the POST answer - ResearchRequestView. */
+export interface ResearchRequestView {
+  run_request_id: string;
+  status: RunRequestStatus;
+  requested_at: string;
+  specification_id: string;
+  specification_version: number;
+  split_role: SplitRole;
+  /** The public id of the latest attempt; null while queued. */
+  job_attempt_id: string | null;
+}
+
+/** The whole POST body. Built from a backend specification row and a fixed role. */
+export interface ResearchRunSubmission {
+  specification_id: string;
+  specification_version: number;
+  split_role: SplitRole;
+}
+
+/** The action's closed refusal vocabulary (app/api/routes/actions.py RefusalReason). */
+export const ACTION_REFUSAL_REASONS = [
+  "host_not_allowed",
+  "origin_not_allowed",
+  "actions_disabled",
+  "unsupported_media_type",
+  "invalid_idempotency_key",
+  "request_too_large",
+  "invalid_request",
+  "unknown_specification",
+  "specification_not_runnable",
+  "idempotency_key_reused",
+  "run_already_pending",
+  "queue_full",
+] as const;
+export type ActionRefusalReason = (typeof ACTION_REFUSAL_REASONS)[number];
+
+/**
+ * What one submission came to. Accepted is not succeeded: `request.status`
+ * says where the run is. Uncertain means the answer could not be read - the
+ * request may or may not be stored, and only a retry with the same key is safe.
+ */
+export type SubmissionResult =
+  | { outcome: "accepted"; replayed: boolean; request: ResearchRequestView }
+  | { outcome: "refused"; reason: ActionRefusalReason; pendingRunRequestId: string | null }
+  | { outcome: "uncertain"; requestId: string | null };

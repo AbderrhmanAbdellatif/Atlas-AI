@@ -1,12 +1,16 @@
-import { ApiError, getJson } from "./http";
+import { ApiError, getJson, postResearchRun, type ActionAnswer } from "./http";
 import { ENDPOINTS } from "./paths";
 import {
+  ACTION_REFUSAL_REASONS,
   ATTEMPT_STATUSES,
   COLLECTION_OUTCOMES,
   ISSUE_KINDS,
   ISSUE_SEVERITIES,
   JOB_TYPES,
   REPORT_KINDS,
+  RUN_REQUEST_STATUSES,
+  SPLIT_ROLES,
+  type ActionRefusalReason,
   type AttemptView,
   type CollectionOutcome,
   type CollectionRunView,
@@ -24,16 +28,22 @@ import {
   type ReadinessResponse,
   type ReportKind,
   type ReportSummaryView,
+  type ResearchRequestView,
+  type ResearchRunSubmission,
   type ScheduledGroupView,
+  type SpecificationView,
+  type SubmissionResult,
 } from "./types";
 
 /**
  * Everything the dashboard can ask the backend. Pages depend on this
  * interface, never on fetch or URLs, so tests substitute a fake.
  *
- * Every method reads. None accepts a time, an identifier, a recipient or an
- * evidence value: the only inputs are filters from fixed vocabularies, a page
- * size and a cursor exactly as the backend issued it.
+ * Every method reads, except `submitResearchRun` - the one action (Phase 7
+ * step 5C). No read accepts a time, an identifier, a recipient or an evidence
+ * value: the only inputs are filters from fixed vocabularies, a page size and
+ * a cursor exactly as the backend issued it. The action accepts a
+ * specification row's id and version, a fixed-list role and a request key.
  */
 export interface AtlasApi {
   readiness(signal?: AbortSignal): Promise<ReadinessResponse>;
@@ -52,6 +62,13 @@ export interface AtlasApi {
     signal?: AbortSignal,
   ): Promise<Page<CollectionRunView>>;
   qualityIssues(query: QualityIssuesQuery, signal?: AbortSignal): Promise<Page<QualityIssueView>>;
+  specifications(query: PageQuery, signal?: AbortSignal): Promise<Page<SpecificationView>>;
+  researchRequests(query: PageQuery, signal?: AbortSignal): Promise<Page<ResearchRequestView>>;
+  /**
+   * POST /actions/research-runs. Never throws for an answer: a definitive
+   * refusal and an unreadable outcome are results. Accepted is not succeeded.
+   */
+  submitResearchRun(submission: ResearchRunSubmission, idempotencyKey: string): Promise<SubmissionResult>;
 }
 
 export interface MarketSeriesQuery extends PageQuery {
@@ -152,6 +169,126 @@ function seriesQuery(series: SeriesRef) {
   return { exchange: series.exchange, symbol: series.symbol, timeframe: series.timeframe };
 }
 
+// ---- Phase 7 step 5C: specifications, run requests and the action ---------------
+// These are read field by field into fresh objects: whatever else a response
+// carries - a request key, a fingerprint, a job key, a future field - is never
+// held, so it can never be rendered.
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function oneOf<T extends string>(value: unknown, allowed: readonly T[]): value is T {
+  return typeof value === "string" && (allowed as readonly string[]).includes(value);
+}
+
+function readSpecification(value: unknown): SpecificationView | null {
+  if (!isRecord(value)) return null;
+  const { specification_id, specification_version, timeframe, symbols, created_at } = value;
+  if (
+    typeof specification_id !== "string" ||
+    !Number.isInteger(specification_version) ||
+    typeof timeframe !== "string" ||
+    !Array.isArray(symbols) ||
+    !symbols.every((symbol) => typeof symbol === "string") ||
+    typeof created_at !== "string"
+  ) {
+    return null;
+  }
+  return {
+    specification_id,
+    specification_version: specification_version as number,
+    timeframe,
+    symbols: [...(symbols as string[])],
+    created_at,
+  };
+}
+
+/** The seven approved fields of a run request, or null when any is missing or wrong. */
+export function readResearchRequest(value: unknown): ResearchRequestView | null {
+  if (!isRecord(value)) return null;
+  const { run_request_id, status, requested_at, specification_id, specification_version, split_role, job_attempt_id } =
+    value;
+  if (
+    typeof run_request_id !== "string" ||
+    !oneOf(status, RUN_REQUEST_STATUSES) ||
+    typeof requested_at !== "string" ||
+    typeof specification_id !== "string" ||
+    !Number.isInteger(specification_version) ||
+    !oneOf(split_role, SPLIT_ROLES) ||
+    !(job_attempt_id === null || typeof job_attempt_id === "string")
+  ) {
+    return null;
+  }
+  return {
+    run_request_id,
+    status,
+    requested_at,
+    specification_id,
+    specification_version: specification_version as number,
+    split_role,
+    job_attempt_id,
+  };
+}
+
+/** A page whose every item reads; one unreadable item fails the page rather than showing part of it. */
+function readPage<T>(path: string, value: unknown, readItem: (item: unknown) => T | null): Page<T> {
+  const page = expectPage<unknown>(path, value);
+  const items = page.items.map(readItem);
+  if (items.some((item) => item === null)) {
+    throw new ApiError("parse", path, `The API answered ${path} with an unexpected shape.`);
+  }
+  return {
+    items: items as T[],
+    next_cursor: typeof page.next_cursor === "string" ? page.next_cursor : null,
+    limit: page.limit,
+  };
+}
+
+/** Each refusal's HTTP status (app/api/routes/actions.py). A mismatch is not a refusal. */
+const REFUSAL_STATUS: Record<ActionRefusalReason, number> = {
+  host_not_allowed: 403,
+  origin_not_allowed: 403,
+  actions_disabled: 403,
+  unsupported_media_type: 415,
+  invalid_idempotency_key: 422,
+  request_too_large: 413,
+  invalid_request: 422,
+  unknown_specification: 422,
+  specification_not_runnable: 422,
+  idempotency_key_reused: 409,
+  run_already_pending: 409,
+  queue_full: 409,
+};
+
+const PUBLIC_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * What an action answer means. 202 is a new request, 200 a replay of the same
+ * key and body; a known refusal at its own status is definitive; everything
+ * else - no answer, a 5xx, an unreadable body - is uncertain. The refusal's
+ * detail text is never kept: the page words each reason itself.
+ */
+export function interpretActionAnswer(answer: ActionAnswer): SubmissionResult {
+  if (!answer.reached) return { outcome: "uncertain", requestId: null };
+  const { status, body, requestId } = answer;
+  if (status === 200 || status === 202) {
+    const request = readResearchRequest(body);
+    return request === null
+      ? { outcome: "uncertain", requestId }
+      : { outcome: "accepted", replayed: status === 200, request };
+  }
+  if (isRecord(body) && oneOf(body.reason, ACTION_REFUSAL_REASONS) && REFUSAL_STATUS[body.reason] === status) {
+    const pending = body.reason === "run_already_pending" ? body.run_request_id : undefined;
+    return {
+      outcome: "refused",
+      reason: body.reason,
+      pendingRunRequestId: typeof pending === "string" && PUBLIC_ID.test(pending) ? pending : null,
+    };
+  }
+  return { outcome: "uncertain", requestId };
+}
+
 export function createHttpApi(): AtlasApi {
   return {
     async readiness(signal) {
@@ -243,6 +380,23 @@ export function createHttpApi(): AtlasApi {
         query: { limit: boundedLimit(query.limit, LIST_MAX_LIMIT, LIST_DEFAULT_LIMIT), cursor: query.cursor },
       });
       return expectPage<DeliveryView>(ENDPOINTS.deliveries, body);
+    },
+    async specifications(query, signal) {
+      const body = await getJson<unknown>(ENDPOINTS.specifications, {
+        signal,
+        query: { limit: boundedLimit(query.limit, LIST_MAX_LIMIT, LIST_DEFAULT_LIMIT), cursor: query.cursor },
+      });
+      return readPage(ENDPOINTS.specifications, body, readSpecification);
+    },
+    async researchRequests(query, signal) {
+      const body = await getJson<unknown>(ENDPOINTS.researchRequests, {
+        signal,
+        query: { limit: boundedLimit(query.limit, LIST_MAX_LIMIT, LIST_DEFAULT_LIMIT), cursor: query.cursor },
+      });
+      return readPage(ENDPOINTS.researchRequests, body, readResearchRequest);
+    },
+    async submitResearchRun(submission, idempotencyKey) {
+      return interpretActionAnswer(await postResearchRun(submission, idempotencyKey));
     },
   };
 }

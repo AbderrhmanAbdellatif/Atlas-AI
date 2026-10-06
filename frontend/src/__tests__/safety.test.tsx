@@ -7,6 +7,7 @@ import {
   ISSUE_SEVERITIES,
   JOB_TYPES,
   REPORT_KINDS,
+  SPLIT_ROLES,
 } from "../api/types";
 import { ROUTES } from "../routes";
 import { fakeApi, GROUP, page, renderAt } from "../test/fakeApi";
@@ -32,11 +33,18 @@ const NO_SCHEDULER_CONTROL =
 const NOT_AN_IDENTITY = /\b(run|fire|pipeline)[ _-]?(id|identifier|identity)\b/i;
 
 const CONTROL_ROLES = ["button", "link", "textbox", "checkbox", "radio", "combobox", "switch", "slider", "spinbutton"];
-const ALLOWED_BUTTONS = new Set(["Retry", "Next page", "Previous page"]);
+const ALLOWED_BUTTONS = new Set([
+  "Retry", "Next page", "Previous page",
+  // Step 5C: the Run Research page's own buttons - the one action and its review flow.
+  "Review simulation run", "Submit simulation research run", "Submitting…", "Retry submission",
+  "Edit request", "New request", "Refresh",
+]);
 const ALLOWED_SELECT_OPTIONS = new Set<string>([
   "", ...JOB_TYPES, ...ATTEMPT_STATUSES, ...REPORT_KINDS,
   // Step 3C: the configured filter, collection outcomes, issue kinds/severities.
   "true", "false", ...COLLECTION_OUTCOMES, ...ISSUE_KINDS, ...ISSUE_SEVERITIES,
+  // Step 5C: the two in-sample roles. There is no held-out role.
+  ...SPLIT_ROLES,
 ]);
 /** The series picker's options are positions in the backend's page, never typed values. */
 const SERIES_PICKER_OPTION = /^(\d+|selected)$/;

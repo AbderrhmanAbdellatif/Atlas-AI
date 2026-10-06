@@ -51,7 +51,7 @@ describe("API client boundary", () => {
     }
   });
 
-  it("exposes read methods only", () => {
+  it("exposes read methods plus exactly one action", () => {
     expect(Object.keys(createHttpApi()).sort()).toEqual([
       "attempts",
       "collectionRuns",
@@ -62,7 +62,10 @@ describe("API client boundary", () => {
       "qualityIssues",
       "readiness",
       "reportSummaries",
+      "researchRequests",
       "scheduledGroups",
+      "specifications",
+      "submitResearchRun",
     ]);
   });
 

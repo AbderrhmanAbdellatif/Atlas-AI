@@ -72,16 +72,50 @@ describe("frontend/backend boundary", () => {
     }
   });
 
-  it("issues no request method other than GET", () => {
+  it("issues GET everywhere except one POST, in the HTTP client", () => {
+    const posts: string[] = [];
     for (const file of appFiles) {
-      expect(file.text, file.path).not.toMatch(/method:\s*["'](POST|PUT|PATCH|DELETE)["']/i);
+      // No other verb exists anywhere, in any casing.
+      expect(file.text, file.path).not.toMatch(/["'`](PUT|PATCH|DELETE)["'`]/i);
+      for (const match of file.text.matchAll(/method:\s*["'`]([A-Za-z]+)["'`]/g)) {
+        expect(["GET", "POST"], `${file.path}: ${match[1]}`).toContain(match[1]);
+        if (match[1] === "POST") posts.push(file.path);
+      }
+      // A method is always a literal, never a variable a caller could set.
+      expect(file.text, file.path).not.toMatch(/method:\s*[^"'`\s]/);
+      expect(file.text, file.path).not.toMatch(/["'`]post["'`]/);
+    }
+    expect(posts).toEqual(["api/http.ts"]);
+  });
+
+  it("binds the one POST to the research-run action, with no general mutation", () => {
+    const http = appFiles.find((file) => file.path === "api/http.ts")!.text;
+    const exported = [...http.matchAll(/export\s+(?:async\s+)?function\s+(\w+)/g)].map((match) => match[1]);
+    expect(exported.sort()).toEqual(["assertApiPath", "getJson", "postResearchRun"]);
+    // The action takes a submission and a key - never a path, a URL, a method or a body.
+    expect(http).toMatch(
+      /export async function postResearchRun\(\s*submission: ResearchRunSubmission,\s*idempotencyKey: string,?\s*\): Promise<ActionAnswer>/,
+    );
+    expect(http.match(/\bfetch\s*\(/g)).toHaveLength(2);
+    expect(http).toMatch(/fetch\(RESEARCH_RUN_ACTION, \{\s*method: "POST",/);
+    expect(http).toMatch(/fetch\(url, \{\s*method: "GET",/);
+  });
+
+  it("names the action path in one place only", () => {
+    for (const file of appFiles) {
+      const names = [...file.text.matchAll(/["'`](\/actions[^"'`]*)["'`]/g)].map((match) => match[1]);
+      if (file.path === "api/paths.ts") {
+        expect(names.sort()).toEqual(["/actions", "/actions/research-runs"]);
+      } else {
+        expect(names, file.path).toEqual([]);
+      }
     }
   });
 
   it("lets only the API layer name backend paths", () => {
     for (const file of appFiles) {
       if (file.path.startsWith("api/")) continue;
-      expect(file.text, file.path).not.toMatch(/["'`]\/(health|info|research|operations)\b/);
+      expect(file.text, file.path).not.toMatch(/["'`]\/(health|info|research|operations|actions)\b/);
     }
   });
 });

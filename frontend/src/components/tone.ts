@@ -34,11 +34,13 @@ export function toneFor(status: string | null | undefined): Tone {
     case "error":
     case "failed":
     case "rejected":
+    case "refused":
       return "fail";
     case "disabled":
     case "not_scheduled":
     case "no_attempt":
     case "unfinished":
+    case "queued":
       return "idle";
     default:
       return "unknown";
