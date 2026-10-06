@@ -43,7 +43,7 @@ export function JobsPage() {
       <header className="page__head">
         <h1 className="page__title">Jobs</h1>
         <p className="page__lede">
-          Every scheduled job attempt the backend has recorded, newest first. Read-only.
+          Every job attempt the backend has recorded, scheduled or manual, newest first. Read-only.
         </p>
       </header>
       <Panel
@@ -72,7 +72,7 @@ export function JobsPage() {
                   : "No job attempts have been recorded yet."}
               </EmptyState>
             ) : (
-              <AttemptsTable rows={page.items} caption="Job attempts, newest first" />
+              <AttemptsTable rows={page.items} caption="Job attempts, newest first" provenance />
             )
           }
         </ResourceView>

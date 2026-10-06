@@ -72,6 +72,9 @@ export type JobType = (typeof JOB_TYPES)[number];
 
 export const ATTEMPT_STATUSES = ["RUNNING", "SUCCEEDED", "FAILED", "SKIPPED"] as const;
 
+export const ATTEMPT_TRIGGERS = ["scheduled", "manual"] as const;
+export type AttemptTrigger = (typeof ATTEMPT_TRIGGERS)[number];
+
 export const REPORT_KINDS = [
   "walk_forward_summary",
   "selection_ranking",
@@ -101,6 +104,10 @@ export interface AttemptView {
   finished_at: string | null;
   report_id: string | null;
   correlation_id: string;
+  /** Step 5B1a: "manual" when a research run request became this job. */
+  trigger: AttemptTrigger;
+  /** The public id of that request; null for a scheduled job. */
+  run_request_id: string | null;
 }
 
 export interface AttemptSummaryView {

@@ -109,8 +109,9 @@ Three separations that are deliberate and load-bearing:
 | `app/evaluation` | Metrics (3); research verdicts on simulated runs (4) | 3-4 ✅ |
 | `app/tracking` | Read-only registry + provenance resolution over Phase 2-4 records | 5 ✅ |
 | `app/evaluation` (cont.) | Suitability, cross-run aggregation, selection discipline, report payloads | 5 ✅ |
-| `app/reporting` | Arabic Telegram report, read-only commands | 6 |
-| `app/scheduler` | APScheduler jobs, graceful shutdown | 6 |
+| `app/reporting` | Deterministic report formatter; allowlisted outbound Telegram delivery (inbound read-only commands deferred, docs/phase-6.md §13) | 6 ✅ |
+| `app/scheduler` | APScheduler service process, per-fire pipeline, reconciliation, graceful shutdown (6); manual research consumer (7) | 6-7 ✅ |
+| `frontend/` | Dashboard: read-only operational views plus Run Research (§12) | 7 ✅ |
 
 ## 7. Unsupported assumptions found in the original brief
 
@@ -225,4 +226,48 @@ time, both in docs/phase-5.md §20: `experiments.split_role` (Phase 3's
 walk-forward role) is *not* `hypothesis_evaluations.split_role` (the research
 role), and a public function named `test_*` is collected as a test case by
 pytest in every module that imports it.
+
+## 12. Amendment, Phases 6-7: the current running system
+
+Still a **modular monolith**: one codebase (`app/`) and one image, run as two
+processes over one PostgreSQL database, plus the static `frontend/` dashboard.
+
+```
+browser (frontend/)  --same-origin-->  API process (python -m app.main)
+                                            |  GET reads; one mutation
+                                            v
+                                   PostgreSQL (authoritative state)
+                                            ^
+                                            |  claims, attempts, results
+                     scheduler process (python -m app.scheduler.service)
+```
+
+* **PostgreSQL is the only authoritative state.** Neither process keeps work
+  in memory that the other needs; job identity, attempts and outcomes are rows.
+* **The scheduler process orchestrates all job execution** (Phase 6): the
+  per-fire pipeline (collection, research, report, delivery), reconciliation
+  of abandoned attempts, and - since Phase 7 - manual research. The API process
+  executes no job and imports nothing from `app.scheduler`, `app.reporting`,
+  `app.research` or `app.collectors`.
+* **Manual research flow** (docs/phase-7.md Steps 5B1b-5C):
+
+  ```
+  Run Research UI -> POST /actions/research-runs -> research_run_requests
+    -> scheduler manual consumer -> run_research_job
+    -> scheduled_jobs / job_attempts -> evaluation
+  ```
+
+  The API only records the request. A manual run produces an evaluation and
+  no report or delivery.
+* **Exactly one API mutation**: `POST /actions/research-runs`. Every other
+  route is GET.
+* **Simulation only**: `dry_run_only` is `Literal[True]`, `/info` reports
+  `live_trading_supported: false`, and no order, exchange-authentication or
+  withdrawal path exists.
+* **Scheduler connections**: the service engine has `pool_size=6`,
+  `max_overflow=0`, with `EXECUTOR_WORKERS = 2`; six is the measured worst case
+  (a manual run beside a delivery stage), docs/phase-7.md Step 5B2.
+* **`/info`** publishes an explicit allowlist of public settings (§4).
+* **Logs is deferred**: `system_events` has no production writer yet, so the
+  dashboard's `/logs` page stays a placeholder (docs/phase-7.md).
 

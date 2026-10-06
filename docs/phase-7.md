@@ -1,15 +1,21 @@
 # Phase 7 - Dashboard
 
-Phase 7 adds a read-only dashboard over the research record. Atlas AI stays a
-research and simulation system: nothing in this phase places an order, holds a
-credential, or changes what the scheduler does.
+Phase 7 adds a dashboard over the research record. Almost every surface is a
+read-only operational view. Phase 7 adds exactly one controlled mutation,
+`POST /actions/research-runs`, which only persists a request for a simulation
+research run; the separate scheduler process executes accepted requests
+(Step 5B2 adds that consumer to it). Atlas AI stays a research and simulation
+system: nothing in this phase places an order, holds a credential, or adds a
+live trading capability.
 
 ## Step 1 - UI foundation
 
 `frontend/` is a Vite + React + TypeScript single-page app. Only
-`frontend/src/api/http.ts` touches the network, and only with same-origin GET
-requests under the approved backend prefixes. See the frontend tests for the
-enforced boundaries.
+`frontend/src/api/http.ts` touches the network, with same-origin requests under
+the approved backend prefixes. Its GET reader is the one centralised read path.
+Since Step 5C it also holds exactly one POST primitive, hard-bound to
+`/actions/research-runs`; there is no generic write primitive and no PUT, PATCH
+or DELETE. See the frontend tests for the enforced boundaries.
 
 ## Step 2B - operational read API
 
@@ -567,3 +573,49 @@ with - the delivery stage could not obtain its third connection, timed out and
 failed while the manual run held its three (reproduced by the same test file).
 More executor workers, or a job holding more connections, would need this
 bound re-derived.
+
+## Step 5C - Run Research (the dashboard's one mutation)
+
+`/run-research` submits a manual simulation research run. It records a request
+and nothing else; the scheduler process runs it later (Step 5B2).
+
+* **Discovery.** Specifications come from `GET /research/specifications`
+  (accepted rows only), paged with the backend's opaque cursor. A choice is
+  identified by its exact `specification_id` and `specification_version`.
+* **Role.** `development` or `validation` only. The held-out TEST role is not
+  offered, and the backend and scheduler refuse it independently.
+* **Review before submit.** "Review simulation run" shows the exact
+  specification, version, timeframe, symbols and role; only "Submit simulation
+  research run" sends. Nothing is sent while choosing or reviewing.
+* **The one POST.** `postResearchRun` in `frontend/src/api/http.ts` is bound to
+  `/actions/research-runs` and sends exactly the three body fields with
+  `Accept`, `Content-Type` and `Idempotency-Key`. It is the dashboard's only
+  non-GET request.
+* **Idempotency.** A key (`crypto.randomUUID()`) is made once, when a reviewed
+  request is first submitted. A retry after an uncertain answer (no answer, a
+  5xx, an unreadable body) sends the same key and body, so the backend answers with the
+  request it may already hold (`200` replay). A new request gets a new key. A
+  refusal is never re-sent automatically.
+* **Status.** `202` means accepted and queued, never succeeded. The page shows
+  the backend's derived status (`queued`, `running`, `succeeded`, `skipped`,
+  `failed`) and the backend's refusal reason in words, never its detail text.
+* **Recovery.** "Recent research runs" reads `GET /operations/research-requests`
+  on load, after a submission and on Refresh (no timer), so history survives a
+  reload from stored state alone.
+* **Jobs linkage.** A request with an attempt shows the attempt's public UUID
+  and links to `/jobs`. The Jobs page shows each attempt's `trigger`
+  (Scheduled / Manual) and `run_request_id` exactly as `GET /operations/attempts`
+  returns them; nothing is inferred from a job's configuration.
+* **No report, no delivery.** A manual run produces an evaluation only; the
+  page never claims a report, a delivery or a message.
+* **Simulation only.** Specifications, requests and action answers are projected
+  to their declared fields; no undeclared field is held or rendered. There is no
+  trading, order, recipient or credential control anywhere in the UI.
+
+## Logs - deliberately deferred
+
+`/logs` remains a placeholder in Phase 7, intentionally. The `system_events`
+table exists (Phase 1), but no production code writes to it, and process logs
+go to stdout as structured JSON. A Logs page over an empty, non-authoritative
+store would show nothing true, so it was deferred until a real writer exists.
+Logs is not a Phase 7 acceptance blocker.

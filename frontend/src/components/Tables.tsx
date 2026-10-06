@@ -34,11 +34,40 @@ const ATTEMPT_COLUMNS: Column<AttemptView>[] = [
   { key: "finished", header: "Finished", render: (row) => formatUtc(row.finished_at) },
 ];
 
-export function AttemptsTable({ rows, caption }: { rows: AttemptView[]; caption: string }) {
+/**
+ * Who caused the job, as the backend states it - never inferred from the job's
+ * configuration. A value outside the vocabulary is shown as unknown, not raw.
+ */
+function triggerLabel(trigger: unknown): string {
+  if (trigger === "manual") return "Manual";
+  if (trigger === "scheduled") return "Scheduled";
+  return "—";
+}
+
+const PROVENANCE_COLUMNS: Column<AttemptView>[] = [
+  { key: "trigger", header: "Trigger", render: (row) => triggerLabel(row.trigger) },
+  {
+    key: "run_request",
+    header: "Run request",
+    render: (row) =>
+      typeof row.run_request_id === "string" ? <code>{row.run_request_id}</code> : "—",
+  },
+];
+
+/** `provenance` adds Trigger and Run request (the Jobs page). */
+export function AttemptsTable({
+  rows,
+  caption,
+  provenance = false,
+}: {
+  rows: AttemptView[];
+  caption: string;
+  provenance?: boolean;
+}) {
   return (
     <DataTable
       caption={caption}
-      columns={ATTEMPT_COLUMNS}
+      columns={provenance ? [...ATTEMPT_COLUMNS, ...PROVENANCE_COLUMNS] : ATTEMPT_COLUMNS}
       rows={rows}
       rowKey={(row) => row.job_attempt_id}
     />

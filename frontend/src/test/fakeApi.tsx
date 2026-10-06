@@ -71,6 +71,8 @@ export function attempt(overrides: Partial<AttemptView> = {}): AttemptView {
     finished_at: "2026-10-01T12:00:09Z",
     report_id: null,
     correlation_id: "correlation-uuid-0001",
+    trigger: "scheduled",
+    run_request_id: null,
     ...overrides,
   };
 }
