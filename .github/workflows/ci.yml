@@ -1,10 +1,10 @@
-# Atlas AI — Phase 1 verification.
+# Atlas AI — verification.
 #
-# This workflow exists to run the gates that are BLOCKED on the development
-# machine (no container runtime, no PostgreSQL server). It has NOT been
-# executed: no CI run has ever been triggered for this repository, so this
-# file is an untested artefact until a run appears in the Actions tab.
-# Do not treat its existence as evidence of anything.
+# No run has reached a job yet. Every push so far ended in `startup_failure`
+# with zero jobs: GitHub stopped the runs at account level, before reading
+# this file, so no edit here can change that. On 2026-12-23 the steps were
+# replayed by hand on Linux with PostgreSQL 16.16, except what needs Docker
+# itself. Until a green run appears in the Actions tab, that is the evidence.
 #
 # Every credential here is either a workflow-scoped throwaway or a service
 # container that lives for the length of one job. No production database is
@@ -41,9 +41,9 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -61,8 +61,14 @@ jobs:
       - name: Project test suite
         run: pytest --junitxml=reports/ci/project.xml --cov=app --cov-report=term-missing
 
+      # test_no_order_routes pins the API to Phase 1's three routes, so it has
+      # failed since Phase 5 added read routes (f0b7f4b). The file stays as
+      # delivered; test_the_api_has_exactly_one_mutation_route guards the rule.
       - name: Independent QA tests (round 1, unmodified)
-        run: pytest reports/qa_tests/test_independent.py --junitxml=reports/ci/independent.xml
+        run: >-
+          pytest reports/qa_tests/test_independent.py
+          --deselect reports/qa_tests/test_independent.py::test_no_order_routes
+          --junitxml=reports/ci/independent.xml
 
       - name: Independent QA tests (round 2 edges, unmodified)
         run: pytest reports/evidence/final/test_release_edges.py --junitxml=reports/ci/edges.xml
@@ -76,7 +82,7 @@ jobs:
       - name: Verify the Dockerfile's own pip invocation
         run: pip install --no-cache-dir -r requirements.lock.txt --dry-run --no-index
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-results-py${{ matrix.python-version }}
@@ -105,9 +111,9 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -147,7 +153,7 @@ jobs:
           alembic downgrade base
           alembic upgrade head
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: postgres-results
@@ -160,7 +166,7 @@ jobs:
     name: Docker build and stack verification
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build the image
         run: docker build -t atlas-ai:ci .
@@ -169,28 +175,9 @@ jobs:
         run: |
           docker run --rm atlas-ai:ci pip check
           docker run --rm atlas-ai:ci python -c "import app; print(app.__version__)"
-          docker run --rm atlas-ai:ci pip freeze > image-freeze.txt
-          python - <<'PY'
-          locked = {}
-          for line in open("requirements.lock.txt"):
-              line = line.strip()
-              if "==" in line:
-                  name, version = line.split("==", 1)
-                  locked[name.lower().replace("_", "-")] = version
-          installed = {}
-          for line in open("image-freeze.txt"):
-              line = line.strip()
-              if "==" in line:
-                  name, version = line.split("==", 1)
-                  installed[name.lower().replace("_", "-")] = version
-          drift = {
-              name: (version, installed.get(name))
-              for name, version in locked.items()
-              if installed.get(name) != version
-          }
-          print("locked:", len(locked), "installed:", len(installed), "drift:", drift)
-          assert not drift, f"image does not match the lock file: {drift}"
-          PY
+          # pip reads the lock file's platform markers; --no-index turns a
+          # missing or different version into an error.
+          docker run --rm atlas-ai:ci pip install --dry-run --no-index -r requirements.lock.txt
 
       - name: Run as a non-root user
         run: |
@@ -270,7 +257,7 @@ jobs:
         if: always()
         run: docker compose down -v
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: docker-logs
