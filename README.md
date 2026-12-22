@@ -1,11 +1,15 @@
 # Atlas AI
 
-Autonomous cryptocurrency **market research and paper-trading** system.
+Autonomous cryptocurrency **market research and trade-simulation** system.
 
-> **Research and simulation only.** Atlas AI reads public market data, does
-> research with an LLM, and simulates trades. It has no exchange account, no
-> trading credentials, no order placement and no withdrawal capability. There
-> is no code path to live trading, and adding one is explicitly out of scope.
+> **Research and simulation only.** Atlas AI collects public market data,
+> evaluates stored strategy specifications on it with simulated trades, and
+> reports the results. No LLM is connected: the only research model,
+> `DeterministicResearchModel` in `app/research/model.py`, is a fixed stand-in
+> that the tests and `scripts/research_smoke.py` use. The system has no
+> exchange account, no trading credentials, no order placement and no
+> withdrawal capability. There is no code path to live trading, and adding one
+> is explicitly out of scope.
 
 ---
 
@@ -13,18 +17,23 @@ Autonomous cryptocurrency **market research and paper-trading** system.
 
 | Phase | Scope | State |
 |-------|-------|-------|
-| 1 | Foundation: config, database, migrations, logging, health checks, tests, Docker | **Implemented, independently accepted** at `29eecc3` |
+| 1 | Foundation: config, database, migrations, logging, health checks, tests, Docker | **Implemented, accepted** at `29eecc3` |
 | 2 | Public market-data collector + validation | **Implemented, tested** (SQLite, PostgreSQL 16.10, live public exchange) |
 | 3 | Deterministic backtesting, strategy contract, baselines, experiments | **Implemented, tested** (SQLite, PostgreSQL 16.10, Docker) |
 | 4 | Research hypotheses, strategy specification DSL, validator, compiler, evaluations | **Implemented, tested** (SQLite, PostgreSQL 16.10, Docker) |
 | 5 | Experiment tracking and cross-run evaluation ([scope + design](docs/phase-5.md)) | **Implemented, tested** (SQLite, PostgreSQL 16.10, Docker) |
-| 6 | Telegram reporting, scheduling, deployment | Not started |
+| 6 | Scheduled collection, research and Telegram reports; job locking and recovery ([architecture](docs/PHASE6_FINAL_ARCHITECTURE.md)) | **Implemented, tested** (SQLite, PostgreSQL 16.10) |
+| 7 | Dashboard in React and TypeScript: read-only views plus one action, "run research" ([scope + design](docs/phase-7.md)) | **Implemented, tested** (Vitest, SQLite, PostgreSQL) |
+
+The "independent" reviewer named in the docs (Astra Codex) is a second AI
+coding agent, not a person.
 
 ## Requirements
 
 - Python 3.11 or 3.12
 - PostgreSQL 16 (via Docker Compose, or an existing server)
 - Docker + Docker Compose (for the containerised run)
+- Node.js 22.13+ or 24 (only for the dashboard)
 
 ## Quick start — local (no Docker)
 
@@ -37,6 +46,14 @@ cp .env.example .env            # then edit DATABASE_URL etc.
 alembic upgrade head            # create the schema
 python -m app.main              # http://localhost:8000
 pytest                          # run the test suite (needs no database server)
+```
+
+The dashboard, while the API runs on port 8000:
+
+```bash
+cd frontend
+npm ci
+npm run dev                     # http://127.0.0.1:5173
 ```
 
 ## Quick start — Docker Compose
@@ -55,30 +72,35 @@ curl http://localhost:8000/health/ready
 |----------|---------|
 | `GET /health` | Liveness — process is up. Never touches the database. |
 | `GET /health/ready` | Readiness — checks PostgreSQL; returns **503** when degraded. |
-| `GET /info` | Runtime configuration snapshot with all secrets redacted. |
+| `GET /info` | An allowlist of public settings; never a secret. |
+| `GET /research/...` | Experiments, evaluations, selections, reports and their provenance. |
+| `GET /operations/...` | Scheduler attempts, deliveries, collection runs and market-data state. |
+| `POST /actions/research-runs` | The only write: queues a simulation run. Off unless `RESEARCH_RUN_REQUESTS_ENABLED=true`. |
 | `GET /docs` | OpenAPI UI (disabled when `ENVIRONMENT=production`). |
 
 ## Configuration
 
 All configuration comes from the environment (or `.env`); nothing is
-hard-coded. See [`.env.example`](.env.example) for the full list. Secrets are
-typed as `SecretStr` and redacted from logs, reports, `repr()` and `/info`.
+hard-coded. [`.env.example`](.env.example) is the template and
+`app/config/settings.py` the full list. Secrets are typed as `SecretStr` and
+redacted from logs, reports, `repr()` and `/info`.
 
-`TELEGRAM_ENABLED=false` and `LLM_PROVIDER=disabled` are fully supported
-modes — the system runs without either credential.
+`TELEGRAM_ENABLED=false` is a fully supported mode. Leave
+`LLM_PROVIDER=disabled`: the setting is reserved and no provider is
+implemented.
 
 ## Database
 
-Two databases, deliberately separate:
+One PostgreSQL database, with a schema managed exclusively by Alembic
+migrations:
 
-- **Research database** (PostgreSQL, this repo): market data, research
-  findings, hypotheses, strategies, experiments, audit trail. Schema is
-  managed exclusively by Alembic migrations.
-- **Simulation results** (this repo, Phase 3): `experiments`,
-  `simulated_orders` and `simulated_trades` - insert-only tables in the
-  research database. Phase 3 chose an Atlas-native simulator over Freqtrade
-  (docs/phase-3.md §1), so there is no second database; if a Freqtrade
-  adapter is added later it keeps its own store behind that seam.
+- **Research**: market data, research findings, hypotheses, strategies,
+  experiments, audit trail.
+- **Simulation results** (Phase 3): `experiments`, `simulated_orders` and
+  `simulated_trades` - insert-only tables in the same database. Phase 3 chose
+  an Atlas-native simulator over Freqtrade (docs/phase-3.md §1), so there is
+  no second database; if a Freqtrade adapter is added later it keeps its own
+  store behind that seam.
 
 ```bash
 alembic upgrade head                      # apply migrations
@@ -90,17 +112,30 @@ alembic check                             # fail if models and schema drifted
 ## Tests
 
 ```bash
-pytest                    # full suite (SQLite-backed, no server needed)
-pytest -m "not integration"
+pytest                    # 3,071 tests, SQLite-backed, no server needed
+pytest -m integration     # 671 tests, needs PostgreSQL 16 (see Market data)
 ruff check .
+
+cd frontend
+npm run lint
+npm test                  # 342 dashboard tests
 ```
+
+Last full run by hand: 2026-12-23 on Linux, with Python 3.11 and 3.12 (the
+PostgreSQL tests on 3.12 only). Everything above passed. The one Docker test
+was not run.
 
 ## Documentation
 
 - [`docs/architecture.md`](docs/architecture.md) — components, data flow, design decisions
 - [`docs/phase-1.md`](docs/phase-1.md) — what Phase 1 delivers, with real test output
 - [`docs/phase-2.md`](docs/phase-2.md) — market-data collection: decisions, defects found, limitations
+- [`docs/phase-3.md`](docs/phase-3.md) — deterministic backtesting: engine, strategy contract, baselines
+- [`docs/phase-4.md`](docs/phase-4.md) — hypotheses, the strategy specification language, validator and compiler
 - [`docs/phase-5.md`](docs/phase-5.md) — cross-run evaluation: comparability, selection discipline, deterministic reports, provenance
+- [`docs/PHASE6_FINAL_ARCHITECTURE.md`](docs/PHASE6_FINAL_ARCHITECTURE.md) — scheduler, jobs and Telegram delivery as built
+- [`docs/phase-7.md`](docs/phase-7.md) — dashboard and its read API
+- [`docs/ATLAS_AI_OPERATIONS_GUIDE.md`](docs/ATLAS_AI_OPERATIONS_GUIDE.md) — installing, running and recovering the system
 
 ## Market data (Phase 2)
 
@@ -122,12 +157,10 @@ Data-quality defects are **recorded, never repaired**: a gap stays a gap. See
 
 ## Known limitations
 
-- **CI has never run.** The workflow exists but every run so far ended in
-  `startup_failure`; the cause is undetermined and
-  `.github/workflows/probe.yml` is there to discriminate it.
-- **The collection scheduler is not wired up.** `collect_all` is ready;
-  APScheduler arrives in Phase 6.
-- **`/info` is unauthenticated.** Loopback by default, no secrets in the
-  payload.
-- Python 3.12 is the image target and is exercised there (3.12.14); the test
-  suite itself runs on 3.11.9 locally.
+- **CI has no completed run yet.** GitHub stopped every run so far at account
+  level, before any job started. It is not a workflow error.
+- **The scheduler is off by default** (`SCHEDULER_ENABLED=false`) and needs
+  PostgreSQL. Its Compose service has not been run in Docker yet.
+- **The API has no authentication.** It binds to loopback by default; put it
+  behind a proxy that authenticates before exposing it.
+- The dashboard's Logs page is a placeholder.
