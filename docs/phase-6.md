@@ -9,7 +9,7 @@ discipline as `docs/phase-5.md`.
 
 | Field | Value |
 |---|---|
-| Accepted baseline | `7548e680aedad00c8217d3248af67af7f1f89be1` — Phase 5 independently **ACCEPTED** |
+| Accepted baseline | `aee2062c45277f502eb3c86f1aeccc286ce07e24` — Phase 5 independently **ACCEPTED** |
 | Phase 6 status | scope approved, **not implemented**; no migration, no dependency added, nothing merged |
 | Simulation invariant | `dry_run_only = True`, `live_trading_supported = False` — unchanged and unchangeable |
 | Policy decisions | §2, §3, §11, §12, §13, §14 — full list at §20.1 |

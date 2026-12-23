@@ -3,10 +3,10 @@
 
 | | |
 |---|---|
-| Final accepted Step 13 commit | `684ec945078f020b06885fe7487fdd150c3412d8` |
+| Final accepted Step 13 commit | `b46a36e92cd4516ad0cecf05ade61c70cbe7aa2c` |
 | Final accepted tree | `223106f4b903ee9706c7a6eeefe7c08ce8372361` (commit tree = tested tree, verified with `git rev-parse HEAD^{tree}`) |
-| Step 13 history | `9c0fdba` implementation (independently rejected: P6S13-01, P6S13-02) → `684ec94` remediation (accepted) |
-| Accepted Step 12 | `ca3b5257ca375d4b836923a357e76d0f714e15a7` |
+| Step 13 history | `636124e` implementation (independently rejected: P6S13-01, P6S13-02) → `b46a36e` remediation (accepted) |
+| Accepted Step 12 | `36fd75f38bd200d707354d0330f4b0f73f4f56f6` |
 | Branch | `fix/phase1-qa-remediation` — **not merged** |
 | Status | **independently accepted — Phase 6 PASS** (Steps 1–13 independently accepted) |
 | Acceptance report | `reports/QA_REPORT_PHASE6_STEP13_REMEDIATION_FINAL_ACCEPTANCE.md` |
@@ -673,7 +673,7 @@ A refusal never names a destination (`test_a_refusal_names_no_destination`).
 ### 21. Testing
 
 These are the **final independent acceptance** results for commit
-`684ec945078f020b06885fe7487fdd150c3412d8`, tree
+`b46a36e92cd4516ad0cecf05ade61c70cbe7aa2c`, tree
 `223106f4b903ee9706c7a6eeefe7c08ce8372361`.
 - **Who ran them:** the independent reviewer, on fresh disposable
   PostgreSQL 16.10 clusters.
@@ -749,8 +749,8 @@ No real Telegram or exchange request was made during Step 13 acceptance. The
 real Telegram smoke test was completed earlier, for Step 11, and was not
 repeated.
 
-**History.** The first independent review of `9c0fdba` failed. P6S13-01 and
-P6S13-02 were remediated in `684ec94`. During remediation, one regression
+**History.** The first independent review of `636124e` failed. P6S13-01 and
+P6S13-02 were remediated in `b46a36e`. During remediation, one regression
 introduced by the remediation (a `.running` check in `stop()`) was caught by the reviewer's unchanged
 probe and fixed before the final tree was frozen.
 

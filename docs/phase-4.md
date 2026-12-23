@@ -5,17 +5,17 @@ route an order, nothing in it needs an exchange account, and **no model
 output is ever executed**.
 
 Baseline: Phase 3 accepted at commit
-`a1f593d131112942cb0364d771431eb99c6a8b40` (independent result PASS).
+`f20036324c1c396994c0159bb0da87d953af5c76` (independent result PASS).
 Phase 1-3 behaviour is unchanged apart from two import-graph repairs
 described in §12.
 
-The first Phase 4 submission (`b386577a…`) failed independent review on
+The first Phase 4 submission (`cbefb9b0…`) failed independent review on
 seven defects. They are fixed, and each one is described where it belongs -
 §4 (diagnostics), §5 (three-valued logic), §7 (referential integrity), §9
 (window arithmetic and specification identity), §11 (the test window) and
 §8 (model self-consistency) - with the root causes collected in §15.
 
-The second submission (`c2ae2b18…`) passed all seven, and failed on two
+The second submission (`b1bf68c1…`) passed all seven, and failed on two
 things those fixes had left half-done: the *metadata* of a run was still
 written from the caller's handle rather than the record that ran (P4F-01),
 and the test-window guard counted any prior row as a prior examination,
@@ -23,7 +23,7 @@ including a refused one (P4F-02). Both are fixed; §9 states the
 authoritative identity rule and §11 the eligibility rule, and §16 collects
 the reasoning.
 
-The third submission (`d0521a50…`) left one instance of the same rule: the
+The third submission (`70c2a6a4…`) left one instance of the same rule: the
 identity rule had been applied to the *specification* handle and not to the
 *hypothesis* handle, so a handle claiming VALIDATED let a persisted DRAFT or
 ARCHIVED hypothesis reach the test window (P4FA-01). §9 now states the rule

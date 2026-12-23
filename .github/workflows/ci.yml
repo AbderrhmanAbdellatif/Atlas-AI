@@ -62,7 +62,7 @@ jobs:
         run: pytest --junitxml=reports/ci/project.xml --cov=app --cov-report=term-missing
 
       # test_no_order_routes pins the API to Phase 1's three routes, so it has
-      # failed since Phase 5 added read routes (f0b7f4b). The file stays as
+      # failed since Phase 5 added read routes (09ee0a4). The file stays as
       # delivered; test_the_api_has_exactly_one_mutation_route guards the rule.
       - name: Independent QA tests (round 1, unmodified)
         run: >-

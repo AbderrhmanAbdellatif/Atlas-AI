@@ -9,8 +9,8 @@ what it does **not** claim.
 
 | Field | Value |
 |---|---|
-| Accepted baseline | `9b013221b95f0406115dec3cdf0937abc459308f` — Phase 4 accepted, independent result **PASS** |
-| Scope contract commit | `852a7a8083f7a5ae709c189072214d1316003f83` — `docs/phase-5.md`, committed **before any code** |
+| Accepted baseline | `f5dd75017ea5c7f81b85f3f8c15bed435da2e04f` — Phase 4 accepted, independent result **PASS** |
+| Scope contract commit | `2040618a48ad24c8e0f475fe5291fd399f795363` — `docs/phase-5.md`, committed **before any code** |
 | Implementation commit | in §9 |
 | Purpose | Phase 5: a read-only registry over Phases 2-4, cross-run aggregation, comparability enforcement, selection discipline, a derived test-consultation budget, three-valued data suitability, provenance resolution, deterministic report payloads |
 | Out of scope | Phase 6 (**not started**); live trading (permanently); browser/news; external LLM; optimisation |
@@ -164,8 +164,8 @@ Three gates are new:
 fails on this host: it expects a `StatementError` wrapping a `TypeError` and
 gets the bare `TypeError: Object of type Decimal is not JSON serializable`.
 
-It has been re-attributed to the baseline twice already, against `c2ae2b18`
-and against `d0521a50`, in both cases by running the same test against the
+It has been re-attributed to the baseline twice already, against `b1bf68c1`
+and against `70c2a6a4`, in both cases by running the same test against the
 unmodified application code in a throwaway `git worktree`
 (`reports/evidence/phase4f_fix/07_baseline_attribution.txt`,
 `reports/evidence/phase4fa_fix/04_baseline_attribution.txt`). Phase 5 does
@@ -224,24 +224,24 @@ Four things, all recorded rather than quietly fixed:
 | Field | Value |
 |---|---|
 | Branch | `fix/phase1-qa-remediation` (**not merged**) |
-| Accepted parent | `9b013221b95f0406115dec3cdf0937abc459308f` |
-| Scope contract | `852a7a8083f7a5ae709c189072214d1316003f83` |
-| Implementation | `f0b7f4b9e7558d1e74a5f9ff5460203cfbb240b7` |
-| Phase 5 remediation (P5-01 … P5-11), frozen as tested | `4773e035e7ccf570eb0b0f0c24cffc848afb30cd` |
-| Trusted-evidence round (P5F-01 … P5F-08) | `2914d66ffe19cacd27aaa834d7c4ae9c2229ade8` |
-| Reconstruction round (P5A-01 … P5A-06) | `a552a55d05301cbe2d2318b1f88b0989655339c1` |
-| Trust-boundary round (P5B-01 … P5B-03) | `e25433ce59bae6356d4e5e62a5ba978a5edb1362` |
-| Contract alignment (exact windows, derived code_version) | `05a53c1bf8b83874f9e29d0a3d9cca67db68b62d` |
-| Citation-union round (P5C-01) | `38637cf1cda289316901b1804afa3ee9f92d535d` |
-| Union-finalisation round (P5D-01 … P5D-03) | `c44b7a187afcb6eab7b9db8f5aa343b7d53fd632` |
-| Lineage round (P5E-01) | `c7ece660daba45adb75931a9e1fc2048f90953e6` |
+| Accepted parent | `f5dd75017ea5c7f81b85f3f8c15bed435da2e04f` |
+| Scope contract | `2040618a48ad24c8e0f475fe5291fd399f795363` |
+| Implementation | `09ee0a473125b0073d20cb9c36e036911832df5d` |
+| Phase 5 remediation (P5-01 … P5-11), frozen as tested | `712ca11ee9052014a0ec4213a67bb4f6d34b424d` |
+| Trusted-evidence round (P5F-01 … P5F-08) | `1874bd631525db0eb2f588e3b9db7c644e007542` |
+| Reconstruction round (P5A-01 … P5A-06) | `c4bd62b059eb8e12c433425f005ae6dd1b33b10a` |
+| Trust-boundary round (P5B-01 … P5B-03) | `92d685a065be4bcfab2a7946a1facecaca92a92a` |
+| Contract alignment (exact windows, derived code_version) | `1ed85e3ccf3f60d2fa7ad7e0bb2f8e0bba87252d` |
+| Citation-union round (P5C-01) | `b9646d0db473d8e90405c3a9185443c44221f15c` |
+| Union-finalisation round (P5D-01 … P5D-03) | `cccf43fd95190bc9c961071b19c4526794d84481` |
+| Lineage round (P5E-01) | `ff7e7b33129988d2898bd03559c1afeb2f7cb267` |
 
 ## 10. Falsification instructions for Astra Codex
 
 ```powershell
 git checkout fix/phase1-qa-remediation
 git log --oneline -3
-git diff --stat 852a7a8083f7a5ae709c189072214d1316003f83 HEAD
+git diff --stat 2040618a48ad24c8e0f475fe5291fd399f795363 HEAD
 
 # host suite, lint, dependencies
 .venv/Scripts/python.exe -m pytest
@@ -354,7 +354,7 @@ Please attack these specifically:
 
 ## 14. The trusted-evidence round — P5F-01 … P5F-08
 
-Astra Codex reviewed `4773e035e7ccf570eb0b0f0c24cffc848afb30cd` and returned
+Astra Codex reviewed `712ca11ee9052014a0ec4213a67bb4f6d34b424d` and returned
 **FAIL** with eight defects. The original eleven (§21 of `docs/phase-5.md`)
 stayed fixed; these eight are the sections of the same artefacts that were
 still resting on a caller's object.
@@ -403,7 +403,7 @@ value recorded when the defects were first reproduced.
 
 ### 14.3 Results — raw counts, SKIP never counted as PASS
 
-Reproduction first, on `4773e035e7ccf570eb0b0f0c24cffc848afb30cd`, before any
+Reproduction first, on `712ca11ee9052014a0ec4213a67bb4f6d34b424d`, before any
 implementation change (`reports/evidence/phase5f_fix/00_reproduction.txt`,
 mapping in `01_defect_mapping.txt`): **19 failed, 4 passed, 23 skipped**. The
 19 are P5F-01 … P5F-08; the 4 that already passed are the genuine-path and
@@ -435,9 +435,9 @@ expects `StatementError` and gets a bare `TypeError`, because psycopg
 serialises JSON client-side and refuses a `Decimal` before the statement is
 sent. Three independent facts attribute it:
 
-* it reproduces on `4773e03` with every change in this round stashed;
+* it reproduces on `712ca11` with every change in this round stashed;
 * `app/backtest` is unchanged from the accepted Phase 4 baseline
-  (`git diff 9b01322 4773e03 -- app/backtest` → empty, which the reviewer
+  (`git diff f5dd750 712ca11 -- app/backtest` → empty, which the reviewer
   recorded in `historical-diagnostic-verification.json`);
 * the reviewer classified it themselves: *"Two raw-Decimal exception-type
   mismatches … Kept FAIL in raw counts, not mandatory Phase 5 blockers."*
@@ -547,8 +547,8 @@ unfixed code.
 
 ## 15. The reconstruction round — P5A-01 … P5A-06
 
-Astra Codex reviewed HEAD `09ecff79d59593b3c68d940c68ed55ae5772bb82`
-(implementation `2914d66ffe19cacd27aaa834d7c4ae9c2229ade8`) and returned
+Astra Codex reviewed HEAD `4606fd128abf28b3695e82213665aac10b9838f4`
+(implementation `1874bd631525db0eb2f588e3b9db7c644e007542`) and returned
 **FAIL** with five mandatory defects plus one documented deployment failure.
 The trusted-edge matrix from the previous round stayed green throughout.
 
@@ -605,7 +605,7 @@ the selection hash and the consultation count.
 
 ### 15.3 Results — raw counts, SKIP never counted as PASS
 
-Reproduction first, on HEAD `09ecff79`, before any implementation change
+Reproduction first, on HEAD `4606fd12`, before any implementation change
 (`reports/evidence/phase5a_fix/00_reproduction.txt`, mapping in
 `01_defect_mapping.txt`): **12 failed, 7 passed, 19 skipped**. The 12 are
 P5A-01 … P5A-05; the 7 already passing still pass. P5A-06 was reproduced
@@ -701,8 +701,8 @@ logs `reduced-*.log`, and three JUnit files.
 
 | Field | Value |
 |---|---|
-| Implementation under test | `a552a55d05301cbe2d2318b1f88b0989655339c1` |
-| HEAD | `152b2ec28a68d93b11128171467e47a119931144` (documentation only) |
+| Implementation under test | `c4bd62b059eb8e12c433425f005ae6dd1b33b10a` |
+| HEAD | `58c3eb9dae3dc474a834d112907384187f638b1c` (documentation only) |
 | Image | `atlas-p5a-frozen:p5a`, id `sha256:43e77d7dd9d338d373b9c8b775d9bfb4522a075130979e55690abeccd5fca178` |
 | Compose project | `atlas-p5a-red-815dd812`, containerised PostgreSQL |
 | Steps | 41, every wrapper exit code 0 |
@@ -779,7 +779,7 @@ are **not** relabelled as full-suite passes.
 
 ## 16. The trust-boundary round — P5B-01 … P5B-03
 
-Astra Codex reviewed implementation `a552a55d…` at HEAD `37b740d0…` and
+Astra Codex reviewed implementation `c4bd62b0…` at HEAD `a2a263a4…` and
 returned **FAIL** with three mandatory defects. Two of them were the soft
 spots §15.6 of this document had named: the caller-owned suitability window
 and the loose Python comparison. Writing a weakness down is not closing it.
@@ -969,7 +969,7 @@ landed. Both Docker statuses remain as recorded in §16.4.
 
 ### 17.3 Reduced-scope Docker acceptance — PASS
 
-Run against the frozen implementation `05a53c1b…` at HEAD `e0be28ec…`, on
+Run against the frozen implementation `1ed85e3c…` at HEAD `09d9c474…`, on
 containerised PostgreSQL, sequentially, with the host memory safety left on.
 
 | Field | Value |
@@ -1335,9 +1335,9 @@ removed, temporary `.env` deleted.
 
 | Field | Value |
 |---|---|
-| **Phase 5 accepted implementation** | `7548e680aedad00c8217d3248af67af7f1f89be1` |
+| **Phase 5 accepted implementation** | `aee2062c45277f502eb3c86f1aeccc286ce07e24` |
 | Independent result | **ACCEPTED** — 0 mandatory product defects; host delta, PostgreSQL and reduced Phase 5 Docker all PASS |
-| Final gate | `fresh-no-cache-build` **PASS** — `docker build --no-cache --progress=plain`, exit 0, image `atlas-p5-nocache:7548e68` (`sha256:c6780e0a…`), in-image source digest identical to the tree, 59/59 applicable locked packages with no drift, `pip check` clean, `import app` and `create_app()` succeed, runtime user `atlas` (uid 10001) |
+| Final gate | `fresh-no-cache-build` **PASS** — `docker build --no-cache --progress=plain`, exit 0, image `atlas-p5-nocache:aee2062` (`sha256:c6780e0a…`), in-image source digest identical to the tree, 59/59 applicable locked packages with no drift, `pip check` clean, `import app` and `create_app()` succeed, runtime user `atlas` (uid 10001) |
 | Full historical Docker corpus | **BLOCKED** — host-memory pressure, documented in §16.4; not a failure of the build |
 | **Phase 6 status** | **scope APPROVED, not started.** `docs/phase-6.md` is a binding scope contract with ten policy decisions; no implementation, no migration, no dependency added, nothing merged |
 
@@ -1573,7 +1573,7 @@ change.
 
 ## 23. Phase 6 step 2 remediation — P6S2-01, P6S2-02, P6S2-03
 
-Independent QA returned **FAIL** on `7b071696`. Three defects, all of them the
+Independent QA returned **FAIL** on `80c97872`. Three defects, all of them the
 same mistake in different places: the lifecycle was *described* accurately and
 *enforced* partially, so the parts nobody exercised were not true.
 
@@ -1936,7 +1936,7 @@ varying counts on every run — 21/56, 33/47, 41/34, 44/35 passed/errored — wi
 `alembic_version already exists` after a reset that should have dropped it.
 
 It would have been easy to read that as a Step 3 regression. It was not. The
-accepted Step 2 commit `82612ff`, checked out into a **separate git worktree**
+accepted Step 2 commit `24dd614`, checked out into a **separate git worktree**
 with none of this step's changes, failed identically; so did the Phase 1–4
 PostgreSQL suites, which Phase 6 does not touch. That placed the fault outside
 this step's code entirely, which is the part worth keeping.
@@ -1981,7 +1981,7 @@ rerun before they mean anything. They are not part of Step 3's acceptance.
 
 ## 25. Phase 6 step 3 remediation — P6S3-01, P6S3-02, P6S3-03
 
-Independent QA returned **FAIL** on `3f7d4a8`. Two of the three findings are
+Independent QA returned **FAIL** on `9b66d3c`. Two of the three findings are
 the same mistake seen from two sides: the module knew that a lock-owning
 session must not be pooled, and enforced it only on the paths someone had
 thought about.
@@ -2081,7 +2081,7 @@ A further test reads `pg_stat_activity` and requires the old backend PID to be
 **gone**, not merely unused.
 
 **The tests were checked against the old implementation**, which is the only
-way to know they test anything: with `3f7d4a8`'s `locks.py` restored, **9 of
+way to know they test anything: with `9b66d3c`'s `locks.py` restored, **9 of
 17 fail** — exactly the P6S3-01 and P6S3-02 cases. The `RuntimeError`-during-
 unlock case passes on the old code too, because the old handler did catch
 `Exception`; that it passes on both is correct, not a gap.
@@ -2209,7 +2209,7 @@ earlier PG-less runs showed 2 errors rather than 39.
 **Neither is attributable to step 3.** The application code these matrices
 exercise — `app/database`, `app/collectors`, `app/backtest`, `app/evaluation`,
 `app/research`, `app/strategies`, `app/tracking` — is **byte-identical to the
-accepted Step 2 baseline `82612ff`**; `git diff --stat` over those paths is
+accepted Step 2 baseline `24dd614`**; `git diff --stat` over those paths is
 empty. This commit's only application changes are `app/scheduler/locks.py`,
 which no Phase 1–5 module imports (enforced by the Step 1 boundary test), and
 four strings added to a frozenset in `app/errors.py`. Neither can produce a
@@ -2247,7 +2247,7 @@ touched here.
 
 ## 26. Phase 6 step 3 final remediation — P6S3-R01
 
-Independent QA returned **FAIL** on `83fa731` with exactly one defect left, and
+Independent QA returned **FAIL** on `d56227a` with exactly one defect left, and
 it is the interesting one: the previous fix closed the window *inside* the
 acquisition helper and left the window *between the two frames*.
 
@@ -2323,7 +2323,7 @@ ticks, asserting the backend PID never changes.
 
 **P6S3-R01 — PASS.** The mandated independent test
 `test_interruption_at_settled_handle_handoff_cannot_pool_owner` was run
-**unchanged** and passes. It was also run against `83fa731`, where it
+**unchanged** and passes. It was also run against `d56227a`, where it
 **fails** — which is what makes the pass mean something.
 
 Seven boundary cases were added, injecting a `KeyboardInterrupt` by line
@@ -2344,7 +2344,7 @@ contender on a separate engine acquires the key, the next checkout has a
 different backend PID, the old PID is absent from `pg_stat_activity`,
 `pg_locks` retains nothing, and `pool.checkedout()` is zero.
 
-Run against `83fa731`, the `return handle` case and the no-handle-inference
+Run against `d56227a`, the `return handle` case and the no-handle-inference
 check both fail; `mark_granted` and `record.handle` cannot run there at all,
 since those lines do not exist.
 
@@ -2382,7 +2382,7 @@ without one the function keeps its older contract.
 | Raw `Decimal` JSON diagnostic | raw **FAIL**, pre-existing Phase 2 boundary test |
 
 None is attributable to Phase 6: the Phase 1–5 code these exercise is
-byte-identical to the accepted Step 2 baseline `82612ff`.
+byte-identical to the accepted Step 2 baseline `24dd614`.
 
 ### 26.6 Verification
 
@@ -2406,7 +2406,7 @@ The one integration skip is `test_postgres.py:266` (needs
 `ATLAS_PG_ALLOW_RESTART=1`). Not counted as a pass.
 
 **Phase 5 archived sweep: all 9 matrices completed, and every count is
-identical to the sweep at `83fa731`.** Compared mechanically rather than by
+identical to the sweep at `d56227a`.** Compared mechanically rather than by
 eye: 9,779 passed, 8 failed, 314 errors, 72 skipped, with no matrix moving in
 any column. **No new failure was introduced.** The 8 failures and 314 errors
 are the historical set classified in §26.5 — 39 setup errors per matrix from
@@ -2421,7 +2421,7 @@ started.**
 
 ## 27. Phase 6 step 3 helper safety — P6S3-F01
 
-Independent QA returned **FAIL** on `4eece4d` with one defect left, and it is
+Independent QA returned **FAIL** on `119169c` with one defect left, and it is
 the same family again, one layer down: the previous fix made `job_lock` safe
 and left the **public helper** unsafe when called on its own.
 
@@ -2504,7 +2504,7 @@ in the helper's own docstring.
 **P6S3-F01 — PASS.** The reviewer's
 `test_direct_helper_constructor_failure_diagnostic` was run **unchanged** and
 passes for `RuntimeError`, `KeyboardInterrupt` and `SystemExit`. Run against
-`4eece4d` all three **fail**, which is what makes the pass mean something.
+`119169c` all three **fail**, which is what makes the pass mean something.
 
 Six direct-helper boundaries were added, injecting `KeyboardInterrupt` by line
 tracing, plus the three constructor-failure classes:
@@ -2525,7 +2525,7 @@ engine acquires the key, the next checkout has a different backend PID, the old
 PID is absent from `pg_stat_activity`, `pg_locks` retains nothing, and
 `pool.checkedout()` is zero.
 
-Against `4eece4d`, seven of these fail — the three constructor classes and the
+Against `119169c`, seven of these fail — the three constructor classes and the
 four boundaries at or after `mark_granted`. The two `IN_FLIGHT` boundaries pass
 on both, correctly: the old helper already covered that state.
 
@@ -2546,7 +2546,7 @@ Unchanged from §26.5: the reviewer's SQLite zero-sentinel assertion
 (`test_lock_independent.py:264`), the accepted Step 2 stale detail tests, the
 39 Phase 2 immutable-fixture setup errors per matrix, and the raw `Decimal`
 JSON diagnostic. None is attributable to Phase 6; the Phase 1–5 code they
-exercise is byte-identical to the accepted Step 2 baseline `82612ff`.
+exercise is byte-identical to the accepted Step 2 baseline `24dd614`.
 
 ### 27.6 Verification
 
@@ -2569,7 +2569,7 @@ The one integration skip is `test_postgres.py:266` (needs
 `ATLAS_PG_ALLOW_RESTART=1`). Not counted as a pass.
 
 **Phase 5 archived sweep: 9 of 9 matrices, every count identical to the sweep
-at `4eece4d`** — compared mechanically, not by eye. 9,779 passed, 8 failed,
+at `119169c`** — compared mechanically, not by eye. 9,779 passed, 8 failed,
 314 errors, 72 skipped, with no matrix moving in any column and **no new
 failure or error signature**. The failures and errors are the historical set
 classified in §27.5, none attributable to Phase 6 and none converted to PASS.
@@ -2762,7 +2762,7 @@ counted as a pass.
 5. **No retry policy, no backoff, no attempt limit** — deliberately.
 
 **Phase 5 archived sweep: 9 of 9 matrices, every count identical to the sweep
-at `0302b6f`** — compared mechanically, not by eye. 9,779 passed, 8 failed,
+at `a219d36`** — compared mechanically, not by eye. 9,779 passed, 8 failed,
 314 errors, 72 skipped, no matrix moving in any column, **no new failure or
 error signature**. The failures and errors are the historical classified set
 (Phase 2 fixtures colliding with the Phase 3 append-only trigger, two
@@ -2983,7 +2983,7 @@ caught an omission in a Phase 6 runtime module.
 
 ## 30. Phase 6 step 5 remediation — P6S5-01, P6S5-02, P6S5-03
 
-Astra returned **FAIL** on `7dbccdf` with three mandatory defects. All three
+Astra returned **FAIL** on `a262122` with three mandatory defects. All three
 are fixed, and Astra's independent Step 5 suite now passes **46/46 unchanged**.
 
 ### 30.1 P6S5-01 — durable detail is allow-listed
@@ -3130,7 +3130,7 @@ converted to PASS.
 ## 31. Phase 6 — Step 6: unattended held-out authorization gate
 
 Parent: independently accepted Step 5
-`95bba9497ecdcb6c97440a9efc03c8b64af5abf5`. The §22 implementation order makes
+`9e7c26e309bef408116a1677771c5bd6895c1964`. The §22 implementation order makes
 step 6 the §2 policy, **not** the scheduler service (step 13). This section
 supersedes the prior section's "Step 6 not started" status only.
 
@@ -3187,7 +3187,7 @@ against the current §22.6 contract; do not edit or weaken the reviewer tests.
 
 ## 32. Phase 6 — Step 7: unfinished-attempt reconciliation implementation
 
-Parent: accepted Step 6 `ce99369f1f21602dca2c794575e7ef1c304277a5`.
+Parent: accepted Step 6 `04ed230ecc58de04a066466000111fe4ee147936`.
 This is implementation evidence, **not independent acceptance**. No Step 8,
 merge, scheduler service, boot hook, or concrete job is included.
 
@@ -3237,7 +3237,7 @@ newly permitted modules can make old fixed-scope assertions stale.
 
 ## 33. Phase 6 — Step 8: the collection job implementation
 
-Parent: independently accepted Step 7 `009eed035875002b1479278694435d7a88b1a8fe`.
+Parent: independently accepted Step 7 `650be3b79e1f6d6d247c5fa0e2366cf32ca042b0`.
 This is implementation evidence, **not independent acceptance**. No Step 9,
 merge, scheduler service, trigger, retry or new network surface is included.
 
@@ -3283,7 +3283,7 @@ them. Evidence is in `reports/PHASE6_STEP8_IMPLEMENTATION.md`.
 
 ## 34. Phase 6 — Step 9: shared read model and `/health` extension
 
-Parent: independently accepted Step 8 `083e6345fbb1e25b57b24e4818a42219edfdec8f`.
+Parent: independently accepted Step 8 `40302ecc83585d6c0264bebabe03a84ab91d3d67`.
 This is implementation evidence, **not independent acceptance**. No Step 10,
 merge, formatter, delivery, Telegram, service or new route is included.
 
@@ -3319,7 +3319,7 @@ Evidence is in `reports/PHASE6_STEP9_IMPLEMENTATION.md`.
 
 ## 35. Phase 6 — Step 10: deterministic report formatter
 
-Parent: independently accepted Step 9 `a09b202eb5d7c73b4c9a73b8379e5b349870ea05`.
+Parent: independently accepted Step 9 `972b10f473a3cc6ae5f3aa09f08240808a5fccc6`.
 This is implementation evidence, **not independent acceptance**. No Step 11,
 merge, delivery, adapter, Telegram, recipient logic or network access is included.
 
@@ -3359,8 +3359,8 @@ review the diff before committing it. Evidence is in
 
 ## 36. Phase 6 — Step 10 remediation: P6S10-01..04 and DOC-01
 
-This remediates Astra's FAIL on `80b2110`. Parent: the rejected Step 10
-commit `80b211097ff9c930da880bc2121c45138667151f`. It is implementation
+This remediates Astra's FAIL on `b09c5fb`. Parent: the rejected Step 10
+commit `b09c5fb3c66a040d4084b8f866f3389a8b88f086`. It is implementation
 evidence, **not re-acceptance**. No Step 11, merge, migration or dependency
 change is included.
 
@@ -3397,8 +3397,8 @@ Evidence is in `reports/PHASE6_STEP10_REMEDIATION.md`.
 
 ## 37. Phase 6 — Step 10 final remediation: P6S10-01 (quoted) and P6S10R-01
 
-This remediates Astra's re-acceptance FAIL on `7471187`. Parent:
-`7471187af13ba289cfc532aff0eeccf3ba7792f4`. It is implementation evidence,
+This remediates Astra's re-acceptance FAIL on `bb3d785`. Parent:
+`bb3d785547a4bb45115703d74681a145aea9251e`. It is implementation evidence,
 **not acceptance**. No Step 11, merge, migration or dependency change is
 included, and the golden files were not regenerated.
 
@@ -3428,7 +3428,7 @@ Evidence is in `reports/PHASE6_STEP10_FINAL_REMEDIATION.md`.
 
 ## 38. Phase 6 — Step 10 final-final remediation
 
-Parent/rejected: `2ca9bf9778f6a0ae99b634f8e5e76564ae16b19d`.
+Parent/rejected: `138178a0356baca1c9c752c7e7aad445baaf860c`.
 Scope: the three mandatory formatter findings in
 `reports/QA_REPORT_PHASE6_STEP10_FINAL_REACCEPTANCE.md`. No Step 11,
 migration, dependency, golden, attribute-file or other runtime change.
@@ -3458,7 +3458,7 @@ Astra re-acceptance; do not begin Step 11.**
 
 ## 38. Phase 6 — Step 11: delivery and the Telegram adapter
 
-Parent: independently accepted Step 10 `7a58aba3ee1edd7ed690f2e1f760da822fc7678e`.
+Parent: independently accepted Step 10 `17bc6c2fbbb3ae10d9fbe3f74780476aa1380bcf`.
 This is implementation evidence, **not independent acceptance**. No Step 12,
 merge, inbound Telegram, job, service, backoff or migration is included.
 
@@ -3497,7 +3497,7 @@ Evidence is in `reports/PHASE6_STEP11_IMPLEMENTATION.md`.
 
 ### 38.1 Step 11 mandatory remediation — P6S11-01, P6S11-02, P6S11-03
 
-Astra's independent review of `0fc6105` failed on three defects. This
+Astra's independent review of `bc7b7a2` failed on three defects. This
 remediation is one commit that changes only `app/reporting/outbound.py`, its
 tests and this documentation. `delivery.py`, the formatter, the golden files,
 migrations and dependencies are unchanged.
@@ -3534,7 +3534,7 @@ migrations and dependencies are unchanged.
 
 ### 38.2 Step 11 final security remediation — P6S11-R01
 
-Astra's re-acceptance of `748a90f` accepted P6S11-02 and P6S11-03. It found
+Astra's re-acceptance of `7087ba9` accepted P6S11-02 and P6S11-03. It found
 one remaining defect: at nine escape layers the decoder stopped at its
 8-layer budget and reported "no credential", so encoded secret fragments
 reached the request body.
@@ -3555,7 +3555,7 @@ reached the request body.
 
 ### 38.3 Step 11 final remediation — P6S11-R02
 
-Astra's review of `0cd7f7f` found one remaining defect. A credential that
+Astra's review of `f4c257c` found one remaining defect. A credential that
 appears only after decoding was treated as formatter-masked, but the formatter
 had seen the encoded original. Examples are `\u0070assword="…"`,
 `&#112;assword="…"`, `password=&quot;…&quot;` and `password=\u0022…\u0022`.
@@ -3577,7 +3577,7 @@ had seen the encoded original. Examples are `\u0070assword="…"`,
 
 ### 38.4 Step 11 R02 quoted-value boundary remediation
 
-Astra's review of `f9781d4` found that the proof stopped a value at `;`, `,`,
+Astra's review of `50a7e79` found that the proof stopped a value at `;`, `,`,
 `}` or `]` even inside quotes. It also accepted any value that merely began
 with the mask. So an encoded name followed by `";ENC_HEAD …"` passed, and its
 fragments were sent.
@@ -3602,7 +3602,7 @@ fragments were sent.
 
 ## 39. Phase 6 — Step 12: the research job and the report job
 
-Parent: independently accepted Step 11 `bfbb4e8167ac1da3d57ff109dfef7d762a9ed70b`.
+Parent: independently accepted Step 11 `1ecb877894e104e02cae5ff13c69921d1ae46693`.
 This is implementation evidence, **not independent acceptance**. It adds no
 Step 13 service, no APScheduler, no trigger, no inbound Telegram, no delivery
 composition, no migration and no dependency.
@@ -3651,7 +3651,7 @@ python -m pip check
 
 ## 40. Phase 6 — Step 13: the scheduler service, APScheduler and the boot hook
 
-Parent: independently accepted Step 12 `ca3b5257ca375d4b836923a357e76d0f714e15a7`.
+Parent: independently accepted Step 12 `36fd75f38bd200d707354d0330f4b0f73f4f56f6`.
 This is implementation evidence, **not independent acceptance**. It adds no
 inbound Telegram, no live trading, no exchange authentication and no
 migration.
@@ -3698,7 +3698,7 @@ python -m pip check
 
 ### 40.1 Step 13 remediation (P6S13-01, P6S13-02)
 
-The independent acceptance of `9c0fdba` failed with two defects. Both are
+The independent acceptance of `636124e` failed with two defects. Both are
 fixed in `app/scheduler/service.py` only, and each is contained at the point
 it arises rather than redacted afterwards.
 

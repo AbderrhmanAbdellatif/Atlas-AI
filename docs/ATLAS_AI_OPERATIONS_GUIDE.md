@@ -1,7 +1,7 @@
 # Atlas AI — Operations Guide
 
 **Applies to:** the final accepted Phase 6 Step 13 commit
-`684ec945078f020b06885fe7487fdd150c3412d8` (tree
+`b46a36e92cd4516ad0cecf05ade61c70cbe7aa2c` (tree
 `223106f4b903ee9706c7a6eeefe7c08ce8372361`), branch
 `fix/phase1-qa-remediation`, not merged. **Phase 6 status: PASS.**
 **Audience:** developers and operators. For architecture see
@@ -265,7 +265,7 @@ pip check
 - **Run long suites externally:** run the long PostgreSQL suites and the
   full regression in a plain terminal. IDE or agent sessions can kill
   long-running background processes under memory pressure.
-- **Docker test:** for the accepted commit `684ec94` the Docker runtime
+- **Docker test:** for the accepted commit `b46a36e` the Docker runtime
   test was **NOT RUN**, because the Docker Desktop / Linux daemon was
   unavailable. Only the static Compose audit passed. Run the Docker test on a
   Docker host before relying on Compose start or restart behaviour.
@@ -313,7 +313,7 @@ pip check
 ## 17. Current status
 
 - **Phase 6: PASS.** Steps 1–13 are independently accepted.
-- **Step 13** (`684ec94`):
+- **Step 13** (`b46a36e`):
   - P6S13-01 and P6S13-02 are closed.
   - Category A = 0 and category E = 0.
 - **Final acceptance results:**

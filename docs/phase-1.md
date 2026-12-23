@@ -114,7 +114,7 @@ Deviations from the brief's suggested layout, and why:
    nothing runs them automatically.
 6. The pre-Atlas CCXT scaffold (`aibot/`, `main.py`, the old
    `requirements.txt`) was removed in this phase; it remains in git history
-   (commit `c3993c2`) and its exchange/OHLCV logic is the starting point for
+   (commit `751273f`) and its exchange/OHLCV logic is the starting point for
    `app/collectors/` in Phase 2.
 
 ## 6. Next step

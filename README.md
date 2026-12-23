@@ -17,7 +17,7 @@ Autonomous cryptocurrency **market research and trade-simulation** system.
 
 | Phase | Scope | State |
 |-------|-------|-------|
-| 1 | Foundation: config, database, migrations, logging, health checks, tests, Docker | **Implemented, accepted** at `29eecc3` |
+| 1 | Foundation: config, database, migrations, logging, health checks, tests, Docker | **Implemented, accepted** at `41d52a5` |
 | 2 | Public market-data collector + validation | **Implemented, tested** (SQLite, PostgreSQL 16.10, live public exchange) |
 | 3 | Deterministic backtesting, strategy contract, baselines, experiments | **Implemented, tested** (SQLite, PostgreSQL 16.10, Docker) |
 | 4 | Research hypotheses, strategy specification DSL, validator, compiler, evaluations | **Implemented, tested** (SQLite, PostgreSQL 16.10, Docker) |
@@ -136,7 +136,7 @@ was not run.
 - [`docs/PHASE6_FINAL_ARCHITECTURE.md`](docs/PHASE6_FINAL_ARCHITECTURE.md) — scheduler, jobs and Telegram delivery as built
 - [`docs/phase-7.md`](docs/phase-7.md) — dashboard and its read API
 - [`docs/ATLAS_AI_OPERATIONS_GUIDE.md`](docs/ATLAS_AI_OPERATIONS_GUIDE.md) — installing, running and recovering the system
-- [`reports/`](reports) — the review reports, mostly in Arabic; the raw evidence behind them is at the tag [`phase7-complete`](https://github.com/AbderrhmanAbdellatif/Atlas-AI/tree/phase7-complete/reports)
+- [`reports/`](reports) — the review reports, mostly in Arabic; the raw evidence behind them is at the tag [`phase7-complete`](https://github.com/AbderrhmanAbdellatif/Atlas-AI/tree/phase7-complete/reports). They are kept as delivered, so the commit ids in them are from before the commit messages were edited on 2026-12-23
 
 ## Market data (Phase 2)
 

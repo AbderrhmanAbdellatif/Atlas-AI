@@ -1,12 +1,12 @@
 # Phase 5 — Experiment tracking and cross-run evaluation
 
 **The scope contract, implemented and then repaired.** This file was
-written and committed **before any implementation** (`852a7a8`),
+written and committed **before any implementation** (`2040618`),
 deliberately, so that the acceptance criteria were recorded by someone who
 could not yet see whether they were convenient. Nothing in §1-§17 was
 weakened to make the code pass.
 
-The first implementation (`f0b7f4b`) failed independent review on eleven
+The first implementation (`09ee0a4`) failed independent review on eleven
 defect groups, P5-01 … P5-11. Four of them were one architectural mistake,
 and §21 is the honest account of it: the phase verified its evidence when it
 was *built* and trusted it when it was *persisted*. The repair is a single
@@ -19,8 +19,8 @@ approver; §19 records the decisions rather than the questions.
 Research and simulation only. Phase 5 adds **no** network access, no
 credential, no order path, and no delivery channel.
 
-Baseline: Phase 4 accepted at `9b013221b95f0406115dec3cdf0937abc459308f`
-(implementation `594c27325fb9c7a6b097e0193c6637c469c65f13`), independent
+Baseline: Phase 4 accepted at `f5dd75017ea5c7f81b85f3f8c15bed435da2e04f`
+(implementation `15a195c6876ddfbf6e9f28a7872ac22cd47672ce`), independent
 result **PASS**.
 
 ---

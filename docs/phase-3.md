@@ -4,8 +4,8 @@ Simulation and research only. Nothing in this phase can place, cancel or
 route a real order, and nothing in it needs an exchange account.
 
 Baseline: Phase 2 accepted at commit
-`3941250cf2ec178d3a2c8798797ee4a48256ce87` (711 PASS / 0 FAIL / 0 BLOCKED).
-Phase 3 was first submitted at `56ed4a5`, reviewed **FAIL** with four
+`9c8720c1f32b3bde637841660050157813ff2c21` (711 PASS / 0 FAIL / 0 BLOCKED).
+Phase 3 was first submitted at `fb2cf2f`, reviewed **FAIL** with four
 reproducible defects (P3-01..P3-04), and remediated; §11 records what each
 defect was and what changed. The sections below describe the **current**
 design, with the fixes folded in.
@@ -434,9 +434,9 @@ search.
 
 | Round | Commit | Outcome |
 |---|---|---|
-| Phase 3 submission | `56ed4a5` | **FAIL** — four reproducible defects |
-| Phase 3 remediation | `fc2c734` | **FAIL** — P3-02/03/04 accepted; P3-01 incomplete in three identity paths |
-| Final determinism remediation | `3cf97a4` | P3R-01..P3R-03 fixed; **FAIL** - the new canonicaliser rounded (P3A-01) |
+| Phase 3 submission | `fb2cf2f` | **FAIL** — four reproducible defects |
+| Phase 3 remediation | `9b65f69` | **FAIL** — P3-02/03/04 accepted; P3-01 incomplete in three identity paths |
+| Final determinism remediation | `761df00` | P3R-01..P3R-03 fixed; **FAIL** - the new canonicaliser rounded (P3A-01) |
 | P3A-01 remediation | this commit | canonicalisation is lossless; 247 independent QA cases pass |
 
 * **P3-01 (High)** — strategy decisions and metrics changed with the

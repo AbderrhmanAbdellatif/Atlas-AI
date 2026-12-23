@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Final accepted Step 13 commit | `684ec945078f020b06885fe7487fdd150c3412d8` |
+| Final accepted Step 13 commit | `b46a36e92cd4516ad0cecf05ade61c70cbe7aa2c` |
 | Final accepted tree | `223106f4b903ee9706c7a6eeefe7c08ce8372361` (commit tree = independently tested tree) |
 | Branch | `fix/phase1-qa-remediation` — **not merged** |
 | Phase 6 status | **PASS** — Steps 1–13 independently accepted |
@@ -21,19 +21,19 @@ initiate a new held-out TEST consultation.
 
 | Step | Responsibility | Main modules | Status |
 |------|----------------|--------------|--------|
-| 1 | Phase 5 boundary test replaced by the import boundary | `tests/unit/test_import_boundary.py` | Accepted (`4b0c057`) |
-| 2 | Persistence schema `scheduled_jobs`, `job_attempts`, `deliveries`, `delivery_attempts`; enforced attempt lifecycle | migration `dffa20836c26`, `app/database/models.py` | Accepted (`82612ff`) |
-| 3 | PostgreSQL session advisory lock per logical job | `app/scheduler/locks.py` | Accepted (`0302b6f`) |
-| 4 | Atomic claim and attempt allocation | `app/scheduler/claims.py` | Accepted (`b4fa31f`) |
-| 5 | Runner lifecycle: lock → claim + `RUNNING` → callback → close | `app/scheduler/runner.py` | Accepted (`95bba94`) |
-| 6 | Unattended held-out TEST gate | `app/scheduler/policy.py` | Accepted (`ce99369`) |
-| 7 | Reconciliation of abandoned attempts under a lease | `app/scheduler/reconciliation.py` | Accepted (`009eed0`) |
-| 8 | Market-data collection job | `app/scheduler/jobs.py` | Accepted (`083e634`) |
-| 9 | Scheduler read model + `/health/ready` component | `app/database/scheduler_status.py`, `app/api/routes/health.py` | Accepted (`a09b202`) |
-| 10 | Deterministic, display-safe report formatter | `app/reporting/formatter.py` | Accepted (`7a58aba`) |
-| 11 | Allowlisted Telegram delivery, persisted attempts, outbound credential gate | `app/reporting/delivery.py`, `app/reporting/outbound.py` | Accepted (`bfbb4e8`) |
-| 12 | Research job, report job, Phase 5 public report façade | `app/scheduler/research_jobs.py`, `app/evaluation/report.py` | Accepted (`ca3b525`) |
-| 13 | Scheduler service, APScheduler, boot reconciliation, per-fire pipeline, Compose service | `app/scheduler/service.py`, `app/scheduler/pipeline.py`, `docker-compose.yml` | Accepted (`684ec94`; `9c0fdba` rejected, P6S13-01/02 closed); Docker runtime NOT RUN, static Compose audit PASS |
+| 1 | Phase 5 boundary test replaced by the import boundary | `tests/unit/test_import_boundary.py` | Accepted (`7ffee08`) |
+| 2 | Persistence schema `scheduled_jobs`, `job_attempts`, `deliveries`, `delivery_attempts`; enforced attempt lifecycle | migration `dffa20836c26`, `app/database/models.py` | Accepted (`24dd614`) |
+| 3 | PostgreSQL session advisory lock per logical job | `app/scheduler/locks.py` | Accepted (`a219d36`) |
+| 4 | Atomic claim and attempt allocation | `app/scheduler/claims.py` | Accepted (`59c5c52`) |
+| 5 | Runner lifecycle: lock → claim + `RUNNING` → callback → close | `app/scheduler/runner.py` | Accepted (`9e7c26e`) |
+| 6 | Unattended held-out TEST gate | `app/scheduler/policy.py` | Accepted (`04ed230`) |
+| 7 | Reconciliation of abandoned attempts under a lease | `app/scheduler/reconciliation.py` | Accepted (`650be3b`) |
+| 8 | Market-data collection job | `app/scheduler/jobs.py` | Accepted (`40302ec`) |
+| 9 | Scheduler read model + `/health/ready` component | `app/database/scheduler_status.py`, `app/api/routes/health.py` | Accepted (`972b10f`) |
+| 10 | Deterministic, display-safe report formatter | `app/reporting/formatter.py` | Accepted (`17bc6c2`) |
+| 11 | Allowlisted Telegram delivery, persisted attempts, outbound credential gate | `app/reporting/delivery.py`, `app/reporting/outbound.py` | Accepted (`1ecb877`) |
+| 12 | Research job, report job, Phase 5 public report façade | `app/scheduler/research_jobs.py`, `app/evaluation/report.py` | Accepted (`36fd75f`) |
+| 13 | Scheduler service, APScheduler, boot reconciliation, per-fire pipeline, Compose service | `app/scheduler/service.py`, `app/scheduler/pipeline.py`, `docker-compose.yml` | Accepted (`b46a36e`; `636124e` rejected, P6S13-01/02 closed); Docker runtime NOT RUN, static Compose audit PASS |
 
 ## 2. Data flow
 
@@ -150,7 +150,7 @@ flowchart LR
 | No credential or destination in logs or rows | Steps 10–11; type-only error logging in Step 13 |
 | Fire time authoritative and host-independent | Step 13 `FireTimeExecutor` + anchored grid |
 
-## 7. Final acceptance status (commit `684ec94`, tree `223106f4…`)
+## 7. Final acceptance status (commit `b46a36e`, tree `223106f4…`)
 
 These are the results of the final independent acceptance.
 
