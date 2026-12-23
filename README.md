@@ -136,6 +136,7 @@ was not run.
 - [`docs/PHASE6_FINAL_ARCHITECTURE.md`](docs/PHASE6_FINAL_ARCHITECTURE.md) — scheduler, jobs and Telegram delivery as built
 - [`docs/phase-7.md`](docs/phase-7.md) — dashboard and its read API
 - [`docs/ATLAS_AI_OPERATIONS_GUIDE.md`](docs/ATLAS_AI_OPERATIONS_GUIDE.md) — installing, running and recovering the system
+- [`reports/`](reports) — the review reports, mostly in Arabic; the raw evidence behind them is at the tag [`phase7-complete`](https://github.com/AbderrhmanAbdellatif/Atlas-AI/tree/phase7-complete/reports)
 
 ## Market data (Phase 2)
 
@@ -164,3 +165,8 @@ Data-quality defects are **recorded, never repaired**: a gap stays a gap. See
 - **The API has no authentication.** It binds to loopback by default; put it
   behind a proxy that authenticates before exposing it.
 - The dashboard's Logs page is a placeholder.
+
+## Licence
+
+All rights reserved. The code is published so that it can be read; ask before
+reusing any of it.
