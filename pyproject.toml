@@ -3,7 +3,7 @@ name = "atlas-ai"
 version = "0.1.0"
 description = "Autonomous cryptocurrency market research and paper-trading system (research/simulation only)"
 requires-python = ">=3.11,<3.13"
-license = { text = "Proprietary" }
+license = "MIT"
 
 # Upper bounds keep transitive resolution reproducible; exact versions used in
 # CI/deploy live in requirements.lock.txt (generated with pip freeze).
@@ -33,7 +33,7 @@ dev = [
 ]
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]

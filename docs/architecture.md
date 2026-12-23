@@ -2,6 +2,9 @@
 
 ## 1. Shape of the system
 
+> This section and §3 describe the Phase 1 plan. What was built has no LLM and
+> no Freqtrade: §8 covers the built-in simulator and §12 the running system.
+
 A **modular monolith**: one deployable application (`app/`) with strict
 internal module boundaries, plus Freqtrade running as a separate process/
 container with its own database.
