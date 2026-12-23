@@ -1,6 +1,0 @@
-Traceback (most recent call last):
-  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_independent\run_docker_acceptance.py", line 123, in <module>
-    run('docker-phase5-seed',compose+['exec','-T','api','python','-'],input=p5_prefix+"import phase5_restart_probe as p; p.seed()\n")
-  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_independent\run_docker_acceptance.py", line 42, in run
-    raise RuntimeError(name+' failed; inspect log')
-RuntimeError: docker-phase5-seed failed; inspect log

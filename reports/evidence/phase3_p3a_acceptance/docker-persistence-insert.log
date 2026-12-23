@@ -1,2 +1,0 @@
-2026-09-20 17:09:48 [info     ] database_engine_created        database=atlas_qa_phase2 dialect=postgresql+psycopg host=postgres port=5432
-committed

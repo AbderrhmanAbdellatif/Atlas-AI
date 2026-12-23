@@ -1,4 +1,0 @@
-app\evaluation\selection.py:791:    row = SelectionDecision(
-app\database\models.py:985:class AnalysisReport(Base):
-app\database\models.py:1056:class SelectionDecision(Base):
-app\evaluation\report.py:622:    row = AnalysisReport(

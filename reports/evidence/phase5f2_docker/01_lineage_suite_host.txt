@@ -1,8 +1,0 @@
-...........sssssssssssFFss                                               [100%]
-================================== FAILURES ===================================
-C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_lineage_acceptance\test_phase5_lineage_acceptance.py:120: AssertionError: assert TrustedEviden...dence_at=None) == TrustedEviden...timezone.utc))
-C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_lineage_acceptance\test_phase5_lineage_acceptance.py:120: AssertionError: assert TrustedEviden...dence_at=None) == TrustedEviden...timezone.utc))
-=========================== short test summary info ===========================
-FAILED reports/evidence/phase5_lineage_acceptance/test_phase5_lineage_acceptance.py::test_lineage_joins_before_final_body_and_write_guard[sqlite-False]
-FAILED reports/evidence/phase5_lineage_acceptance/test_phase5_lineage_acceptance.py::test_lineage_joins_before_final_body_and_write_guard[sqlite-True]
-2 failed, 11 passed, 13 skipped in 5.00s

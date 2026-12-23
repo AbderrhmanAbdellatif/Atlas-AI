@@ -1,2 +1,0 @@
-2026-09-20 15:22:44 [info     ] database_engine_created        database=atlas_phase2_test dialect=postgresql+psycopg host=127.0.0.1 port=53055
-row committed

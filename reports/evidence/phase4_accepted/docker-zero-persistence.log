@@ -1,2 +1,0 @@
-2026-09-21 07:43:14 [info     ] database_engine_created        database=atlas_qa_phase2 dialect=postgresql+psycopg host=postgres port=5432
-{'stored_volumes': ['0.000000000000000000', '0.000000000000000000', '0.000000000000000000', '0.000000000000000000', '0.000000000000000001'], 'rows': 5, 'completed_runs': 2, 'sql_comparisons': 'PASS', 'restart_persistence': 'PASS'}

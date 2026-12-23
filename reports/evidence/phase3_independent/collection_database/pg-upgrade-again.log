@@ -1,6 +1,0 @@
-INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
-INFO  [alembic.runtime.migration] Will assume transactional DDL.
-INFO  [alembic.runtime.migration] Running upgrade  -> 1087bf9d32ee, phase1 system events audit table
-INFO  [alembic.runtime.migration] Running upgrade 1087bf9d32ee -> 2a4f1c9b7d10, constrain system_event severity to the EventSeverity values
-INFO  [alembic.runtime.migration] Running upgrade 2a4f1c9b7d10 -> 446507b390b4, phase2 market data schema
-INFO  [alembic.runtime.migration] Running upgrade 446507b390b4 -> 687b325adec0, phase3 backtesting experiments

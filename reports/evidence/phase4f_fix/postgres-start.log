@@ -1,6 +1,0 @@
-waiting for server to start.... done
-server started
-postgres home: C:\Users\ABDULRAHMAN\pgtools\pgsql
-cluster already initialised at C:\Users\ABDULRAHMAN\pgtools\atlas-test-cluster\data
-$ C:\Users\ABDULRAHMAN\pgtools\pgsql\bin\pg_ctl.exe --pgdata C:\Users\ABDULRAHMAN\pgtools\atlas-test-cluster\data --log C:\Users\ABDULRAHMAN\pgtools\atlas-test-cluster\server.log start -w
-ready: postgresql+psycopg://atlas:atlas_local_test@127.0.0.1:55432/atlas_test

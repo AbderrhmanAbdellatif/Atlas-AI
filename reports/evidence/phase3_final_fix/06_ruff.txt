@@ -1,3 +1,0 @@
-$ ruff check .
-All checks passed!
-EXIT=0

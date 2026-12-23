@@ -1,5 +1,0 @@
-C:\Users\ABDULRAHMAN\AiBot\app\evaluation\selection.py:107: PytestCollectionWarning: cannot collect test class 'TestBudgetExceeded' because it has a __init__ constructor (from: tests/unit/test_phase5_citation_union.py)
-  class TestBudgetExceeded(SelectionError):
-...........................sssssss...................................... [ 58%]
-...................................................                      [100%]
-116 passed, 7 skipped in 116.83s (0:01:56)

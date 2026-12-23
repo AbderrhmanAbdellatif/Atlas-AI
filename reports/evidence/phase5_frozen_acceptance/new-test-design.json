@@ -1,6 +1,0 @@
-{
-  "file": "test_phase5_frozen_scope.py",
-  "sha256": "7021a50331e2be44a86826d59f00be88eb70693f520ee37a2757e1d78a4b1f29",
-  "no_tests_modified_after_first_execution": true,
-  "scope": "5 list set semantics, ranking-only collection IDs, section scope and guard freeze, malformed persisted row observations, cache sequence"
-}

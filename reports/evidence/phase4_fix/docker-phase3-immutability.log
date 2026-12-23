@@ -1,2 +1,0 @@
-2026-09-20 20:50:57 [info     ] database_engine_created        database=atlas_phase4_fix dialect=postgresql+psycopg host=postgres port=5432
-immutability enforced: IntegrityError

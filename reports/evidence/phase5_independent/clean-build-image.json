@@ -1,6 +1,0 @@
-{
-  "image": "atlas-qa-p2-7ea5dc2d:2b342d7",
-  "commit": "2b342d7afeee053cfc63532d6f70ec63582b8332",
-  "evidence": "infrastructure_attempt_01/docker-build.log",
-  "build_exit": 0
-}

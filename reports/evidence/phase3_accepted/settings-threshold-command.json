@@ -1,9 +1,0 @@
-{
-  "command": [
-    "C:\\Users\\ABDULRAHMAN\\AiBot\\.venv\\Scripts\\python.exe",
-    "-c",
-    "import json; from decimal import Decimal; from app.backtest.service import config_from_settings; from app.config import Settings\nvalue=Decimal('10.'+'0'*59+'1')\ns=Settings(_env_file=None,backtest_min_order_quote=value)\nc=config_from_settings(s)\nassert c.min_order_quote==value\nprint(json.dumps({'settings_accepts_threshold':True,'significant_digits':len(value.as_tuple().digits),'actual':str(value),'canonical':c.canonical()['min_order_quote']}))"
-  ],
-  "cwd": "C:\\Users\\ABDULRAHMAN\\AiBot\\reports\\phase3_accepted_snapshot",
-  "exit_code": 0
-}

@@ -1,9 +1,0 @@
-Traceback (most recent call last):
-  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_frozen_acceptance\run_docker_final.py", line 359, in <module>
-    pytest_gate('docker-phase5-independent',['/tmp/qa/test_phase5_independent.py','/tmp/qa/test_phase5_boundary_matrix.py'],'container-phase5.xml')
-  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_frozen_acceptance\run_docker_final.py", line 295, in pytest_gate
-    run(name,compose+['exec','-T','api','python','-'],input=script,timeout=900)
-  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_frozen_acceptance\run_docker_final.py", line 205, in run
-    save();raise RuntimeError('Host memory protection: '+name)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-RuntimeError: Host memory protection: docker-phase5-independent

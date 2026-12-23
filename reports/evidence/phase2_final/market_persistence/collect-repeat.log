@@ -1,7 +1,0 @@
-2026-09-20 09:28:43 [info     ] database_engine_created        database=atlas_qa_phase2 dialect=postgresql+psycopg host=postgres port=5432
-2026-09-20 09:28:43 [info     ] exchange_markets_loaded        component=collector event_type=markets_loaded
-2026-09-20 09:28:43 [info     ] series_collected               component=collector event_type=collection_finished
-SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=<CollectionStatus.PARTIAL: 'partial'>, fetched=2, stored=2, duplicates_skipped=0, pages=1, dropped_forming=0, rejected=0, issue_counts={'missing_interval': 1}, error_code=None)
-2026-09-20 09:28:43 [info     ] exchange_markets_loaded        component=collector event_type=markets_loaded
-2026-09-20 09:28:43 [info     ] series_collected               component=collector event_type=collection_finished
-SeriesOutcome(exchange='independent', symbol='BTC/USDT', timeframe='1h', status=<CollectionStatus.PARTIAL: 'partial'>, fetched=2, stored=0, duplicates_skipped=2, pages=1, dropped_forming=0, rejected=0, issue_counts={'missing_interval': 1}, error_code=None)

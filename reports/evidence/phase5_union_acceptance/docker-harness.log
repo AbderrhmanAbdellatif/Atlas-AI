@@ -1,9 +1,0 @@
-Traceback (most recent call last):
-  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_union_acceptance\run_docker_final.py", line 177, in <module>
-    pytest_gate('docker-trusted-edges',['/tmp/qa/test_phase5_trusted_edges.py'],'container-trusted-edges.xml')
-  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_union_acceptance\run_docker_final.py", line 147, in pytest_gate
-    run(name,compose+['exec','-T','api','python','-'],input=script,timeout=900)
-  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_union_acceptance\run_docker_final.py", line 102, in run
-    save();raise RuntimeError('Host memory protection: '+name)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-RuntimeError: Host memory protection: docker-trusted-edges

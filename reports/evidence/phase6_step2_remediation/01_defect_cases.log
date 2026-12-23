@@ -1,8 +1,0 @@
-=== P6S2-01 ORM SQLite ===
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-22 passed, 48 deselected, 1 warning in 8.23s
-=== P6S2-01/02 ORM+SQL PostgreSQL ===
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-47 passed, 23 deselected, 1 warning in 34.55s

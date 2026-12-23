@@ -1,8 +1,0 @@
-$ pytest reports/evidence/phase3_independent/test_phase3_{review,followup,collection_boundary}.py -c pyproject.toml -rs  (unmodified independent QA tests)
-......................................................s.s............... [ 96%]
-...                                                                      [100%]
-=========================== short test summary info ===========================
-SKIPPED [1] reports\evidence\phase3_independent\test_phase3_review.py:305: SQLite SQL trigger parity explicitly not promised
-SKIPPED [1] reports\evidence\phase3_independent\test_phase3_review.py:317: Concurrent writer proof requires PostgreSQL
-73 passed, 2 skipped in 11.66s
-EXIT=0

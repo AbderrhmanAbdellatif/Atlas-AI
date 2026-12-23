@@ -1,6 +1,0 @@
-P4 ok: no order-placement surface in app.research/app.strategies included
-P4 ok: no exchange credential field in Settings
-P4 ok: 3 hostile documents refused with structured issues
-P4 ok: a model note cannot be a FACT
-P4 ok: research runs with no external LLM
-phase4 boundary gates ok

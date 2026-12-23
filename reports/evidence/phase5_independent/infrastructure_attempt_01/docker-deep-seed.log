@@ -1,6 +1,0 @@
-2026-09-21 17:54:25 [info     ] database_engine_created        database=atlas_qa_deep dialect=postgresql+psycopg host=postgres port=5432
-2026-09-21 17:54:25 [info     ] experiment_completed           bars=3 component=backtest event_type=experiment_completed experiment_id=38d669a0-c3e1-47db-a473-124859e9329c strategy=qa-p3a-restart symbol=BTC/USDT timeframe=1h trades=0
-2026-09-21 17:54:25 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=38d669a0-c3e1-47db-a473-124859e9329c orders=1 status=completed strategy=qa-p3a-restart trades=1
-2026-09-21 17:54:25 [info     ] experiment_completed           bars=3 component=backtest event_type=experiment_completed experiment_id=6cb1be0a-bf12-4e35-a5c6-e53c736df4d6 strategy=qa-p3a-restart symbol=BTC/USDT timeframe=1h trades=0
-2026-09-21 17:54:25 [info     ] experiment_recorded            component=backtest event_type=experiment_recorded experiment_id=6cb1be0a-bf12-4e35-a5c6-e53c736df4d6 orders=1 status=completed strategy=qa-p3a-restart trades=0
-{"phase": "before-restart", "stored_experiments": 2, "thresholds_exact": true, "hashes_different": true, "statuses": ["filled", "skipped_min_notional"], "equities": ["20", "10"]}

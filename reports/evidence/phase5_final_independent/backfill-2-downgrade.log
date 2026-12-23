@@ -1,6 +1,0 @@
-INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
-INFO  [alembic.runtime.migration] Will assume transactional DDL.
-INFO  [alembic.runtime.migration] Running downgrade 0afe4998f42d -> d28f2cabc5e3, phase5 analysis reports and selection decisions
-INFO  [alembic.runtime.migration] Running downgrade d28f2cabc5e3 -> b17a83531441, phase4 research referential integrity
-INFO  [alembic.runtime.migration] Running downgrade b17a83531441 -> 9f2c41d7ba85, phase4 research hypotheses, specifications, evidence and evaluations
-INFO  [alembic.runtime.migration] Running downgrade 9f2c41d7ba85 -> 687b325adec0, phase3 record the signal candle's close time on every simulated order

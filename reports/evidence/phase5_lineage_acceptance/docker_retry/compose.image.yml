@@ -1,3 +1,0 @@
-services:
-  api:
-    image: atlas-qa-p2-a27ada13:2122b28

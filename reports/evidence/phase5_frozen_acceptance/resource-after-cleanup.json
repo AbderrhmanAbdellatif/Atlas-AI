@@ -1,9 +1,0 @@
-{
-  "timestamp_utc": "2026-09-22T19:09:20.758889+00:00",
-  "available_mib": 1451.1,
-  "total_mib": 16087.8,
-  "after_own_docker_cleanup": true,
-  "host_protection_unchanged": true,
-  "user_processes_stopped": false,
-  "reason_no_immediate_repeat": "Resource pressure persists after cleanup; repeating the corpus without recovery is not justified."
-}

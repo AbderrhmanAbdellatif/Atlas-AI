@@ -1,9 +1,0 @@
-$ pytest Phase 2 independent suites (unmodified)
-....................................s..s..s............................. [ 86%]
-...........                                                              [100%]
-=========================== short test summary info ===========================
-SKIPPED [1] reports\evidence\phase3_accepted\test_phase2_review.py:160: Concurrency proof requires PostgreSQL
-SKIPPED [1] reports\evidence\phase3_accepted\test_phase2_review.py:183: Concurrency proof requires PostgreSQL
-SKIPPED [1] reports\evidence\phase3_accepted\test_phase2_review.py:206: Concurrency proof requires PostgreSQL
-80 passed, 3 skipped in 6.86s
-EXIT=0

@@ -1,6 +1,0 @@
-$ pytest reports/evidence/phase4_independent/test_phase4_{independent,followup}.py -c pyproject.toml -rs  (AFTER the fixes)
-........................................................................ [ 38%]
-........................................................................ [ 77%]
-.........................................                                [100%]
-185 passed in 31.47s
-EXIT=0

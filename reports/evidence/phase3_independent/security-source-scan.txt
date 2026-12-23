@@ -1,6 +1,0 @@
-app\collectors\exchange.py:8:client made `create_order` reachable from application code — the object was
-app\collectors\exchange.py:38:# anything to do with balances, deposits or withdrawals.
-app\collectors\exchange.py:52:        "apiKey",
-app\collectors\exchange.py:90:    ``AttributeError``, so ``create_order`` and every other trading or
-app\collectors\exchange.py:91:    account method is not reachable — ``getattr(client, "create_order", None)``
-app\backtest\portfolio.py:26:    cash is leverage, and this system does not simulate leverage. The

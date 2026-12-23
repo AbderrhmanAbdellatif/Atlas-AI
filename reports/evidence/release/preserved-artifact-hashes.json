@@ -1,9 +1,0 @@
-{
-  "reports/QA_REPORT.md": "8dec92a701b2ffe2210186c6846ec7e6fa041cff2acd4fe308bb7dbc375c23e5",
-  "reports/QA_REPORT.json": "2b6273226940d3fcf0ffbbc2bad3e78bbc6012a058edd516dace105a474754ac",
-  "reports/QA_REPORT_FINAL.md": "df0f94d574674da15018cb343316129ee32394756df55c7021caff6c778fde5b",
-  "reports/QA_REPORT_FINAL.json": "860f546ba2f1cef9f5a99d70bda21666aa9aa2f327b0f1b15c8ee2bcd0e385c5",
-  "reports/qa_tests/test_independent.py": "93934131a3b8f534a869adf6b46ea980a351561a626e67dc22856944d1710122",
-  "reports/evidence/final/test_release_edges.py": "b8a3df9e22ad076f989f2a72bce934ceec0f4764d8c728e2af0e4d2faaebd839",
-  "reports/evidence/final/test_live_http.py": "9c1b94c5d109763010c131c8213682960d0f3181d3b8e2eae2ea71695e35199d"
-}

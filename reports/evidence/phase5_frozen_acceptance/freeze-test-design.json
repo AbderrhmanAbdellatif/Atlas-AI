@@ -1,6 +1,0 @@
-{
-  "file": "test_phase5_freeze_trace.py",
-  "sha256": "9c19057578853e3392b17e8ca0751d1c6fb7a583ee65ac58b5ea64ab97b97364",
-  "reason": "Original new trace test assumed one discovery call; it remains unmodified and FAIL. This supplementary test observes the actual freeze invariant, permitting pre-final discovery in provenance_sources.",
-  "cases": 4
-}

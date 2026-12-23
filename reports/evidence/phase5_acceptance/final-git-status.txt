@@ -1,4 +1,0 @@
-?? reports/QA_REPORT_PHASE5_ACCEPTED.json
-?? reports/QA_REPORT_PHASE5_ACCEPTED.md
-?? reports/evidence/phase5_acceptance/
-?? reports/phase5_acceptance_snapshot/

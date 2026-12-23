@@ -1,9 +1,0 @@
-....Fsssss....................ssssssssssssssssssss.....sssss..ss...sss.s [ 86%]
-..ssFs...ss                                                              [100%]
-================================== FAILURES ===================================
-C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_frozen_acceptance\test_phase5_frozen_scope.py:53: assert [] == [1]
-C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_frozen_acceptance\test_phase5_frozen_scope.py:176: AssertionError: assert ['discovery-c...d-from-final'] == ['discovery-c...d-from-final']
-=========================== short test summary info ===========================
-FAILED reports/evidence/phase5_frozen_acceptance/test_phase5_frozen_scope.py::test_ranking_only_complete_five_lists_from_persisted_rows[sqlite-collection_run_ids]
-FAILED reports/evidence/phase5_frozen_acceptance/test_phase5_frozen_scope.py::test_final_freeze_follows_discovery_and_drives_write_guards_and_hash[sqlite]
-2 failed, 40 passed, 41 skipped in 13.65s

@@ -1,8 +1,0 @@
-{
-  "acquired": true,
-  "server_holds": true,
-  "private_HELD_lists_key": true,
-  "after_invalidate_server_holds": false,
-  "after_invalidate_private_HELD_lists_key": true,
-  "after_invalidate_handle_exclusion_guaranteed": true
-}

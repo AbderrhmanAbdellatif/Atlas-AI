@@ -1,7 +1,0 @@
-Traceback (most recent call last):
-  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\run_docker_acceptance.py", line 228, in <module>
-    run('docker-phase5-independent',compose+['exec','-T','api','python','-'],input=p5_script,timeout=600)
-  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_reacceptance\run_docker_acceptance.py", line 99, in run
-    save();raise RuntimeError('Host memory protection: '+name)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-RuntimeError: Host memory protection: docker-phase5-independent

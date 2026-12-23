@@ -1,8 +1,0 @@
-2026-09-22 06:10:41 [info     ] database_engine_created        database=atlas_qa_phase2 dialect=postgresql+psycopg host=postgres port=5432
-2026-09-22 06:10:41 [info     ] exchange_markets_loaded        component=collector event_type=markets_loaded
-2026-09-22 06:10:41 [info     ] series_collected               component=collector event_type=collection_finished
-SeriesOutcome(exchange='qa-public', symbol='BTC/USDT', timeframe='1h', status=<CollectionStatus.SUCCEEDED: 'succeeded'>, fetched=5, stored=5, duplicates_skipped=0, pages=2, dropped_forming=0, rejected=0, issue_counts={}, error_code=None)
-2026-09-22 06:10:41 [info     ] exchange_markets_loaded        component=collector event_type=markets_loaded
-2026-09-22 06:10:41 [info     ] series_collected               component=collector event_type=collection_finished
-SeriesOutcome(exchange='qa-public', symbol='BTC/USDT', timeframe='1h', status=<CollectionStatus.SUCCEEDED: 'succeeded'>, fetched=5, stored=0, duplicates_skipped=5, pages=2, dropped_forming=0, rejected=0, issue_counts={}, error_code=None)
-All four zero representations collected through application service and persisted

@@ -1,3 +1,0 @@
-2026-09-20 09:29:00 [info     ] database_engine_created        database=atlas_qa_phase2 dialect=postgresql+psycopg host=postgres port=5432
-{'OhlcvCandle': 2, 'CollectionRun': 2, 'DataQualityIssue': 2, 'Market': 1}
-Phase 2 OHLCV, metadata, run counts and quality issues survive container replacement

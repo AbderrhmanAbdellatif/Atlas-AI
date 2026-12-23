@@ -1,3 +1,0 @@
-NAME                                IMAGE                        COMMAND                  SERVICE    CREATED          STATUS                    PORTS
-atlas-p5f-red-1fd345a8-api-1        atlas-p5f-red-1fd345a8-api   "python -m app.main"     api        12 seconds ago   Up 5 seconds (healthy)    127.0.0.1:58575->8000/tcp
-atlas-p5f-red-1fd345a8-postgres-1   postgres:16-alpine           "docker-entrypoint.s…"   postgres   12 seconds ago   Up 11 seconds (healthy)   127.0.0.1:58574->5432/tcp

@@ -1,1 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="1.664" timestamp="2026-09-20T10:11:15.819418+03:00" hostname="Taha"><testcase classname="tests.integration.test_postgres" name="test_server_restart_preserves_committed_rows" time="1.264" /></testsuite></testsuites>

@@ -1,5 +1,0 @@
-Traceback (most recent call last):
-  File "C:\Users\ABDULRAHMAN\AiBot\reports\evidence\phase5_lineage_acceptance\run_docker_retry_focused.py", line 177, in <module>
-    results['checks'].append({'name':'memory-preflight','status':'BLOCKED','available_mb':available,'minimum_mb':1024});save();raise RuntimeError('Insufficient host memory')
-                                                                                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-RuntimeError: Insufficient host memory
