@@ -7,12 +7,13 @@ accidental log/report interpolation prints ``**********`` instead of the value.
 
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.redaction import REDACTED, is_sensitive_key, redact_url
 
@@ -71,9 +72,10 @@ class Settings(BaseSettings):
     # as its global sibling, so the collector checks capabilities at runtime
     # rather than assuming.
     exchange_id: str = "binance"
-    # A small, explicit set of spot markets to start with.
-    market_symbols: tuple[str, ...] = ("BTC/USDT", "ETH/USDT")
-    market_timeframes: tuple[str, ...] = ("1h",)
+    # A small, explicit set of spot markets to start with. NoDecode hands the
+    # raw text to the validator below; otherwise only JSON would load.
+    market_symbols: Annotated[tuple[str, ...], NoDecode] = ("BTC/USDT", "ETH/USDT")
+    market_timeframes: Annotated[tuple[str, ...], NoDecode] = ("1h",)
 
     # How far back a backfill reaches on first run.
     history_days: int = Field(default=30, ge=1, le=3650)
@@ -97,7 +99,9 @@ class Settings(BaseSettings):
     @field_validator("market_symbols", "market_timeframes", mode="before")
     @classmethod
     def _split_csv(cls, value: object) -> object:
-        """Accept a comma-separated string from the environment."""
+        """Accept a comma-separated string from the environment, or a JSON list."""
+        if isinstance(value, str) and value.lstrip().startswith("["):
+            return json.loads(value)
         if isinstance(value, str):
             return tuple(item.strip() for item in value.split(",") if item.strip())
         return value

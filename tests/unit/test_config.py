@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -40,6 +42,27 @@ def test_env_vars_are_read_case_insensitively(monkeypatch: pytest.MonkeyPatch) -
     settings = Settings(_env_file=None)
     assert settings.api_port == 9123
     assert settings.environment == "production"
+
+
+def test_the_env_template_loads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The README's first step is ``cp .env.example .env``; the copy must load."""
+    for name in ("MARKET_SYMBOLS", "MARKET_TIMEFRAMES"):
+        monkeypatch.delenv(name, raising=False)
+    template = Path(__file__).resolve().parents[2] / ".env.example"
+    settings = Settings(_env_file=template)
+    assert settings.market_symbols == ("BTC/USDT", "ETH/USDT")
+    assert settings.market_timeframes == ("1h",)
+
+
+def test_market_lists_are_comma_separated_in_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Compose passes ``.env`` to the containers as environment variables."""
+    monkeypatch.setenv("MARKET_SYMBOLS", "SOL/USDT, BTC/USDT")
+    monkeypatch.setenv("MARKET_TIMEFRAMES", "1h,4h")
+    settings = Settings(_env_file=None)
+    assert settings.market_symbols == ("SOL/USDT", "BTC/USDT")
+    assert settings.market_timeframes == ("1h", "4h")
 
 
 def test_secrets_never_appear_in_repr_or_safe_dump() -> None:
