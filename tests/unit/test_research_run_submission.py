@@ -23,6 +23,7 @@ from contextlib import contextmanager
 from typing import Any
 
 import pytest
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError, ProgrammingError
@@ -770,7 +771,7 @@ def test_any_other_database_error_is_the_sanitised_500(
 def test_this_is_the_only_mutation_in_the_application(api: TestClient) -> None:
     mutations = sorted(
         (route.path, method)
-        for route in api.app.routes
+        for route in iter_route_contexts(api.app.routes)
         for method in (getattr(route, "methods", None) or ())
         if method not in {"GET", "HEAD"}
     )

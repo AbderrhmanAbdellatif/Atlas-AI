@@ -198,7 +198,7 @@ class OperationsErrorView(ClosedModel):
 #: Every parameter of these routes is received as text and validated here, so
 #: FastAPI's own validation error cannot occur on them and is not documented.
 REFUSAL_RESPONSES: dict[int | str, dict[str, Any]] = {
-    status.HTTP_422_UNPROCESSABLE_ENTITY: {
+    status.HTTP_422_UNPROCESSABLE_CONTENT: {
         "model": OperationsErrorView,
         "description": "The read was refused: invalid limit, cursor or filter.",
     }
@@ -214,7 +214,7 @@ def refuse(error: reads.OperationsReadError) -> JSONResponse:
     """
     body = OperationsErrorView(reason=error.reason, detail=error.detail)  # type: ignore[arg-type]
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, content=body.model_dump()
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, content=body.model_dump()
     )
 
 

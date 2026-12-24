@@ -26,6 +26,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
@@ -586,7 +587,7 @@ def test_the_api_has_exactly_one_mutation_route(client: TestClient) -> None:
     /operations - fails here.
     """
     mutations = []
-    for route in client.app.routes:
+    for route in iter_route_contexts(client.app.routes):
         methods = getattr(route, "methods", None) or set()
         path = getattr(route, "path", "")
         mutations += [(path, method) for method in methods if method not in {"GET", "HEAD"}]

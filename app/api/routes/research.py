@@ -378,7 +378,7 @@ def get_provenance(
     """The chain, complete or not. An incomplete chain is returned, not hidden."""
     if experiment_id is None and evaluation_id is None:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"reason": "subject_required", "detail": "name an experiment or an evaluation"},
         )
     chain = resolve_provenance(

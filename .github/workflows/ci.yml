@@ -1,11 +1,5 @@
 # Atlas AI — verification.
 #
-# No run has reached a job yet. Every push so far ended in `startup_failure`
-# with zero jobs: GitHub stopped the runs at account level, before reading
-# this file, so no edit here can change that. On 2026-12-23 the steps were
-# replayed by hand on Linux with PostgreSQL 16.16, except what needs Docker
-# itself. Until a green run appears in the Actions tab, that is the evidence.
-#
 # Every credential here is either a workflow-scoped throwaway or a service
 # container that lives for the length of one job. No production database is
 # reachable from this workflow, by construction: it only ever points at
@@ -18,6 +12,9 @@ on:
     branches: ["main", "fix/**"]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

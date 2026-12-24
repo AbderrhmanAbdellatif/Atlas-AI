@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 
@@ -1106,8 +1107,8 @@ def test_statement_count_does_not_grow_with_page_size(
 
 
 def test_the_new_routes_are_get_only(client: TestClient) -> None:
-    routes = [route for route in client.app.routes
-              if getattr(route, "path", "").startswith(("/operations", "/research/report-"))]
+    routes = [route for route in iter_route_contexts(client.app.routes)
+              if (route.path or "").startswith(("/operations", "/research/report-"))]
     assert {route.path for route in routes} == {
         "/operations/attempts", "/operations/scheduled-groups", "/operations/deliveries",
         "/research/report-summaries",

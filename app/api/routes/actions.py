@@ -85,18 +85,18 @@ _REFUSALS: dict[str, tuple[int, str]] = {
     "unsupported_media_type": (
         status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "the request body must be application/json"),
     "invalid_idempotency_key": (
-        status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
         "one Idempotency-Key header of 16-64 letters, digits, '-' or '_' is required"),
     "request_too_large": (
-        status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+        status.HTTP_413_CONTENT_TOO_LARGE,
         f"the request body must be at most {MAX_BODY_BYTES} bytes"),
     "invalid_request": (
-        status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
         "the body must be exactly specification_id, specification_version and split_role"),
     "unknown_specification": (
-        status.HTTP_422_UNPROCESSABLE_ENTITY, "no specification has that id and version"),
+        status.HTTP_422_UNPROCESSABLE_CONTENT, "no specification has that id and version"),
     "specification_not_runnable": (
-        status.HTTP_422_UNPROCESSABLE_ENTITY, "that specification version is not accepted"),
+        status.HTTP_422_UNPROCESSABLE_CONTENT, "that specification version is not accepted"),
     "idempotency_key_reused": (
         status.HTTP_409_CONFLICT,
         "this Idempotency-Key was already used for a different request body"),
