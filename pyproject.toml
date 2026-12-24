@@ -8,14 +8,14 @@ license = "MIT"
 # Upper bounds keep transitive resolution reproducible; exact versions used in
 # CI/deploy live in requirements.lock.txt (generated with pip freeze).
 dependencies = [
-    "fastapi>=0.115,<0.116",
-    "uvicorn[standard]>=0.34,<0.35",
+    "fastapi>=0.168,<0.169",
+    "uvicorn[standard]>=0.58,<0.59",
     "pydantic>=2.10,<3.0",
     "pydantic-settings>=2.7,<3.0",
-    "sqlalchemy>=2.0.36,<2.1",
+    "sqlalchemy>=2.1,<2.2",
     "alembic>=1.14,<2.0",
     "psycopg[binary]>=3.2,<4.0",
-    "structlog>=24.4,<26.0",
+    "structlog>=26.1,<27.0",
     "python-dotenv>=1.0,<2.0",
     # Phase 2: unified public market-data access across exchanges.
     "ccxt>=4.4,<5.0",
@@ -25,9 +25,9 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.3,<9.0",
-    "pytest-cov>=6.0,<8.0",
-    "httpx>=0.28,<0.29",
+    "pytest>=9.0,<10.0",
+    "pytest-cov>=7.0,<8.0",
+    "httpx>=0.29,<0.30",
     "ruff>=0.8,<1.0",
     "pyyaml>=6.0,<7.0",
 ]

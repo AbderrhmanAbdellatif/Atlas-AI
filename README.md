@@ -202,8 +202,6 @@ Seven phases are built and tested.
 
 Known limits:
 
-- **CI has no completed run yet.** GitHub stopped every run so far at account
-  level, before any job started. It is not a workflow error.
 - **The API has no authentication.** It binds to loopback by default; put it
   behind a proxy that authenticates before exposing it.
 - **The scheduler needs PostgreSQL**, and its Compose service has not been run
