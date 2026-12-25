@@ -60,8 +60,8 @@ These are simulated results, not financial advice.
 2. **Simulate.** The rule trades on past prices inside one window of history.
 3. **Compare.** Buying and holding goes through the same simulator at the same
    costs. A rule is supported only if it made more, or lost less.
-4. **Report.** Results are stored in PostgreSQL and shown on the dashboard.
-   Telegram delivery is optional.
+4. **Report.** Results are stored in PostgreSQL and read through the API. The
+   dashboard lists the runs and the reports. Telegram delivery is optional.
 
 One Python codebase runs as two processes, an API and a scheduler, over one
 database. The scheduler repeats the four steps at the interval you set, and two
